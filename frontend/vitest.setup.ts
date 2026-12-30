@@ -40,14 +40,12 @@ if (typeof HTMLElement !== "undefined" && !("showPopover" in HTMLElement.prototy
 // https://react.dev/reference/react/act. `src/testing/lateEffect.test.tsx` fails without this.
 if (typeof document !== "undefined") {
   const { act, configure, getConfig } = await import("@testing-library/react");
-  // Testing Library's types leave this setting out.
-  type Wrapper = (wait: () => Promise<unknown>) => Promise<unknown>;
-  const { asyncWrapper } = getConfig() as unknown as { asyncWrapper: Wrapper };
+  const { asyncWrapper } = getConfig();
   configure({
-    asyncWrapper: async (wait: Parameters<Wrapper>[0]) => {
+    asyncWrapper: async (wait) => {
       const found = await asyncWrapper(wait);
       await act(async () => {});
       return found;
     },
-  } as never);
+  });
 }
