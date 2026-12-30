@@ -236,11 +236,16 @@ const REPAIRS = {
     smooth(paint, (at) => tear(at) * clamp((at.y - 0.735) * 25), 200);
     // Nine triangles above the windscreen faced the wrong way, and showed as a dark speck.
     turn(paint, (at) => at.y > 2.1);
-    // The far edge of the roof was a dark line. Only the top changes: lower down, the smooth light of the file hides
-    // uneven bodywork, and new light there shows a hard line above the doors. The back stays for the same reason.
-    relight(paint, (at) => clamp((at.y - 2.5) * 8) * clamp((at.z + 2.65) * 4));
-    // The front door handle was a torn lump. The door is smooth there now, with a plain handle on it.
-    smooth(paint, ball(0.95, 1.31, 1.06, 0.17), 300);
+    // The far edge of the roof was a dark line. Only the flat top changes: lower down, the smooth light of the file
+    // hides uneven bodywork, and new light there shows a line above the doors. The back stays for the same reason.
+    relight(paint, (at) => clamp((at.y - 2.63) * 60) * clamp((at.z + 2.65) * 4));
+    // The front door handle was a torn lump. The door is smooth there now, with a plain handle on it. The edge of the
+    // door behind it stays straight.
+    const lump = ball(0.95, 1.31, 1.06, 0.17);
+    const door = (at) => lump(at) * clamp((at.z - 0.785) * 30);
+    smooth(paint, door, 300);
+    // The lump had folds. Flat, some of their triangles face the wrong way.
+    turn(paint, (at) => door(at) > 0);
     const handle = new CapsuleGeometry(0.026, 0.14, 4, 10).rotateX(Math.PI / 2);
     for (const side of [-1, 1]) {
       const start = dark.points.length / 3;
