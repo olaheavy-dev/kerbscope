@@ -15,6 +15,9 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
     /// <summary>Set in <see cref="ChatOptions.AdditionalProperties"/>: how much the model thinks.</summary>
     public const string EffortProperty = "effort";
 
+    /// <summary>In <see cref="Exception.Data"/>: why the model stopped before the end of its reply.</summary>
+    public const string StopReasonKey = "stop_reason";
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly ChatClientMetadata _metadata = new(
@@ -217,7 +220,9 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
             !string.Equals(stopReason, "end_turn", StringComparison.Ordinal) &&
             !string.Equals(stopReason, "stop_sequence", StringComparison.Ordinal))
         {
-            throw new InvalidOperationException($"Anthropic generation did not finish cleanly (stop_reason={stopReason}).");
+            var error = new InvalidOperationException($"Anthropic generation did not finish cleanly (stop_reason={stopReason}).");
+            error.Data[StopReasonKey] = stopReason;
+            throw error;
         }
     }
 

@@ -196,7 +196,12 @@ public sealed class SpecialistChooser(
             ModelId = (llmOptions ?? new LlmOptions()).RoutingModel,
             MaxOutputTokens = 1_000,
             ResponseFormat = ChatResponseFormat.ForJsonSchema(isFollowUp ? FollowUpSchema : Schema),
-            AdditionalProperties = new() { [AnthropicChatClient.EffortProperty] = "low" }
+            AdditionalProperties = new()
+            {
+                [AnthropicChatClient.EffortProperty] = "low",
+                [AiStep.Property] = AiStep.ChooseSpecialist,
+                [AiStep.PersonTokenProperty] = ct
+            }
         };
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
