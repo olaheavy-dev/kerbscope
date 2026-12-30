@@ -33,6 +33,7 @@
           { "context": "zizmor" },
           { "context": "Dependency review" },
           { "context": "Conventional Commits title" },
+          { "context": "No real number plate in the pull request" },
           { "context": "CodeQL (actions)" },
           { "context": "CodeQL (javascript-typescript)" }
         ]
