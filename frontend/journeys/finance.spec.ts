@@ -10,7 +10,7 @@ async function type(page: Page, typed: Record<string, string>) {
     await inWindow(page).getByLabel(label, { exact: true }).fill(value);
 }
 
-test("a driver checks a PCP offer, and then what they may owe after missed payments", async ({
+test("from the button on the home page, a driver checks a PCP offer, and then what they may owe after missed payments", async ({
   page,
 }) => {
   const asked: string[] = [];
@@ -19,8 +19,7 @@ test("a driver checks a PCP offer, and then what they may owe after missed payme
   });
   await page.goto("/");
   await expect(page.getByText("For testing: made-up cars only.")).toBeVisible();
-  await page.getByLabel(/number plate$/).fill("Can you check this finance offer?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.getByRole("button", { name: "Finance offer" }).click();
   const card = page.getByRole("article", { name: "Finance check" });
   await card.getByRole("button", { name: "Type in the figures" }).click();
 

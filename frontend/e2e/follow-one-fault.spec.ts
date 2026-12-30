@@ -40,7 +40,14 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await expect(box(page)).toBeInViewport({ ratio: 1 });
-    for (const name of ["Go", "Garage quote", "Your rights", "Write a letter", "Show me around"])
+    for (const name of [
+      "Go",
+      "Garage quote",
+      "Finance offer",
+      "Your rights",
+      "Write a letter",
+      "Show me around",
+    ])
       await expect(page.getByRole("main").getByRole("button", { name })).toBeInViewport({
         ratio: 1,
       });
