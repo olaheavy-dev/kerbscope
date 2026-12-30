@@ -78,6 +78,7 @@ it("knows every info button by name, so a new one is weighed against the rule", 
   // with the source behind the button: docs/design-review/2026-review/finance/NOTES.md.
   expect([...new Set(names)].sort()).toEqual([
     "About dealers",
+    "About driving with a Major fault",
     "About: APR",
     "About: Dealer contribution",
     "About: Fee at the end",
