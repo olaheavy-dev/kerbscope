@@ -2,14 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ComponentType } from "react";
 
-import { ChevronDownIcon, ShieldAlertIcon, TrendIcon } from "@/components/Icons";
+import {
+  ChecklistIcon,
+  ChevronDownIcon,
+  ShieldAlertIcon,
+  SumsIcon,
+  TrendIcon,
+} from "@/components/Icons";
 import { IconTile } from "@/components/IconTile";
 import { PAGE_TITLE_CLASS, PageFrame } from "@/components/PageParts";
 import {
+  GARAGE_BILL_GUIDE,
   GUIDE_GROUPS,
   GUIDES_PAGE,
   MOT_HISTORY_GUIDE,
   MOT_RESULTS_GUIDE,
+  VIEWING_GUIDE,
 } from "@/lib/guides/guides";
 
 export const metadata: Metadata = {
@@ -21,6 +29,8 @@ type GuidePath = (typeof GUIDE_GROUPS)[number]["guides"][number]["path"];
 const ICONS: Record<GuidePath, ComponentType<{ className?: string }>> = {
   [MOT_RESULTS_GUIDE.path]: ShieldAlertIcon,
   [MOT_HISTORY_GUIDE.path]: TrendIcon,
+  [VIEWING_GUIDE.path]: ChecklistIcon,
+  [GARAGE_BILL_GUIDE.path]: SumsIcon,
 };
 
 /** A row holds one group, so a group with one guide has one wide card. */

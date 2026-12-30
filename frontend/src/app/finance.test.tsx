@@ -61,6 +61,20 @@ it("opens the finance check for a finance question, with no AI and no number pla
   expect(paid()).toEqual([]);
 });
 
+it("opens it from the button after Garage quote, with and without a car", async () => {
+  render(<ChatPage />);
+  const button = () => screen.getByRole("button", { name: "Finance offer" });
+  expect(button().previousElementSibling).toHaveAccessibleName("Garage quote");
+  fireEvent.click(button());
+  expect(screen.getByRole("article", { name: "Finance check" })).toBeInTheDocument();
+  expect(screen.getByText("Can you check this finance offer?")).toBeInTheDocument();
+  await say("YP17 KRI");
+  await screen.findByRole("article", { name: /^Result for/ });
+  fireEvent.click(button());
+  expect(screen.getByRole("article", { name: "Finance check 2" })).toBeInTheDocument();
+  expect(paid()).toEqual([]);
+});
+
 it("never sends a finance question to the assistant with a later question", async () => {
   render(<ChatPage />);
   await say("What does P0420 mean?");

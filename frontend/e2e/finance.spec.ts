@@ -238,6 +238,186 @@ for (const name of NAMES) {
   });
 }
 
+const SHORTCUTS = ["Garage quote", "Finance offer", "Your rights", "Write a letter"];
+const AUDIT = {
+  vehicle: {
+    registrationNumber: "YP17 KRI",
+    make: "FORD",
+    model: "FIESTA",
+    yearOfManufacture: 2017,
+    fuelType: "PETROL",
+    taxStatus: "Taxed",
+    motStatus: "Valid",
+    bodyArchetype: "hatchback",
+  },
+  motHistory: [],
+  motHistoryRead: true,
+  verification: {
+    averageAnnualMiles: 6000,
+    ulezStatus: "Compliant",
+    clockingDetected: false,
+    clockingFlags: [],
+  },
+  provenance: { vehicleSource: "mock", motSource: "mock" },
+};
+/** The three places of the four buttons. */
+const PLACES: Record<string, (page: Page) => Promise<void>> = {
+  "at the start": async () => {},
+  "in a chat": async (page) => {
+    await page.getByRole("button", { name: "Finance offer" }).click();
+    await expect(card(page)).toBeVisible();
+  },
+  "with a car": async (page) => {
+    await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: AUDIT }));
+    await page.getByLabel(/number plate$/).fill("YP17 KRI");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByRole("article", { name: /^Result for/ })).toBeVisible();
+  },
+};
+for (const [place, reach] of Object.entries(PLACES))
+  test(`the four buttons fit ${place}`, async ({ page }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page);
+    const buttons = SHORTCUTS.map((name) => page.getByRole("button", { name, exact: true }));
+    for (const size of ["100%", "200%"]) {
+      await page.evaluate((fontSize) => (document.documentElement.style.fontSize = fontSize), size);
+      for (const width of [320, 360, 390, 430, 639, 640, 768, 1023, 1024, 1119, 1120, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const at = `${width} px, text ${size}`;
+        const boxes = await Promise.all(
+          buttons.map((button) =>
+            button.evaluate((element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              const isCut = element.scrollWidth > element.clientWidth + 1;
+              return { x: Math.round(x), y: Math.round(y), width, height, isCut };
+            }),
+          ),
+        );
+        const rows = [...new Set(boxes.map(({ y }) => y))].map(
+          (row) => boxes.filter(({ y }) => y === row).length,
+        );
+        // From 640 px, twice as large letters may need more lines.
+        if (width < 640) expect(rows, at).toEqual([2, 2]);
+        else if (size === "100%") expect(rows, at).toEqual([4]);
+        for (const box of boxes) {
+          expect(box.isCut, at).toBe(false);
+          expect(box.x, at).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, at).toBeLessThanOrEqual(width);
+          expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(43.99);
+        }
+        const sideways = () => document.documentElement.scrollWidth - innerWidth;
+        // The card of a car is too wide with twice as large letters on a small phone, without these buttons too (#530).
+        if (place !== "with a car" || size === "100%" || width > 360)
+          expect(await page.evaluate(sideways), at).toBeLessThanOrEqual(0);
+      }
+    }
+    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoAccessProblems(page);
+  });
+
+test("the icon of the tour starts where the box and the buttons do", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const tour = page.getByRole("button", { name: "Show me around" });
+  const first = page.getByRole("button", { name: "Garage quote", exact: true });
+  for (const size of ["100%", "200%"]) {
+    await page.evaluate((fontSize) => (document.documentElement.style.fontSize = fontSize), size);
+    for (const width of [320, 390, 640, 768, 800, 900, 1023, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const at = `${width} px, text ${size}`;
+      const [icon, target, start] = await Promise.all(
+        [tour.locator("svg"), tour, first].map(async (one) => (await one.boundingBox())!),
+      );
+      expect(Math.abs(icon!.x - start!.x), at).toBeLessThanOrEqual(1);
+      expect(target!.height, at).toBeGreaterThanOrEqual(43.99);
+      expect(target!.x, at).toBeGreaterThanOrEqual(0);
+      expect(target!.y, at).toBeGreaterThanOrEqual(start!.y + start!.height);
+    }
+  }
+});
+
+test("the Finance button keeps its edge and its icon in forced colours", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === "webkit", "Playwright cannot set forced colours in WebKit.");
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Finance offer" });
+  await expect(button.locator("svg")).toBeVisible();
+  const { edge, back, line } = await button.evaluate((element) => {
+    const { borderTopColor, borderTopWidth, backgroundColor } = getComputedStyle(element);
+    return { edge: borderTopColor, back: backgroundColor, line: borderTopWidth };
+  });
+  expect(line).toBe("1px");
+  expect(edge).not.toBe(back);
+});
+
+test("on a small phone, the bar never covers what the keyboard reaches in the card", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await answerWith(page, STATES["missed-payments"].report);
+  await show(page, "missed-payments");
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toBeFocused();
+  await page.evaluate(() => scrollTo(0, 0));
+  // Safari on a Mac passes over buttons with Tab, and reaches them with Option and Tab.
+  const isMacSafari = browserName === "webkit" && process.platform === "darwin";
+  for (const name of ["View details", "Change the figures"]) {
+    await page.keyboard.press(isMacSafari ? "Alt+Tab" : "Tab");
+    const button = card(page).getByRole("button", { name });
+    await expect(button).toBeFocused();
+    const bar = page.getByRole("region", { name: "Question box" });
+    await expect
+      .poll(async () => {
+        const [ours, theirs] = [(await button.boundingBox())!, (await bar.boundingBox())!];
+        return ours.y + ours.height <= theirs.y;
+      })
+      .toBe(true);
+  }
+});
+
+for (const [name, width, height] of [
+  ["a computer", 1280, 600],
+  ["a phone", 390, 844],
+] as const)
+  test(`a clear field in the window stays where it is on a press, on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openForm(page);
+    // The first field below this line, scrolled up to it: whole on the screen, 60 px above the lower edge.
+    const fields = inWindow(page).getByRole("textbox");
+    const index = await fields.evaluateAll((all) =>
+      all.findIndex((element) => {
+        const scroller = element.closest("[data-scroller]")!;
+        const line = scroller.getBoundingClientRect().bottom - 60;
+        const isBelow = element.getBoundingClientRect().bottom > line;
+        if (isBelow) scroller.scrollTop += element.getBoundingClientRect().bottom - line;
+        return isBelow;
+      }),
+    );
+    expect(index).toBeGreaterThan(-1);
+    const field = fields.nth(index);
+    const top = async () => (await field.boundingBox())!.y;
+    const bottom = await field.evaluate(
+      (element) =>
+        element.closest("[data-scroller]")!.getBoundingClientRect().bottom -
+        element.getBoundingClientRect().bottom,
+    );
+    expect(Math.abs(bottom - 60)).toBeLessThanOrEqual(1);
+    const before = await top();
+    await field.click();
+    await expect(field).toBeFocused();
+    // The page moves a covered field on the next frame.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+  });
+
 test("the answer comes into view, and has the focus", async ({ page }) => {
   await show(page, "pcp");
   await expect(result(page)).toBeFocused();

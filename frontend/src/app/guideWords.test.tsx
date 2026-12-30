@@ -6,6 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 import HistoryGuide, {
   metadata as historyMetadata,
 } from "@/app/guides/how-to-read-a-used-cars-mot-history/page";
+import BillGuide, { metadata as billMetadata } from "@/app/guides/is-my-garage-bill-right/page";
+import ViewingGuide, {
+  metadata as viewingMetadata,
+} from "@/app/guides/what-to-check-when-you-view-a-used-car/page";
 import { GUIDES } from "@/lib/guides/guides";
 
 vi.mock("next/navigation", async (original) => ({
@@ -119,86 +123,103 @@ function shown(article: Element): Group[] {
   return groups;
 }
 
-describe.each([[293, HistoryGuide, historyMetadata]] as const)(
-  "the guide of #%i",
-  (issue, Page, metadata) => {
-    const { groups, listText } = approved(issue);
-    const title = groups[0]!.heading.slice(4);
+describe.each([
+  [293, HistoryGuide, historyMetadata],
+  [294, ViewingGuide, viewingMetadata],
+  [296, BillGuide, billMetadata],
+] as const)("the guide of #%i", (issue, Page, metadata) => {
+  const { groups, listText } = approved(issue);
+  const title = groups[0]!.heading.slice(4);
 
-    it("says exactly the approved words, in their order", () => {
-      render(<Page />);
-      const ours = shown(screen.getByRole("article"));
-      expect(groups.length).toBeGreaterThan(7);
-      expect(ours.map(({ heading, blocks }) => [heading, ...blocks])).toEqual(
-        groups.map(({ heading, blocks }) => [heading, ...blocks]),
+  it("says exactly the approved words, in their order", () => {
+    render(<Page />);
+    const ours = shown(screen.getByRole("article"));
+    expect(groups.length).toBeGreaterThan(7);
+    expect(ours.map(({ heading, blocks }) => [heading, ...blocks])).toEqual(
+      groups.map(({ heading, blocks }) => [heading, ...blocks]),
+    );
+  });
+
+  it("links each fact to its source in the same card, with the date", () => {
+    render(<Page />);
+    const article = screen.getByRole("article");
+    const ours = shown(article);
+    groups.forEach(({ heading, links, numbers }, index) => {
+      expect([...ours[index]!.links].sort(), heading).toEqual([...links].sort());
+      expect(ours[index]!.numbers, heading).toEqual(expect.arrayContaining(numbers));
+    });
+    const sources = within(article).getAllByText(/^Source:/);
+    expect(sources.length).toBeGreaterThan(4);
+    for (const source of sources) {
+      expect(source).toHaveTextContent(/, checked 29 December 2026\.$/);
+    }
+  });
+
+  it("has a contents list whose links all lead to a part of the page", () => {
+    const { container } = render(<Page />);
+    const links = within(screen.getByRole("navigation", { name: "On this page" })).getAllByRole(
+      "link",
+    );
+    expect(links.map((link) => `H2: ${wordsOf(link)}`)).toEqual(
+      groups.map(({ heading }) => heading).filter((heading) => heading.startsWith("H2")),
+    );
+    for (const link of links) {
+      const part = container.querySelector(link.getAttribute("href")!)!;
+      expect(within(part as HTMLElement).getByRole("heading", { level: 2 })).toHaveTextContent(
+        wordsOf(link),
       );
-    });
+    }
+  });
 
-    it("links each fact to its source in the same card, with the date", () => {
-      render(<Page />);
-      const article = screen.getByRole("article");
-      const ours = shown(article);
-      groups.forEach(({ heading, links, numbers }, index) => {
-        expect([...ours[index]!.links].sort(), heading).toEqual([...links].sort());
-        expect(ours[index]!.numbers, heading).toEqual(expect.arrayContaining(numbers));
-      });
-      const sources = within(article).getAllByText(/^Source:/);
-      expect(sources.length).toBeGreaterThan(4);
-      for (const source of sources) {
-        expect(source).toHaveTextContent(/, checked 29 December 2026\.$/);
-      }
-    });
+  it("has its title and its line on the list, and search engines may list it", () => {
+    const guide = GUIDES.find((each) => each.title === title);
+    expect(guide?.text).toBe(listText);
+    expect(metadata.title).toBe(`${title} | Kerbscope`);
+    expect(metadata.description).toBe(listText);
+    expect(metadata.robots).toBeUndefined();
+  });
 
-    it("has a contents list whose links all lead to a part of the page", () => {
-      const { container } = render(<Page />);
-      const links = within(screen.getByRole("navigation", { name: "On this page" })).getAllByRole(
-        "link",
-      );
-      expect(links.map((link) => `H2: ${wordsOf(link)}`)).toEqual(
-        groups.map(({ heading }) => heading).filter((heading) => heading.startsWith("H2")),
-      );
-      for (const link of links) {
-        const part = container.querySelector(link.getAttribute("href")!)!;
-        expect(within(part as HTMLElement).getByRole("heading", { level: 2 })).toHaveTextContent(
-          wordsOf(link),
-        );
-      }
-    });
-
-    it("has its title and its line on the list, and search engines may list it", () => {
-      const guide = GUIDES.find((each) => each.title === title);
-      expect(guide?.text).toBe(listText);
-      expect(metadata.title).toBe(`${title} | Kerbscope`);
-      expect(metadata.description).toBe(listText);
-      expect(metadata.robots).toBeUndefined();
-    });
-
-    it("has one drawing, with words for a person who cannot see it, and no made-up car", () => {
-      const { container } = render(<Page />);
-      const drawing = screen.getByRole("figure");
-      expect(drawing).toHaveAccessibleName(/.{20}/);
-      for (const picture of drawing.querySelectorAll("svg")) {
-        expect(picture).toHaveAttribute("aria-hidden", "true");
-      }
-      expect(container.textContent).not.toMatch(/\b[A-Z]{2}\d{2} ?[A-Z]{3}\b|for testing/i);
-    });
-  },
-);
+  it("has one drawing, with words for a person who cannot see it, and no made-up car", () => {
+    const { container } = render(<Page />);
+    const drawing = screen.getByRole("figure");
+    expect(drawing).toHaveAccessibleName(/.{20}/);
+    for (const picture of drawing.querySelectorAll("svg")) {
+      expect(picture).toHaveAttribute("aria-hidden", "true");
+    }
+    expect(container.textContent).not.toMatch(/\b[A-Z]{2}\d{2} ?[A-Z]{3}\b|for testing/i);
+  });
+});
 
 it("labels the drawings that show data as an example", () => {
-  for (const Page of [HistoryGuide]) {
+  for (const Page of [HistoryGuide, BillGuide]) {
     const { unmount } = render(<Page />);
     expect(screen.getByRole("figure")).toHaveTextContent("An example, not a real car");
     unmount();
   }
 });
 
-it.each([[HistoryGuide, "See the MOT history of a car", "Check a car", "/"]])(
-  "ends with a button to the tool, and has no box of its own",
-  (Page, box, name, address) => {
-    render(<Page />);
-    const end = within(screen.getByRole("region", { name: box }));
-    expect(end.getByRole("link", { name })).toHaveAttribute("href", address);
-    expect(screen.queryByRole("textbox")).toBeNull();
-  },
-);
+it.each([
+  [HistoryGuide, "See the MOT history of a car", "Check a car", "/"],
+  [ViewingGuide, "Get a checklist for this car", "Check a car", "/"],
+  [BillGuide, "Check your quote", "Open the quote check", "/#quote"],
+])("ends with a button to the tool, and has no box of its own", (Page, box, name, address) => {
+  render(<Page />);
+  const end = within(screen.getByRole("region", { name: box }));
+  expect(end.getByRole("link", { name })).toHaveAttribute("href", address);
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("the four stops under the car lead to their parts of the guide", () => {
+  const { container } = render(<ViewingGuide />);
+  const links = within(screen.getByRole("figure")).getAllByRole("link");
+  expect(links.map(wordsOf)).toEqual([
+    "Before you go",
+    "At the car",
+    "On the drive",
+    "Before you pay",
+  ]);
+  for (const link of links) {
+    const part = container.querySelector(link.getAttribute("href")!) as HTMLElement;
+    expect(within(part).getByRole("heading", { level: 2 })).toHaveTextContent(wordsOf(link));
+  }
+});

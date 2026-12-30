@@ -485,6 +485,30 @@ for (const [width, height] of [
   });
 }
 
+test("another try of a car check leaves the keyboard in the number plate box", async ({ page }) => {
+  let runs = 0;
+  await page.route("**/api/v1/vehicles/audit", (route) => {
+    runs += 1;
+    return runs < 3
+      ? route.fulfill({ status: 500, json: {} })
+      : route.fulfill({ json: MOCK_AUDIT_PAYLOAD });
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await askBox(page).fill("YP17 KRI");
+  await page.keyboard.press("Enter");
+  const again = page.getByRole("button", { name: "Try again for YP17KRI" });
+  await again.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => runs).toBe(2);
+  await expect(again).toBeEnabled();
+  await expect(askBox(page)).toBeFocused();
+  await expect(askBox(page)).not.toHaveAttribute("aria-invalid");
+  await again.click();
+  await expect(page.getByRole("article", { name: /^Result for/ })).toBeVisible();
+  await expect(page.getByTestId("chat-turn")).toBeFocused();
+});
+
 test("the first question gets one answer, and a failed one can be tried again", async ({
   page,
 }) => {
@@ -732,13 +756,18 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     expect((await sides(askBar))[0]).toBe((await sides(page.locator("header span").first()))[0]);
     await expect(page.getByRole("textbox")).toHaveCount(1);
 
-    const isOneRow = async (names: string[]) => {
+    const isOneRow = async (names: readonly string[]) => {
       const tops = names.map(
         async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.y,
       );
       expect(new Set((await Promise.all(tops)).map(Math.round)).size, names.join()).toBe(1);
     };
-    await isOneRow(["Garage quote", "Your rights", "Write a letter"]);
+    // Two by two on a phone.
+    const [first, second] = [
+      ["Garage quote", "Finance offer"],
+      ["Your rights", "Write a letter"],
+    ] as const;
+    for (const row of width < 640 ? [first, second] : [[...first, ...second]]) await isOneRow(row);
 
     await checkedCar(page);
     const card = page.getByRole("article", { name: "Result for YP17KRI" });

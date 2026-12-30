@@ -381,28 +381,69 @@ test.describe("the reference under a message", () => {
     await page.waitForLoadState("networkidle");
   });
 
+  const errorBox = (page: Page) =>
+    page.locator("div", { has: page.locator("> div > [data-drawing]") });
+
   async function look(page: Page, picture: string, around: Locator) {
-    await expect(page.getByText(`Reference: ${REFERENCE}`)).toBeVisible();
+    await expect(page.getByText(REFERENCE)).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations).toEqual([]);
-    const copy = (await page.getByRole("button", { name: "Copy the reference" }).boundingBox())!;
-    expect(Math.min(copy.width, copy.height)).toBeGreaterThanOrEqual(44);
     await expect(around).toHaveScreenshot(picture, { maxDiffPixelRatio: 0.01 });
-    for (const [width, size] of [
-      [320, "100%"],
-      [360, "200%"],
-    ] as const) {
-      await page.setViewportSize({ width, height: 740 });
-      await page.evaluate((fontSize) => {
-        document.documentElement.style.fontSize = fontSize;
-      }, size);
-      const value = (await page.getByText(REFERENCE).boundingBox())!;
-      const button = (await page
-        .getByRole("button", { name: "Copy the reference" })
-        .boundingBox())!;
-      expect(value.x + value.width, size).toBeLessThanOrEqual(button.x);
-      expect(button.x + button.width, size).toBeLessThanOrEqual(width);
+    for (const width of [320, 360, 390, 768, 1440])
+      for (const size of ["100%", "200%"]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.evaluate((fontSize) => {
+          document.documentElement.style.fontSize = fontSize;
+        }, size);
+        await fits(page, `${width} px at ${size}`);
+      }
+  }
+
+  async function fits(page: Page, at: string) {
+    const frame = (await errorBox(page).boundingBox())!;
+    // Each part of the car and the triangle, inside the picture that shows, which cuts off what is outside it.
+    const drawing = page.locator("[data-drawing]");
+    const picture = (await drawing.boundingBox())!;
+    const parts = await drawing.locator("svg:visible").evaluateAll((shown) =>
+      shown.flatMap((svg) =>
+        [...svg.querySelectorAll("g path, g circle, path.stroke-scene-red")].map((part) => {
+          const { left, right, top, bottom } = part.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      ),
+    );
+    expect(parts.length, at).toBe(6);
+    for (const { left, right, top, bottom } of parts) {
+      expect(left, at).toBeGreaterThanOrEqual(picture.x);
+      expect(right, at).toBeLessThanOrEqual(picture.x + picture.width);
+      expect(top, at).toBeGreaterThanOrEqual(picture.y);
+      expect(bottom, at).toBeLessThanOrEqual(picture.y + picture.height);
     }
+
+    const copy = (await page.getByRole("button", { name: "Copy the reference" }).boundingBox())!;
+    const again = page.getByRole("button", { name: "Try again" });
+    for (const target of [copy, (await again.boundingBox())!]) {
+      expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(44);
+      expect(target.x + target.width, at).toBeLessThanOrEqual(frame.x + frame.width);
+    }
+    const value = (await page.getByText(REFERENCE).boundingBox())!;
+    expect(value.x + value.width, at).toBeLessThanOrEqual(copy.x);
+    // The word stays in one piece.
+    const word = page.getByText("Reference", { exact: true });
+    expect(await word.evaluate((el) => el.getClientRects().length), at).toBe(1);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      at,
+    ).toBeLessThanOrEqual(0);
+
+    // Beside the words, the picture adds no height: they have only the box's own space around them.
+    if (picture.width < frame.width - 2) {
+      const words = (await page.locator("[data-drawing] + div").boundingBox())!;
+      const inner = await page
+        .locator("[data-drawing] + div")
+        .evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom);
+      expect(words.y + words.height - inner, at).toBeLessThanOrEqual(50);
+    } else expect(picture.width, at).toBeGreaterThan(frame.width - 3);
   }
 
   test("a car check", async ({ page }) => {
@@ -413,5 +454,20 @@ test.describe("the reference under a message", () => {
   test("a question", async ({ page }) => {
     await check(page, "Can I get my money back?");
     await look(page, "question.png", page.getByRole("article", { name: "Answer" }));
+  });
+
+  test("a car check in a conversation, and forced colours", async ({ page }) => {
+    await check(page, "Can I get my money back?");
+    await expect(page.getByText(REFERENCE)).toBeVisible();
+    await check(page, "YP17 KRI");
+    await expect(page.getByText(REFERENCE)).toHaveCount(2);
+    const card = page.getByRole("main").locator("[data-drawing]").last();
+    await expect(card).toBeInViewport();
+    await page.emulateMedia({ forcedColors: "active" });
+    const again = page.getByRole("button", { name: "Try again" }).last();
+    await expect(again).toHaveCSS("border-top-style", "solid");
+    // The box still has an edge, and the drawing still shows.
+    await expect(errorBox(page).last()).toHaveCSS("border-top-style", "solid");
+    await expect(card.locator("svg:visible")).toHaveCount(1);
   });
 });

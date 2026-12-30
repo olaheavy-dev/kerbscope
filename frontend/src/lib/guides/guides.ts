@@ -11,15 +11,28 @@ export const MOT_HISTORY_GUIDE = {
   text: "What should worry you in a car's past, and what an MOT cannot tell you.",
 } as const;
 
+export const VIEWING_GUIDE = {
+  path: "/guides/what-to-check-when-you-view-a-used-car",
+  title: "What to check when you view a used car",
+  text: "A short checklist for before you go, at the car, on the drive and before you pay.",
+} as const;
+
+export const GARAGE_BILL_GUIDE = {
+  path: "/guides/is-my-garage-bill-right",
+  title: "Is my garage bill right?",
+  text: "How to check the total, the VAT and the reason for each job before you say yes.",
+} as const;
+
 export interface Guide {
   path: string;
   title: string;
   text: string;
 }
 
-/** In the order that a person needs them: what a result means, then the whole record. */
+/** In the order that a person needs them: read the record, go to see the car, then own it. */
 export const GUIDE_GROUPS = [
-  { title: "Before you buy", guides: [MOT_RESULTS_GUIDE, MOT_HISTORY_GUIDE] },
+  { title: "Before you buy", guides: [MOT_RESULTS_GUIDE, MOT_HISTORY_GUIDE, VIEWING_GUIDE] },
+  { title: "After you buy", guides: [GARAGE_BILL_GUIDE] },
 ] as const;
 
 export const GUIDES: readonly Guide[] = GUIDE_GROUPS.flatMap(({ guides }) => [...guides]);
