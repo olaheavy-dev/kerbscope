@@ -37,10 +37,10 @@ const type = (text: string) => {
 };
 
 /** The value stands beside the message, and not in the alert, where a screen reader would read all of it at once. */
-async function expectReference(message: RegExp) {
+async function expectReference(message: RegExp, label = "Reference:") {
   const alert = await screen.findByText(message);
   const value = screen.getByText(REFERENCE);
-  expect(value.closest("p")).toHaveTextContent(`Reference: ${REFERENCE}`);
+  expect(value.closest("p")).toHaveTextContent(`${label} ${REFERENCE}`);
   expect(value.closest('[role="alert"]')).toBeNull();
   expect(alert.compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole("button", { name: "Copy the reference" })).toBeEnabled();
@@ -50,7 +50,7 @@ describe("the reference under an error", () => {
   it("shows for a car check, and goes with the next try", async () => {
     render(<ChatPage />);
     type("YP17 KRI");
-    await expectReference(/^We could not check this car just now/);
+    await expectReference(/^We could not check this car just now/, "Reference");
     expect(box()).toHaveAccessibleDescription(/^We could not check this car just now\. [^:]*$/);
 
     answers.mockImplementation(async () => Response.json({ error: "Not found." }, { status: 404 }));
@@ -62,7 +62,7 @@ describe("the reference under an error", () => {
   it("shows for a question", async () => {
     render(<ChatPage />);
     type("Can I get my money back?");
-    await expectReference(/^Kerbscope could not answer just now/);
+    await expectReference(/^Kerbscope could not answer just now/, "Reference");
   });
 
   it("shows for an answer that breaks after it has started", async () => {
@@ -75,7 +75,7 @@ describe("the reference under an error", () => {
     );
     render(<ChatPage />);
     type("Can I get my money back?");
-    await expectReference(/^Kerbscope could not answer just now/);
+    await expectReference(/^Kerbscope could not answer just now/, "Reference");
   });
 
   it("shows for a question when the answer is not streamed", async () => {
@@ -84,7 +84,7 @@ describe("the reference under an error", () => {
     );
     render(<ChatPage />);
     type("Can I get my money back?");
-    await expectReference(/^Kerbscope could not answer just now/);
+    await expectReference(/^Kerbscope could not answer just now/, "Reference");
   });
 
   it("shows for each car of a comparison that failed", async () => {

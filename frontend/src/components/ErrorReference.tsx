@@ -14,10 +14,13 @@ const SAYS = {
 export function ErrorReference({
   value,
   subject,
+  isQuiet = false,
 }: {
   value: string;
   /** What it is about, when the page can show two of these. It goes into the button's name. */
   subject?: string;
+  /** One small line with no box of its own, for the chat's error box. */
+  isQuiet?: boolean;
 }) {
   const [result, setResult] = useState<keyof typeof SAYS | null>(null);
 
@@ -39,10 +42,17 @@ export function ErrorReference({
 
   return (
     <div className="flex min-w-0 flex-col items-start">
-      <div className="flex max-w-full items-center gap-1">
-        <p className="bg-bg-tertiary text-text-secondary min-w-0 rounded-md px-3 py-1 text-sm">
-          Reference: <code className="inline-block max-w-full font-mono break-all">{value}</code>
-        </p>
+      <div className={`flex max-w-full items-center gap-1 ${isQuiet ? "-my-2" : ""}`}>
+        {isQuiet ? (
+          <p className="text-text-secondary flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="whitespace-nowrap">Reference</span>{" "}
+            <code className="font-mono text-xs break-all">{value}</code>
+          </p>
+        ) : (
+          <p className="bg-bg-tertiary text-text-secondary min-w-0 rounded-md px-3 py-1 text-sm">
+            Reference: <code className="inline-block max-w-full font-mono break-all">{value}</code>
+          </p>
+        )}
         <button
           type="button"
           aria-label={`Copy the reference${subject ? ` for ${subject}` : ""}`}

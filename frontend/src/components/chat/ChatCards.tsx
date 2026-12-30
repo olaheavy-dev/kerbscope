@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { CarAnswer } from "@/components/chat/CarAnswer";
 import { CARD_CLASS, CHIP_CLASS, LINK_CLASS } from "@/components/chat/cardClasses";
+import { ErrorBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { answerCar } from "@/lib/assistant/answerCard";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
-import { type AgentRunResult, isDailyLimit } from "@/lib/vehicles/auditClient";
+import { type AgentRunResult, type Failure, isDailyLimit } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type Fault, fullDetails, MOT_RESULTS_GUIDE_URL } from "@/lib/vehicles/faults";
 
@@ -157,29 +158,32 @@ function RetryButton({ busy, onRetry }: { busy: boolean; onRetry: () => void }) 
 }
 
 export function FailedAnswer({
-  message,
+  failed,
   reference,
   busy,
   onRetry,
 }: {
-  message: string;
+  /** Words alone are the API's refusal, such as a limit. */
+  failed: Failure | string;
   /** From the API, when it sent one. */
   reference?: string;
   busy: boolean;
   onRetry: () => void;
 }) {
-  // Another try cannot work before midnight, so it is not offered.
-  const isLimit = isDailyLimit(message);
+  if (typeof failed !== "string")
+    return (
+      <article aria-label="Answer">
+        <ErrorBox failed={failed} reference={reference} busy={busy} onRetry={onRetry} />
+      </article>
+    );
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
-      <p
-        role="alert"
-        className={`text-base ${isLimit ? "text-text-primary" : "text-status-danger"}`}
-      >
-        {message}
+      <p role="alert" className="text-text-primary text-base">
+        {failed}
       </p>
       {reference ? <ErrorReference value={reference} /> : null}
-      {isLimit ? null : <RetryButton busy={busy} onRetry={onRetry} />}
+      {/* Another try cannot work before midnight, so it is not offered. */}
+      {isDailyLimit(failed) ? null : <RetryButton busy={busy} onRetry={onRetry} />}
     </article>
   );
 }

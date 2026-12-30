@@ -78,10 +78,10 @@ export function DeadEndPicture() {
   );
 }
 
-/** For an error: the car waits behind a warning triangle, with its bonnet open. */
-export function BonnetUpPicture() {
+/** The car with its bonnet open, behind a warning triangle. */
+function BrokenDownCar() {
   return (
-    <Scene beam="M214 0H281L284 121H6Z">
+    <>
       <Car x={120} body={OPEN_CAR_BODY}>
         <path d="M31.5 17.8V22.6" strokeWidth="0.45" />
         <path
@@ -96,6 +96,46 @@ export function BonnetUpPicture() {
         strokeLinejoin="round"
         className="stroke-scene-red fill-white"
       />
+    </>
+  );
+}
+
+/** For an error that takes the whole page. */
+export function BonnetUpPicture() {
+  return (
+    <Scene beam="M214 0H281L284 121H6Z">
+      <BrokenDownCar />
     </Scene>
+  );
+}
+
+/**
+ * The same for the error box in the chat, which must be a `@container`: beside the words where the box is wide, and a
+ * band above them where it is not. The car and the triangle always fit the width. The sky, the road and the light go
+ * on past the edges of the picture, so they fill whatever room the words make.
+ */
+export function BonnetUpPanel() {
+  return (
+    <div
+      data-drawing
+      aria-hidden="true"
+      className="bg-scene-sky relative h-33 shrink-0 overflow-hidden @xl:h-auto @xl:w-67"
+    >
+      {[
+        ["-32 8 380 134", "@xl:hidden"],
+        ["52 -52 246 196", "hidden @xl:block"],
+      ].map(([viewBox, shown]) => (
+        <svg
+          key={viewBox}
+          viewBox={viewBox}
+          preserveAspectRatio="xMidYMax meet"
+          className={`absolute inset-x-0 bottom-0 max-h-full w-full overflow-visible ${shown}`}
+        >
+          <path d="M280 -39L284 121H6Z" className="fill-logo-beam" />
+          <rect x="-1000" y="121" width="2320" height="60" className="fill-scene-road" />
+          <BrokenDownCar />
+        </svg>
+      ))}
+    </div>
   );
 }
