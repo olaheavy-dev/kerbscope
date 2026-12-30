@@ -381,7 +381,9 @@ app.MapPost("/v1/vehicles/audit", async (
     {
         var wait = error.RetryAfter ?? TimeSpan.FromMinutes(1);
         httpContext.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        return Results.Json(new { error = error.Message }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        return Results.Json(
+            new { error = error.Message, title = error.Title, line = error.Line },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
     if (vehicle is null)
