@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import HistoryGuide, {
   metadata as historyMetadata,
 } from "@/app/guides/how-to-read-a-used-cars-mot-history/page";
+import BillGuide, { metadata as billMetadata } from "@/app/guides/is-my-garage-bill-right/page";
 import ViewingGuide, {
   metadata as viewingMetadata,
 } from "@/app/guides/what-to-check-when-you-view-a-used-car/page";
@@ -125,6 +126,7 @@ function shown(article: Element): Group[] {
 describe.each([
   [293, HistoryGuide, historyMetadata],
   [294, ViewingGuide, viewingMetadata],
+  [296, BillGuide, billMetadata],
 ] as const)("the guide of #%i", (issue, Page, metadata) => {
   const { groups, listText } = approved(issue);
   const title = groups[0]!.heading.slice(4);
@@ -189,7 +191,7 @@ describe.each([
 });
 
 it("labels the drawings that show data as an example", () => {
-  for (const Page of [HistoryGuide]) {
+  for (const Page of [HistoryGuide, BillGuide]) {
     const { unmount } = render(<Page />);
     expect(screen.getByRole("figure")).toHaveTextContent("An example, not a real car");
     unmount();
@@ -199,6 +201,7 @@ it("labels the drawings that show data as an example", () => {
 it.each([
   [HistoryGuide, "See the MOT history of a car", "Check a car", "/"],
   [ViewingGuide, "Get a checklist for this car", "Check a car", "/"],
+  [BillGuide, "Check your quote", "Open the quote check", "/#quote"],
 ])("ends with a button to the tool, and has no box of its own", (Page, box, name, address) => {
   render(<Page />);
   const end = within(screen.getByRole("region", { name: box }));
