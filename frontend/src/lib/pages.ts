@@ -8,7 +8,6 @@ export const PAGES: readonly string[] = [
   "/guides/is-my-garage-bill-right",
   "/guides/what-each-mot-result-means",
   "/guides/what-to-check-when-you-view-a-used-car",
-  "/pricing",
   "/privacy",
 ];
 
