@@ -36,7 +36,7 @@ interface Row {
 }
 
 const NOTE_CLASS = "text-text-secondary max-w-[68ch] text-sm leading-relaxed";
-const BUTTONS_CLASS = "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap";
+export const BUTTONS_CLASS = "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap";
 
 function Intro({
   title,
@@ -105,7 +105,7 @@ function Answer({
   );
 }
 
-function OpenButton({
+export function OpenButton({
   Icon,
   isMain = false,
   onOpen,
@@ -146,14 +146,19 @@ function CheckState({
 }
 
 /** A card whose form is in the large window. What the person typed stays there when it closes. */
-function ToolCard({
+export function ToolCard({
   name,
+  windowName = name,
+  WindowIcon,
   number,
   said,
   card,
   children,
 }: {
   name: string;
+  /** For a window whose title is not the name of the card. */
+  windowName?: string;
+  WindowIcon?: Icon;
   number: number;
   /** For a screen reader, when a result arrives after the window closed. */
   said: string;
@@ -161,22 +166,34 @@ function ToolCard({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
-  const title = `${name}${number > 1 ? ` ${number}` : ""}`;
+  const numbered = (words: string) => `${words}${number > 1 ? ` ${number}` : ""}`;
+  const title = numbered(windowName);
   return (
     <article
       ref={ref}
       tabIndex={-1}
-      aria-label={title}
+      aria-label={numbered(name)}
       className={`${CARD_CLASS} scroll-mt-16 outline-none`}
     >
       <LargeWindow
-        title={title}
+        title={
+          WindowIcon ? (
+            <span className="flex items-center gap-3">
+              <WindowIcon className="text-accent-primary h-6 w-6 shrink-0" />
+              {title}
+            </span>
+          ) : (
+            title
+          )
+        }
         keepsContent
         trigger={card}
         onClosed={() => {
           // The button that opened the window can be gone, because the card has a result now.
           const field = document.activeElement;
-          if (!field || field === document.body) ref.current?.focus({ preventScroll: true });
+          // Chrome can still name a part of the closed window here.
+          const isLost = !field || field === document.body || field.closest("dialog:not([open])");
+          if (isLost) ref.current?.focus({ preventScroll: true });
         }}
       >
         {children}
