@@ -16,7 +16,7 @@ internal static class BodyLimits
 
     /// <summary>
     /// A question and three earlier ones (EarlierQuestions.cs) of 1,000 letters each are 24,000 bytes, and the other
-    /// fields are under 2,000. A question can also carry QuoteItems, which no page sends: about 30 lines of 200 plain
+    /// fields are under 2,000. A question can also carry QuoteItems, which no page sends: about 20 lines of 200 plain
     /// letters fit in what is left, but not the largest quote. A page that starts to send them needs a larger limit here.
     /// </summary>
     private const int MostQuestionBytes = 32 * 1024;

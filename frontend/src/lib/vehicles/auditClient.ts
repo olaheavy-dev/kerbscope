@@ -188,6 +188,8 @@ export interface AgentRunRequestPayload {
   topic?: HelpTopic;
   /** The words ask about safety recalls, so the recall card can take the answer's place. */
   recallQuestion?: boolean;
+  /** The last questions of this chat, oldest first: see lib/chat/earlier.ts. */
+  history?: components["schemas"]["EarlierQuestion"][];
 }
 
 /** The API's words over a limit for the day. A short burst of requests also gives a 429, but can be tried again. */

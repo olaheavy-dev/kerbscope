@@ -69,6 +69,7 @@ import {
   type ToolTopic,
   watchChatRequests,
 } from "@/lib/chat/handoff";
+import { type Asked, earlierFor, topicOf } from "@/lib/chat/earlier";
 import { isTourRequest } from "@/lib/help/tourRequest";
 import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
@@ -174,6 +175,38 @@ interface Turn {
 }
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
+
+/** What a later question can go on from: what the person asked, and what the reply was about. */
+function askedIn({ says, reply }: Turn): Asked | null {
+  switch (reply.kind) {
+    case "ask": {
+      const { question, result } = reply;
+      // A hello or a thank you is about nothing.
+      if (result?.status === "Greeting") return null;
+      return {
+        question: question.text,
+        plate: question.plate,
+        topic: result && topicOf(result.handoff.toAgentId),
+        factIds: result?.factIds,
+      };
+    }
+    case "tool":
+      return { question: says, plate: reply.plate, topic: reply.topic };
+    case "fault":
+    case "recalls":
+    case "similar":
+      return {
+        question: says,
+        plate: plainPlate(reply.audit.vehicle.registrationNumber),
+        topic: "History",
+        // The other two have no fact on the server.
+        ...(reply.kind === "fault" ? { factIds: ["mot.defects"] } : {}),
+      };
+    // A card that the person opened, or one that only asks for a car.
+    default:
+      return null;
+  }
+}
 
 /** Changes with the newest turn, its answer and the car check. */
 function momentOf(turns: readonly Turn[], checking: string | null): string {
@@ -493,6 +526,13 @@ export function ChatPage({ below }: { below?: ReactNode }) {
 
   async function answerInto(id: number, question: Question) {
     const { signal } = newRequest();
+    // A topic that the person pressed needs no help from the earlier questions, so they are not sent.
+    const earlier = question.topic
+      ? []
+      : earlierFor(
+          turns.filter((turn) => turn.id < id).flatMap((turn) => askedIn(turn) ?? []),
+          question.plate,
+        );
     const update = (reply: Reply) =>
       setTurns((before) => before.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
     let early = "";
@@ -504,6 +544,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           ...(question.plate ? { registrationNumber: question.plate } : {}),
           ...(question.topic ? { topic: question.topic } : {}),
           ...(isRecallQuestion(question.text) ? { recallQuestion: true } : {}),
+          ...(earlier.length > 0 ? { history: earlier } : {}),
         },
         {
           onTextDelta: (delta) => {

@@ -2741,3 +2741,151 @@ describe("the pictures under the chat", () => {
     expect(box()).toHaveFocus();
   });
 });
+
+describe("a chat that goes on (#63)", () => {
+  const answer = (specialist: string, extra: object = {}) =>
+    Response.json({ ...RUN, handoff: from(specialist), ...extra });
+  const history = (summary: string, factIds: string[]) =>
+    answer("mot-history-analyst", { summary, factIds });
+  const auditOf = (plate: string): VehicleAuditResponse => ({
+    ...SAMPLE_AUDIT,
+    vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: plate },
+  });
+  const openCar = async (plate: string) => {
+    checkPlate(plate);
+    await screen.findByRole("article", { name: `Result for ${plate}` });
+  };
+
+  /** Answers a car check with the car that was asked for. */
+  function mockCars(answers: (() => Response)[]) {
+    const fetchMock = mockAnswers(answers);
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/vehicles/audit")
+        ? Response.json(auditOf(JSON.parse(String(init?.body)).registrationNumber))
+        : respond(input, init),
+    );
+    return fetchMock;
+  }
+
+  it("sends the last questions about this car, and none of another car's", async () => {
+    const fetchMock = mockCars([
+      () => history("First answer.", ["mot.defects"]),
+      () => history("Second answer.", ["vehicle.identity"]),
+      () => history("Third answer.", []),
+      () => history("Fourth answer.", []),
+    ]);
+    render(<Home />);
+    await openCar("YP17KRI");
+    say("Any faults?");
+    await screen.findByText("First answer.");
+    say("is that dangerous?");
+    await screen.findByText("Second answer.");
+    await openCar("MK15CLI");
+    say("is this one taxed?");
+    await screen.findByText("Third answer.");
+    checkPlate("YP17KRI");
+    await waitFor(() =>
+      expect(screen.getAllByRole("article", { name: "Result for YP17KRI" })).toHaveLength(2),
+    );
+    say("is that expensive to fix?");
+    await screen.findByText("Fourth answer.");
+
+    const about = { registrationNumber: "YP17KRI" };
+    const first = { question: "Any faults?", topic: "History", factIds: ["mot.defects"], ...about };
+    const second = {
+      question: "is that dangerous?",
+      topic: "History",
+      factIds: ["vehicle.identity"],
+      ...about,
+    };
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "Any faults?", ...about },
+      { message: "is that dangerous?", ...about, history: [first] },
+      { message: "is this one taxed?", registrationNumber: "MK15CLI" },
+      { message: "is that expensive to fix?", ...about, history: [first, second] },
+    ]);
+  });
+
+  it("knows a fault that the person pressed, and a card that took an answer's place", async () => {
+    const fetchMock = mockCars([
+      () => answer("mechanic-quote-auditor", { verificationReasonCode: "missing-quote-items" }),
+      () => history("An answer.", []),
+    ]);
+    render(<Home />);
+    await openCar("YP17KRI");
+    fireEvent.click(screen.getAllByRole("button", { name: /^What does this mean\?/ })[0]!);
+    say("is that expensive to fix?");
+    await screen.findByRole("article", { name: "Garage quote" });
+    say("and is it dangerous?");
+    await screen.findByText("An answer.");
+
+    const [, last] = sent(fetchMock, "/stream");
+    expect(last!.history).toEqual([
+      {
+        question: expect.stringMatching(/^What does this mean\? ./),
+        topic: "History",
+        factIds: ["mot.defects"],
+        registrationNumber: "YP17KRI",
+      },
+      { question: "is that expensive to fix?", topic: "Quote", registrationNumber: "YP17KRI" },
+    ]);
+  });
+
+  it("sends none with a topic that the person pressed, or after a new start", async () => {
+    const fetchMock = mockCars([
+      () => history("First answer.", []),
+      () => Response.json({ ...RUN, status: "TopicNeeded" }),
+      () => history("Pressed answer.", []),
+      () => history("New answer.", []),
+    ]);
+    render(<Home />);
+    await openCar("YP17KRI");
+    say("Any faults?");
+    await screen.findByText("First answer.");
+    say("what about that?");
+    fireEvent.click(await screen.findByRole("button", { name: "Car history and MOT" }));
+    await screen.findByText("Pressed answer.");
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    say("Is a worn disc a fail?");
+    await screen.findByText("New answer.");
+
+    const calls = sent(fetchMock, "/stream");
+    expect(calls[1]).toHaveProperty("history");
+    expect(calls[2]).toEqual({
+      message: "what about that?",
+      registrationNumber: "YP17KRI",
+      topic: "History",
+    });
+    expect(calls[3]).toEqual({ message: "Is a worn disc a fail?" });
+  });
+
+  it("asks a failed question again with only what came before it", async () => {
+    const fetchMock = mockCars([
+      () => history("First answer.", []),
+      () => new Response("", { status: 503 }),
+      () => history("Second answer.", []),
+    ]);
+    render(<Home />);
+    await openCar("YP17KRI");
+    say("Any faults?");
+    await screen.findByText("First answer.");
+    say("is that bad?");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByText("Second answer.");
+
+    const [, failed, again] = sent(fetchMock, "/stream");
+    expect(again).toEqual(failed);
+    expect(again!.history).toHaveLength(1);
+  });
+
+  it("keeps the questions out of the browser's storage and the address", async () => {
+    mockCars([() => history("First answer.", [])]);
+    render(<Home />);
+    await openCar("YP17KRI");
+    say("zzmine is it ok?");
+    await screen.findByText("First answer.");
+    const kept = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]);
+    expect(kept).not.toContain("zzmine");
+  });
+});
