@@ -282,7 +282,7 @@ for (const [place, reach] of Object.entries(PLACES))
     const buttons = SHORTCUTS.map((name) => page.getByRole("button", { name, exact: true }));
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => (document.documentElement.style.fontSize = fontSize), size);
-      for (const width of [320, 360, 390, 430, 639, 640, 768, 1023, 1024, 1087, 1088, 1440]) {
+      for (const width of [320, 360, 390, 430, 639, 640, 768, 1023, 1024, 1119, 1120, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const at = `${width} px, text ${size}`;
         const boxes = await Promise.all(
