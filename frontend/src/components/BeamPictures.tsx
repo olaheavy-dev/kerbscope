@@ -131,7 +131,7 @@ export function BonnetUpPanel() {
           preserveAspectRatio="xMidYMax meet"
           className={`absolute inset-x-0 bottom-0 max-h-full w-full overflow-visible ${shown}`}
         >
-          <path d="M280 -39L284 121H6Z" className="fill-logo-beam" />
+          <path d="M244 -1000V-58L6 121H284L280 -58V-1000Z" className="fill-logo-beam" />
           <rect x="-1000" y="121" width="2320" height="60" className="fill-scene-road" />
           <BrokenDownCar />
         </svg>
