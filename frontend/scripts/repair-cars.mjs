@@ -242,9 +242,14 @@ const REPAIRS = {
     // The front door handle was a torn lump. The door is smooth there now, with a plain handle on it. The edge of the
     // door behind it stays straight.
     const lump = ball(0.95, 1.31, 1.06, 0.17);
-    const door = (at) => lump(at) * clamp((at.z - 0.785) * 30);
+    const door = (at) => lump(at) * clamp((at.z - 0.825) * 50);
     smooth(paint, door, 300);
-    // The lump had folds. Flat, some of their triangles face the wrong way.
+    // The lump had folds. Flat, some of their points and triangles face into the van.
+    for (let i = 0; i < paint.points.length; i += 3) {
+      const inwards = paint.normals[i] * paint.points[i] < 0;
+      if (!inwards || door(new Vector3().fromArray(paint.points, i)) === 0) continue;
+      for (const k of [i, i + 1, i + 2]) paint.normals[k] *= -1;
+    }
     turn(paint, (at) => door(at) > 0);
     const handle = new CapsuleGeometry(0.026, 0.14, 4, 10).rotateX(Math.PI / 2);
     for (const side of [-1, 1]) {

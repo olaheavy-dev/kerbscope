@@ -254,9 +254,9 @@ describe("the van", () => {
       for (const y of [1.24, 1.38])
         expect(seen(car, [0.95, y, 2 * side], [0.95, y, 0])).toBe("Paint_Pearl");
     }
-    const folds = near(car, 0.95, 1.31, 1.03, 0.1).filter(({ light, way }) =>
-      light.every((one) => one.dot(way) < 0),
+    const inwards = near(car, 0.95, 1.31, 1.03, 0.1).filter(({ corners, light }) =>
+      light.some((one, i) => one.z * Math.sign(corners[i]!.z) < 0.9),
     );
-    expect(folds).toHaveLength(0);
+    expect(inwards).toHaveLength(0);
   });
 });
