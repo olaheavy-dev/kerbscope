@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 
 import { MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/cardClasses";
 import { Waiting } from "@/components/chat/Waiting";
+import { ErrorBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { FINANCE_LAW, LawLink } from "@/components/FinanceLaw";
 import {
@@ -530,11 +531,23 @@ export function FinanceAnswer({ check }: { check: FinanceCheck }) {
           <div className={`h-4.5 ${SHAPE_CLASS}`} />
           <div className={`h-4.5 w-[70%] ${SHAPE_CLASS}`} />
         </Block>
+      ) : view.kind === "failed" && !view.reason ? (
+        <>
+          <ErrorBox
+            failed={{ title: FAILED, line: `${STILL_THERE} Try again in a moment.` }}
+            reference={view.reference}
+            // The answer takes the focus, so it is read out already.
+            isAlert={false}
+            onRetry={() => void check.check()}
+          />
+          <FinanceNote />
+        </>
       ) : view.kind === "failed" ? (
+        // The API's own reason, such as a limit: nothing is broken.
         <Block>
           <Notice tone="danger" title={FAILED}>
             <p>
-              {STILL_THERE} {view.reason ?? "Try again in a moment."}
+              {STILL_THERE} {view.reason}
             </p>
           </Notice>
           {view.reference ? <ErrorReference value={view.reference} /> : null}

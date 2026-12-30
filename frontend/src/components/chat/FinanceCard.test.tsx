@@ -436,8 +436,10 @@ describe("a check that takes time or does not work", () => {
     type(PCP_TYPED);
     press(CHECK);
     expect((await inWindow().findByText(traceId)).closest("p")).toHaveTextContent(
-      `Reference: ${traceId}`,
+      `Reference ${traceId}`,
     );
+    // The shared error box (#513), with nothing red but the triangle.
+    expect(dialog().querySelector("[data-drawing] .stroke-scene-red")).not.toBeNull();
     expect(inWindow().getByRole("button", { name: "Copy the reference" })).toBeEnabled();
     // The card stays short.
     expect(cardText()).not.toContain(traceId);

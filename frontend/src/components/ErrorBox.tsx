@@ -9,7 +9,8 @@ export function ErrorBox({
   failed,
   reference,
   id,
-  busy,
+  isAlert = true,
+  busy = false,
   onRetry,
 }: {
   failed: Failure;
@@ -17,15 +18,17 @@ export function ErrorBox({
   reference?: string;
   /** For the words, when a field is described by them. */
   id?: string;
-  busy: boolean;
+  /** False where the page says it in its own way, such as by moving the focus to it. */
+  isAlert?: boolean;
+  busy?: boolean;
   onRetry: () => void;
 }) {
   return (
     <div className="border-border-primary bg-bg-secondary @container min-w-0 overflow-hidden rounded-lg border">
       <div className="flex flex-col @xl:flex-row">
         <BonnetUpPanel />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-4 p-4 @xl:p-6">
-          <div role="alert" id={id}>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-4 p-[min(1rem,4vw)] @xl:p-6">
+          <div role={isAlert ? "alert" : undefined} id={id}>
             <p className="text-text-primary text-xl leading-snug font-bold tracking-tight text-balance">
               {failed.title}
             </p>{" "}
