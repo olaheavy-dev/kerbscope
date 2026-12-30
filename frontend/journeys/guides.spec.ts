@@ -27,7 +27,7 @@ test("a person reads the guide, goes on to the home page and gets the answer for
     "worn, pitted or scored, but not seriously weakened",
   );
 
-  expect(new URL(page.url()).pathname).toBe("/");
+  expect(new URL(page.url()).pathname).toBe("/chat");
   expect(addresses.filter((address) => /yp17/i.test(address))).toEqual([]);
 });
 

@@ -188,7 +188,7 @@ for (const [path, button, card] of [
     await page.goto(path);
     await page.getByRole("link", { name: button }).click();
     await expect(page.getByRole("article", { name: card, exact: true })).toBeInViewport();
-    expect(new URL(page.url()).pathname).toBe("/");
+    await expect(page).toHaveURL(/\/chat$/);
     await page.goBack();
     await expect(page.getByRole("link", { name: button })).toBeInViewport();
   });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { HomeLink } from "@/components/HomeLink";
 import { ToolLink } from "@/components/ToolLink";
 
 const LINK_CLASS =
@@ -16,9 +17,7 @@ export function SiteFooter() {
           DVSA records are used under the Open Government Licence.
         </p>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 lg:gap-x-5">
-          <Link href="/" className={LINK_CLASS}>
-            Check a car
-          </Link>
+          <HomeLink className={LINK_CLASS}>Check a car</HomeLink>
           <ToolLink topic="Quote" className={LINK_CLASS}>
             Garage quote
           </ToolLink>

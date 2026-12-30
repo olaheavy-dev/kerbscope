@@ -16,6 +16,7 @@ export default defineConfig({
     "car-window.spec.ts",
     "car-colour.spec.ts",
     "quote.spec.ts",
+    "chat-back.spec.ts",
     "rights.spec.ts",
     "report-card-chat.spec.ts",
     "compare.spec.ts",

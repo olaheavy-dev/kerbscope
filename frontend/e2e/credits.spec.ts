@@ -40,7 +40,7 @@ for (const path of ["/", "/privacy", "/nothing-here"]) {
     await expect(credits(page)).toBeHidden();
     await expect(card(page)).toBeVisible();
     await expect(page.getByRole("button", { name: "View credits" })).toBeFocused();
-    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
+    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/chat");
   });
 }
 
