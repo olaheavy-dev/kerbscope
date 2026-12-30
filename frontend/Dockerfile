@@ -38,6 +38,9 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=10001:10001 /app/.next/standalone ./
 COPY --from=build --chown=10001:10001 /app/.next/static ./.next/static
 COPY --from=build --chown=10001:10001 /app/public ./public
+# The server writes the commit in its lines about errors (src/lib/errors/entry.ts).
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=$GIT_COMMIT
 USER 10001:10001
 EXPOSE 3000
 # One process per container: scale with replicas. On SIGTERM the server finishes requests in

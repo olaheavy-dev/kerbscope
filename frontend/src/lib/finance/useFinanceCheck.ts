@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/lib/api/browser";
+import { referenceOf } from "@/lib/api/reference";
 import { useFocusNext } from "@/lib/useFocusNext";
 
 import {
@@ -29,8 +30,8 @@ export type FinanceView =
   | { kind: "missing"; missing: readonly NeededField[] }
   | { kind: "wrong"; problems: Problems }
   | { kind: "waiting" }
-  /** `reason` is what the API said, such as a limit. */
-  | { kind: "failed"; reason: string | null }
+  /** `reason` is what the API said, such as a limit. `reference` finds the fault in our logs. */
+  | { kind: "failed"; reason: string | null; reference?: string }
   | { kind: "answer"; checked: CheckedFinance; isChanged: boolean };
 
 type Outcome =
@@ -38,7 +39,7 @@ type Outcome =
   /** The person pressed the button, and something was wrong or missing. */
   | { kind: "refused" }
   | { kind: "waiting" }
-  | { kind: "failed"; reason: string | null }
+  | { kind: "failed"; reason: string | null; reference?: string }
   | { kind: "answer"; checked: CheckedFinance };
 
 interface Run {
@@ -145,7 +146,7 @@ export function useFinanceCheck() {
       refused = apiProblems(error);
       if (data) next = { kind: "answer", checked: { typed: form, report: data } };
       else if (refused.size > 0) next = { kind: "refused" };
-      else next = { kind: "failed", reason: reasonOf(error) };
+      else next = { kind: "failed", reason: reasonOf(error), reference: referenceOf(error) };
     } catch {
       // The words for a check that did not work are already in `next`.
     }

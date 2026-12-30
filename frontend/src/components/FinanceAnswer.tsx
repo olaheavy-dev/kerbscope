@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 
 import { MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/cardClasses";
 import { Waiting } from "@/components/chat/Waiting";
+import { ErrorReference } from "@/components/ErrorReference";
 import { FINANCE_LAW, LawLink } from "@/components/FinanceLaw";
 import {
   CalendarCheckIcon,
@@ -536,6 +537,7 @@ export function FinanceAnswer({ check }: { check: FinanceCheck }) {
               {STILL_THERE} {view.reason ?? "Try again in a moment."}
             </p>
           </Notice>
+          {view.reference ? <ErrorReference value={view.reference} /> : null}
           <div>
             <button type="button" onClick={() => void check.check()} className={MAIN_CHIP_CLASS}>
               <RetryIcon className="h-5 w-5 shrink-0" />

@@ -428,6 +428,25 @@ describe("a check that takes time or does not work", () => {
     await waitFor(() => expect(cardText()).toContain("£23,170 total amount payable"));
   });
 
+  it("shows the reference of a fault under the message, and not after a good try", async () => {
+    const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+    fail({ title: "Something went wrong", status: 500, traceId });
+    render(<FinanceCard number={1} />);
+    press("Type in the figures");
+    type(PCP_TYPED);
+    press(CHECK);
+    expect((await inWindow().findByText(traceId)).closest("p")).toHaveTextContent(
+      `Reference: ${traceId}`,
+    );
+    expect(inWindow().getByRole("button", { name: "Copy the reference" })).toBeEnabled();
+    // The card stays short.
+    expect(cardText()).not.toContain(traceId);
+    succeed(PCP);
+    fireEvent.click(inWindow().getByRole("button", { name: "Try again" }));
+    await inWindow().findByText("How the total is made");
+    expect(inWindow().queryByText(/Reference/)).toBeNull();
+  });
+
   it("says when the visitor asked too much in a short time", async () => {
     const busy = "You have asked a lot in a short time. Wait a moment and try again.";
     fail({ error: busy });

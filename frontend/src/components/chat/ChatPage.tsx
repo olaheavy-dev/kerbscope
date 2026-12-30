@@ -36,6 +36,7 @@ import { ScopeReply } from "@/components/chat/ScopeReply";
 import { Hint } from "@/components/chat/Hint";
 import { TourCard } from "@/components/chat/TourCard";
 import { ExampleCar } from "@/components/home/ExampleCar";
+import { ErrorReference } from "@/components/ErrorReference";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -167,6 +168,8 @@ type Reply =
       early: string;
       result?: AgentRunResult;
       error?: string;
+      /** The API's reference for the error, when it sent one. */
+      reference?: string;
     };
 
 interface Turn {
@@ -297,7 +300,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   /** A question that needs a car first. */
   const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ text: string; reference?: string } | null>(null);
+  const problem = failure?.text ?? null;
+  /** The reference is the API's, when it sent one. */
+  const setProblem = (text: string | null, reference?: string) =>
+    setFailure(text === null ? null : { text, reference });
   /** Nothing else may start while a comparison reads its records. */
   const [isComparing, setIsComparing] = useState(false);
   // Null until we know whether this copy uses real records or made-up cars.
@@ -580,6 +587,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           error instanceof VehicleAuditError
             ? error.message
             : "We could not answer just now. Try again in a few minutes.",
+        reference: error instanceof VehicleAuditError ? error.reference : undefined,
       };
     }
     if (signal.aborted) {
@@ -678,7 +686,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         setPlateOpen(true);
         return;
       }
-      setProblem(error instanceof VehicleAuditError ? error.message : CHECK_FAILED);
+      if (error instanceof VehicleAuditError) setProblem(error.message, error.reference);
+      else setProblem(CHECK_FAILED);
       setFailedPlate(wanted);
       setPlateOpen(true);
     } finally {
@@ -894,27 +903,31 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     <>
       {problem ? (
         <div
-          role="alert"
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
+          className={`flex flex-col gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
         >
-          <span
-            id="plate-problem"
-            className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
-          >
-            {problem}
-          </span>
-          {/* Another try cannot work before midnight. */}
-          {problem === PLATE_NEEDED || problem === NOTHING_TYPED || isDailyLimit(problem) ? null : (
-            <button
-              type="button"
-              onClick={() => void checkCar(failedPlate ?? typed, held)}
-              disabled={busy}
-              className={CHIP_CLASS}
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              id="plate-problem"
+              className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
             >
-              <RetryIcon />
-              Try again
-            </button>
-          )}
+              {problem}
+            </span>
+            {/* Another try cannot work before midnight. */}
+            {problem === PLATE_NEEDED ||
+            problem === NOTHING_TYPED ||
+            isDailyLimit(problem) ? null : (
+              <button
+                type="button"
+                onClick={() => void checkCar(failedPlate ?? typed, held)}
+                disabled={busy}
+                className={CHIP_CLASS}
+              >
+                <RetryIcon />
+                Try again
+              </button>
+            )}
+          </div>
+          {failure?.reference ? <ErrorReference value={failure.reference} /> : null}
         </div>
       ) : null}
       {unclear ? (
@@ -1118,7 +1131,14 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         );
       case "ask":
         if (reply.error) {
-          return <FailedAnswer message={reply.error} busy={busy} onRetry={() => askAgain(turn)} />;
+          return (
+            <FailedAnswer
+              message={reply.error}
+              reference={reply.reference}
+              busy={busy}
+              onRetry={() => askAgain(turn)}
+            />
+          );
         }
         if (!reply.result) {
           if (!reply.early) {

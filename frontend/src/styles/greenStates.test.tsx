@@ -410,6 +410,7 @@ it("knows every file that uses the green, so that a new one is added here", () =
   );
   expect(green.map(([file]) => file.replace("/src/", "")).sort()).toEqual([
     "components/CarRecords.tsx",
+    "components/ErrorReference.tsx",
     // FinanceCard.test.tsx checks which answers are green.
     "components/FinanceAnswer.tsx",
     "components/QuoteResult.tsx",
