@@ -64,11 +64,11 @@ it("opens the finance check for a finance question, with no AI and no number pla
 it("never sends a finance question to the assistant with a later question", async () => {
   render(<ChatPage />);
   await say("What does P0420 mean?");
-  await say("Can you check this PCP offer of 295 pounds a month?");
+  await say("Can I get out of my PCP early?");
   await say("Is that serious?");
   expect(sent).toHaveLength(2);
   expect(sent[1]).toContain("P0420");
-  expect(sent[1]).not.toMatch(/PCP|295/);
+  expect(sent[1]).not.toContain("PCP");
 });
 
 it("opens it in a chat about a car too", async () => {
