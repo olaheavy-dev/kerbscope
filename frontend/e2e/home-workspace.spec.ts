@@ -221,6 +221,7 @@ test("every page has the logo, the main links and the footer, and fits a small p
       "Check a car",
       "Garage quote",
       "Your rights",
+      "Guides",
       "Credits",
       "Open Government Licence v3.0",
     ]) {
@@ -255,7 +256,7 @@ for (const width of [768, 1024, 1280]) {
         .getByRole("contentinfo")
         .getByRole("link")
         .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().right));
-      expect(ends).toHaveLength(5);
+      expect(ends).toHaveLength(6);
       expect(Math.max(...ends), size).toBeLessThanOrEqual(width);
     }
   });

@@ -74,7 +74,11 @@ it("knows every info button by name, so a new one is weighed against the rule", 
     ])
     // A name that is not plain text has no place in this list, so it fails.
     .map(([, name]) => name ?? "no plain name");
-  expect([...new Set(names)].sort()).toEqual(["About dealers", "How we match recalls"]);
+  expect([...new Set(names)].sort()).toEqual([
+    "About dealers",
+    "About driving with a Major fault",
+    "How we match recalls",
+  ]);
 });
 
 const recall = (number: number, change: Partial<ModelRecall>): ModelRecall => ({
