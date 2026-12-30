@@ -3,8 +3,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { type FaultLevel, FaultLevelShape } from "@/components/guides/FaultLevelShape";
-import { GUIDE_CARD_CLASS, OfficialLink, OnThisPage, Source } from "@/components/guides/GuideParts";
+import {
+  GUIDE_CARD_CLASS,
+  OfficialLink,
+  OnThisPage,
+  SENTENCE_LINK_CLASS,
+  Source,
+} from "@/components/guides/GuideParts";
 import { GuidePlateForm } from "@/components/guides/GuidePlateForm";
+import { InfoButton } from "@/components/InfoButton";
 import { IconTile } from "@/components/IconTile";
 import { PAGE_TITLE_CLASS, PageFrame, SECTION_TITLE_CLASS } from "@/components/PageParts";
 import type { CarPart } from "@/components/partDrawings";
@@ -62,6 +69,28 @@ function Level({ level, children }: { level: FaultLevel; children: ReactNode }) 
         <p className={TEXT_CLASS}>{children}</p>
       </div>
     </div>
+  );
+}
+
+/** A warning in the short answer. It is always in view, and only a detail goes behind an info button. */
+function DriveRule({
+  level,
+  info,
+  children,
+}: {
+  level: FaultLevel;
+  info?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    // Without the browser's popover, the detail opens under the row, so the row has to wrap (InfoButton).
+    <li data-explained className="flex flex-wrap items-center gap-x-2.5">
+      <FaultLevelShape level={level} className="h-6 w-6" />
+      <span className="max-w-[calc(100%-2.125rem)]">
+        <strong>{LEVEL_NAME[level]}:</strong> {children}
+      </span>
+      {info}
+    </li>
   );
 }
 
@@ -158,11 +187,30 @@ export default function MotResultsGuidePage() {
               <h2 id="short-title" className="text-lg font-semibold">
                 Short answer
               </h2>
-              <p className="max-w-[68ch] text-lg leading-relaxed">
+              <p className="max-w-[68ch] text-base leading-normal sm:text-lg sm:leading-relaxed">
                 A <strong>Dangerous</strong> or <strong>Major</strong> fault fails the MOT. A{" "}
-                <strong>Minor</strong> fault or an <strong>advisory</strong> does not. Never drive a
-                car with a Dangerous fault until it is repaired.
+                <strong>Minor</strong> fault or an <strong>advisory</strong> does not.
               </p>
+              <ul className="flex flex-col gap-1.5 text-base">
+                <DriveRule level="dangerous">do not drive until it is repaired.</DriveRule>
+                <DriveRule
+                  level="major"
+                  info={
+                    <InfoButton
+                      about="About driving with a Major fault"
+                      className="-my-2.5 -ml-2.5"
+                    >
+                      With a valid MOT, only if the car is roadworthy. Without one, only to or from
+                      a repair, or to a booked MOT test.
+                    </InfoButton>
+                  }
+                >
+                  <a href="#drive" className={SENTENCE_LINK_CLASS}>
+                    check if you can drive
+                  </a>
+                  .
+                </DriveRule>
+              </ul>
               <Source checked={CHECKED}>
                 <OfficialLink href={`${MANUAL}/introduction`}>
                   MOT inspection manual, introduction, part 7
@@ -243,6 +291,7 @@ export default function MotResultsGuidePage() {
                 >
                   You can drive to or from a place of repair, or to an MOT test that you booked
                   before. The car must still be roadworthy, and it must have no Dangerous fault.
+                  Without a valid MOT, you cannot park it on the road either.
                 </DriveCase>
               </div>
             </section>
@@ -252,7 +301,7 @@ export default function MotResultsGuidePage() {
                 The same part, at different levels
               </h2>
               <p className={TEXT_CLASS}>
-                The manual tells the tester which level to choose. These are four examples.
+                The manual guides the tester&apos;s choice of level. These are four examples.
               </p>
               <div className="grid gap-3.5">
                 <Example
@@ -261,7 +310,7 @@ export default function MotResultsGuidePage() {
                   levels={[
                     ["minor", "Slightly damaged, chafed or twisted"],
                     ["major", "Excessively damaged, deteriorated, chafed, twisted or stretched"],
-                    ["dangerous", "Damaged and likely to fail"],
+                    ["dangerous", "Damaged and likely to fail, or leaking"],
                   ]}
                   source={
                     <OfficialLink href={`${MANUAL}/1-brakes#section-1-1-12`}>
@@ -308,8 +357,9 @@ export default function MotResultsGuidePage() {
                   }
                 >
                   Rust has its own rules near a mounting, such as one for the brakes, steering,
-                  suspension or a seat belt. Within 30 cm of it, a rust hole in a load-bearing part
-                  is enough for the tester to reject the car.
+                  suspension or a seat belt. Within 30 cm of it, a rust hole, or metal that is not
+                  firm when pressed, in a load-bearing part is enough for the tester to reject the
+                  car.
                 </Example>
                 <Example
                   part="exhaust"

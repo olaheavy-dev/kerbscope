@@ -30,9 +30,9 @@ const DESIGN_ARTICLE = design.querySelector("#view-guide article")!;
 const wordsOf = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
 /** Each heading, paragraph, level, link and button with its own words, so that a lost space shows. */
 const blocksOf = (element: Element) =>
-  [...element.querySelectorAll("h1, h2, h3, h4, p, li > strong, li > span, a, button")].map(
-    (block) => `${block.tagName}: ${wordsOf(block)}`,
-  );
+  [
+    ...element.querySelectorAll("h1, h2, h3, h4, p, li > strong, li > span, a, button, [popover]"),
+  ].map((block) => `${block.tagName}: ${wordsOf(block)}`);
 /** Every word in its order, so that no text outside those blocks is missed. Blocks have no space between them. */
 const lettersOf = (element: Element) => element.textContent!.replace(/\s+/g, "");
 const officialLinks = (element: Element) =>
@@ -73,6 +73,30 @@ describe("the guide", () => {
       expect(source).toHaveTextContent(/, checked 29 December 2026\.$/);
       expect(source.querySelectorAll("a").length).toBeGreaterThan(0);
     }
+  });
+
+  it("keeps both warnings about driving in view, and only the detail behind the button", () => {
+    render(<GuidePage />);
+    const short = screen.getByRole("region", { name: "Short answer" });
+    const rows = within(short).getAllByRole("listitem");
+    const inView = rows.map((row) => {
+      const copy = row.cloneNode(true) as Element;
+      copy.querySelector("[popover]")?.remove();
+      return wordsOf(copy);
+    });
+    expect(inView).toEqual([
+      "Dangerous: do not drive until it is repaired.",
+      "Major: check if you can drive.",
+    ]);
+    expect(rows[0]!.querySelector("[data-level=dangerous]")).toBeInTheDocument();
+    expect(rows[1]!.querySelector("[data-level=major]")).toBeInTheDocument();
+    expect(within(short).getByRole("link", { name: "check if you can drive" })).toHaveAttribute(
+      "href",
+      "#drive",
+    );
+    expect(
+      within(short).getByRole("button", { name: "About driving with a Major fault" }),
+    ).toHaveAccessibleDescription(/^With a valid MOT, only if the car is roadworthy\./);
   });
 
   it("shows a shape beside the word of each level, and hides it from a screen reader", () => {

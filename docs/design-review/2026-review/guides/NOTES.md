@@ -17,6 +17,7 @@
 1. **Guide page:** `#292`, "What each MOT result means".
    - Under the title, the page says that it is for England, Scotland and Wales, with the [GOV.UK page](https://www.gov.uk/getting-an-mot) that says Northern Ireland has different rules.
    - The short answer comes first, then the four levels in two groups: fails the MOT, and passes the MOT.
+   - Under the short answer, two short rows say what a fail means for driving: one for Dangerous and one for Major, each with its shape. An info button in the Major row holds the detail, and the row links to the part about driving.
    - Each level has a word and a shape, so that colour is never the only sign.
    - "Can you drive after a fail?" has three cases: a Dangerous fault, a Major fault with the old MOT still valid, and a Major fault with no valid MOT.
    - "The same part, at different levels" has four examples: brake hose, brake disc or drum, rust, and the diesel particulate filter with smoke.
@@ -57,3 +58,15 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 The owner chose **Direction A (`Editorial Handbook with Quick Contents Rail`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the finance check, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
 
 **The words:** on 29 December 2026 the owner answered "Approve (Recommended)" for the words of the guide "What each MOT result means". The other guides (#293 to #296) bring their own words and sources. A change of these words needs a new answer.
+
+**Changes to the words, later on 29 December 2026,** after a fresh review read the official pages again. The page and `direction-a.html` hold the new words, and a test compares the two.
+
+| Place | New words | The owner's answer |
+| --- | --- | --- |
+| Short answer | "Dangerous: do not drive until it is repaired." and "Major: check if you can drive.", with an info button. They replace "Never drive a car with a Dangerous fault until it is repaired." | "Can't we use icons like warning or danger colored yellow and red in addition to the info tool tip" |
+| Rust | "a rust hole, or metal that is not firm when pressed," (appendix A) | "Correct it (Recommended)" |
+| Examples | "The manual guides the tester's choice of level." (introduction, part 18) | "Tester's choice (Recommended)" |
+| Brake hose, Dangerous | "or leaking" (1.1.12 (c), for the hydraulic brakes that cars have) | "Leaking brake hose (Recommended)" |
+| Major fault, no valid MOT | "Without a valid MOT, you cannot park it on the road either." (GOV.UK, when to get an MOT) | "Parking with no MOT (Recommended)" |
+
+Both warnings about driving are always in view. Only the detail for a Major fault is behind the button, and the part "Can you drive after a fail?" says the same with its sources. Major is orange here, not yellow, because yellow is Minor on this page.

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 /** Parts that every guide uses. */
 
 /** Each line is as high as its links, so on a phone two links on two lines do not lie over each other. */
-const SENTENCE_LINK_CLASS =
+export const SENTENCE_LINK_CLASS =
   "text-text-link py-[3px] font-semibold underline underline-offset-4 hover:decoration-2";
 
 /** A link to an official page. It opens beside the guide, like the other outside links of the site. */

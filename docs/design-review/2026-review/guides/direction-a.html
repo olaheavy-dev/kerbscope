@@ -279,8 +279,54 @@
         gap: 8px;
       }
       .short p {
-        font-size: 1.15rem;
-        line-height: 1.55;
+        font-size: 1rem;
+      }
+      @media (min-width: 640px) {
+        .short p {
+          font-size: 1.15rem;
+          line-height: 1.55;
+        }
+      }
+      .rules {
+        list-style: none;
+        display: grid;
+        gap: 6px;
+      }
+      .rules li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .rules li > span {
+        min-width: 0;
+      }
+      .rules .shape {
+        width: 24px;
+        height: 24px;
+      }
+      .rules .info {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: -10px 0 -10px -10px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: none;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .rules .info:hover {
+        background: var(--hover);
+      }
+      .info-text {
+        max-width: 18.5rem;
+        padding: 12px 14px;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--text);
       }
       .source {
         font-size: 0.9rem;
@@ -704,7 +750,11 @@
 
             <section class="short" id="short" aria-labelledby="short-h">
               <h2 id="short-h">Short answer</h2>
-              <p>A <strong>Dangerous</strong> or <strong>Major</strong> fault fails the MOT. A <strong>Minor</strong> fault or an <strong>advisory</strong> does not. Never drive a car with a Dangerous fault until it is repaired.</p>
+              <p>A <strong>Dangerous</strong> or <strong>Major</strong> fault fails the MOT. A <strong>Minor</strong> fault or an <strong>advisory</strong> does not.</p>
+              <ul class="rules">
+                <li><svg class="shape dangerous" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 2h8l6 6v8l-6 6H8l-6-6V8Z"/><path class="mark" d="M9 9l6 6M15 9l-6 6"/></svg><span><strong>Dangerous:</strong> do not drive until it is repaired.</span></li>
+                <li><svg class="shape major" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2.5 23 21.5H1Z"/><path class="mark" d="M12 9.5v5M12 18h.01"/></svg><span><strong>Major:</strong> <a class="link" href="#drive">check if you can drive</a>.</span><button type="button" class="info" popovertarget="major-info" aria-label="About driving with a Major fault"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 8h.01"/></svg></button><div class="info-text" id="major-info" popover>With a valid MOT, only if the car is roadworthy. Without one, only to or from a repair, or to a booked MOT test.</div></li>
+              </ul>
               <p class="source">Source: <a class="link" href="https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/introduction">MOT inspection manual, introduction, part 7</a> and <a class="link" href="https://www.gov.uk/getting-an-mot/after-the-test">GOV.UK, MOT test result</a>, checked 29 December 2026.</p>
             </section>
 
@@ -741,7 +791,7 @@
                 </div>
                 <div class="case">
                   <h3><svg class="shape major" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2.5 23 21.5H1Z"/><path class="mark" d="M12 9.5v5M12 18h.01"/></svg> With a Major fault, and no valid MOT: only two journeys</h3>
-                  <p>You can drive to or from a place of repair, or to an MOT test that you booked before. The car must still be roadworthy, and it must have no Dangerous fault.</p>
+                  <p>You can drive to or from a place of repair, or to an MOT test that you booked before. The car must still be roadworthy, and it must have no Dangerous fault. Without a valid MOT, you cannot park it on the road either.</p>
                   <p class="source">Source: <a class="link" href="https://www.gov.uk/getting-an-mot">GOV.UK, when to get an MOT</a>, <a class="link" href="https://www.gov.uk/getting-an-mot/retests">GOV.UK, retest after a repair</a> and <a class="link" href="https://www.gov.uk/getting-an-mot/after-the-test">GOV.UK, MOT test result</a>, checked 29 December 2026.</p>
                 </div>
               </div>
@@ -749,14 +799,14 @@
 
             <section id="examples" aria-labelledby="examples-h">
               <h2 id="examples-h">The same part, at different levels</h2>
-              <p>The manual tells the tester which level to choose. These are four examples.</p>
+              <p>The manual guides the tester's choice of level. These are four examples.</p>
               <div class="cases">
                 <div class="case">
                   <h3><span class="tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.9A8.2 8.2 0 1 0 14 19.1 M7.7 12a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0 M10 6.9v.01 M10 17.1v.01 M4.9 12v.01 M15.2 8.3 17 5.7a2 2 0 0 1 1.6-.8 2.9 2.9 0 0 1 2.9 2.9v8.4a2.9 2.9 0 0 1-2.9 2.9 2 2 0 0 1-1.6-.8l-1.8-2.6a7 7 0 0 0 0-7.4Z"/></svg></span> Brake hose</h3>
                   <ul class="steps">
                     <li><svg class="shape minor" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 1 23 12 12 23 1 12Z"/><path class="mark" d="M12 7v6M12 16.5h.01"/></svg><strong>Minor</strong><span>Slightly damaged, chafed or twisted</span></li>
                     <li><svg class="shape major" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2.5 23 21.5H1Z"/><path class="mark" d="M12 9.5v5M12 18h.01"/></svg><strong>Major</strong><span>Excessively damaged, deteriorated, chafed, twisted or stretched</span></li>
-                    <li><svg class="shape dangerous" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 2h8l6 6v8l-6 6H8l-6-6V8Z"/><path class="mark" d="M9 9l6 6M15 9l-6 6"/></svg><strong>Dangerous</strong><span>Damaged and likely to fail</span></li>
+                    <li><svg class="shape dangerous" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 2h8l6 6v8l-6 6H8l-6-6V8Z"/><path class="mark" d="M9 9l6 6M15 9l-6 6"/></svg><strong>Dangerous</strong><span>Damaged and likely to fail, or leaking</span></li>
                   </ul>
                   <p class="source">Source: <a class="link" href="https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/1-brakes#section-1-1-12">MOT inspection manual, 1.1.12</a>, checked 29 December 2026.</p>
                 </div>
@@ -775,7 +825,7 @@
                     <li><svg class="shape major" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2.5 23 21.5H1Z"/><path class="mark" d="M12 9.5v5M12 18h.01"/></svg><strong>Major</strong><span>The structure is significantly less rigid</span></li>
                     <li><svg class="shape dangerous" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 2h8l6 6v8l-6 6H8l-6-6V8Z"/><path class="mark" d="M9 9l6 6M15 9l-6 6"/></svg><strong>Dangerous</strong><span>Steering or braking is likely to be adversely affected</span></li>
                   </ul>
-                  <p>Rust has its own rules near a mounting, such as one for the brakes, steering, suspension or a seat belt. Within 30 cm of it, a rust hole in a load-bearing part is enough for the tester to reject the car.</p>
+                  <p>Rust has its own rules near a mounting, such as one for the brakes, steering, suspension or a seat belt. Within 30 cm of it, a rust hole, or metal that is not firm when pressed, in a load-bearing part is enough for the tester to reject the car.</p>
                   <p class="source">Source: <a class="link" href="https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/6-body-structure-and-attachments#section-6-1-1">MOT inspection manual, 6.1.1</a> and <a class="link" href="https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/appendix-a-structural-integrity-and-corrosion#failure-criteria-within-prescribed-areas">appendix A</a>, checked 29 December 2026.</p>
                 </div>
                 <div class="case">

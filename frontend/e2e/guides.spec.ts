@@ -167,28 +167,29 @@ test("the plate goes to the chat, and into no address, storage or outside reques
 test("a second press while the chat opens does nothing, and Back shows an empty box and no error", async ({
   page,
 }) => {
-  // The chat's own files wait, as on a slow phone, so there is time for a second press.
+  // The chat waits, as on a slow phone, so there is time for a second press.
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
-  await page.goto(GUIDE);
-  await page.waitForLoadState("networkidle");
   await page.route(
-    (url) => url.pathname === "/" || url.pathname.startsWith("/_next/static/"),
+    (url) => url.pathname === "/",
     async (route) => {
       await released;
       await route.continue();
     },
   );
+  await page.goto(GUIDE);
   let checks = 0;
   page.on("request", (request) => {
     if (request.url().endsWith("/vehicles/audit")) checks += 1;
   });
-  const box = page.getByRole("textbox", { name: "Number plate" });
+  const box = page.getByRole("textbox", { name: "Number plate", exact: true });
   const button = page.getByRole("button", { name: "Check this car" });
   const problem = page.getByText("Enter a number plate, so we know which car");
   await box.fill("YP17 KRI");
   await button.dblclick();
   await expect(box).toHaveValue("");
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(GUIDE);
   await expect(problem).toHaveCount(0);
   release();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -259,3 +260,41 @@ test("an empty box says what it needs", async ({ page }) => {
     { maxDiffPixelRatio: 0.01 },
   );
 });
+
+for (const width of [390, 768, 1440]) {
+  test(`the short answer at ${width} px, with its detail closed and open`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(GUIDE);
+    const box = page.getByRole("region", { name: "Short answer" });
+    await expect(box).toHaveScreenshot(`short-answer-${width}.png`, { maxDiffPixelRatio: 0.01 });
+
+    const detail = page.locator("[popover]", { hasText: "With a valid MOT" });
+    await expect(detail).toBeHidden();
+    await box.getByRole("button", { name: "About driving with a Major fault" }).click();
+    await expect(detail).toBeVisible();
+    // It covers neither warning, and stays on the screen.
+    const at = (await detail.boundingBox())!;
+    for (const row of await box.getByRole("listitem").all()) {
+      const { y, height } = (await row.boundingBox())!;
+      expect(at.y >= y + height || at.y + at.height <= y).toBe(true);
+    }
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(width);
+    const around = (await box.boundingBox())!;
+    await expect(page).toHaveScreenshot(`short-answer-open-${width}.png`, {
+      clip: { x: 0, y: around.y - 16, width, height: around.height + 120 },
+      maxDiffPixelRatio: 0.01,
+    });
+
+    await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
+    await box.getByRole("link", { name: "check if you can drive" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Can you drive after a fail?" }),
+    ).toBeInViewport();
+  });
+}
