@@ -32,11 +32,11 @@ export function send(port: number, path: string, { method = "GET", headers, body
 
 /**
  * Starts a server that ends when we call `stop`, and also when this process ends in any way: then the pipe to `cat`
- * closes. A polite `kill()` is not enough, because Next.js first waits for each open answer, and one can stay open.
+ * closes. The `trap` keeps the shell alive for that when a person presses Ctrl-C. A polite `kill()` is not enough, because Next.js first waits for each open answer, and one can stay open.
  */
 export function startOwn(command: string[], env: Record<string, string | undefined>) {
   let output = "";
-  const own = spawn("sh", ["-c", '"$@" & cat; kill -9 $!', "sh", ...command], {
+  const own = spawn("sh", ["-c", 'trap "" INT; "$@" & cat; kill -9 $!', "sh", ...command], {
     env: { NODE_ENV: "production", PATH: process.env.PATH, ...env },
   });
   own.stdout.on("data", (part) => (output += part));
