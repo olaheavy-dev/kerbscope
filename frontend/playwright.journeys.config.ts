@@ -34,7 +34,7 @@ export default defineConfig({
     },
     {
       command:
-        "cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/ && node .next/standalone/server.js",
+        "node scripts/build.mts --check && cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/ && node .next/standalone/server.js",
       port: ports.page,
       wait: { stdout: /(?<kerbscope_web_ready>Ready in )/ },
       env: {
