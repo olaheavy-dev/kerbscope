@@ -177,14 +177,35 @@ const isReading = (text: string) =>
  * differ from the end in words: "Rear engine mounting" is under the bonnet.
  */
 export function markedEnd(zone: string, text: string): End | null {
-  if (!isAlongTheCar(zone)) return placeOf(zone, text).end;
-  const end = firstPlace(zone, text);
-  // The engine is at the front, so a text that also puts the fault at the rear gives two places (#459).
-  const isAtBothEnds = end === "front" && REAR_OF_CAR.test(text);
-  return isAtBothEnds || joinsAnotherPlace(text, end) ? null : end;
+  if (!isAlongTheCar(zone) && zone !== "chassis_underbody") return placeOf(zone, text).end;
+  const end = isAlongTheCar(zone) ? firstPlace(zone, text) : placeOf(zone, text).end;
+  if (end === null || isDenied(text, end)) return null;
+  return isAlongTheCar(zone) && joinsAnotherPlace(text, end) ? null : end;
 }
 
-const REAR_OF_CAR = /\brear\s+of\s+(?:the\s+)?(?:vehicle|car|underside)\b/i;
+// Where on the car a tester says the fault is. The engine has one place, and these words can put the fault
+// somewhere else (#459).
+const WHERE = "(?:front|rear|back|middle|cent(?:re|er)|mid|[no][./]?s[./]?[fr])\\b";
+const SIDE = "(?:(?:near|off)[\\s-]?side|[no]\\/side|[no]\\/?s|left|right)";
+const AT = `${WHERE}(?:[\\s-]+(?:end|${SIDE}))*`;
+const PHRASE_END = "(?=\\s*(?:[,.;()]|$))";
+const OF_THE_CAR = [
+  `\\b${AT}\\s+of\\s+(?:the\\s+)?(?:vehicle|car|underside|(?:exhaust\\s+)?system)\\b`,
+  `\\b(?:at|on|in|to|towards?|from|under(?:neath)?)\\s+(?:the\\s+)?(?:${SIDE}\\s+)?${AT}${PHRASE_END}`,
+];
+// "Leaking, rear". After a mounting, "rear" is the mounting at the rear of the engine.
+const AFTER_THE_FAULT = `(?:[,.;)]|\\b(?:leak\\w*|blow\\w*|holed|corroded|excessive))\\s*(?:${SIDE}[\\s,]+)?\\b${AT}${PHRASE_END}`;
+
+/** The text puts the fault at another end of the car, or in its middle. */
+function isDenied(text: string, end: End): boolean {
+  const patterns = /\bmount/i.test(text) ? OF_THE_CAR : [...OF_THE_CAR, AFTER_THE_FAULT];
+  const said = text.match(new RegExp(patterns.join("|"), "gi")) ?? [];
+  return said.some((words) => {
+    const isFront = FRONT.test(words);
+    const isRear = REAR.test(words) || /\bback\b/i.test(words);
+    return end === "front" ? isRear || !isFront : isFront || !isRear;
+  });
+}
 
 function firstPlace(zone: string, text: string): End | null {
   const { end } = placeOf(zone, text);
@@ -280,7 +301,10 @@ function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
       if (namesBoth && (joins || hasEnd(endWords(zone, label)))) noEnd.push(number);
       else if (joins || hasEnd(label) || !partsOf(label).some((words) => isAtFault(CENTRE, words)))
         notSure.push(number);
-    } else if ((atEachWheel || (isUnderneath && !SAYS_CENTRE.test(label))) && place.end === null) {
+    } else if (
+      (atEachWheel && place.end === null) ||
+      (isUnderneath && markedEnd(zone, label) === null && (place.end || !SAYS_CENTRE.test(label)))
+    ) {
       noEnd.push(number);
     }
   });
