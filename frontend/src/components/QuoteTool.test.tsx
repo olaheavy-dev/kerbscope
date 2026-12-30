@@ -174,7 +174,9 @@ it("adds, changes and removes lines, and drops an old result", async () => {
   });
 
   type(PRICE, "30", 1);
-  expect(screen.queryByRole("heading", { name: "The total is correct" })).not.toBeInTheDocument();
+  // The old answer stays, and the page says that it is old.
+  expect(screen.getByRole("heading", { name: "The total is correct" })).toBeInTheDocument();
+  expect(screen.getByText("You changed the quote")).toBeInTheDocument();
 
   press("Remove line 2");
   expect(screen.getAllByLabelText(PRICE)).toHaveLength(1);
@@ -486,34 +488,92 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   expect(await screen.findByRole("heading", { name: "The total is correct" })).toBeVisible();
 
   type(PLATE, "");
-  expect(screen.queryByText("We could not find that number plate.")).toBeNull();
+  expect(screen.getByText("We could not find that number plate.")).toBeVisible();
+  expect(screen.getByText("You changed the quote")).toBeVisible();
   press("Check the quote");
-  await screen.findByRole("heading", { name: "The total is correct" });
-  expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull(),
+  );
 });
 
-it.each([
-  ["another word", () => type("What is it for? (optional)", "Rear tyre"), true],
-  ["another price", () => type(PRICE, "5"), true],
-  ["one more line", () => press("Add a line"), true],
-  ["a line less", () => fireEvent.click(screen.getByLabelText("Remove line 1")), true],
-  ["another plate", () => type(PLATE, "LD21 VWI"), false],
-])("takes the answers away after %s, and the car only with its plate", async (_, edit, hasCar) => {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
+const notice = () => screen.queryByText("You changed the quote");
+const lineOf = (match: HTMLElement) =>
+  match.closest("fieldset")!.querySelector("legend")!.textContent;
+
+/** Two lines, checked against a made-up last MOT. */
+async function checkTwoLines() {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(audit()));
   render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Front brake discs");
   type(PRICE, "321");
   press("Add a line");
+  type("What is it for? (optional)", "Rear tyre", 1);
   type(PRICE, "10", 1);
   press("Check the quote");
-  expect(screen.queryByTestId("quote-car")).toBeNull();
   expect(await screen.findAllByTestId("line-match")).toHaveLength(2);
-  expect(screen.getByTestId("quote-car")).toBeVisible();
+  await screen.findByRole("heading", { name: "The total is correct" });
+  expect(notice()).toBeNull();
+}
 
+it.each([
+  ["another word", () => type("What is it for? (optional)", "Battery"), ["Line 1", "Line 2"]],
+  ["another price", () => type(PRICE, "5"), ["Line 1", "Line 2"]],
+  ["another total", () => type(TOTAL, "5"), ["Line 1", "Line 2"]],
+  ["another plate", () => type(PLATE, "LD21 VWI"), ["Line 1", "Line 2"]],
+  ["one more line", () => press("Add a line"), ["Line 1", "Line 2"]],
+  ["a line less", () => fireEvent.click(screen.getByLabelText("Remove line 1")), ["Line 1"]],
+])("keeps the answers after %s, each beside its own line", async (_, edit, beside) => {
+  await checkTwoLines();
+  const second = screen.getAllByTestId("line-match")[1]!.textContent;
   edit();
-  expect(screen.queryAllByTestId("line-match")).toEqual([]);
-  expect(screen.queryAllByTestId("quote-car")).toHaveLength(hasCar ? 1 : 0);
+  expect(notice()).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "The total is correct" })).toBeInTheDocument();
+  const matches = screen.getAllByTestId("line-match");
+  expect(matches.map(lineOf)).toEqual(beside);
+  expect(matches.at(-1)!.textContent).toBe(second);
+  expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
+    'You changed the quote. Press "Check the quote" for a new answer.',
+  );
+});
+
+it("does not say that the quote changed after the figure is put back", async () => {
+  await checkTwoLines();
+  type(PRICE, "5");
+  type(PRICE, "321");
+  expect(notice()).toBeNull();
+});
+
+it("cannot copy a message about old figures, and writes it again after the next check", async () => {
+  await checkTwoLines();
+  press("Write the message");
+  fireEvent.change(screen.getByRole("textbox", { name: "Your message" }), {
+    target: { value: "My own words." },
+  });
+  const confirm = () => screen.getByRole("checkbox", { name: /^I have read this message/ });
+  fireEvent.click(confirm());
+  expect(screen.getByRole("button", { name: "Copy the message" })).toBeEnabled();
+  type(PRICE, "5");
+  expect(confirm()).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Copy the message" })).toBeDisabled();
+  press("Check the quote");
+  await waitFor(() => expect(notice()).toBeNull());
+  expect(confirm()).not.toBeChecked();
+  expect(confirm()).toBeEnabled();
+});
+
+it("keeps the old answers until the new ones have all arrived", async () => {
+  await checkTwoLines();
+  let reply: (response: Response) => void = () => {};
+  vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise((resolve) => (reply = resolve)));
+  answer({ result: "NoTotalGiven" });
+  type(PRICE, "5");
+  press("Check the quote");
+  expect(screen.getAllByTestId("line-match")).toHaveLength(2);
+  expect(screen.getByRole("heading", { name: "The total is correct" })).toBeInTheDocument();
+  await act(async () => reply(Response.json(audit())));
+  expect(await screen.findByRole("heading", { name: /^The total should be/ })).toBeInTheDocument();
+  expect(notice()).toBeNull();
 });
 
 it("ignores a late MOT answer to lines that have changed since", async () => {
@@ -710,10 +770,12 @@ it("keeps the person's own words when the quote changes, and asks for a new yes"
   fireEvent.click(screen.getByRole("checkbox", { name: /^I have read this message/ }));
 
   type(PRICE, "300");
-  expect(screen.queryByLabelText("Your message")).toBeNull();
+  // The message stays with the old answer, and cannot be copied.
+  expect(screen.getByLabelText("Your message")).toHaveValue("My own words.");
+  expect(screen.getByRole("button", { name: "Copy the message" })).toBeDisabled();
   press("Check the quote");
-  expect(await screen.findByLabelText("Your message")).toHaveValue("My own words.");
-  expect(screen.getByText(/You wrote this before the quote was last checked/)).toBeVisible();
+  expect(await screen.findByText(/You wrote this before the quote was last checked/)).toBeVisible();
+  expect(screen.getByLabelText("Your message")).toHaveValue("My own words.");
   expect(screen.getByRole("button", { name: "Copy the message" })).toBeDisabled();
 
   // An empty message has nothing to confirm.

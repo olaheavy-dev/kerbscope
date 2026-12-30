@@ -21,7 +21,8 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import { describeQuote, QUOTE_LOOK } from "@/components/QuoteResult";
-import { type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
+import { CHANGED_QUOTE, type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
+import { Notice } from "@/components/FinanceAnswer";
 import { SourceLinks } from "@/components/RightsResult";
 import { type RightsSummary, RightsTool, type RightsToolHandle } from "@/components/RightsTool";
 import { formatMoney } from "@/lib/quote/money";
@@ -232,13 +233,15 @@ export function QuoteCard({
   /** Shows until there is a result. */
   hint?: ReactNode;
 }) {
-  const [{ isStarted, checking, failure, checked, mot }, setSummary] = useState<QuoteSummary>({
-    isStarted: false,
-    checking: false,
-    failure: null,
-    checked: null,
-    mot: null,
-  });
+  const [{ isStarted, checking, failure, checked, isOld, mot }, setSummary] =
+    useState<QuoteSummary>({
+      isStarted: false,
+      checking: false,
+      failure: null,
+      checked: null,
+      isOld: false,
+      mot: null,
+    });
   const look = checked ? QUOTE_LOOK[checked.report.result] : null;
   const words = checked ? describeQuote(checked) : null;
   return (
@@ -249,6 +252,11 @@ export function QuoteCard({
       card={(open) =>
         checked && words && look ? (
           <>
+            {isOld ? (
+              <Notice tone="plain" title={CHANGED_QUOTE.title}>
+                <p>{CHANGED_QUOTE.text}</p>
+              </Notice>
+            ) : null}
             <Answer
               Icon={look.Icon}
               panelClass={PANEL_CLASS[words.mayBeRounding ? "neutral" : look.tone]}

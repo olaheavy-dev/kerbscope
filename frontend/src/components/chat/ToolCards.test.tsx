@@ -252,11 +252,13 @@ describe("the quote card", () => {
     expect(heading!.parentElement).toHaveClass(panel);
   });
 
-  it("takes the old answer off when a line changes", async () => {
+  it("says on the card that its answer is old after a line changes", async () => {
     await checkQuote({}, {});
+    expect(cardText()).not.toContain("You changed the quote");
     fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "90" } });
-    expect(cardText()).not.toContain("Our total");
-    expect(cardText()).toContain("Go on with the quote");
+    expect(cardText()).toContain(
+      'You changed the quotePress "Check the quote" for a new answer.The total is correct',
+    );
   });
 
   it("offers the message once the MOT is read, and says why an MOT could not be", async () => {

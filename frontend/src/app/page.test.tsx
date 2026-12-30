@@ -2125,7 +2125,7 @@ describe("questions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check the quote" }));
     screen.getByRole("button", { name: "Check the quote" }).focus();
     await answer();
-    expect(heading).not.toBeInTheDocument();
+    expect(heading).toBeInTheDocument();
     expect(inWindow.getByRole("heading", { name: "The total should be £120.00" })).toHaveFocus();
   });
 
