@@ -6,6 +6,7 @@ import { sendToChat } from "@/lib/chat/handoff";
 import { saveCard } from "@/lib/reportCard/save";
 import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
+import { ChatPage } from "@/components/chat/ChatPage";
 import * as viewer from "@/components/car3d/Car3dView";
 import type { SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -459,10 +460,11 @@ describe("the start of the chat", () => {
     expect(await screen.findByRole("article", { name: "Result for YP17KRI" })).toBeInTheDocument();
   });
 
+  // The line under the box. "How answers are made", further down, always names both, as on the About page.
   it("names DVLA and DVSA only once it knows that real records are used", async () => {
     let answer: (plates: string[]) => void = () => {};
     answerSampleCars(() => new Promise((resolve) => (answer = resolve)));
-    render(<Home />);
+    render(<ChatPage />);
     expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
     answer([]);
     expect(await screen.findByText(SOURCE.real)).toBeInTheDocument();
@@ -488,7 +490,7 @@ describe("the start of the chat", () => {
 
   it("makes no claim about the records when the answer fails", async () => {
     const asked = answerSampleCars(() => Promise.reject(new TypeError("offline")));
-    render(<Home />);
+    render(<ChatPage />);
     await waitFor(() => expect(asked).toHaveBeenCalled());
     await pause();
     expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
