@@ -185,6 +185,35 @@ describe("a call to the API", () => {
   });
 
   it.each([
+    ["finishes", (body: ReadableStreamDefaultController) => body.close()],
+    ["leaves", (_: ReadableStreamDefaultController, person: AbortController) => person.abort()],
+  ])("whose sender is slow, and then %s, makes none", async (_, finish) => {
+    answer = (_, response) => void response.end("{}");
+    const person = new AbortController();
+    let body!: ReadableStreamDefaultController;
+    const request = new Request("http://frontend.test/api/v1/vehicles/audit", {
+      method: "POST",
+      body: new ReadableStream({
+        start(controller) {
+          body = controller;
+          controller.enqueue(new TextEncoder().encode("{"));
+        },
+      }),
+      duplex: "half",
+      signal: person.signal,
+    } as RequestInit);
+    const response = POST(request, {
+      params: Promise.resolve({ path: ["v1", "vehicles", "audit"] }),
+    });
+    await settled();
+    pass(12_000);
+    finish(body, person);
+    await (await response).text();
+    await settled();
+    expect(lines).toEqual([]);
+  });
+
+  it.each([
     ["vehicles/audit", 10_000],
     ["assistant/stream", 30_000],
     ["assistant/run", 30_000],

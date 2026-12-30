@@ -48,6 +48,8 @@ export const MOST_BODY_BYTES = 64 * 1024;
 
 /** Hears how a call goes, for our log (src/lib/errors/calls.ts). Not a call that was refused here. It must not throw. */
 export type CallWatch = {
+  /** The browser has sent its whole body, so from now on the API is what takes time. */
+  onSent: () => void;
   onHeaders: (headers: Headers) => void;
   onPart: (part: Uint8Array) => void;
   /**
@@ -56,6 +58,9 @@ export type CallWatch = {
    */
   onEnd: (status: number | null, how: "answered" | "cut" | "left") => void;
 };
+
+/** So much of a body is taken before the API reads it, so that a usual one has arrived when `onSent` is called. */
+const BODY_AHEAD_BYTES = 4_096;
 
 export type ProxyOptions = {
   /** Where the backend is, e.g. http://api:8000; unset answers 503. */
@@ -130,13 +135,18 @@ export async function forward(
 
   // A body need not give its length, so it is counted too.
   let sent = 0;
-  const counted = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      sent += chunk.byteLength;
-      if (sent > MOST_BODY_BYTES) controller.error(new RangeError("The body is too large."));
-      else controller.enqueue(chunk);
+  const counted = new TransformStream<Uint8Array, Uint8Array>(
+    {
+      transform(chunk, controller) {
+        sent += chunk.byteLength;
+        if (sent > MOST_BODY_BYTES) controller.error(new RangeError("The body is too large."));
+        else controller.enqueue(chunk);
+      },
+      flush: () => watch?.onSent(),
     },
-  });
+    undefined,
+    new ByteLengthQueuingStrategy({ highWaterMark: BODY_AHEAD_BYTES }),
+  );
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit & { duplex?: "half" } = {
@@ -149,6 +159,8 @@ export async function forward(
     redirect: "manual",
     signal: AbortSignal.any([request.signal, limit.signal]),
   };
+
+  if (!init.body) watch?.onSent();
 
   let upstream: Response;
   try {

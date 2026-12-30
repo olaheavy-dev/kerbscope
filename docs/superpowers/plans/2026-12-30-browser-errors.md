@@ -23,7 +23,7 @@ Nothing goes to an outside service. There is no new package and no cookie, and n
 
 The browser sends only a kind and a page. The server compares both with its lists and drops every other field. The guard on the console (`console-lines.ts`) checks the whole line once more before it prints it.
 
-**Failed** means a status of 500 or more, no answer, an answer that stopped halfway, or an answer from the assistant that ended without its result. A wrong plate (400), a car that is not found (404) and a limit (429) are normal answers. **Slow** means 10 seconds, or 30 seconds for a question to the assistant, also when the person gave up after that time. A person who leaves earlier makes no line. Both times are our own choice.
+**Failed** means a status of 500 or more, no answer, an answer that stopped halfway, or an answer from the assistant that ended without its result. A wrong plate (400), a car that is not found (404) and a limit (429) are normal answers. **Slow** means 10 seconds, or 30 seconds for a question to the assistant, also when the person gave up after that time. A person who leaves earlier makes no line. The clock starts when the browser has sent its whole body, so a slow connection does not look like a slow API. Both times are our own choice.
 
 ## Limits
 

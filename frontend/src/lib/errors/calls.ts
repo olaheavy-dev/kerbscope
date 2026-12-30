@@ -55,18 +55,24 @@ function readAnswer() {
 export function watchCall(place: string, visitor: string | undefined): CallWatch {
   const slow = place.startsWith("/api/v1/assistant/") ? SLOW_ANSWER_MS : SLOW_MS;
   const answer = readAnswer();
-  const start = performance.now();
+  /** Unknown until the whole body has arrived: a slow sender says nothing about the API. */
+  let start: number | undefined;
   let hasEnded = false;
   return {
+    onSent() {
+      start = performance.now();
+    },
     onHeaders: answer.start,
     onPart: answer.add,
     onEnd(status, how) {
       if (hasEnded) return;
       hasEnded = true;
-      const ms = Math.round(performance.now() - start);
+      const ms = start === undefined ? null : Math.round(performance.now() - start);
+      // The time ran out while the browser was still sending.
+      if (status === 504 && ms === null) return;
       const isError = status !== null && status >= 500;
       const hasFailed = how === "cut" || (how === "answered" && (isError || answer.lacksResult()));
-      if (!hasFailed && ms < slow) return;
+      if (!hasFailed && (ms ?? 0) < slow) return;
       const kind = hasFailed ? "api-failed" : "api-slow";
       const reference = hasFailed ? answer.reference() : null;
       record({ kind, place, status, ms, reference }, "server", visitor);
