@@ -46,6 +46,6 @@ The test of the SUV's profile measured the roof by the lining, which reached fur
 | `3d/hatchback.glb` | 1,037,072 | 1,016,040 |
 | `3d/suv.glb` | 767,228 | 731,736 |
 | `3d/van.glb` | 950,292 | 885,220 |
-| `vehicles/suv.webp` | 56,606 | 54,768 |
-| `vehicles/neutral/suv.webp` | 38,856 | 38,448 |
+| `vehicles/suv.webp` | 56,606 | 54,734 |
+| `vehicles/neutral/suv.webp` | 38,856 | 38,422 |
 | `hero-car-warm-3d.jpg` | 132,466 | 132,208 |

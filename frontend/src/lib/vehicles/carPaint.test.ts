@@ -194,7 +194,7 @@ it("has no red or magenta in the side windows of the SUV (#471)", () => {
     for (let y = 60; y < 175; y++)
       for (let x = 580; x < 830; x++) {
         const [r, g] = colourAt(picture, y * picture.width + x) as [number, number];
-        if (r - g > 12) strange += 1;
+        if (r - g > 7) strange += 1;
       }
     expect(strange, name).toBe(0);
   }
