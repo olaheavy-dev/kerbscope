@@ -92,6 +92,9 @@ describe("telemetry", () => {
   it.each([
     ["/MK15CLI", "/{redacted}"],
     ["/about/MK15%20CLI", "/{redacted}"],
+    ["/guides/MK15CLI", "/{redacted}"],
+    ["/guides/what-each-mot-result-means/mk15%20cli", "/{redacted}"],
+    ["/guides?reg=MK15CLI", "/guides"],
     ["//MK15CLI", "/{redacted}"],
     ["/about?reg=MK15CLI", "/about"],
     ["/cases/MK15CLI/card", "/{redacted}"],

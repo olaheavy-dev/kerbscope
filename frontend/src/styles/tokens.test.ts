@@ -60,6 +60,8 @@ const THEME_PAIRS: Pair[] = [
   ...every(["text-link", "accent-primary", "accent-primary-hover"], [...PAGE, ...SOFT], TEXT),
   ...every(STATUS, ["bg-primary", "bg-secondary", "bg-tertiary"], TEXT),
   ["status-success", "status-success-soft", TEXT],
+  // The shape of a Major fault in a guide, and the mark inside it.
+  ["status-major", "bg-secondary", SHAPE],
   // Words on a marker, a filled label or a number.
   ...every(["text-inverse"], ["accent-primary", "text-primary", ...STATUS], TEXT),
   ...every(["focus-ring"], [...PAGE, ...SOFT], SHAPE),

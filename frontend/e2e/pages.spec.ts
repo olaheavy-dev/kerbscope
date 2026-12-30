@@ -17,6 +17,8 @@ const PAGES = [
   "/pricing",
   "/about",
   "/privacy",
+  "/guides",
+  "/guides/what-each-mot-result-means",
   "/a-page-that-does-not-exist",
 ];
 
