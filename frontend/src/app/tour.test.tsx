@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { HINTS, TOUR_STEPS } from "@/lib/help/tour";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { finishSteps } from "@/testing/finishSteps";
 
 // The tour and the hints on the whole home page (#407). Every request that the page sends is counted.
 
@@ -47,7 +48,8 @@ const requests = () =>
 beforeAll(async () => {
   await import("./page");
 }, 60_000);
-beforeEach(() => {
+beforeEach(async () => {
+  await finishSteps();
   // A page that was loaded again: the hints start from nothing.
   vi.resetModules();
   localStorage.clear();

@@ -8,6 +8,7 @@ import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
 import * as viewer from "@/components/car3d/Car3dView";
 import type { SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { finishSteps } from "@/testing/finishSteps";
 
 vi.mock("@/lib/api/browser", () => import("@/lib/api/browserForTests"));
 
@@ -245,10 +246,7 @@ beforeEach(async () => {
   delete document.documentElement.dataset.theme;
   window.localStorage.clear();
   vi.restoreAllMocks();
-  // Every test shares one window. A step back that the last test asked for happens first, because jsdom
-  // drops one that is still waiting when a step is added. Then the address is the home page again.
-  await new Promise((done) => setTimeout(done, 10));
-  window.history.replaceState(null, "", "/");
+  await finishSteps();
 });
 
 describe("the start of the chat", () => {
