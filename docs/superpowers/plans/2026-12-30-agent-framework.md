@@ -61,7 +61,7 @@ The last repair of the chat memory (#63) changed the tool events in three record
 
 The recordings alone could not show the last two. Our client does not send tools to the AI, and with no tool the framework's own loop does the same as ours.
 
-Stand-ins for the AI in the tests and the evals now also give a whole reply (14 places). Those that look at the instructions read them from the options. The expected text is the same. Two of those tests would have passed while they checked the wrong text: the AI that repeats its instructions, and the one that compares the instructions with the test questions.
+Stand-ins for the AI in the tests and the evals now also give a whole reply (15 places). Those that look at the instructions read them from the options. The expected text is the same. Two of those tests would have passed while they checked the wrong text: the AI that repeats its instructions, and the one that compares the instructions with the test questions.
 
 ## Not in this change
 
