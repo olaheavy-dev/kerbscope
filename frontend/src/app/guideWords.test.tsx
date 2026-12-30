@@ -1,0 +1,204 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import HistoryGuide, {
+  metadata as historyMetadata,
+} from "@/app/guides/how-to-read-a-used-cars-mot-history/page";
+import { GUIDES } from "@/lib/guides/guides";
+
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+// The owner chose the words of these guides. The files in WORDS hold them, and a page may not differ. A link in
+// brackets, "([page][ref])", is in the Source line of its card.
+const WORDS = "../docs/design-review/2026-review/guides/words";
+const CITATION = /\s?\(\[([^\]]+)\]\[(\w+)\]\)/g;
+const LINK = /\[([^\]]+)\](?:\[(\w+)\]|\((https:[^)]+)\))/g;
+
+interface Group {
+  heading: string;
+  /** The words of each block, in order. */
+  blocks: string[];
+  links: Set<string>;
+  /** Each section number that a link in brackets names, with its address. */
+  numbers: string[];
+}
+
+function approved(issue: number) {
+  const file = readFileSync(join(process.cwd(), WORDS, `${issue}.md`), "utf8");
+  const [, words] = file.split("\n---\n");
+  const address = new Map(
+    [...file.matchAll(/^\[(\w+)\]: (\S+)$/gm)].map(([, ref, url]) => [ref!, url!]),
+  );
+  const groups: Group[] = [];
+  let listText = "";
+  let box: "none" | "title" | "body" = "none";
+  for (const line of words!.split("\n").map((text) => text.trim())) {
+    if (!line || /^\|[ |-]*\|$/.test(line)) continue;
+    const listLine = /^\*\*One line for the list:\*\* (.+)$/.exec(line);
+    if (listLine) {
+      listText = listLine[1]!;
+      continue;
+    }
+    // "Box at the end" is a name for the owner. The bold line under it is the heading.
+    if (line === "### Box at the end") {
+      box = "title";
+      continue;
+    }
+    const named = /^(##|###) (.+)$/.exec(line);
+    const bold = /^\*\*([^*]+)\*\*$/.exec(line)?.[1];
+    // In the box, a second bold line is its button.
+    if (named || (bold && box !== "body")) {
+      const level = named ? (named[1] === "##" ? "H1" : "H2") : box === "title" ? "H2" : "H3";
+      if (box === "title") box = "body";
+      const heading = `${level}: ${named ? named[2] : bold}`;
+      groups.push({ heading, blocks: [], links: new Set(), numbers: [] });
+      continue;
+    }
+    const group = groups.at(-1)!;
+    for (const [, name, ref] of line.matchAll(CITATION)) {
+      const url = address.get(ref!)!;
+      group.links.add(url);
+      for (const number of name!.match(/\d[\d.]*|\(\d+\)/g) ?? []) {
+        group.numbers.push(`${number} ${url}`);
+      }
+    }
+    const text = line.replace(CITATION, "");
+    for (const [, , ref, url] of text.matchAll(LINK)) group.links.add(url ?? address.get(ref!)!);
+    const plain = text.replace(LINK, "$1").replace(/^(?:- |\d\. )/, "");
+    // A row of a table is one block for each cell.
+    const cells = plain.startsWith("|") ? plain.slice(1, -1).split("|") : [plain];
+    for (const cell of cells) {
+      const words = cell.replaceAll("*", "");
+      if (words.trim()) group.blocks.push(words.trim());
+    }
+  }
+  return { groups, listText };
+}
+
+const wordsOf = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
+const BLOCKS = "h1, h2, h3, p, li, th, td, a[href^='/']";
+
+/** The page in the same form. Drawings and the numbers that lead to them are not part of the words. */
+function shown(article: Element): Group[] {
+  const copy = article.cloneNode(true) as Element;
+  copy.querySelectorAll("figure, [aria-hidden=true]").forEach((part) => part.remove());
+  const groups: Group[] = [];
+  let read = "";
+  for (const element of copy.querySelectorAll(BLOCKS)) {
+    // The words of a list item with paragraphs are in the paragraphs.
+    if (element.querySelector(BLOCKS)) continue;
+    const words = wordsOf(element);
+    if (/^H\d$/.test(element.tagName)) {
+      groups.push({
+        heading: `${element.tagName}: ${words}`,
+        blocks: [],
+        links: new Set(),
+        numbers: [],
+      });
+      read += words;
+      continue;
+    }
+    const group = groups.at(-1)!;
+    for (const link of element.querySelectorAll("a[href^=https]")) {
+      const url = link.getAttribute("href")!;
+      group.links.add(url);
+      for (const number of wordsOf(link).match(/\d[\d.]*|\(\d+\)/g) ?? []) {
+        group.numbers.push(`${number} ${url}`);
+      }
+    }
+    read += words;
+    if (!words.startsWith("Source: ")) group.blocks.push(words);
+  }
+  // Nothing on the page stands outside those blocks.
+  expect(read.replace(/\s/g, "")).toBe(copy.textContent!.replace(/\s/g, ""));
+  return groups;
+}
+
+describe.each([[293, HistoryGuide, historyMetadata]] as const)(
+  "the guide of #%i",
+  (issue, Page, metadata) => {
+    const { groups, listText } = approved(issue);
+    const title = groups[0]!.heading.slice(4);
+
+    it("says exactly the approved words, in their order", () => {
+      render(<Page />);
+      const ours = shown(screen.getByRole("article"));
+      expect(groups.length).toBeGreaterThan(7);
+      expect(ours.map(({ heading, blocks }) => [heading, ...blocks])).toEqual(
+        groups.map(({ heading, blocks }) => [heading, ...blocks]),
+      );
+    });
+
+    it("links each fact to its source in the same card, with the date", () => {
+      render(<Page />);
+      const article = screen.getByRole("article");
+      const ours = shown(article);
+      groups.forEach(({ heading, links, numbers }, index) => {
+        expect([...ours[index]!.links].sort(), heading).toEqual([...links].sort());
+        expect(ours[index]!.numbers, heading).toEqual(expect.arrayContaining(numbers));
+      });
+      const sources = within(article).getAllByText(/^Source:/);
+      expect(sources.length).toBeGreaterThan(4);
+      for (const source of sources) {
+        expect(source).toHaveTextContent(/, checked 29 December 2026\.$/);
+      }
+    });
+
+    it("has a contents list whose links all lead to a part of the page", () => {
+      const { container } = render(<Page />);
+      const links = within(screen.getByRole("navigation", { name: "On this page" })).getAllByRole(
+        "link",
+      );
+      expect(links.map((link) => `H2: ${wordsOf(link)}`)).toEqual(
+        groups.map(({ heading }) => heading).filter((heading) => heading.startsWith("H2")),
+      );
+      for (const link of links) {
+        const part = container.querySelector(link.getAttribute("href")!)!;
+        expect(within(part as HTMLElement).getByRole("heading", { level: 2 })).toHaveTextContent(
+          wordsOf(link),
+        );
+      }
+    });
+
+    it("has its title and its line on the list, and search engines may list it", () => {
+      const guide = GUIDES.find((each) => each.title === title);
+      expect(guide?.text).toBe(listText);
+      expect(metadata.title).toBe(`${title} | Kerbscope`);
+      expect(metadata.description).toBe(listText);
+      expect(metadata.robots).toBeUndefined();
+    });
+
+    it("has one drawing, with words for a person who cannot see it, and no made-up car", () => {
+      const { container } = render(<Page />);
+      const drawing = screen.getByRole("figure");
+      expect(drawing).toHaveAccessibleName(/.{20}/);
+      for (const picture of drawing.querySelectorAll("svg")) {
+        expect(picture).toHaveAttribute("aria-hidden", "true");
+      }
+      expect(container.textContent).not.toMatch(/\b[A-Z]{2}\d{2} ?[A-Z]{3}\b|for testing/i);
+    });
+  },
+);
+
+it("labels the drawings that show data as an example", () => {
+  for (const Page of [HistoryGuide]) {
+    const { unmount } = render(<Page />);
+    expect(screen.getByRole("figure")).toHaveTextContent("An example, not a real car");
+    unmount();
+  }
+});
+
+it.each([[HistoryGuide, "See the MOT history of a car", "Check a car", "/"]])(
+  "ends with a button to the tool, and has no box of its own",
+  (Page, box, name, address) => {
+    render(<Page />);
+    const end = within(screen.getByRole("region", { name: box }));
+    expect(end.getByRole("link", { name })).toHaveAttribute("href", address);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  },
+);
