@@ -96,7 +96,9 @@ describe("the guide", () => {
     );
     expect(
       within(short).getByRole("button", { name: "About driving with a Major fault" }),
-    ).toHaveAccessibleDescription(/^With a valid MOT, only if the car is roadworthy\./);
+    ).toHaveAccessibleDescription(
+      /^Only if the car is roadworthy\. With no valid MOT, also only to or from a repair/,
+    );
   });
 
   it("shows a shape beside the word of each level, and hides it from a screen reader", () => {

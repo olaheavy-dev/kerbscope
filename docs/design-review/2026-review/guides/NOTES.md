@@ -69,4 +69,4 @@ The owner chose **Direction A (`Editorial Handbook with Quick Contents Rail`)**,
 | Brake hose, Dangerous | "or leaking" (1.1.12 (c), for the hydraulic brakes that cars have) | "Leaking brake hose (Recommended)" |
 | Major fault, no valid MOT | "Without a valid MOT, you cannot park it on the road either." (GOV.UK, when to get an MOT) | "Parking with no MOT (Recommended)" |
 
-Both warnings about driving are always in view. Only the detail for a Major fault is behind the button, and the part "Can you drive after a fail?" says the same with its sources. Major is orange here, not yellow, because yellow is Minor on this page.
+Both warnings about driving are always in view. The exact words behind the button were written after the owner's answer, from the approved cards of the same page, and the owner still has to read them. Only the detail for a Major fault is behind the button, and the part "Can you drive after a fail?" says the same with its sources. Major is orange here, not yellow, because yellow is Minor on this page.

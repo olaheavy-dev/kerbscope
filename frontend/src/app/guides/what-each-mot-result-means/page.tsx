@@ -200,8 +200,8 @@ export default function MotResultsGuidePage() {
                       about="About driving with a Major fault"
                       className="-my-2.5 -ml-2.5"
                     >
-                      With a valid MOT, only if the car is roadworthy. Without one, only to or from
-                      a repair, or to a booked MOT test.
+                      Only if the car is roadworthy. With no valid MOT, also only to or from a
+                      repair, or to a booked MOT test.
                     </InfoButton>
                   }
                 >
