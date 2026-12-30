@@ -27,7 +27,7 @@ The browser sends only a kind and a page. The server compares both with its list
 
 ## Limits
 
-- 5 lines a minute for each visitor, and 30 a minute for the server from browsers and 30 from the server itself. They are apart, so a flood from browsers cannot hide a fault that the server sees.
+- 30 lines a minute from browsers and 30 from the server itself, with at most 5 for one visitor in each. They are apart, so a flood from browsers cannot hide a fault that the server sees.
 - The same line again within a minute is not written, whoever sent it. A line with its own reference is never the same.
 - At most 60 lines of about 300 bytes a minute is about 26 MB a day. Docker keeps 30 MB for the web server.
 - A browser's report is at most 256 bytes. The browser sends each kind once for each page until the page is loaded again.

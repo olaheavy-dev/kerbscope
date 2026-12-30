@@ -5,7 +5,7 @@ export type { Entry };
 export { lineOf };
 
 const MINUTE_MS = 60_000;
-/** Enough for one person who tries again. */
+/** For each source. Enough for one person who tries again. */
 const MOST_PER_VISITOR = 5;
 /**
  * For each source, so that a flood from browsers leaves room for what the server sees itself. Together at most
@@ -51,7 +51,9 @@ export function record(entry: Entry, source: Source, visitor = "shared") {
 
     // The same error again, whoever has it. The time taken differs each time, so it does not count.
     const same = JSON.stringify([entry.kind, entry.place, entry.status, entry.reference]);
-    const byVisitor = minute.visitors.get(visitor) ?? 0;
+    // Apart for each source, so a browser's reports leave room for the faults that the server sees for that person.
+    const counted = `${source} ${visitor}`;
+    const byVisitor = minute.visitors.get(counted) ?? 0;
     if (
       minute.seen.has(same) ||
       minute.written[source] >= MOST_PER_SOURCE ||
@@ -60,7 +62,7 @@ export function record(entry: Entry, source: Source, visitor = "shared") {
       return;
     minute.seen.add(same);
     minute.written[source] += 1;
-    minute.visitors.set(visitor, byVisitor + 1);
+    minute.visitors.set(counted, byVisitor + 1);
     process.stdout.write(`${line}\n`);
   } catch {
     // A fault here must not reach the person, or make another report.

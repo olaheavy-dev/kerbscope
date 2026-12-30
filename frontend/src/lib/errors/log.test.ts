@@ -102,6 +102,15 @@ describe("the limits in one minute", () => {
     expect(lines).toHaveLength(6);
   });
 
+  it("keeps a visitor's reports apart from the faults that the server sees for them", () => {
+    fill("browser", 20, "one");
+    expect(lines).toHaveLength(5);
+    record(entry(), "server", "one");
+    expect(lines).toHaveLength(6);
+    fill("server", 20, "one");
+    expect(lines).toHaveLength(10);
+  });
+
   it("counts visitors without a code as one", () => {
     for (let at = 0; at < 20; at++) record(entry({ reference: numbered(at) }), "server");
     expect(lines).toHaveLength(5);

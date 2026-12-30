@@ -88,7 +88,7 @@ The web server writes one line of JSON for a page error, a server error, or a ca
 - `kind` is `page-error`, `unhandled-rejection`, `server-error`, `api-failed` or `api-slow` (10 seconds, or 30 for the assistant).
 - `reference` is what the person sees under the message. Search for it in the log of `kerbscope-api` to find the error itself. Next.js's own number stands there for a server error.
 - The line never holds an address, a number plate, a question, an error's words, or anything about the person.
-- Each minute, the server writes at most 5 lines for each visitor, 30 from browsers and 30 of its own, and the same line only once. So the lines say what breaks, and not how often. Together that is at most about 26 MB a day.
+- Each minute, the server writes at most 30 lines from browsers and 30 of its own, with at most 5 for one visitor in each of the two, and the same line only once. So the lines say what breaks, and not how often. Together that is at most about 26 MB a day.
 
 The code is in `frontend/src/lib/errors/`.
 
