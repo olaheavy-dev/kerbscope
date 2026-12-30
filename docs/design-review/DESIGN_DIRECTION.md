@@ -1,6 +1,6 @@
 # Kerbscope Shared Design Direction (2026 Locked)
 
-**Last updated:** 29 December 2026 (Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198) / [#197](https://github.com/olaheavy-dev/kerbscope/issues/197))
+**Last updated:** 30 December 2026 (Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198) / [#197](https://github.com/olaheavy-dev/kerbscope/issues/197))
 
 This document records every locked-in visual rule, brand asset, and approved page direction for **Kerbscope**. Every page and implementation PR inherits these rules unless a new decision is explicitly approved by the owner.
 
@@ -39,6 +39,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 | `#194` | Questions & Answers | **Chat first** (replaces Direction A, see rule 3) | [Plan](../superpowers/plans/2026-12-25-chat-home.md) |
 | `#195` | Rights & Complaint Letter | **Direction A:** 3-Tier CRA 2015 Timeline + HITL-Gated Draft Letter (`rights-hero.webp`) | [direction-a.html](2026-review/rights/direction-a.html), [NOTES.md](2026-review/rights/NOTES.md) |
 | `#196` | Not Found, Error & Loading | **Direction A** for loading: Zero-CLS Car Skeleton. On 29 December 2026, #386 replaced the model car and the `404 ERR` plate with "In the light": our logo's car in the beam, drawn in code | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
+| `#513` | Error box in the chat | **A: Broken-down car:** the car of the full-page error beside the words, or above them on a phone, with the main blue button. The owner chose it on 30 December 2026: "A: Broken-down car (Recommended)" | [chosen-light.png](2026-review/error-box/chosen-light.png), [NOTES.md](2026-review/error-box/NOTES.md) |
 | `#351` | Finance Check | **Direction A:** Side-by-Side Cost Ledger: a card in the chat, and a large window with the form beside the cost list. On 29 December 2026 the owner confirmed the layout of `#351` and `#352`: "Yes, both (Recommended)". The legal and money words are approved too: "Approve as they are" | [direction-a.html](2026-review/finance/direction-a.html), [NOTES.md](2026-review/finance/NOTES.md) |
 | `#352` | Guides | **Direction A:** Editorial Handbook with Quick Contents Rail: an article with a contents list at the side, and a list page. Same answer from the owner for the layout. The words of the first guide (#292) are approved too: "Approve (Recommended)". The list and that guide are built ([plan](../superpowers/plans/2026-12-29-guide-mot-results.md)). The guide on MOT history (#293) is built too, and #294 to #296 come next ([plan](../superpowers/plans/2026-12-30-four-guides.md)) | [direction-a.html](2026-review/guides/direction-a.html), [NOTES.md](2026-review/guides/NOTES.md) |
 

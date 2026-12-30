@@ -44,7 +44,7 @@ describe("what a person sees over a limit", () => {
     expect(box()).not.toHaveAttribute("aria-invalid");
     expect(box()).toHaveAccessibleDescription(CHECKS);
     // Another try cannot work before midnight.
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
   });
 
   it("offers no other try for a question over the limit of the day", async () => {
@@ -55,7 +55,7 @@ describe("what a person sees over a limit", () => {
     fireEvent.submit(box().closest("form")!);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(CHECKS);
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
   });
 
   it("knows every limit of the day by the words of the API", () => {
@@ -77,7 +77,7 @@ describe("what a person sees over a limit", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(BUSY);
     expect(screen.getByText("Can I get my money back?")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Try again/ })).toBeEnabled();
   });
 
   it("shows it in the comparison, and keeps both number plates", async () => {
