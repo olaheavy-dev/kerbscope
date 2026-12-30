@@ -21,6 +21,7 @@ const PAGES = [
   "/guides/what-each-mot-result-means",
   "/guides/how-to-read-a-used-cars-mot-history",
   "/guides/what-to-check-when-you-view-a-used-car",
+  "/guides/can-i-return-a-faulty-car",
   "/guides/is-my-garage-bill-right",
   "/a-page-that-does-not-exist",
 ];

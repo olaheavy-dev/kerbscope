@@ -46,6 +46,13 @@ async function checkCar(page: Page, plate: string) {
   await page.getByRole("button", { name: "Check", exact: true }).click();
 }
 
+/** A date in the form a date field takes, some days before today. */
+function daysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
 // The Vauxhall Corsa MK15 CLI has a mileage that goes down (#293).
 test("a person reads about MOT history, and sees the mileage of a car go down", async ({
   page,
@@ -76,6 +83,22 @@ test("a person reads what to check, and ticks this car's own checklist", async (
   await expect(own).toContainText("On the last MOT");
   await own.getByRole("checkbox").first().check();
   await expect(checklist.getByRole("status")).toHaveText(/^1 of \d+ done\.$/);
+});
+
+test("a person reads about a faulty car, and checks their own rights", async ({ page }) => {
+  await openGuide(page, "Can I return a faulty car?");
+  await page.getByRole("link", { name: "Open the rights check" }).click();
+  await page.getByRole("button", { name: "Answer four questions" }).click();
+  const rights = page.getByRole("dialog");
+  // The four questions that the guide names, all empty.
+  await expect(rights.getByLabel("When did you get the car?")).toHaveValue("");
+  await rights.getByLabel("A dealer", { exact: true }).check();
+  await rights.getByLabel("When did you get the car?").fill(daysAgo(10));
+  await rights.getByLabel("When did you first notice the fault?").fill(daysAgo(2));
+  await rights.getByLabel("Hire purchase (HP)").check();
+  await rights.getByRole("button", { name: "Check your rights" }).click();
+  await expect(rights.getByText("You are here")).toBeVisible();
+  await expect(rights.getByRole("button", { name: "Start the letter" })).toBeVisible();
 });
 
 test("a person reads about a garage bill, and finds the £10 of the guide's example", async ({

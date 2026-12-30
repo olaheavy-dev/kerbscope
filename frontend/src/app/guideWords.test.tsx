@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import ReturnGuide, {
+  metadata as returnMetadata,
+} from "@/app/guides/can-i-return-a-faulty-car/page";
 import HistoryGuide, {
   metadata as historyMetadata,
 } from "@/app/guides/how-to-read-a-used-cars-mot-history/page";
@@ -126,6 +129,7 @@ function shown(article: Element): Group[] {
 describe.each([
   [293, HistoryGuide, historyMetadata],
   [294, ViewingGuide, viewingMetadata],
+  [295, ReturnGuide, returnMetadata],
   [296, BillGuide, billMetadata],
 ] as const)("the guide of #%i", (issue, Page, metadata) => {
   const { groups, listText } = approved(issue);
@@ -201,6 +205,7 @@ it("labels the drawings that show data as an example", () => {
 it.each([
   [HistoryGuide, "See the MOT history of a car", "Check a car", "/"],
   [ViewingGuide, "Get a checklist for this car", "Check a car", "/"],
+  [ReturnGuide, "Check your rights", "Open the rights check", "/#rights"],
   [BillGuide, "Check your quote", "Open the quote check", "/#quote"],
 ])("ends with a button to the tool, and has no box of its own", (Page, box, name, address) => {
   render(<Page />);
@@ -222,4 +227,15 @@ it("the four stops under the car lead to their parts of the guide", () => {
     const part = container.querySelector(link.getAttribute("href")!) as HTMLElement;
     expect(within(part).getByRole("heading", { level: 2 })).toHaveTextContent(wordsOf(link));
   }
+});
+
+it("a private sale never leads to the time limits in the drawing", () => {
+  render(<ReturnGuide />);
+  const paths = within(screen.getByRole("figure")).getAllByRole("listitem");
+  const [dealer, privately] = ["A dealer", "A private seller"].map((name) =>
+    paths.find((path) => path.textContent!.startsWith(name))!,
+  );
+  expect(dealer).toHaveTextContent(/30 days.*6 months/);
+  expect(privately).toHaveTextContent("These time limits do not apply.");
+  expect(privately).not.toHaveTextContent(/30 days|6 months|refund/i);
 });
