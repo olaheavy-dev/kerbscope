@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 
 import { freePort, listen, send, startWeb } from "../own-servers";
 import { car } from "../src/lib/reportCard/testing/cars";
+import { expectWholeDrawing } from "./drawings";
 
 // One line in the web server's own log when a page or a call to the API breaks (#266), with our own copy of the
 // built server, and the API's reference under the message on the page (#355).
@@ -401,24 +402,7 @@ test.describe("the reference under a message", () => {
 
   async function fits(page: Page, at: string) {
     const frame = (await errorBox(page).boundingBox())!;
-    // Each part of the car and the triangle, inside the picture that shows, which cuts off what is outside it.
-    const drawing = page.locator("[data-drawing]");
-    const picture = (await drawing.boundingBox())!;
-    const parts = await drawing.locator("svg:visible").evaluateAll((shown) =>
-      shown.flatMap((svg) =>
-        [...svg.querySelectorAll("g path, g circle, path.stroke-scene-red")].map((part) => {
-          const { left, right, top, bottom } = part.getBoundingClientRect();
-          return { left, right, top, bottom };
-        }),
-      ),
-    );
-    expect(parts.length, at).toBe(6);
-    for (const { left, right, top, bottom } of parts) {
-      expect(left, at).toBeGreaterThanOrEqual(picture.x);
-      expect(right, at).toBeLessThanOrEqual(picture.x + picture.width);
-      expect(top, at).toBeGreaterThanOrEqual(picture.y);
-      expect(bottom, at).toBeLessThanOrEqual(picture.y + picture.height);
-    }
+    const picture = await expectWholeDrawing(page.locator("[data-drawing]"), at);
 
     const copy = (await page.getByRole("button", { name: "Copy the reference" }).boundingBox())!;
     const again = page.getByRole("button", { name: "Try again" });

@@ -9,7 +9,8 @@ import { ChatPage } from "@/components/chat/ChatPage";
 import { CompareForm } from "@/components/CompareForm";
 import { api } from "@/lib/api/browser";
 import { saveRating } from "@/lib/assistant/ratings";
-import { type AgentRunResult, isDailyLimit } from "@/lib/vehicles/auditClient";
+import type { AgentRunResult } from "@/lib/vehicles/auditClient";
+import { limitOf } from "@/lib/vehicles/limits";
 
 vi.mock("@/lib/api/browser", () => import("@/lib/api/browserForTests"));
 
@@ -30,6 +31,14 @@ afterEach(() => {
 
 const box = () => screen.getByLabelText<HTMLInputElement>(/number plate$/);
 
+/** Nothing is wrong with the car, the plate or the question. */
+const expectNothingRed = () => {
+  const card = document.querySelector("[data-drawing]")!.parentElement!;
+  expect(card.querySelector("[class*=status-danger], [class*=status-warning]")).toBeNull();
+  // The mark of the broken-down car, which is only for what Kerbscope could not do.
+  expect(card.querySelector("[class*=scene-red]")).toBeNull();
+};
+
 describe("what a person sees over a limit", () => {
   it("shows it under the car box, and keeps the number plate", async () => {
     vi.stubGlobal("fetch", async () => refusal(CHECKS));
@@ -45,6 +54,7 @@ describe("what a person sees over a limit", () => {
     expect(box()).toHaveAccessibleDescription(CHECKS);
     // Another try cannot work before midnight.
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expectNothingRed();
   });
 
   it("offers no other try for a question over the limit of the day", async () => {
@@ -58,14 +68,33 @@ describe("what a person sees over a limit", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
-  it("knows every limit of the day by the words of the API", () => {
+  it("knows every limit by the words of the API, in two parts that lose no word", () => {
     const words = ["Core/Interfaces/ProviderException.cs", "Api/VisitorLimits.cs"]
       .map((file) => readFileSync(join(process.cwd(), "../backend/src/Kerbscope." + file), "utf8"))
-      .flatMap((code) => code.match(/"[^"\n]*after midnight[^"\n]*"/g) ?? [])
+      .flatMap((code) => code.match(/"[^"\n]*(?:after midnight|in a short time)[^"\n]*"/g) ?? [])
       .map((text) => text.slice(1, -1));
-    expect(words.length).toBeGreaterThan(1);
-    expect(words.filter((text) => !isDailyLimit(text))).toEqual([]);
-    expect(isDailyLimit(BUSY)).toBe(false);
+    expect(words.toSorted()).toEqual([BUSY, CHECKS, RATINGS].toSorted());
+    for (const text of words) {
+      const { kind, title, line } = limitOf(text)!;
+      expect(`${title} ${line}`).toBe(text);
+      expect(kind).toBe(text === BUSY ? "busy" : "daily");
+    }
+  });
+
+  it("keeps what our own page wrote after the limit", () => {
+    const more = "The letter has only the number plate, so check it.";
+    expect(limitOf(`${CHECKS} ${more}`)?.line).toBe(
+      `You can check more cars after midnight. ${more}`,
+    );
+  });
+
+  it("knows a new limit of the day too, and nothing else is a limit", () => {
+    const text = "You have reached today's limit for letters. Come back tomorrow.";
+    expect(limitOf(text)).toEqual({ kind: "daily", title: text });
+    expect(limitOf("We cannot check this car just yet. Wait a few seconds, then try again.")).toBe(
+      null,
+    );
+    expect(limitOf("")).toBeNull();
   });
 
   it("shows it in the chat, under the question that stays there", async () => {
@@ -78,6 +107,7 @@ describe("what a person sees over a limit", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(BUSY);
     expect(screen.getByText("Can I get my money back?")).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expectNothingRed();
   });
 
   it("shows it in the comparison, and keeps both number plates", async () => {
@@ -90,7 +120,8 @@ describe("what a person sees over a limit", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Compare/ }));
 
     // It is about the person, so it stands once for both cars.
-    expect(await screen.findAllByText(CHECKS)).toHaveLength(1);
+    expect(await screen.findAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(CHECKS);
     expect(first).toHaveAccessibleDescription(CHECKS);
     expect(second).toHaveAccessibleDescription(CHECKS);
     expect(first).toHaveValue("YP17KRI");

@@ -195,10 +195,6 @@ export interface AgentRunRequestPayload {
   history?: components["schemas"]["EarlierQuestion"][];
 }
 
-/** The API's words over a limit for the day. A short burst of requests also gives a 429, but can be tried again. */
-export const isDailyLimit = (message: string) =>
-  message.startsWith("You have reached today's limit");
-
 /** What Kerbscope could not do, in one sentence, and what the person can know or do about it. */
 export type Failure = { title: string; line?: string };
 

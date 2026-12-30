@@ -87,7 +87,7 @@ describe("the box for something that Kerbscope could not do", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "We could not answer just now. Try again in a few minutes.",
     );
-    expect(drawing()).not.toBeNull();
+    expect(document.querySelector("[data-drawing] .stroke-scene-red")).not.toBeNull();
   });
 
   it("asks again once, and cannot be pressed while something else runs", () => {
@@ -101,7 +101,10 @@ describe("the box for something that Kerbscope could not do", () => {
   });
 });
 
-describe("a message that is no failure of ours has no drawing", () => {
+/** Only the broken-down car has this mark. */
+const brokenDown = () => document.querySelector("[data-drawing] .stroke-scene-red");
+
+describe("a message that is no failure of ours has no broken-down car", () => {
   it.each([
     ["a car check", "YP17 KRI", "vehicles/audit"],
     ["a question", "Can I get my money back?", "assistant/stream"],
@@ -110,7 +113,7 @@ describe("a message that is no failure of ours has no drawing", () => {
     render(<ChatPage />);
     type(words);
     expect(await screen.findByRole("alert")).toHaveTextContent(LIMIT);
-    expect(drawing()).toBeNull();
+    expect(brokenDown()).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
@@ -119,7 +122,7 @@ describe("a message that is no failure of ours has no drawing", () => {
     render(<ChatPage />);
     type("YP17 KRI");
     expect(await screen.findByRole("alert")).toHaveTextContent(LIMIT);
-    expect(drawing()).toBeNull();
+    expect(brokenDown()).toBeNull();
   });
 
   it("nothing was typed", async () => {
@@ -127,7 +130,7 @@ describe("a message that is no failure of ours has no drawing", () => {
     render(<ChatPage />);
     await act(async () => fireEvent.submit(box().closest("form")!));
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a number plate");
-    expect(drawing()).toBeNull();
+    expect(brokenDown()).toBeNull();
   });
 
   it.each([
@@ -138,7 +141,7 @@ describe("a message that is no failure of ours has no drawing", () => {
     render(<ChatPage />);
     type(words);
     expect(await screen.findByRole("alert")).toHaveTextContent(error);
-    expect(drawing()).toBeNull();
+    expect(brokenDown()).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 });

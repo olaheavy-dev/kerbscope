@@ -1,5 +1,7 @@
 "use client";
 
+import { LimitLine } from "@/components/ErrorBox";
+import { limitOf } from "@/lib/vehicles/limits";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CHIP_CLASS } from "@/components/chat/cardClasses";
@@ -72,7 +74,9 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
   const thanksRef = useRef<HTMLParagraphElement>(null);
   const noRef = useRef<HTMLButtonElement>(null);
   const failedRef = useRef<HTMLParagraphElement>(null);
+  const limitRef = useRef<HTMLDivElement>(null);
 
+  const limit = failure ? limitOf(failure) : null;
   const isAskingWhy = shown?.isHelpful === false;
   const isDone = shown?.isHelpful === true && saved?.isHelpful === true;
   // The focus or a live region says the thanks, never both.
@@ -92,7 +96,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
 
   useEffect(() => {
     if (hasFailed && !isBusyElsewhere(rowRef.current, atPressRef.current)) {
-      failedRef.current?.scrollIntoView?.({ block: "nearest" });
+      (limitRef.current ?? failedRef.current)?.scrollIntoView?.({ block: "nearest" });
     }
   }, [hasFailed]);
 
@@ -211,7 +215,11 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
           </div>
         </div>
       )}
-      {hasFailed ? (
+      {limit ? (
+        <div ref={limitRef} className="scroll-mb-40">
+          <LimitLine limit={limit} />
+        </div>
+      ) : hasFailed ? (
         <p
           ref={failedRef}
           role="alert"
