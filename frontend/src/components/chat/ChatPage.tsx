@@ -873,7 +873,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   );
 
   const shortcuts = (
-    // Two by two on a phone. With very large letters the icons go, so that the bar of a chat stays low.
+    // Two by two on a phone. With very large letters the icons go, so that the bar of a chat stays low. On a tablet the
+    // buttons are a little narrower, so that all four fit on one line.
     <div className="max-sm:@container">
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {SHORTCUTS.map(({ topic, label, short, Icon }) => (
@@ -883,7 +884,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             disabled={busy}
             onClick={() => openTool(topic, carPlate)}
             aria-label={label}
-            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] @max-[16rem]:[&_svg]:hidden`}
+            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[68rem]:px-3 @max-[16rem]:[&_svg]:hidden`}
           >
             <Icon />
             <span className="sm:hidden">{short}</span>
