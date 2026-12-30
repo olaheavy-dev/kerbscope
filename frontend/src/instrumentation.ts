@@ -32,10 +32,15 @@ export async function register() {
 
 /**
  * An error on the server makes one line in our log (#266): the route and Next.js's number for the error, which the
- * error page shows too. Never the address, the headers or the error's words.
+ * error page shows too. Never the address, or the error's words. The visitor's address
+ * only becomes the code that the limit counts (src/lib/api/visitor.ts).
  */
-export const onRequestError: Instrumentation.onRequestError = async (error, _, { routePath }) => {
+export const onRequestError: Instrumentation.onRequestError = async (
+  error,
+  { headers },
+  { routePath },
+) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { recordServerError } = await import("@/lib/errors/server");
-  recordServerError(error, routePath);
+  recordServerError(error, routePath, headers["x-forwarded-for"]);
 };

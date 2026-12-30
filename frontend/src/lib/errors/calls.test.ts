@@ -176,6 +176,16 @@ describe("an error on the server", () => {
     ]);
   });
 
+  it("is counted for each visitor, so one person cannot hide another's", async () => {
+    const from = (address: string) => ({ ...request, headers: { "x-forwarded-for": address } });
+    const error = (digest: number) => Object.assign(new Error(PLATE), { digest: String(digest) });
+    for (let at = 0; at < 20; at++)
+      await onRequestError(error(at), from("203.0.113.7"), context("/"));
+    expect(lines).toHaveLength(5);
+    await onRequestError(error(99), from("203.0.113.8"), context("/"));
+    expect(lines).toHaveLength(6);
+  });
+
   it("keeps nothing of an address or a number of another form", async () => {
     await onRequestError({ digest: PLATE }, request, context(`/cases/${PLATE}`));
     await onRequestError(null, request, context("/api/[...path]/route"));
