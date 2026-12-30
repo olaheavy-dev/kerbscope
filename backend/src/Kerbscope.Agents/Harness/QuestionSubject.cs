@@ -31,31 +31,6 @@ internal static partial class QuestionSubject
     public static bool IsIn(string? question) => Word().Matches(question ?? string.Empty)
         .Any(word => !OpenWords.Contains(word.Value.Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal)));
 
-    /// <summary>
-    /// The question that says what the linked one is about: itself, or the nearest one before it with a subject. So the
-    /// second "is that ..." in a row still knows the fault. It never goes from a question about the open car to one from before
-    /// there was a car: "is this any good?" was about the car then.
-    /// </summary>
-    public static EarlierQuestion Of(IReadOnlyList<EarlierQuestion> earlier, int linked)
-    {
-        for (var i = linked; i >= 0; i--)
-        {
-            if (IsIn(earlier[i].Question))
-            {
-                return earlier[i];
-            }
-
-            if (i > 0 && HasCar(earlier[i]) && !HasCar(earlier[i - 1]))
-            {
-                break;
-            }
-        }
-
-        return earlier[linked];
-    }
-
-    private static bool HasCar(EarlierQuestion question) => !string.IsNullOrWhiteSpace(question.RegistrationNumber);
-
     [GeneratedRegex(@"[\p{L}\p{N}'\u2019]+")]
     private static partial Regex Word();
 }

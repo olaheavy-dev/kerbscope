@@ -56,6 +56,11 @@ public sealed partial class ConversationTests
             EarlierQuestion[] earlier = [.. asked
                 .Where(q => q.RegistrationNumber is null || q.RegistrationNumber == message.Car)
                 .TakeLast(3)];
+            var kept = earlier;
+            earlier = [.. kept.Select(q => q with
+            {
+                GoesOnFrom = q.GoesOnFrom is { } from && Array.IndexOf(kept, asked[from - 1]) is >= 0 and var at ? at + 1 : null
+            })];
             var chat = new Chat(new ScriptedAi(message.Specialist, LinkTo(message.Follows), message.Facts));
 
             var result = await chat.AskAsync(new AgentRunRequest(
@@ -96,7 +101,9 @@ public sealed partial class ConversationTests
                 Assert.All(picking, sent => Assert.Equal(isFollowed, sent.Contains(question.Question, StringComparison.Ordinal)));
             }
 
-            asked.Add(new EarlierQuestion(message.Says, TopicOf(result), result.FactIds, message.Car));
+            // The page keeps which question it was, because the list that it sends moves on.
+            int? Mark() => result.GoesOnFrom is { } from ? asked.IndexOf(kept[from - 1]) + 1 : null;
+            asked.Add(new EarlierQuestion(message.Says, TopicOf(result), result.FactIds, message.Car, Mark()));
         }
     }
 

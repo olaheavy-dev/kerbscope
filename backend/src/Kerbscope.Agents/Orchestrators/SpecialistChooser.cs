@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Kerbscope.Agents.Orchestrators;
 
-/// <param name="Follows">The earlier question that this one goes on from, when the AI found one (#63).</param>
+/// <param name="Follows">The earlier question that says what this one is about, when this one does not and the AI linked one (#63).</param>
 public sealed record AgentRoutingDecision(
     AgentDefinition SelectedAgent,
     AgentHandoff Handoff,
@@ -230,7 +230,9 @@ public sealed class SpecialistChooser(
             var id = json.RootElement.GetProperty("specialist").GetString();
             if (ChoiceIds.Contains(id, StringComparer.Ordinal) || (isFollowUp && id == UnclearId))
             {
-                return (id, isFollowUp ? FollowedIn(json.RootElement, earlier) : null);
+                return (id, isFollowUp && !QuestionSubject.IsIn(request.Message)
+                    ? FollowedIn(json.RootElement, earlier)
+                    : null);
             }
 
             logger?.LogWarning("The AI chose an unknown specialist; asking the person.");
@@ -254,6 +256,6 @@ public sealed class SpecialistChooser(
         && follows.ValueKind == JsonValueKind.String
         && int.TryParse(follows.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
         && number >= 1 && number <= earlier.Count
-            ? QuestionSubject.Of(earlier, number - 1)
+            ? EarlierQuestions.StartOf(earlier[number - 1], earlier)
             : null;
 }

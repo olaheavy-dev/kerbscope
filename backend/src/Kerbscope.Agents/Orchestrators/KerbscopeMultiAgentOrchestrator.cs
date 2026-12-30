@@ -95,6 +95,7 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         // A refusal stays, because the person must see it.
         return result with
         {
+            GoesOnFrom = request.Follows?.Number,
             ShowsRecallCard = request.RecallQuestion
                 && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
                 && result.Status != AgentRunStatuses.PolicyBlocked

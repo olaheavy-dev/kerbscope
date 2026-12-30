@@ -313,6 +313,8 @@ export interface components {
             /** @default deterministic-tool-summary */
             verificationReasonCode: string;
             factIds?: string[];
+            /** Format: int32 */
+            goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
             showsRecallCard?: boolean;
         };
@@ -432,6 +434,8 @@ export interface components {
             topic?: null | components["schemas"]["HelpTopic"];
             factIds?: null | string[];
             registrationNumber?: null | string;
+            /** Format: int32 */
+            goesOnFrom?: null | number | string;
         };
         EarlyEndPosition: {
             paymentsStillToFallDue: boolean;
