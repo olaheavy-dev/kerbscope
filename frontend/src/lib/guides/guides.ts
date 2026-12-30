@@ -5,6 +5,25 @@ export const MOT_RESULTS_GUIDE = {
   text: "Dangerous, Major, Minor and advisory: which ones fail, and when you can still drive.",
 } as const;
 
+export const MOT_HISTORY_GUIDE = {
+  path: "/guides/how-to-read-a-used-cars-mot-history",
+  title: "How to read a used car's MOT history",
+  text: "What should worry you in a car's past, and what an MOT cannot tell you.",
+} as const;
+
+export interface Guide {
+  path: string;
+  title: string;
+  text: string;
+}
+
+/** In the order that a person needs them: what a result means, then the whole record. */
+export const GUIDE_GROUPS = [
+  { title: "Before you buy", guides: [MOT_RESULTS_GUIDE, MOT_HISTORY_GUIDE] },
+] as const;
+
+export const GUIDES: readonly Guide[] = GUIDE_GROUPS.flatMap(({ guides }) => [...guides]);
+
 export const GUIDES_PAGE = {
   path: "/guides",
   title: "Guides for car buyers and owners",

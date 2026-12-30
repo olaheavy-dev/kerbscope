@@ -35,6 +35,7 @@ describe("the meaning of colours", () => {
       "CarRecords.tsx",
       "CarResult.tsx",
       "CopySummary.tsx",
+      "ErrorReference.tsx",
       "ReportCardView.tsx",
       "ReportCardView.tsx",
       "SellerQuestions.tsx",

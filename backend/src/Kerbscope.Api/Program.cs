@@ -671,10 +671,15 @@ app.MapPost("/v1/assistant/stream", async (
 
         await WriteSseAsync("final-result", result, ct);
     }
-    // Too late for an error reply once the stream has started. It ends without a result, and the page says so.
+    // Too late for an error reply once the stream has started. So its last event has the reference, and nothing else.
+    // The page shows it, and our web server writes it in its own log (frontend/src/lib/errors/calls.ts).
     catch (Exception error) when (httpContext.Response.HasStarted)
     {
-        UnexpectedErrors.LogAfterStart(app.Logger, httpContext, error);
+        if (UnexpectedErrors.LogAfterStart(app.Logger, httpContext, error) is { } reference)
+        {
+            // No token, as in UnexpectedErrors: a person who leaves now must not make a second error.
+            await WriteSseAsync("error", new { traceId = reference }, CancellationToken.None);
+        }
     }
 
     return Results.Empty;

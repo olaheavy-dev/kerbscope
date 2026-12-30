@@ -410,6 +410,9 @@ it("knows every file that uses the green, so that a new one is added here", () =
   );
   expect(green.map(([file]) => file.replace("/src/", "")).sort()).toEqual([
     "components/CarRecords.tsx",
+    "components/ErrorReference.tsx",
+    // FinanceCard.test.tsx checks which answers are green.
+    "components/FinanceAnswer.tsx",
     "components/QuoteResult.tsx",
     "components/ReportCardView.tsx",
     // The ticks that say "Copied".
@@ -419,6 +422,8 @@ it("knows every file that uses the green, so that a new one is added here", () =
     "components/chat/CarResult.tsx",
     "components/chat/CopySummary.tsx",
     "components/chat/cardClasses.ts",
+    // The pass in the drawing of an MOT history.
+    "components/guides/HistoryDrawing.tsx",
     "lib/vehicles/buyerAnswer.ts",
   ]);
 });

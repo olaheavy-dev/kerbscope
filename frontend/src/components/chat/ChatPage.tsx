@@ -27,6 +27,7 @@ import { CreditsCard } from "@/components/chat/CreditsCard";
 import { CompareForm } from "@/components/CompareForm";
 import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { AskBox } from "@/components/chat/AskBox";
+import { FinanceCard } from "@/components/chat/FinanceCard";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
@@ -35,6 +36,7 @@ import { ScopeReply } from "@/components/chat/ScopeReply";
 import { Hint } from "@/components/chat/Hint";
 import { TourCard } from "@/components/chat/TourCard";
 import { ExampleCar } from "@/components/home/ExampleCar";
+import { ErrorReference } from "@/components/ErrorReference";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -70,6 +72,7 @@ import {
   watchChatRequests,
 } from "@/lib/chat/handoff";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
+import { isFinanceQuestion } from "@/lib/finance/question";
 import { isTourRequest } from "@/lib/help/tourRequest";
 import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
@@ -105,6 +108,7 @@ const TOOL_NAMES: Record<ToolTopic, string> = {
   Quote: "Quote card",
   Rights: "Your rights card",
   Letter: "Letter card",
+  Finance: "Finance check card",
 };
 
 /** What the bottom buttons ask, in the person's words. */
@@ -112,6 +116,7 @@ const SAYS: Record<ToolTopic, string> = {
   Quote: "My garage gave me a quote",
   Rights: "I bought a car and it has a fault",
   Letter: "I need to write a letter",
+  Finance: "Can you check this finance offer?",
 };
 /** The short words leave room for the icon on a phone. */
 const SHORTCUTS: readonly {
@@ -163,6 +168,8 @@ type Reply =
       early: string;
       result?: AgentRunResult;
       error?: string;
+      /** The API's reference for the error, when it sent one. */
+      reference?: string;
     };
 
 interface Turn {
@@ -195,6 +202,8 @@ function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
       };
     }
     case "tool":
+      // Finance is worked out without the AI, so its words never go there with a later question.
+      if (reply.topic === "Finance") return null;
       return { id, goesOnFrom, question: says, plate: reply.plate, topic: reply.topic };
     case "fault":
     case "recalls":
@@ -291,7 +300,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   /** A question that needs a car first. */
   const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ text: string; reference?: string } | null>(null);
+  const problem = failure?.text ?? null;
+  /** The reference is the API's, when it sent one. */
+  const setProblem = (text: string | null, reference?: string) =>
+    setFailure(text === null ? null : { text, reference });
   /** Nothing else may start while a comparison reads its records. */
   const [isComparing, setIsComparing] = useState(false);
   // Null until we know whether this copy uses real records or made-up cars.
@@ -574,6 +587,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           error instanceof VehicleAuditError
             ? error.message
             : "We could not answer just now. Try again in a few minutes.",
+        reference: error instanceof VehicleAuditError ? error.reference : undefined,
       };
     }
     if (signal.aborted) {
@@ -672,7 +686,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         setPlateOpen(true);
         return;
       }
-      setProblem(error instanceof VehicleAuditError ? error.message : CHECK_FAILED);
+      if (error instanceof VehicleAuditError) setProblem(error.message, error.reference);
+      else setProblem(CHECK_FAILED);
       setFailedPlate(wanted);
       setPlateOpen(true);
     } finally {
@@ -767,11 +782,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   }
 
   /**
-   * Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant,
+   * Our code answers a question about a finance agreement, recalls, similar cars or a report card. The rest goes to the assistant,
    * which can still send a recall question back to the recall card.
    */
   function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
     const { text } = question;
+    if (isFinanceQuestion(text)) {
+      addTurn(text, { kind: "tool", topic: "Finance" });
+      return;
+    }
     let card: RecordCard | null = null;
     if (isReportCardQuestion(text)) card = "report-card";
     // A topic of History means that the assistant or the person has said that this is about a car.
@@ -884,27 +903,31 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     <>
       {problem ? (
         <div
-          role="alert"
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
+          className={`flex flex-col gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
         >
-          <span
-            id="plate-problem"
-            className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
-          >
-            {problem}
-          </span>
-          {/* Another try cannot work before midnight. */}
-          {problem === PLATE_NEEDED || problem === NOTHING_TYPED || isDailyLimit(problem) ? null : (
-            <button
-              type="button"
-              onClick={() => void checkCar(failedPlate ?? typed, held)}
-              disabled={busy}
-              className={CHIP_CLASS}
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              id="plate-problem"
+              className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
             >
-              <RetryIcon />
-              Try again
-            </button>
-          )}
+              {problem}
+            </span>
+            {/* Another try cannot work before midnight. */}
+            {problem === PLATE_NEEDED ||
+            problem === NOTHING_TYPED ||
+            isDailyLimit(problem) ? null : (
+              <button
+                type="button"
+                onClick={() => void checkCar(failedPlate ?? typed, held)}
+                disabled={busy}
+                className={CHIP_CLASS}
+              >
+                <RetryIcon />
+                Try again
+              </button>
+            )}
+          </div>
+          {failure?.reference ? <ErrorReference value={failure.reference} /> : null}
         </div>
       ) : null}
       {unclear ? (
@@ -1031,6 +1054,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
               hint={<Hint kind="quote" />}
             />
           );
+        if (reply.topic === "Finance") return <FinanceCard number={numberOf(turns, turn)} />;
         if (reply.topic === "Rights")
           return (
             <RightsCard
@@ -1107,7 +1131,14 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         );
       case "ask":
         if (reply.error) {
-          return <FailedAnswer message={reply.error} busy={busy} onRetry={() => askAgain(turn)} />;
+          return (
+            <FailedAnswer
+              message={reply.error}
+              reference={reply.reference}
+              busy={busy}
+              onRetry={() => askAgain(turn)}
+            />
+          );
         }
         if (!reply.result) {
           if (!reply.early) {
