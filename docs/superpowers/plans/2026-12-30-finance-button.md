@@ -6,7 +6,7 @@
 
 1. `SHORTCUTS` in `ChatPage.tsx` gets "Finance offer" ("Finance" on a phone) after "Garage quote", with the calculator icon of the finance card. It opens the same card as the question in the chat, and asks no AI.
 2. On a phone the four buttons stand two by two, at every text size. With very large letters the icons go and "Your rights" takes two lines, so the bar of a running chat stays low.
-3. That bar is one row higher on a phone, so what gets the focus stops higher above it.
+3. That bar is one row higher on a phone, so what gets the focus stops higher above it there. A window has no bar over it, so its fields keep still.
 
 The words of the tour and of the replies stay. The topics under an off-topic reply stay four: they are the topics of the assistant, and the finance check has no assistant behind it.
 

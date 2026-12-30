@@ -1222,6 +1222,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         </section>
       ) : null}
 
+      {/* What gets the focus stops this far above the bar at the bottom, which is one row higher on a phone. */}
       <main
         ref={mainRef}
         onFocus={({ target }) => {
@@ -1241,7 +1242,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className="relative flex flex-1 flex-col [&_a]:scroll-mt-16 [&_a]:scroll-mb-52 [&_button]:scroll-mt-16 [&_button]:scroll-mb-52 [&_input]:scroll-mt-32 [&_input]:scroll-mb-52 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-52"
+        className="relative flex flex-1 flex-col [--bar-room:10rem] max-sm:[--bar-room:13rem] [&_a]:scroll-mt-16 [&_a]:scroll-mb-(--bar-room) [&_button]:scroll-mt-16 [&_button]:scroll-mb-(--bar-room) [&_input]:scroll-mt-32 [&_input]:scroll-mb-(--bar-room) [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-(--bar-room)"
       >
         <div
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
