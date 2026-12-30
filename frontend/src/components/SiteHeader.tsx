@@ -48,6 +48,10 @@ export function SiteHeader({ page }: { page: SitePage }) {
             <ToolLink topic="Rights" className={`${LINK_CLASS} hidden sm:inline-flex`}>
               Your rights
             </ToolLink>
+            {/* Below 768 px there is no room for a fourth link in one row. */}
+            <Link href="/guides" className={`${LINK_CLASS} hidden md:inline-flex`}>
+              Guides
+            </Link>
           </nav>
           <ThemeToggle />
         </div>

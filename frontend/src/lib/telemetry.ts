@@ -49,6 +49,8 @@ export class SkipHealthChecks implements Sampler {
 const OUR_PATHS = new Set([
   "/",
   "/about",
+  "/guides",
+  "/guides/what-each-mot-result-means",
   "/pricing",
   "/privacy",
   "/compare",
