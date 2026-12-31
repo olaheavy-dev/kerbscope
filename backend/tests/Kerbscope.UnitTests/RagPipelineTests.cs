@@ -152,6 +152,17 @@ public sealed class RagPipelineTests
         Assert.All(["market value", "permanently", "resale"], old => Assert.DoesNotContain(old, passage.Content, StringComparison.OrdinalIgnoreCase));
     }
 
+    // Adverts say "Cat S", so the heading of the note does too.
+    [Theory]
+    [InlineData("advert says cat s, what is that")]
+    [InlineData("what does cat n mean")]
+    public async Task TheShortNameOfAWriteOffCategoryFindsTheNoteFirst(string question)
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 1))).Chunk;
+
+        Assert.Equal("UK-WRITEOFF-CAT", passage.SectionRef);
+    }
+
     [Fact]
     public void NoPassageOfTheActCountsTheDaysInTheOldWay()
     {

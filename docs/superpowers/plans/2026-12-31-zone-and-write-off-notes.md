@@ -20,7 +20,7 @@ The owner approved both texts on 31 December 2026: "Use the new words (Recommend
 
 ## What changes in search
 
-The scored set is the same: 37 of 49. Of 478 questions in the test sets, 13 have other results in the first two. Most gain or move the zone note. One is worse, and nothing scores it:
+The scored set is the same: 37 of 49. Of 478 questions in the test sets, 13 have other results in the first two. Most gain or move the zone note.
 
-- "advert says cat s, what is that" had the write-off note first, and now has it second, after the note on brake discs. The approved words do not contain "Cat S". With the AI switched off, the chat shows only the first note.
-- "Does Sheffield charge my car?" (not in a test set) finds no note now, because the approved words do not name Sheffield.
+- **"advert says cat s, what is that":** the approved words do not contain "Cat S", so this question found the note on brake discs first. The heading now has the short names that adverts use, "S (Cat S) and N (Cat N)". The write-off note is first again, and no other result changes. A test holds it.
+- **"Does Sheffield charge my car?"** (not in a test set) finds no note now, because the approved words do not name Sheffield.
