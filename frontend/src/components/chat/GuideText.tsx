@@ -1,6 +1,7 @@
 import { ChevronDownIcon, RecordIcon } from "@/components/Icons";
 import { SourceLink } from "@/components/SourceLink";
 import { splitLead } from "@/lib/assistant/lead";
+import { MARKDOWN_LINK } from "@/lib/assistant/notes";
 import type { GuidePassage } from "@/lib/vehicles/auditClient";
 
 // A passage of our sources in an answer (#539): short words that a person approved, the full rule in a closed row, and
@@ -8,12 +9,11 @@ import type { GuidePassage } from "@/lib/vehicles/auditClient";
 
 export const WORDS_CLASS =
   "text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line";
-const LINK = /\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g;
 
 /** Words of a passage, which can name an official page as a Markdown link. */
 function Words({ text, className = WORDS_CLASS }: { text: string; className?: string }) {
   // Each link gives two parts more, its words and its address: text, words, address, text.
-  const parts = text.split(LINK);
+  const parts = text.split(MARKDOWN_LINK);
   return (
     // The padding of a link makes it easy to press, and moves no line.
     <p className={className}>
@@ -36,6 +36,23 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
   );
 }
 
+/** Several parts are equal, so each has its own small heading. */
+export function HeadedWords({ words }: { words: GuidePassage["words"] }) {
+  return words.map(({ title, words: part }) => (
+    <section key={title}>
+      <h3 className="text-text-primary text-base font-bold">{title}</h3>
+      <Words text={part} />
+    </section>
+  ));
+}
+
+/** Where in the UK it applies. */
+export function WhereInUk({ where }: { where: string }) {
+  return (
+    <Words text={where} className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed" />
+  );
+}
+
 export function GuideText({
   guide: { words, fullText, where, citation },
   isFirst = false,
@@ -45,7 +62,7 @@ export function GuideText({
   isFirst?: boolean;
 }) {
   const [first] = words;
-  // Several parts are equal, so each has its own small heading and none has a large sentence.
+  // None of several parts has a large sentence.
   const { lead, rest } =
     isFirst && first && words.length === 1
       ? splitLead(first.words, true)
@@ -53,12 +70,7 @@ export function GuideText({
   return (
     <div className="flex min-w-0 flex-col gap-2 break-words">
       {words.length > 1 ? (
-        words.map(({ title, words: part }) => (
-          <section key={title}>
-            <h3 className="text-text-primary text-base font-bold">{title}</h3>
-            <Words text={part} />
-          </section>
-        ))
+        <HeadedWords words={words} />
       ) : (
         <>
           {lead ? <LeadWords>{lead}</LeadWords> : null} {rest ? <Words text={rest} /> : null}
@@ -76,12 +88,7 @@ export function GuideText({
           </div>
         </details>
       ) : null}
-      {where ? (
-        <Words
-          text={where}
-          className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed"
-        />
-      ) : null}
+      {where ? <WhereInUk where={where} /> : null}
       <div className="text-sm">
         <SourceLink citation={citation} />
       </div>

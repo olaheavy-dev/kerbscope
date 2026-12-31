@@ -74,6 +74,9 @@ export const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headl
   },
 };
 
+export const itemsHeadline = (count: number) =>
+  `Worth viewing, but ask about ${count} ${count === 1 ? "item" : "items"} from the last MOT`;
+
 export interface BuyerAnswer {
   /** The rule that gave the headline, or null when nothing was found. */
   rule: Rule | null;
@@ -83,6 +86,8 @@ export interface BuyerAnswer {
   reasons: string[];
   /** The one that only counts the items on the latest MOT. A place that lists the items can leave it out. */
   itemCount?: string;
+  /** How many items the headline names. Only for the rule "items". */
+  items?: number;
 }
 
 export interface AnswerAudit extends DatedAudit {
@@ -249,9 +254,10 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
     return {
       rule,
       tone: "attention",
-      headline: `Worth viewing, but ask about ${openItems} ${openItems === 1 ? "item" : "items"} from the last MOT`,
+      headline: itemsHeadline(openItems),
       reasons,
       itemCount,
+      items: openItems,
     };
   }
   return { rule, ...HEADLINES[rule], reasons, itemCount };

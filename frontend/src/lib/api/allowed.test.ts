@@ -54,11 +54,15 @@ describe("the paths that the web server passes on", () => {
     ["GET", "/api/mcp"],
     ["POST", "/api/mcp"],
     ["DELETE", "/api/mcp"],
-    // No page calls these yet.
+    // Sign-in is off here.
     ["GET", "/api/v1/cases/list"],
     ["GET", "/api/v1/cases/no-car"],
+    ["POST", "/api/v1/cases/save-car"],
+    ["POST", "/api/v1/cases/save-conversation"],
     ["POST", "/api/v1/cases/open-car"],
     ["POST", "/api/v1/cases/delete-car"],
+    ["POST", "/api/v1/cases/delete-conversation"],
+    // No page calls these.
     ["POST", "/api/v1/cases/delete-no-car"],
     ["POST", "/api/v1/cases/delete-all"],
     ["POST", "/api/v1/knowledge/search"],

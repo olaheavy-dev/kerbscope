@@ -187,6 +187,8 @@ export interface AgentRunResult {
   card?: AnswerCard | null;
   /** The recall card takes the summary's place. Absent from an older API, which also saves the summary. */
   showsRecallCard?: boolean;
+  /** What a person sends back to save this answer. Missing for a reply that is no answer, and from an older API. */
+  saveSeal?: components["schemas"]["SealedAnswer"] | null;
 }
 
 export interface AgentRunRequestPayload {

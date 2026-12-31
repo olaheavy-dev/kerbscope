@@ -16,6 +16,7 @@ import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { answerCar } from "@/lib/assistant/answerCard";
 import { partsOf, splitLead } from "@/lib/assistant/lead";
+import { NOT_ADVICE } from "@/lib/assistant/notes";
 import { answerTitle, answerTopic, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult, Failure } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
@@ -147,9 +148,7 @@ export function AssistantAnswer({
           </p>
         </div>
       ) : null}
-      {isFromLaw(result) ? (
-        <p className="text-text-secondary text-sm">General information, not legal advice.</p>
-      ) : null}
+      {isFromLaw(result) ? <p className="text-text-secondary text-sm">{NOT_ADVICE}</p> : null}
       <AnswerDetails result={result} />
       {result.status === "EvidenceUnavailable" ? (
         <RetryButton busy={busy} onRetry={onRetry} />

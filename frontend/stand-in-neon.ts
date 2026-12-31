@@ -39,6 +39,8 @@ export async function startNeon() {
     challengeSeconds: LINK_MS / 1_000,
     /** A call that is answered only after this, such as "POST /sign-out". */
     slow: undefined as { call: string; until: Promise<void> } | undefined,
+    /** It breaks right after it has made a new session, before the browser's next question. */
+    breaksAfterSignIn: false,
     /** Addresses that it says are not addresses. */
     invalid: [] as string[],
   };
@@ -84,6 +86,8 @@ export async function startNeon() {
     const text = `${encoded({ alg: "EdDSA", kid })}.${encoded({
       sub: idOf(email),
       email,
+      // Our API takes no token without it: Neon also signs one for a person who is not signed in.
+      role: "authenticated",
       iat: now,
       exp: now + TOKEN_SECONDS,
       iss: origin,
@@ -199,6 +203,7 @@ export async function startNeon() {
           const token = randomUUID();
           const session = { email: known.email, ends: Date.now() + SESSION_MS };
           sessions.set(token, session);
+          if (state.breaksAfterSignIn) state.mode = 500;
           return json(reply, 200, sessionJson(token, session), [
             cookie("session_token", token, SESSION_MS / 1_000),
             cookie("session_challenge", "", 0),
