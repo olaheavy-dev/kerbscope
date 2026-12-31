@@ -128,6 +128,11 @@ test("a long answer has only its first sentence large", async ({ page }) => {
 for (const { name, file, ref, agent, isTooLong } of [
   { name: "source-law", file: "statutes/consumer-rights-act-2015.md", ref: "CRA 2015 s.22" },
   {
+    name: "source-six-months",
+    file: "statutes/consumer-rights-act-2015.md",
+    ref: "CRA 2015 s.19",
+  },
+  {
     name: "source-mot",
     file: "mot-manual/dvsa-mot-defects.md",
     ref: "MOT 1.1.14",

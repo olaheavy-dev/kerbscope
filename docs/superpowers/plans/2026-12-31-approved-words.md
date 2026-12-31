@@ -7,18 +7,35 @@ The owner approved the words on 31 December 2026.
 The owner: "Use the corrected words (Recommended)", for both.
 
 - **Section 22.** Was: "within 30 days of delivery or transfer of ownership". Now a right to reject for a full refund within 30 days, and then: "The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it)." ([section 22(3)](https://www.legislation.gov.uk/ukpga/2015/15/section/22))
-- **Section 19(14) and (15).** Was: "Where a fault appears after 30 days and within six months of delivery". Now: "A fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject." The passage names the section first, as before. ([section 19](https://www.legislation.gov.uk/ukpga/2015/15/section/19))
-- **Tests:** `RagPipelineTests.cs` ties each passage to these words, and to the days that the rights check counts. `make evals` must score as before: 32 of 42 passages found.
+- **Section 19(14) and (15).** Was: "Where a fault appears after 30 days and within six months of delivery". Now: "A fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject." It has a passage of its own ("CRA 2015 s.19"), whose heading names the section, so there are now 20 passages. Section 23 keeps only its own sentence, and its title no longer names the six months. ([section 19](https://www.legislation.gov.uk/ukpga/2015/15/section/19))
+- **Tests:** `RagPipelineTests.cs` ties each passage to these words, and to the days that the rights check counts. `make evals` finds 33 of the first 42 passages (32 before, and search-25 is new), and 37 of 48 with the six new questions.
 - **One label of the evals changes.** For quote-15 in `facts-second.json`, search no longer brings a brake passage that did not belong, so the label for it goes. The paid run of 28 December used the older file (its commit is in `docs/evals/2026-12-28-haiku-facts.md`).
-- **Known cost, not scored by the evals:** search compares words, so two questions lose the passage of section 23 from their first two results: "Is the dealer liable for a fault after five months?" and "What are my rights if a used car develops a fault after two months?" (the second had section 22, and only a third result had section 23). The old text had the word "after".
+- **Why section 19 has its own passage.** Search compares words. In one passage with section 23, the longer words hid both sections from ordinary questions. The first two results, before (`main`), with one passage, and with two:
+
+  | Question | `main` | One passage | Two passages |
+  | --- | --- | --- | --- |
+  | Is the dealer liable for a fault after five months? | s.23, s.22 | s.22, reg.29 | s.19, s.22 |
+  | What are my rights if a used car develops a fault after two months? | reg.29, s.22 | reg.29, VED | reg.29, s.19 |
+  | The gearbox failed four months after I bought the car from a dealer. Who pays? | reg.29, s.22 | reg.29, s.22 | reg.29, s.22 |
+  | My car developed an electrical fault after three months. What can I ask the dealer for? | reg.29, s.23 | reg.29, s.22 | reg.29, s.19 |
+  | It is five months since I bought the car and the clutch has gone. Is it the dealer's problem? | MOT 1.1.14, VED | MOT 1.1.14, VED | MOT 1.1.14, VED |
+  | A fault appeared six weeks after I bought my car. Can I make the dealer fix it? | reg.29, s.23 | reg.29, s.22 | s.19, reg.29 |
+  | The dealer says a fault after two months is just wear and tear. Is that right? | s.22, s.23 | s.22, s.23 | s.19, s.22 |
+  | The engine broke within six months. Does the dealer have to repair it? | s.23, s.22 | s.23, s.22 | s.19, s.22 |
+
+  The first two are in a unit test. The other six, written before their results were seen, are in the scored set, with the two that still fail on its list of known mistakes.
+- **What the new passage costs.** It takes a place in the results. "What does section 23 of the Consumer Rights Act say?" now has section 23 third, not second, so the chat does not show it. "What does section 19 of the Consumer Rights Act say?" does not find section 19, but "What does section 19 say?" does. In both, section 22 is first because its text names the Act. "How does CRA 2015 protect me?" has sections 19, 9 and 23 first, and no longer section 22, so its unit test now expects section 9.
+- **On the card,** the first sentence of section 23 is now too long to be large, so all of its text has the usual size.
 
 ## #524: the engine number on the viewing checklist
 
 The owner: "Add it to the VIN line (Recommended)".
 
 - The line: "The VIN and the engine number match the logbook."
-- Below it: "The VIN is the car's own number, stamped on its body. The engine number is the engine's own number."
-- GOV.UK says: "Check the vehicle identification number and engine number. Make sure these match the details on the log book." ([checks when buying a used car](https://www.gov.uk/checks-when-buying-a-used-car)) It says that a VIN is ["stamped into the chassis"](https://www.gov.uk/vehicle-registration/vehicle-identification-number).
+- Below it: "The VIN is stamped on the car's body, and the engine number on the engine."
+- GOV.UK says: "Check the vehicle identification number and engine number. Make sure these match the details on the log book." ([checks when buying a used car](https://www.gov.uk/checks-when-buying-a-used-car))
+- **Where the VIN is:** GOV.UK says that it is ["usually stamped into the chassis"](https://www.gov.uk/vehicle-registration/vehicle-identification-number). DVLA's [INF318](https://www.gov.uk/government/publications/making-changes-to-a-vehicle-and-registering-kit-built-kit-converted-and-reconstructed-classic-vehicles-inf318/making-changes-to-a-vehicle-and-registering-kit-built-kit-converted-and-reconstructed-classic-vehicles-inf318) names the "chassis, monocoque bodyshell or frame" as the part that carries the stamp.
+- **Where the engine number is:** Kia's manual says "The engine number is stamped on the engine block" ([Kia, engine number](https://ownersmanual.kia.com/full_webhelp/MQ4/2023/en_RG/topics/chapter8_13.html)). GOV.UK does not say where it is.
 - A tick that a browser kept for the old line does not count for the new one, because the person checked only the VIN.
 - **Tests:** `viewing.test.ts` and `page.test.tsx`.
 

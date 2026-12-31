@@ -103,22 +103,43 @@ public sealed class RagPipelineTests
     }
 
     [Fact]
-    public async Task TheRepairPassageCountsSixMonthsFromTheDayOfDelivery()
+    public async Task TheFaultPassageCountsSixMonthsFromTheDayOfDelivery()
     {
-        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 23", TopK: 1))).Chunk;
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 19", TopK: 1))).Chunk;
 
         // Section 19(14) and (15): "six months beginning with the day on which the goods were delivered". Section 19(14)
         // names only the rights in 19(3)(b) and (c) and 19(4), so it leaves out the 30-day right.
-        Assert.Equal("CRA 2015 s.23", passage.SectionRef);
-        Assert.Contains("Under Section 19(14) and (15), a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
+        Assert.Equal("CRA 2015 s.19", passage.SectionRef);
+        Assert.Contains("A fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("after 30 days", passage.Content, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge", passage.Content, StringComparison.Ordinal);
 
         // The rights check counts the same way: a fault on the first day has this help, and the day of delivery is day 1.
         var received = new DateOnly(2026, 3, 10);
         var report = CheckDealerSale(received, received.AddDays(60));
         Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
         Assert.Equal(new DateOnly(2026, 9, 9), report.LastDayOfSixMonths);
+    }
+
+    // Section 19 has a passage of its own, because a longer passage for section 23 hid both from these questions (#483).
+    [Theory]
+    [InlineData("Is the dealer liable for a fault after five months?")]
+    [InlineData("What are my rights if a used car develops a fault after two months?")]
+    public async Task AFaultInTheFirstMonths_FindsTheLawForIt(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Contains(hits, h => h.Chunk.SectionRef is "CRA 2015 s.19" or "CRA 2015 s.23");
+    }
+
+    [Theory]
+    [InlineData("The car broke down ten days after I bought it. Can I get my money back?")]
+    [InlineData("Can I return a faulty car within 30 days?")]
+    [InlineData("I bought a faulty car last week and want a full refund")]
+    public async Task AFaultyCarInTheFirstThirtyDays_FindsTheRightToReturnItFirst(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal("CRA 2015 s.22", hits[0].Chunk.SectionRef);
     }
 
     private static CraEligibilityReport CheckDealerSale(DateOnly received, DateOnly today) =>
@@ -271,6 +292,8 @@ public sealed class RagPipelineTests
     [InlineData("reg 29 cooling off", "CCR 2013 reg.29")]
     [InlineData("what is regulation 29?", "CCR 2013 reg.29")]
     [InlineData("CRA 24", "CRA 2015 s.24")]
+    [InlineData("What does section 19 say?", "CRA 2015 s.19")]
+    [InlineData("What does section 23 say?", "CRA 2015 s.23")]
     [InlineData("what does CCA 99 say", "CCA 1974 s.99")]
     [InlineData("CCR 29", "CCR 2013 reg.29")]
     [InlineData("explain 9 of the Consumer Rights Act", "CRA 2015 s.9")]
@@ -280,7 +303,7 @@ public sealed class RagPipelineTests
     [InlineData("corroded subframe", "MOT 6.1.1")]
     [InlineData("MOT item 8.2.2", "MOT 8.2.2")]
     [InlineData("What does the CRA 2015 say?", "CRA 2015 s.22")]
-    [InlineData("How does CRA 2015 protect me?", "CRA 2015 s.22")]
+    [InlineData("How does CRA 2015 protect me?", "CRA 2015 s.9")]
     [InlineData("What is the CCA 1974?", "CCA 1974 s.75")]
     [InlineData("What is the CCR 2013?", "CCR 2013 reg.29")]
     [InlineData("how do I use sec 75", "CCA 1974 s.75")]
