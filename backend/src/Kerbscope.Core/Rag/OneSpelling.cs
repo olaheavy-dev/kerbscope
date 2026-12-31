@@ -98,7 +98,9 @@ internal static partial class OneSpelling
             GiveBack().IsMatch(text) ? Early().IsMatch(text) && !ContractHire().IsMatch(text) ? "terminate" : "return" : null,
             ChangedMind().IsMatch(text) ? "cancel" : null,
             HomeDelivery().IsMatch(text) ? "distance delivery" : null,
-            BoughtAtADistance().IsMatch(text) ? "at a distance online" : null
+            BoughtAtADistance().IsMatch(text) ? "at a distance online" : null,
+            NoFault().IsMatch(text) ? "without a fault" : null,
+            (HomeDelivery().IsMatch(text) || BoughtAtADistance().IsMatch(text)) && NamesAFault(text) ? "faulty reject" : null
         ];
         return string.Join(' ', also.Where(words => words is not null));
     }
@@ -106,6 +108,25 @@ internal static partial class OneSpelling
     // Personal contract hire is a lease. The right to end a hire purchase agreement early does not cover it.
     [GeneratedRegex(@"\b(?:pch|contract[\s-]+hire|leas(?:e|ed|ing))\b", Options)]
     private static partial Regex ContractHire();
+
+    /// <summary>After months, the rule on the first six months fits better than the one on the first 30 days.</summary>
+    public static bool CountsMonths(string text) => Months().IsMatch(text);
+
+    [GeneratedRegex(@"\bmonths\b", Options)]
+    private static partial Regex Months();
+
+    /// <summary>"Broke down" and "blew up", but not "no fault". A word that is not here only leaves the order as it was.</summary>
+    public static bool NamesAFault(string text) => Fault().IsMatch(NoFault().Replace(text, " "));
+
+    [GeneratedRegex(@"\b(?:no|not|without|isn['’]?t|wasn['’]?t)\s+(?:(?:a|an|any|the|single|actually|really|have|has|had)\s+)*(?:faults?|faulty|defects?|defective|issues?|problems?)\b|\b(?:nothing|not\s+anything)(?:['’]?s|\s+is|\s+was)?\s+(?:actually\s+|really\s+)?wrong\b", Options)]
+    private static partial Regex NoFault();
+
+    [GeneratedRegex(
+        @"\b(?:fault(?:s|y)?|defect(?:s|ive)?|problems?|issues?|wrong|breakdown|bro(?:ke|ken)|break(?:s|ing)?|bust(?:ed)?|fail(?:s|ed|ing|ure)?|gone|went|" +
+        @"blew|blown|died|dead|conked|packed\s+(?:up|in)|seized|snapped|cracked|slip(?:s|ping|ped)?|leak(?:s|ed|ing)?|smok(?:e|es|ing)|knock(?:s|ing)?|" +
+        @"nois(?:e|y)|rattl(?:e|es|ing)|judder(?:s|ing)?|overheat(?:s|ed|ing)?|misfir(?:e|es|ing)|stall(?:s|ed|ing)?|rotten|corrosion|worn|(?:won|doesn|didn)['’]?t\s+(?:start|work|go)|" +
+        @"not\s+(?:start|work)(?:ing)?|warning\s+light|light\s+(?:came\s+|is\s+|comes\s+)?on|reject(?:s|ed|ing)?)\b", Options)]
+    private static partial Regex Fault();
 
     [GeneratedRegex(@"\bearly\b", Options)]
     private static partial Regex Early();

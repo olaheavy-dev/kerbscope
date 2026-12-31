@@ -191,6 +191,7 @@ public sealed class RagPipelineTests
     [InlineData("What does section 19 of the Consumer Rights Act say?", "CRA 2015 s.19")]
     [InlineData("What does section 19(14) of the Consumer Rights Act 2015 say?", "CRA 2015 s.19")]
     [InlineData("What does section 100 of the Consumer Credit Act 1974 say?", "CCA 1974 s.100")]
+    [InlineData("I bought a faulty car online. What does section 24 say?", "CRA 2015 s.24")]
     [InlineData("What does regulation 29 of the Consumer Contracts Regulations say?", "CCR 2013 reg.29")]
     public async Task ASectionThatTheQuestionNamesIsFirst(string question, string expected)
     {
@@ -270,17 +271,63 @@ public sealed class RagPipelineTests
         }
     }
 
+    // From the question sets, and words that no passage has.
+    private static readonly string[] NamedFaults =
+    [
+        .. FaultWords, "broke", "broke down", "breakdown", "engine blew up", "problem", "has a problem", "something is wrong", "clutch has gone", "gearbox has failed",
+        "engine died", "conked out", "snapped", "leaking", "oil leak", "smoking", "engine knocks", "noise", "engine light came on", "rotten", "worn", "won't start", "seized",
+        "electrical fault", "hidden fault"
+    ];
+
     [Theory]
     [MemberData(nameof(WaysToBuyAtADistance))]
-    public async Task AFaultInACarBoughtAtADistanceStillFindsThe14Days(string way)
+    [InlineData("home delivery car")]
+    [InlineData("home delivery")]
+    [InlineData("delivered to my home")]
+    public async Task AFaultInACarBoughtAtADistanceFindsThe30DaysAndThenThe14(string way)
     {
         var store = CreateSeedStore();
-        foreach (var fault in FaultWords)
+        foreach (var fault in NamedFaults)
         {
             var hits = await store.SearchAsync(new RagSearchRequest($"{way} {fault}", TopK: 2));
-            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), $"{way} {fault}");
+            Assert.True(hits.Select(hit => hit.Chunk.SectionRef).SequenceEqual(["CRA 2015 s.22", "CCR 2013 reg.29"]), $"{way} {fault}: {string.Join(", ", hits.Select(hit => hit.Chunk.SectionRef))}");
+        }
+
+        foreach (var unknown in (string[])["flurbled", "went doolally", "gave up the ghost", "makes me sad", "is a lemon", "sprocket"])
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest($"{way} {unknown}", TopK: 2));
+            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), $"{way} {unknown}");
         }
     }
+
+    [Theory]
+    [InlineData("no fault")]
+    [InlineData("no faults")]
+    [InlineData("without fault")]
+    [InlineData("without a fault")]
+    [InlineData("without any fault")]
+    [InlineData("there isn't any fault")]
+    [InlineData("not faulty")]
+    [InlineData("it isn't faulty")]
+    [InlineData("nothing wrong")]
+    [InlineData("nothing is wrong")]
+    [InlineData("nothing's wrong with it")]
+    [InlineData("no defect")]
+    public async Task ACarWithNoFaultCanStillHaveThe14Days(string noFault)
+    {
+        var store = CreateSeedStore();
+        foreach (var question in (string[])[$"return car {noFault}", $"{noFault} can i return the car", $"home delivery car {noFault}", $"bought online {noFault}"])
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 2));
+            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), question);
+        }
+    }
+
+    [Theory]
+    [InlineData("bought online, clutch gone after 5 months")]
+    [InlineData("home delivery car, engine failed after 4 months")]
+    public async Task AfterMonthsTheRuleOnSixMonthsComesFirst(string question) =>
+        Assert.Equal(["CRA 2015 s.19", "CCR 2013 reg.29"], (await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2))).Select(hit => hit.Chunk.SectionRef));
 
     // People phone a dealer about a fault, and see a car online before they visit. Those words say nothing about how they bought it.
     [Theory]

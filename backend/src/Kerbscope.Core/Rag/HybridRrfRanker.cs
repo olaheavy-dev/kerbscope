@@ -14,6 +14,9 @@ public static partial class HybridRrfRanker
     public const double MinimumLexicalScore = 2.0;
     public const double MinimumSemanticOnlyScore = 0.45;
 
+    /// <summary>The section with the right to a full refund that ends first when a car is faulty.</summary>
+    private const string ThirtyDays = "CRA 2015 s.22";
+
     [GeneratedRegex(@"[a-z0-9]+(?:\.[0-9]+)*", RegexOptions.CultureInvariant)]
     private static partial Regex TokenRegex();
 
@@ -181,21 +184,35 @@ public static partial class HybridRrfRanker
             .ThenBy(h => h.LexicalRank)
             .ToList();
 
-        // "Delivery" and "no fault" do not say how the person bought the car. So such a rule comes straight after the first
-        // rule of law. It comes alone only when the person wants to return the car and no other rule fits.
+        // "Delivery" and "no fault" do not say how the person bought the car, so such a rule comes after another rule of law.
+        // With home delivery, or a wish to return the car, it also comes when no other rule of law fits.
+        var isHomeDelivery = ShortPart.HasOneOf(asked, ["distance delivery"]);
+        var isAtADistance = isHomeDelivery || ShortPart.HasOneOf(asked, ["at a distance"]);
         var seconds = hits.Where(h => onlySecond.Contains(h.Chunk)).ToList();
         hits.RemoveAll(h => onlySecond.Contains(h.Chunk));
-        if (hits.Count > 0 ? hits[0].Chunk.Collection == RagCollection.Statutes : ShortPart.HasOneOf(asked, ["return"]))
+        if (isHomeDelivery || ShortPart.HasOneOf(asked, ["return"]) || (hits.Count > 0 && hits[0].Chunk.Collection == RagCollection.Statutes))
         {
             hits.InsertRange(Math.Min(1, hits.Count), seconds);
         }
 
         // The chat shows two. The 14 days of a car bought at a distance end before every other right, so they are one of them.
-        if (ShortPart.HasOneOf(asked, ["at a distance"]) && hits.FindIndex(h => h.Chunk.SecondFor.Count > 0) is > 1 and var late)
+        // For a fault, the 30-day right comes before them, or the best other rule when the question counts months.
+        if (named.Count == 0 && isAtADistance && hits.Find(h => h.Chunk.SecondFor.Count > 0) is { } note)
         {
-            var note = hits[late];
-            hits.RemoveAt(late);
-            hits.Insert(1, note);
+            var namesAFault = OneSpelling.NamesAFault(notDenied);
+            var rule = (namesAFault && !OneSpelling.CountsMonths(notDenied) ? hits.Find(h => h.Chunk.SectionRef == ThirtyDays) : null)
+                ?? hits.Find(h => h != note && h.Chunk.Collection == RagCollection.Statutes);
+            if (rule is not null && (namesAFault || seconds.Contains(note)))
+            {
+                hits.Remove(rule);
+                hits.Remove(note);
+                hits.InsertRange(0, [rule, note]);
+            }
+            else if (hits.IndexOf(note) > 1)
+            {
+                hits.Remove(note);
+                hits.Insert(1, note);
+            }
         }
 
         return hits.Take(topK).ToList();
