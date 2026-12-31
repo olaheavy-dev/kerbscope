@@ -44,6 +44,9 @@ test("a person reads the short words of the right part, and opens the full rule"
     await expect(answer).not.toContainText("not legal advice");
   }
 
+  const subframe = await ask(page, "rusty sub-frame", "History");
+  await expect(subframe).toContainText("The car fails its MOT if a subframe is badly rusted.");
+
   // We do not know the word "blister", so it could be any part. The most dangerous one comes first.
   const all = await ask(page, "There is a blister on my tyre", "History");
   await expect(all.getByRole("heading", { level: 3 }).first()).toHaveText(
