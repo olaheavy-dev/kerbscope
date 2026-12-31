@@ -5,7 +5,8 @@ using Microsoft.Extensions.Options;
 namespace Kerbscope.Api;
 
 /// <summary>
-/// Stands where sign-in will go (#270): nobody is signed in, so whatever asks for sign-in refuses every call with 401.
+/// The default scheme: nobody is signed in, so whatever asks for the default refuses every call with 401. That is /mcp,
+/// which has no sign-in yet. The calls about saved cars ask <see cref="SignIn"/> instead (#568).
 /// </summary>
 public sealed class NoSignInYet(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)

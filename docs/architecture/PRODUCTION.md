@@ -53,6 +53,24 @@ A call that was not made is recorded once in a UK day for each reason, also when
 
 Langfuse cannot slow an answer. At most 256 records wait to be sent. When Langfuse is slow, down or refuses the key, records are lost. The API's log then says so once, with only the status code or the kind of error (`401` is a wrong key), and says when sending works again. Look for that line, and in Langfuse, after you turn it on. Our own daily total of the cost stays the one that stops the paid AI.
 
+## Sign-in
+
+The API can check the sign-in tokens of [Neon's auth service](https://neon.com/docs/auth/guides/plugins/jwt) itself (#568). It is off: nobody is signed in, and every call about saved cars answers 401. `compose.production.yaml` does not pass the setting yet, so it cannot be turned on by mistake. The step that opens accounts adds it, after the conditions in [the plan](../superpowers/plans/2026-12-30-accounts.md).
+
+| Setting | What it holds |
+| --- | --- |
+| `NeonAuth__BaseUrl` | The whole address of Neon's auth service, with its path, such as `https://<host>/<database>/auth`. It is not a secret. Empty turns sign-in off |
+
+The API stops at the start, and says so without printing the value, when the address is not https, has no path, or has a user name, a query or a fragment. It works out the rest: the issuer and the audience are the address without its path, and the list of public keys is at `<address>/.well-known/jwks.json`. So the API must be able to reach that host over https. It keeps the list and reads it again each hour. It never uses a list that is over 2 hours old, so a key that Neon removed works for 2 hours at most. While people use the site, a failure at Neon of less than an hour signs nobody out. On a quiet site they can be refused sooner, until Neon answers again.
+
+A token that names an unknown key makes the API read the list again, at most once a minute for all visitors together. Anybody can use up that one question with a made-up key. So for up to a minute after Neon changes its key, people with a good token can be refused. A bad signature or a wrong issuer does not ask.
+
+Only a token with the role `authenticated` counts. Neon also signs tokens for visitors who did not sign in, with the role `anonymous`.
+
+When there is no list to use, only saved cars are refused. Checking a car and asking a question never look at a token. In the API's log, look for `Neon's key list could not be read` and `Neon's key list has no key that can be used`, each written once until that changes, and `A sign-in token was refused (SecurityTokenExpiredException)`, which gives only the kind of fault, at most once a minute for each kind. No line holds a token, an email address or a user id. ASP.NET Core's own lines about a refused token are never made, whatever the log settings say.
+
+With sign-in on, the API also writes three warnings from `Microsoft.AspNetCore.DataProtection` when it starts. They are about keys that a library makes and we do not use.
+
 ## A release
 
 1. **Choose only a commit with both images.** Check the summary of the [Containers run](https://github.com/olaheavy-dev/kerbscope/actions/workflows/containers.yml) for that commit on `main`. If either image is missing, wait for the run to finish or choose another commit with both images. The workflow tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
@@ -104,7 +122,7 @@ The code is in `frontend/src/lib/errors/`.
 2. counts 50,000 visitors, the most that it counts, through the web server, with the header that the proxy sets
 3. sends new visitors for 40 seconds, as fast as the servers answer, with 100 requests at once, while the API reads a recall file of about 8 MB again
 
-DVLA, DVSA, Langfuse and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
+DVLA, DVSA, Langfuse, Neon and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
 
 Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run, and every call was answered as it should be. The figure is the most that `docker stats` showed, which leaves out files that Linux can drop. The figure in brackets is Linux's own peak, with those files.
 
@@ -121,6 +139,15 @@ Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run,
 | 8 | 458 | 413 (433) | 149 (152) |
 
 Neither server reached its limit. These figures do not show what the sending itself costs: the computer was busy, so fewer new visitors came each second than in the table above, and two runs can differ by more than the sender holds. Measure again on a quiet computer before you compare.
+
+**With sign-in on** (#568), `MEASURE_SIGN_IN=on make measure-memory` lets the API check tokens against a stand-in for Neon. In step 3, one in five of the new visitors now asks the API for saved cars with a token, and half of these tokens are signed with a wrong key. They do so with sign-in off too, and are then all refused. One run each on 31 December 2026, with 2 processors for each server:
+
+| Sign-in | New visitors a second in step 3 | API, of 512 MB | Web server, of 256 MB |
+| --- | --- | --- | --- |
+| Off | 3,300 | 456 (464) | 156 (162) |
+| On | 3,545 | 458 (467) | 159 (165) |
+
+The difference is smaller than the difference between two runs, so checking tokens costs no memory that this can show. Later that day, after the API began to keep the key list with our own code, two more runs with sign-in on gave 475 (479) and 419 (424) for the API, and one with it off gave 441 (448). The computer was busy, with 754 to 2,215 new visitors a second. The visitors are not the same as in the tables above, so do not compare the rows with those.
 
 **The API is inside its limit, but close to it:** 90% with 8 processors. `DOTNET_gcServer: "0"` in the Compose file is part of this ([Microsoft's page](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector)). With .NET's usual setting for servers, the API went over the limit in an earlier run with 8 processors. Measure again before something new is kept in its memory.
 

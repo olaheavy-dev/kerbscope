@@ -2,7 +2,7 @@
 # Measures the memory of the API and the web server inside the limits of compose.production.yaml (#274).
 # docs/architecture/PRODUCTION.md has the figures and says what they do not cover.
 #
-# It builds both images, starts the production Compose file with stand-ins for DVLA, DVSA, Langfuse and the recall file
+# It builds both images, starts the production Compose file with stand-ins for DVLA, DVSA, Langfuse, Neon and the recall file
 # (tools/measure-memory/), and then, while made-up records of AI calls go to a stand-in for Langfuse: keeps as many cars as the API keeps, counts 50,000 visitors, and sends new
 # visitors as fast as the servers answer while the API reads the recall file again. Nothing reaches the internet
 # while it measures, and it opens no port. It takes a few minutes, and removes the containers, networks and images
@@ -11,7 +11,8 @@
 # It fails if a server was stopped for its memory, or if anything was not as full as it should be.
 #
 # Settings: MEASURE_CPUS (2) processors for each server, MEASURE_TESTS (15) MOT tests for each car,
-# MEASURE_FAULTS (6) faults in each test, MEASURE_CROWD (40) seconds of new visitors.
+# MEASURE_FAULTS (6) faults in each test, MEASURE_CROWD (40) seconds of new visitors, MEASURE_SIGN_IN (off) or on, to
+# check the sign-in tokens (#568) that one in five of the new visitors sends either way.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,6 +20,13 @@ cars=4096      # DefaultMaxEntriesPerStore in VehicleResponseCache.cs
 visitors=50000 # MostVisitors in VisitorLimits.cs
 crowd="${MEASURE_CROWD:-40}"
 export MEASURE_CPUS="${MEASURE_CPUS:-2}" MEASURE_TESTS="${MEASURE_TESTS:-15}" MEASURE_FAULTS="${MEASURE_FAULTS:-6}"
+
+sign_in="${MEASURE_SIGN_IN:-off}"
+case "$sign_in" in
+  on) export MEASURE_AUTH_ADDRESS=https://auth.example.com/neondb/auth ;;
+  off) export MEASURE_AUTH_ADDRESS= ;;
+  *) echo "MEASURE_SIGN_IN must be on or off." >&2; exit 2 ;;
+esac
 
 project="kerbscope-measure-$$"
 export KERBSCOPE_API_IMAGE="$project-api" KERBSCOPE_WEB_IMAGE="$project-web"
@@ -108,7 +116,7 @@ docker kill --signal USR1 "$api" >/dev/null
 full="$(wait_for '^MEASURE cars')" || true
 echo "$full"
 phase crowd
-compose run --rm --no-deps load crowd "$crowd" "$cars" &
+compose run --rm --no-deps load crowd "$crowd" "$cars" "$sign_in" &
 load=$!
 sleep $((crowd / 2))
 docker kill --signal USR2 "$api" >/dev/null
@@ -118,7 +126,7 @@ phase after
 sleep 15
 
 echo
-echo "Most memory used in each phase, in MiB, with $MEASURE_CPUS processors for each server and $((MEASURE_TESTS * MEASURE_FAULTS)) faults for each car:"
+echo "Most memory used in each phase, in MiB, with $MEASURE_CPUS processors for each server, $((MEASURE_TESTS * MEASURE_FAULTS)) faults for each car, and sign-in $sign_in:"
 python3 -I - "$work/stats" "$api" "$web" <<'PY'
 import re, sys
 
