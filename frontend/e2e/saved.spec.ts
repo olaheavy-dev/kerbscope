@@ -303,6 +303,8 @@ test("the grey shapes are as high as the cards, so nothing jumps", async ({ page
   let go = () => {};
   site.state.cars = [FIESTA, GOLF, CLIO];
   await signIn(page);
+  // The page behind the window has its own answers by now, or its words would wait too.
+  await page.waitForLoadState("networkidle");
   site.state.until = new Promise<void>((done) => (go = done));
   await button(page, "My cars").click();
   await expect(page.getByTestId("cars-loading")).toBeVisible();

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CHIP_CLASS, RIGHT_PANEL_CLASS } from "@/components/chat/cardClasses";
 import { BinIcon } from "@/components/Icons";
@@ -14,7 +14,6 @@ import {
   SavedFacts,
   SavedPicture,
 } from "@/components/saved/parts";
-import { partsOf } from "@/lib/assistant/lead";
 import {
   deleteConversation,
   type Outcome,
@@ -23,6 +22,7 @@ import {
 } from "@/lib/saved/calls";
 import { conversationsOf, type SavedCard, type SavedConversation } from "@/lib/saved/cards";
 import { tellDeleted } from "@/lib/saved/myCars";
+import { savedParts } from "@/lib/saved/savedWords";
 import { DELETE, OPENED } from "@/lib/saved/words";
 import { formatWhen } from "@/lib/vehicles/dates";
 
@@ -219,20 +219,20 @@ function Answer({ answer }: { answer: SavedAnswerItem }) {
         {answer.question}
       </p>
       <div
-        className={`flex flex-col gap-2 rounded-md p-4 break-words sm:p-5 forced-colors:border ${RIGHT_PANEL_CLASS}`}
+        className={`flex flex-col gap-3 rounded-md p-4 break-words sm:p-5 forced-colors:border ${RIGHT_PANEL_CLASS}`}
       >
         {answer.reasonCode === "recall-card" ? (
           <p className="text-text-primary max-w-[68ch] text-base leading-relaxed">
             {OPENED.recalls}
           </p>
         ) : (
-          partsOf(answer.answer).map(({ source, text }, at) => (
-            <Fragment key={at}>
+          savedParts(answer.answer).map(({ source, text }, at) => (
+            <div key={at}>
               {source ? <p className="text-text-secondary max-w-[68ch] text-sm">{source}</p> : null}
               <p className="text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line">
                 {text}
               </p>
-            </Fragment>
+            </div>
           ))
         )}
       </div>

@@ -185,9 +185,11 @@ test.describe("saved cars", () => {
     const opened = page.getByRole("dialog", { name: /MK15 CLI/ });
     const conversation = opened.getByRole("region", { name: /^Conversation: Can I rely on it/ });
     await expect(conversation).toContainText(/Asked today, /);
-    // The saved words are the ones that the chat showed.
-    const words = (await conversation.locator("p.whitespace-pre-line").first().textContent())!;
-    expect(inChat).toContain(words.trim().slice(0, 40));
+    // The chat draws these figures and the saved answer says them. They are the same.
+    for (const figure of ["82,400", "58,900"]) {
+      expect(inChat).toContain(figure);
+      await expect(conversation).toContainText(figure);
+    }
     await conversation.getByRole("button", { name: /^Delete/ }).click();
     await conversation.getByRole("button", { name: "Delete" }).click();
     await expect(conversation).toHaveCount(0);
