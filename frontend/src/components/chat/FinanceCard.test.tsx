@@ -312,6 +312,12 @@ describe("each answer", () => {
     expect(green.map(({ textContent }) => textContent)).toEqual(titles);
   });
 
+  it("says one payment, not one payments", async () => {
+    await answer({ typed: PCP_TYPED, report: { ...PCP, numberOfPayments: 1 } });
+    expect(screen.getAllByText("1 payment of £295").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^1 payments/)).toBeNull();
+  });
+
   it("says when the deposit reaches half, and when no monthly payment does", async () => {
     const half = (reachedWithPayment: number | null, shortAfterAllPaymentsGbp = 0) => ({
       ...PCP,

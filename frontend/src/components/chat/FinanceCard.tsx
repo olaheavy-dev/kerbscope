@@ -94,7 +94,9 @@ function Facts({ report }: { report: FinanceReport }) {
       Icon: CalendarCheckIcon,
       name: "Monthly payments",
       amount: report.totalMonthlyPaymentsGbp,
-      notes: [`${report.numberOfPayments} payments of ${formatGbp(report.monthlyPaymentGbp)}`],
+      notes: [
+        `${report.numberOfPayments} ${report.numberOfPayments === 1 ? "payment" : "payments"} of ${formatGbp(report.monthlyPaymentGbp)}`,
+      ],
     },
     ...(isAbove(report.balloonPaymentGbp)
       ? [
