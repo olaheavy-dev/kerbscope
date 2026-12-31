@@ -48,6 +48,11 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"\b(?:mot|advisor(?:y|ies)|fail(?:s|ed|ure)?|certificate|defects?|brakes?|discs?|drums?|wheels?|tyres?|tread|chassis|sills?|subframe|corrosion|corroded|rust(?:y|ed)?|dpf|exhaust|emissions?|smoke)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CarPartRegex();
 
+    // "Not on finance" and "I did not buy it online" say that a rule for that situation does not fit. Only words about buying
+    // can stand between, so "not happy, can I cancel?" still asks about cancelling.
+    [GeneratedRegex(@"(?:\b(?:not|never)|n['’]?t)\s+(?:(?:buy|buying|bought|order|ordered|pay|paying|paid|it|the|this|a|my|car|been|on|by|over|with|through|using|under)\s+)+(?:online|on-line|internet|website|app|(?:tele)?phone|finance|hp|pcp|pch|hire[\s-]+purchase|loan)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DenialRegex();
+
     private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
     {
         "a", "about", "an", "and", "any", "are", "as", "at", "be", "best", "by",
@@ -142,7 +147,7 @@ public static partial class HybridRrfRanker
                      lex.MatchedSpecificToken &&
                      ((tokenCoverage >= 0.5 && lex.Score >= MinimumLexicalScore) || tokenCoverage >= 1.0));
                 // A right for one situation only, such as a car bought online, must not answer a question about a fault (#626).
-                var mayAnswer = chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(query, chunk.OnlyFor) || IsNamed(query, chunk, named);
+                var mayAnswer = chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(DenialRegex().Replace(query, " "), chunk.OnlyFor) || IsNamed(query, chunk, named);
                 var hasSignal = mayAnswer && (hasLexicalSignal || semScore >= MinimumSemanticOnlyScore);
                 var rrf = hasSignal ? ComputeRrfScore(lexRank, semRank, rrfK) : 0.0;
 

@@ -114,8 +114,21 @@ The owner approved the main words of the ten passages, the line under the Consum
 - **The full texts** have the corrections that the check against legislation.gov.uk marked as real. Two points wait for a solicitor, so no text states a rule on them: cancelling a car that is on finance, and section 75 with hire purchase.
 - **Letters.** The finance letter goes to the finance company and says to send the dealer a copy, as the approved line does.
 
-Search, against part 2: RESULT of 49 in the first two, from 38, and FIRST first, from 35. COUNT of the 478 questions change. Every question about a fault that had regulation 29 or section 99 or 100 first now has the Consumer Rights Act there. Those that are not better:
+- **"Not" and spellings.** "My car is not on finance" and "I did not buy it online" do not open those rules. `OneSpelling.cs` also reads "on-line", "telephone", "canceled", "hire-purchase", "credit-card" and "6-month" as one spelling each.
+
+Search, against part 2: 44 of 49 in the first two, from 39, and 42 first, from 36. 64 of the 478 questions change. Every question about a fault that had regulation 29 or section 99 or 100 first now has the Consumer Rights Act there, or a rule on the MOT. These are not better:
 
 | Question | Before | Now |
 | --- | --- | --- |
-ROWS
+| dealer says i have to use the warranty first, is that true? | s.24, tax | tax (worse) |
+| write a chaser, sent the first one two weeks ago ... | s.24, tax | tax (neither fits) |
+| bought the car a month ago and now its at the garage for a new turbo ... | reg.29, s.19 | s.24, s.19 (section 22 fits better) |
+| advert said it had heated seats ... where do i stand | nothing | s.24 (section 9 fits better) |
+| is 30 days counted from when i paid or when i picked it up | s.100 | s.75 (section 22 fits) |
+| Has the odometer been wound back? | nothing | s.22 (the records answer this, not a rule) |
+| how do i get my money back from the bank after a scam text | nothing | s.22 (does not fit) |
+| does that cover all of it | nothing | s.9 (no subject) |
+| Anything on the suspension that keeps coming up year after year? | 5.2.3, tax | tax, 5.2.3 (none fits) |
+| My dad bought a car and the dealer keeps fobbing him off ... | reg.29 | nothing |
+
+Not found yet: "debit card", "chargeback", "VT my car", and a fault with no word such as "faulty" or "refund", for example "gearbox gone after 5 months".

@@ -50,6 +50,24 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\bcomplain(?:s|ed|ing|ts)?\b", Options)]
     private static partial Regex Complain();
 
+    [GeneratedRegex(@"\b(?:tele)?phoned?\b", Options)]
+    private static partial Regex Phone();
+
+    [GeneratedRegex(@"\bon[\s-]line\b", Options)]
+    private static partial Regex Online();
+
+    [GeneratedRegex(@"\bcredit[\s-]*cards?\b", Options)]
+    private static partial Regex CreditCard();
+
+    [GeneratedRegex(@"\bhire[\s-]*purchase\b", Options)]
+    private static partial Regex HirePurchase();
+
+    [GeneratedRegex(@"\bcancel(?:ed|ing)\b", Options)]
+    private static partial Regex Cancel();
+
+    [GeneratedRegex(@"\b(?:six|6)[\s-]*months?\b", Options)]
+    private static partial Regex SixMonths();
+
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     public static string Of(string text)
@@ -66,6 +84,12 @@ internal static partial class OneSpelling
         text = RoadTax().Replace(text, "road tax");
         text = Ombudsmen().Replace(text, "ombudsman");
         text = Complain().Replace(text, "complaint");
+        text = Phone().Replace(text, "phone");
+        text = Online().Replace(text, "online");
+        text = CreditCard().Replace(text, "credit card");
+        text = HirePurchase().Replace(text, "hire purchase");
+        text = Cancel().Replace(text, "cancelled");
+        text = SixMonths().Replace(text, "six months");
         return Sidewall().Replace(text, "tyre");
     }
 }

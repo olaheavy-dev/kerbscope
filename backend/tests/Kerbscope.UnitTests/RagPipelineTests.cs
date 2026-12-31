@@ -210,6 +210,9 @@ public sealed class RagPipelineTests
     [InlineData("got the car on pcp and the engine went after 2 months")]
     [InlineData("can i take it back, only had it 9 days and the gearbox has gone")]
     [InlineData("The car was not fit to sell")]
+    [InlineData("my car is not on finance and it has a fault, can I reject it?")]
+    [InlineData("I didn't buy it online, can I reject a faulty car?")]
+    [InlineData("I never bought it over the telephone. What are my rights if it is faulty after 6 months?")]
     public async Task AQuestionAboutAFaultFindsTheRulesOnFaultsFirst(string question)
     {
         var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
@@ -222,6 +225,14 @@ public sealed class RagPipelineTests
     [InlineData("bought car online 14 day cooling off", "CCR 2013 reg.29")]
     [InlineData("I bought a car over the phone and changed my mind", "CCR 2013 reg.29")]
     [InlineData("Can I cancel a car that I bought online?", "CCR 2013 reg.29")]
+    [InlineData("I am not happy, can I cancel the car I bought online?", "CCR 2013 reg.29")]
+    [InlineData("bought on-line, can I cancel", "CCR 2013 reg.29")]
+    [InlineData("bought over the telephone, can I cancel", "CCR 2013 reg.29")]
+    [InlineData("canceled an online car order", "CCR 2013 reg.29")]
+    [InlineData("credit-card claim", "CCA 1974 s.75")]
+    [InlineData("paid by creditcard, can I claim", "CCA 1974 s.75")]
+    [InlineData("Can I end my hire-purchase early?", "CCA 1974 s.99")]
+    [InlineData("the 6-month rule for a fault", "CRA 2015 s.19")]
     [InlineData("Can I end my PCP early and hand the car back?", "CCA 1974 s.99")]
     [InlineData("How much do I owe on hire purchase if I have paid half?", "CCA 1974 s.100")]
     public async Task ARuleForOneSituationStillAnswersAQuestionAboutIt(string question, string expected)
