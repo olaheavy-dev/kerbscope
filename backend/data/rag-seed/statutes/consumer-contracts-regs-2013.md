@@ -10,11 +10,15 @@ effective_date: 2014-06-13
 
 Only for: online, on line, internet, website, app, phone, telephone, distance, delivered, unseen, without seeing, without visiting, cancel, cancelled, cancelling, cancellation, cooling, changed my mind, change my mind, 14 day, 14 days, fourteen days
 
-Under Regulations 29 and 30 of the Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013, a consumer who buys a vehicle entirely at a distance (online or by telephone without face-to-face contract conclusion at the dealership) has a cancellation period that begins when the contract is made and ends 14 days after the day of delivery. The buyer does not need to prove a fault to cancel, though the trader may deduct for diminished value caused by handling beyond what is necessary to inspect the car, unless the trader failed to give the required information about this right (regulation 34(11)).
+Under Regulations 29 and 30 of the Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013, a consumer who buys a vehicle entirely at a distance (online or by phone without face-to-face contract conclusion at the dealership) has a cancellation period that begins when the contract is made and ends 14 days after the day of delivery.
+
+The buyer does not need to prove a fault to cancel, though the trader may deduct for diminished value caused by handling beyond what is necessary to inspect the car, unless the trader failed to give the required information about this right (regulation 34(11)).
 
 ### More of the rule
 
-If the trader did not give the required information about this right, the period ends 14 days after the trader gives it, or 12 months after the normal end if the trader does not give it within 12 months (regulation 31). The consumer must be able to show that they cancelled in time (regulation 32(6)).
+If the trader did not give the required information about this right, the period ends 14 days after the trader gives it, or 12 months after the normal end if the trader does not give it within 12 months (regulation 31).
+
+The consumer must be able to show that they cancelled in time (regulation 32(6)).
 
 The consumer must send or hand back the vehicle within 14 days of cancelling, unless the trader has offered to collect it (regulation 35(1), (2) and (4)). The consumer must usually pay the direct cost of returning it (regulation 35(5)).
 

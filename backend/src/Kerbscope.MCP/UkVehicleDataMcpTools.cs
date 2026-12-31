@@ -150,8 +150,9 @@ public sealed class UkVehicleDataMcpTools(
                 motEvidence = new ObdMotEvidenceDto(
                     exactHit.Chunk.SectionRef,
                     exactHit.Chunk.Title,
-                    exactHit.Chunk.Content,
-                    exactHit.Citation);
+                    PassageWords.WithoutMarkdown(exactHit.Chunk.Content),
+                    exactHit.Citation,
+                    exactHit.Chunk.Where is { } where ? PassageWords.WithoutMarkdown(where) : null);
             }
         }
 
@@ -180,19 +181,17 @@ public sealed class UkVehicleDataMcpTools(
         var boundedTopK = Math.Clamp(topK, 1, 10);
         var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
         var today = JevVerifiers.GetUkToday(timeProvider);
-        var hits = results.Select(r => ToHit(r, ShortPart.For(query, r.Chunk.ShortParts), today)).ToList();
+        var hits = results.Select(r => new KnowledgeHitDto(
+            r.Chunk.SectionRef,
+            r.Chunk.Collection.ToString(),
+            r.Chunk.Title,
+            r.Chunk.Content,
+            r.Score,
+            r.Citation,
+            PassageWords.For(query, r.Chunk.ShortParts, today),
+            r.Chunk.Where,
+            r.Chunk.SearchText)).ToList();
 
         return new KnowledgeSearchToolResult(query.Trim(), hits, null);
     }
-    private static KnowledgeHitDto ToHit(RagSearchHit hit, ShortPart? part, DateOnly today) => new(
-        hit.Chunk.SectionRef,
-        hit.Chunk.Collection.ToString(),
-        hit.Chunk.Title,
-        hit.Chunk.Content,
-        hit.Score,
-        part?.SourceUrl is { } page ? hit.Citation with { CanonicalUrl = page } : hit.Citation,
-        part?.WordsOn(today),
-        hit.Chunk.Where,
-        part?.Links,
-        part?.FreeAdvice);
 }

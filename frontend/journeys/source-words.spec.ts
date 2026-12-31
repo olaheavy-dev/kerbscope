@@ -51,6 +51,14 @@ test("a person reads the short words of the right part, and opens the full rule"
     "https://tfl.gov.uk/modes/driving/check-your-vehicle/",
   );
 
+  // We do not know the word "blister", so it could be any part. The most dangerous one comes first.
+  const all = await ask(page, "There is a blister on my tyre", "History");
+  await expect(all.getByRole("heading", { level: 3 }).first()).toHaveText(
+    "Lumps, bulges and tears",
+  );
+  await expect(all).toContainText("at least 1.6 mm of tread");
+  await expect(all).toContainText("A cut fails the MOT");
+
   // Law for a buyer comes after four questions. An answer about a private sale needs none of them.
   const law = await ask(page, "I bought it from a private seller. My rights?", "Rights");
   await expect(law).toContainText("Consumer Rights Act 2015");

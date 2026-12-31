@@ -9,7 +9,11 @@ effective_date: 2026-01-01
 
 ## [MOT 1.1.14] Brake discs and drums wear and weakening
 
-DVSA MOT Inspection Manual Section 1.1.14 says that a brake disc or drum must be significantly worn before a tester rejects it. Being worn below the manufacturer's recommended limits is not a reason in itself. A disc or drum that is significantly and obviously worn is a Major defect (MOT failure). A disc or drum that is insecure, fractured or otherwise likely to fail is a Dangerous defect. A missing one is Dangerous too. One that is contaminated with oil or grease is Major. The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
+DVSA MOT Inspection Manual Section 1.1.14 says that a brake disc or drum must be significantly worn before a tester rejects it. Being worn below the manufacturer's recommended limits is not a reason in itself.
+
+A disc or drum that is significantly and obviously worn is a Major defect (MOT failure). A disc or drum that is insecure, fractured or otherwise likely to fail is a Dangerous defect. A missing one is Dangerous too. One that is contaminated with oil or grease is Major.
+
+The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
 
 ### In short: Brake discs and drums
 
@@ -21,19 +25,35 @@ DVSA MOT Inspection Manual Section 6.1.1 covers the general condition of the veh
 
 ### More of the rule
 
-Under 5.3.3, a subframe that is excessively corroded is Major, and one that is fractured or likely to fail is Dangerous. In a prescribed area, near the mounting of a part such as the brakes or a seat belt, corrosion that has caused a hole is a reason to reject (Appendix A). The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
+Under 5.3.3, a subframe that is excessively corroded is Major, and one that is fractured or likely to fail is Dangerous.
+
+In a prescribed area, near the mounting of a part such as the brakes or a seat belt, corrosion that has caused a hole is a reason to reject (Appendix A).
+
+The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
 
 ### In short: Rust on the car's structure
 
+Use for: rust, rusty, rusted, rusting, corroded, corrosion, chassis, sill, sills, structure
+
 Rust on the structure, such as the chassis or a sill, fails the MOT when it makes the structure significantly less stiff. If it is likely to make the steering or brakes work less well, it is Dangerous: do not drive until it is repaired. Near the place where a part such as the brakes or a seat belt is fixed, a rust hole can be enough to fail.
+
+### In short: The subframe
+
+Use for: subframe, subframes, sub frame, sub frames
 
 ## [MOT Appendix A] Corrosion in prescribed areas near mountings
 
-Appendix A of the DVSA MOT Inspection Manual defines prescribed areas: load-bearing parts to which testable items in sections 1, 2, 5, and 7 are mounted, and any load-bearing or supporting structure or panelling within 30 cm of the mounting. Reject corrosion there if it has caused a hole, the area does not feel firm when pressed, or pressure or the assessment tool makes a hole. Reject a fracture or inadequate repair there too. Near a braking system actuation component mounting (1.1.21), or a steering, sub-frame, spring, or suspension component mounting (2.1.2 and 5.3.6), significantly reduced strength or continuity is a Major defect. It is Dangerous if so weakened that the functionality of the braking system is affected, or that control of the vehicle is likely to be adversely affected.
+Appendix A of the DVSA MOT Inspection Manual defines prescribed areas: load-bearing parts to which testable items in sections 1, 2, 5, and 7 are mounted, and any load-bearing or supporting structure or panelling within 30 cm of the mounting.
+
+Reject corrosion there if it has caused a hole, the area does not feel firm when pressed, or pressure or the assessment tool makes a hole. Reject a fracture or inadequate repair there too.
+
+Near a braking system actuation component mounting (1.1.21), or a steering, sub-frame, spring, or suspension component mounting (2.1.2 and 5.3.6), significantly reduced strength or continuity is a Major defect. It is Dangerous if so weakened that the functionality of the braking system is affected, or that control of the vehicle is likely to be adversely affected.
 
 ### More of the rule
 
-Near a seat belt anchorage (7.1.1), significantly reduced strength or continuity is Major, and it is Dangerous if the anchorage is likely to become detached in a collision. The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
+Near a seat belt anchorage (7.1.1), significantly reduced strength or continuity is Major, and it is Dangerous if the anchorage is likely to become detached in a collision.
+
+The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
 
 ### In short: Rust near a mounting
 
@@ -45,16 +65,24 @@ DVSA MOT Inspection Manual Section 8.2.2 requires a Major failure if a diesel pa
 
 ### More of the rule
 
-Removing a diesel particulate filter will almost always make the vehicle illegal for road use ([GOV.UK note on diesel particulate filters](https://www.gov.uk/government/publications/diesel-particulate-filters-guidance-note/diesel-particulate-filters)). A filter that has clearly been cut open and rewelded is rejected, unless there is evidence of a valid reason, such as filter cleaning. Smoke above the manufacturer's limit, or above the default limit, is a Major defect. Excessive smoke or vapour of any colour that is likely to obscure the vision of other road users is a Dangerous defect. The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
+Emission control equipment that the manufacturer fitted, and that is missing, obviously modified or obviously defective, is a Major defect (8.2.2.1(a)).
 
-### In short: The diesel filter
+Removing a diesel particulate filter will almost always make the vehicle illegal for road use ([GOV.UK note on diesel particulate filters](https://www.gov.uk/government/publications/diesel-particulate-filters-guidance-note/diesel-particulate-filters)).
 
-Use for: filter, removed, remove, removing, deleted, delete, missing, gutted, tampered, taken off, cut open
+A filter that has clearly been cut open and rewelded is rejected, unless there is evidence of a valid reason, such as filter cleaning.
 
-A diesel car fails its MOT if the particulate filter (DPF) that it was built with is missing, or shows signs that it was tampered with. A filter that was cut open can pass with proof of a good reason, such as cleaning. If the filter was removed, the car is almost always illegal to use on the road.
+Smoke above the manufacturer's limit, or above the default limit, is a Major defect. Excessive smoke or vapour of any colour that is likely to obscure the vision of other road users is a Dangerous defect.
+
+The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
 
 ### In short: Diesel smoke
 
-Use for: smoke, smokes, smoking, smoky, smokey, smoked, fumes, opacity
+Use for: smoke, black smoke, white smoke, blue smoke, smokes, smoking, smoky, smokey, smoked, fumes, opacity
 
 A diesel car with a particulate filter (DPF) fails its MOT if any smoke can be seen during the smoke test. Most diesel cars, with or without a filter, also fail if the tester's meter shows too much smoke. So much smoke that it is likely to block the view of other road users is Dangerous: do not drive until it is repaired.
+
+### In short: The diesel filter
+
+Use for: dpf, particulate, filter, removed, remove, removing, deleted, delete, missing, gutted, tampered, taken off, cut open
+
+A diesel car fails its MOT if the particulate filter (DPF) that it was built with is missing, or shows signs that it was tampered with. A filter that was cut open can pass with proof of a good reason, such as cleaning. If the filter was removed, the car is almost always illegal to use on the road.

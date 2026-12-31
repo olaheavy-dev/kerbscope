@@ -10,10 +10,12 @@ namespace Kerbscope.Core.Rag;
 /// section headings ("## [SECTION_REF] Title") so statutory clauses and MOT
 /// inspection items remain intact rather than being severed at fixed token counts.
 /// A line "Only for: word, word" under a heading keeps search from giving the passage to a question about something else.
-/// "### More of the rule" begins the end of the full text, which people and the AI read and search does not.
-/// "### In short: Name" begins a part in short words. Every part after the first has a line "Use for: word, word",
-/// which says when to show it. A part can also have these lines, each of them after its words: "Until 2027-03-31: words"
-/// for a sentence that stops after that day, "Link: [name](https://...)", "Free advice: words" and "Source: https://...".
+/// "### More of the rule" begins the end of the full text. People read it, and search and the AI do not.
+/// "### In short: Name" begins a part in short words. When there is more than one, each has a line "Use for: word, word"
+/// with the words that name its subject, and the most dangerous one is first. A part with no other line has no approved
+/// words yet, so a question about it gets the full text. A part can also have these
+/// lines, each after its words: "Until 2027-03-31: words" for a sentence that stops after that day, "Link: [name](https://...)"
+/// and "Free advice: words".
 /// </summary>
 public static partial class MarkdownRagChunker
 {
@@ -27,7 +29,7 @@ public static partial class MarkdownRagChunker
     private const string UseForLabel = "Use for:";
     private const string OnlyForLabel = "Only for:";
 
-    [GeneratedRegex(@"^(?<label>Use for|Until (?<day>\d{4}-\d{2}-\d{2})|Link|Free advice|Source): *(?<value>.*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<label>Use for|Until (?<day>\d{4}-\d{2}-\d{2})|Link|Free advice): *(?<value>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex LabelledLineRegex();
 
     [GeneratedRegex(@"^\[(?<name>[^\]]+)\]\((?<url>https://[^\s)]+)\)$", RegexOptions.CultureInvariant)]
@@ -70,15 +72,17 @@ public static partial class MarkdownRagChunker
                 return;
             }
 
-            var searchText = currentBody.ToString().Trim();
+            // Search and the AI read one line. A person reads the paragraphs.
+            var text = currentBody.ToString().Trim();
+            var searchText = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             if (searchText.Length == 0)
             {
                 return;
             }
 
-            var content = $"{searchText}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
+            var content = $"{text}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
 
-            var parts = shortParts.Select((part, i) => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isFirst: i == 0)).ToArray();
+            var parts = shortParts.Select(part => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isOnly: shortParts.Count == 1)).ToArray();
             var shortText = string.Concat(shortParts.Select(p => $"|{p.Title}|{p.Body}"));
             var hash = ComputeSha256($"{sourceId}|{currentRef}|{currentTitle}|{content}{shortText}");
             chunks.Add(new RagDocumentChunk(
@@ -140,7 +144,7 @@ public static partial class MarkdownRagChunker
         return chunks;
     }
 
-    private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isFirst)
+    private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isOnly)
     {
         var lines = body.Split('\n').Select(line => line.Trim()).ToArray();
         var labelled = lines.Select(line => LabelledLineRegex().Match(line)).Where(match => match.Success).ToArray();
@@ -152,24 +156,18 @@ public static partial class MarkdownRagChunker
             .. Values("Use for").SelectMany(SplitWords)
         ];
         var words = Paragraphs(lines.Where(line => !LabelledLineRegex().IsMatch(line)));
-        if (words.Length == 0)
+        if (useFor.Length == 0 && (words.Length == 0 || !isOnly))
         {
-            throw new FormatException($"The short words '{title}' of '{sectionRef}' are empty.");
+            throw new FormatException($"The short words '{title}' of '{sectionRef}' need words, and a line '{UseForLabel}' when the passage has more than one part.");
         }
 
-        if (!isFirst && useFor.Length == 0)
-        {
-            throw new FormatException($"The short words '{title}' of '{sectionRef}' need a line '{UseForLabel}', or nothing ever shows them.");
-        }
-
-        return new ShortPart(title, useFor, words)
+        return new ShortPart(title, useFor, words.Length == 0 ? null : words)
         {
             Dated = labelled.SingleOrDefault(match => match.Groups["day"].Success) is { } dated
                 ? (DateOnly.ParseExact(dated.Groups["day"].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture), dated.Groups["value"].Value)
                 : null,
             Links = [.. Values("Link").Select(link => ParseLink(sectionRef, link))],
-            FreeAdvice = Values("Free advice").SingleOrDefault(),
-            SourceUrl = Values("Source").SingleOrDefault()
+            FreeAdvice = Values("Free advice").SingleOrDefault()
         };
     }
 

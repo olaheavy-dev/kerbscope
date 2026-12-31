@@ -634,7 +634,7 @@ public sealed class FactAnswerHarnessTests
     [InlineData("How much tread must a tyre have?", null, "A car's tyres need at least 1.6 mm of tread.")]
     [InlineData("There is a bulge in the side of the tyre", null, "A lump, bulge or tear is Dangerous")]
     [InlineData("There is a bulge in the side of the tyre", "YP17 KRI", "A lump, bulge or tear is Dangerous")]
-    public async Task APassageShowsItsShortWordsAndTheAiReadsTheFullText(string message, string? plate, string begins)
+    public async Task APassageShowsItsShortWordsAndTheAiReadsTheRule(string message, string? plate, string begins)
     {
         var ai = StubChatClient.Returning("""{"facts":["source.1"]}""");
 
@@ -642,17 +642,20 @@ public sealed class FactAnswerHarnessTests
 
         var guide = Assert.Single(result.Guides);
         Assert.Equal("source.1", guide.FactId);
-        Assert.StartsWith(begins, guide.Words, StringComparison.Ordinal);
+        var words = Assert.Single(guide.Words).Words;
+        Assert.StartsWith(begins, words, StringComparison.Ordinal);
         Assert.StartsWith("DVSA MOT Inspection Manual Section 5.2.3", guide.FullText, StringComparison.Ordinal);
-        Assert.Contains($"MOT 5.2.3 ({guide.Citation.Title}), Open Government Licence v3.0: {guide.Words} {NotInNorthernIreland}", result.Summary, StringComparison.Ordinal);
+        Assert.Contains($"MOT 5.2.3 ({guide.Citation.Title}), Open Government Licence v3.0: {words} {NotInNorthernIreland}", result.Summary, StringComparison.Ordinal);
         Assert.DoesNotContain(guide.FullText!, result.Summary, StringComparison.Ordinal);
         Assert.Equal(plate is not null, result.Card is not null);
         // One fact leaves nothing to choose, so the AI is asked only when there are facts of a car too.
         Assert.Equal(plate is null ? 0 : 1, ai.CallCount);
         if (plate is not null)
         {
-            Assert.Contains($"[OGL-3.0] ({guide.Citation.Title}): {guide.FullText!.Replace("\n\n", " ", StringComparison.Ordinal)}", ai.Prompt, StringComparison.Ordinal);
-            Assert.DoesNotContain(guide.Words, ai.Prompt, StringComparison.Ordinal);
+            // Not the end of the rule, which would cost more on each call.
+            var read = guide.FullText![..guide.FullText!.IndexOf("\n\nThe tread is measured", StringComparison.Ordinal)].Replace("\n\n", " ", StringComparison.Ordinal);
+            Assert.Contains($"[OGL-3.0] ({guide.Citation.Title}): {read}", ai.Prompt, StringComparison.Ordinal);
+            Assert.DoesNotContain(words, ai.Prompt, StringComparison.Ordinal);
         }
     }
 

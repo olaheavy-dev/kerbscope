@@ -9,13 +9,21 @@ review: Each March, read the new rates on GOV.UK, and change the amounts and the
 
 ## [UK-VED-V149] Vehicle Excise Duty (road tax) and Expensive Car Supplement
 
-Under DVLA Vehicle Excise Duty rate tables, cars registered on or after 1 April 2017 pay a first-year rate based on CO2 emissions followed by a flat standard annual rate from year two onwards. Non-zero-emission cars with a list price over £40,000 when new incur an additional Expensive Car Supplement for five years. Zero-emission (electric) cars registered before 1 April 2025 are exempt from the Expensive Car Supplement, while zero-emission cars registered on or after 1 April 2025 use a £50,000 list-price threshold for the supplement.
+Under DVLA Vehicle Excise Duty rate tables, cars registered on or after 1 April 2017 pay a first-year rate based on CO2 emissions followed by a flat standard annual rate from year two onwards.
+
+Non-zero-emission cars with a list price over £40,000 when new incur an additional Expensive Car Supplement for five years. Zero-emission (electric) cars registered before 1 April 2025 are exempt from the Expensive Car Supplement, while zero-emission cars registered on or after 1 April 2025 use a £50,000 list-price threshold for the supplement.
 
 ### More of the rule
 
-Cars registered between 1 March 2001 and 31 March 2017 pay a rate based on fuel type and CO2 emissions. Cars registered before 1 March 2001 pay a rate based on engine size. From 1 April 2026 to 31 March 2027, the standard rate is £200 for 12 months and the supplement is £440 a year. The supplement is only for cars registered on or after 1 April 2017, and starts from the second time the vehicle is taxed. The list price is the published price before the first registration, before any discounts.
+Cars registered between 1 March 2001 and 31 March 2017 pay a rate based on fuel type and CO2 emissions. Cars registered before 1 March 2001 pay a rate based on engine size.
+
+From 1 April 2026 to 31 March 2027, the standard rate is £200 for 12 months and the supplement is £440 a year. The supplement is only for cars registered on or after 1 April 2017, and starts from the second time the vehicle is taxed.
+
+The list price is the published price before the first registration, before any discounts.
 
 ### In short: The usual rate
+
+Use for: usual rate, standard rate, first payment, engine size, co2, emissions
 
 Most cars first registered on or after 1 April 2017 pay the same standard rate each year.
 Only the first payment, when the car is new, depends on its CO2 emissions.

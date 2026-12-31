@@ -9,11 +9,17 @@ effective_date: 2015-10-01
 
 ## [CRA 2015 s.9] Satisfactory quality of goods
 
-Every contract to supply goods from a trader to a consumer includes an implied term that the quality of the goods is satisfactory. Goods meet this standard if a reasonable person would consider them satisfactory taking account of any description, the price, and all other relevant circumstances, such as age and mileage. Quality includes safety, durability, and freedom from minor defects. Under Section 9(4), this implied term does not cover defects specifically drawn to the consumer's attention before the contract is made, or, where the consumer actually examines the vehicle before the contract is made, any defect that examination ought to have revealed.
+Every contract to supply goods from a trader to a consumer includes an implied term that the quality of the goods is satisfactory.
+
+Goods meet this standard if a reasonable person would consider them satisfactory taking account of any description, the price, and all other relevant circumstances, such as age and mileage. Quality includes safety, durability, and freedom from minor defects.
+
+Under Section 9(4), this implied term does not cover defects specifically drawn to the consumer's attention before the contract is made, or, where the consumer actually examines the vehicle before the contract is made, any defect that examination ought to have revealed.
 
 ### More of the rule
 
-Public statements by the trader or the maker, such as an advert, count (section 9(5) and (6)). The term does not cover second-hand goods sold at a public auction that people could attend in person (section 2(5)).
+Public statements by the trader or the maker, such as an advert, count (section 9(5) and (6)).
+
+The term does not cover second-hand goods sold at a public auction that people could attend in person (section 2(5)).
 
 ### In short: Satisfactory quality
 
@@ -21,7 +27,9 @@ A car from a dealer must be as good as a reasonable person would expect for its 
 
 ## [CRA 2015 s.19] Faults that appear within six months
 
-In a car bought from a trader, a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault, such as normal wear. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.
+In a car bought from a trader, a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault, such as normal wear.
+
+This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.
 
 ### More of the rule
 
@@ -33,7 +41,11 @@ The law treats a fault in the first 6 months as there from the start. The dealer
 
 ## [CRA 2015 s.22] Short-term right to reject within 30 days
 
-Under Section 20 and Section 22 of the Consumer Rights Act 2015, a consumer who buys a faulty vehicle from a motor trader has a short-term right to reject the car for a full refund within 30 days. The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it). If the buyer requests or agrees to a repair or replacement during the first 30 days, the waiting period pauses the 30-day clock, leaving the remainder of the 30 days or 7 days (whichever is longer) after return of the vehicle to exercise rejection if the fault remains.
+Under Section 20 and Section 22 of the Consumer Rights Act 2015, a consumer who buys a faulty vehicle from a motor trader has a short-term right to reject the car for a full refund within 30 days.
+
+The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).
+
+If the buyer requests or agrees to a repair or replacement during the first 30 days, the waiting period pauses the 30-day clock, leaving the remainder of the 30 days or 7 days (whichever is longer) after return of the vehicle to exercise rejection if the fault remains.
 
 ### More of the rule
 
@@ -43,7 +55,11 @@ After agreeing to a repair or replacement, the consumer must give the trader a r
 
 ### In short: How long
 
-If a car from a dealer is faulty, you can return it for a full refund, but you must tell the dealer clearly in the first 30 days that you are rejecting it. The 30 days start on the day after you own the car and have received it. On hire purchase or PCP, the day the car is handed over to you counts in place of the day you own it. You will need to show that the fault was there when you got the car.
+Use for: 30 days, thirty days, refund, money back, reject, rejecting, return
+
+If a car from a dealer is faulty, you can return it for a full refund, but you must tell the dealer clearly in the first 30 days that you are rejecting it.
+
+The 30 days start on the day after you own the car and have received it. On hire purchase or PCP, the day the car is handed over to you counts in place of the day you own it. You will need to show that the fault was there when you got the car.
 
 ### In short: If you ask for a repair
 
@@ -57,7 +73,11 @@ Under Section 23, the consumer can require the trader to repair or replace the v
 
 ### More of the rule
 
-The consumer cannot require a remedy that is impossible, or that is disproportionate compared to the other (section 23(3) and (4)). The trader must bear the costs, such as labour and parts (section 23(2)). If the fault appears after six months, the consumer must show that it was present at delivery.
+The consumer cannot require a remedy that is impossible, or that is disproportionate compared to the other (section 23(3) and (4)).
+
+The trader must bear the costs, such as labour and parts (section 23(2)).
+
+If the fault appears after six months, the consumer must show that it was present at delivery.
 
 ### In short: Repair or replacement
 
@@ -65,7 +85,9 @@ If a car from a dealer is faulty, you can ask the dealer to repair or replace it
 
 ## [CRA 2015 s.24] Price reduction, final right to reject, and motor vehicle deduction
 
-If one repair or replacement fails to resolve the fault, if neither is possible, or if the trader does not do it within a reasonable time and without significant inconvenience, Section 24 entitles the consumer to either a price reduction or the final right to reject for a refund. Unlike other goods where no deduction for use is allowed during the first six months, Section 24(10) creates a specific exception for motor vehicles: a trader may make a deduction to take account of the use that the consumer has had when a motor vehicle is rejected under the final right to reject.
+If one repair or replacement fails to resolve the fault, if both are impossible, or if the trader does not do it within a reasonable time and without significant inconvenience, Section 24 entitles the consumer to either a price reduction or the final right to reject for a refund.
+
+Unlike other goods where no deduction for use is allowed during the first six months, Section 24(10) creates a specific exception for motor vehicles: a trader may make a deduction to take account of the use that the consumer has had when a motor vehicle is rejected under the final right to reject.
 
 ### More of the rule
 

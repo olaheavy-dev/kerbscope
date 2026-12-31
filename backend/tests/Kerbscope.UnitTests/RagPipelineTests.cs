@@ -199,6 +199,38 @@ public sealed class RagPipelineTests
         Assert.Equal(expected, hits[0].Chunk.SectionRef);
     }
 
+    // The right to cancel, and what a person owes who ends the finance, are not about a fault. They came first for most of
+    // these questions (#626).
+    [Theory]
+    [InlineData("They sold me a car with a hidden fault")]
+    [InlineData("My car broke down three weeks after I bought it")]
+    [InlineData("What are my rights if a used car develops a fault after two months?")]
+    [InlineData("The gearbox failed four months after I bought the car from a dealer. Who pays?")]
+    [InlineData("Who has to prove the fault was there when I bought it?")]
+    [InlineData("got the car on pcp and the engine went after 2 months")]
+    [InlineData("can i take it back, only had it 9 days and the gearbox has gone")]
+    [InlineData("The car was not fit to sell")]
+    public async Task AQuestionAboutAFaultFindsTheRulesOnFaultsFirst(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.StartsWith("CRA 2015 s.", hits[0].Chunk.SectionRef, StringComparison.Ordinal);
+        Assert.DoesNotContain(hits, hit => hit.Chunk.OnlyFor.Count > 0);
+    }
+
+    [Theory]
+    [InlineData("bought car online 14 day cooling off", "CCR 2013 reg.29")]
+    [InlineData("I bought a car over the phone and changed my mind", "CCR 2013 reg.29")]
+    [InlineData("Can I cancel a car that I bought online?", "CCR 2013 reg.29")]
+    [InlineData("Can I end my PCP early and hand the car back?", "CCA 1974 s.99")]
+    [InlineData("How much do I owe on hire purchase if I have paid half?", "CCA 1974 s.100")]
+    public async Task ARuleForOneSituationStillAnswersAQuestionAboutIt(string question, string expected)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal(expected, hits[0].Chunk.SectionRef);
+    }
+
     [Theory]
     [InlineData("What do CRA 22 and 24 say?")]
     [InlineData("What do CRA s22 and s24 say?")]

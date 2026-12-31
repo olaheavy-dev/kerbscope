@@ -156,9 +156,9 @@ public sealed class McpToolsTests
         var tyre = (await dataTools.SearchUkKnowledgeAsync("There is a bulge in my tyre", topK: 1)).Hits.Single();
         var law = (await dataTools.SearchUkKnowledgeAsync("What does section 22 say?", topK: 1)).Hits.Single();
 
-        Assert.StartsWith("A lump, bulge or tear is Dangerous", tyre.ShortWords, StringComparison.Ordinal);
+        Assert.StartsWith("A lump, bulge or tear is Dangerous", Assert.Single(tyre.ShortWords!).Words, StringComparison.Ordinal);
         Assert.StartsWith("DVSA MOT Inspection Manual Section 5.2.3", tyre.Content, StringComparison.Ordinal);
-        Assert.Null(law.ShortWords);
+        Assert.Equal(["How long", "If you ask for a repair"], law.ShortWords!.Select(part => part.Title));
     }
 
     // The rates of vehicle tax change each April. Then the amounts stop by themselves, and the other words stay (#539).
@@ -177,8 +177,8 @@ public sealed class McpToolsTests
             var tax = (await dataTools.SearchUkKnowledgeAsync(question, topK: 1)).Hits.Single();
 
             Assert.Equal("UK-VED-V149", tax.SectionRef);
-            Assert.Equal(shows, tax.ShortWords!.EndsWith(" Until 31 March 2027, the standard rate is £200 a year, and the extra is £440 a year.", StringComparison.Ordinal));
-            Assert.Equal(shows, tax.ShortWords.Contains("£440", StringComparison.Ordinal));
+            Assert.Equal(shows, tax.ShortWords![0].Words.EndsWith(" Until 31 March 2027, the standard rate is £200 a year, and the extra is £440 a year.", StringComparison.Ordinal));
+            Assert.Equal(shows, string.Join(' ', tax.ShortWords).Contains("£440", StringComparison.Ordinal));
         }
     }
 
@@ -187,16 +187,13 @@ public sealed class McpToolsTests
     {
         var (dataTools, _) = CreateMockTools();
 
-        var garage = (await dataTools.SearchUkKnowledgeAsync("The garage ignores my complaint, can the Motor Ombudsman help?", topK: 1)).Hits.Single();
-        Assert.Equal("https://www.themotorombudsman.org/consumers/make-a-complaint/", garage.Citation.CanonicalUrl);
-        Assert.Equal("The business has not signed up? Get free advice.", garage.FreeAdvice);
-
-        var finance = (await dataTools.SearchUkKnowledgeAsync("Can the Financial Ombudsman look at my PCP complaint?", topK: 1)).Hits.Single();
-        Assert.Equal("https://www.financial-ombudsman.org.uk/consumers/how-to-complain", finance.Citation.CanonicalUrl);
-        Assert.Null(finance.FreeAdvice);
+        var complaint = (await dataTools.SearchUkKnowledgeAsync("The garage ignores my complaint, can the Motor Ombudsman help?", topK: 1)).Hits.Single();
+        Assert.Equal("https://www.themotorombudsman.org/consumers/make-a-complaint/", complaint.Citation.CanonicalUrl);
+        Assert.Equal(["The business has not signed up? Get free advice.", null], complaint.ShortWords!.Select(part => part.FreeAdvice));
+        Assert.Equal("https://www.financial-ombudsman.org.uk/consumers/how-to-complain", Assert.Single(complaint.ShortWords![1].Links).Url);
 
         var zone = (await dataTools.SearchUkKnowledgeAsync("Does my petrol car meet the ULEZ standard?", topK: 1)).Hits.Single();
-        Assert.Equal(["www.gov.uk", "tfl.gov.uk", "vehicleemissionscheck.service.gov.scot"], zone.Links!.Select(link => new Uri(link.Url).Host));
+        Assert.Equal(["www.gov.uk", "tfl.gov.uk", "vehicleemissionscheck.service.gov.scot"], zone.ShortWords!.SelectMany(part => part.Links).Select(link => new Uri(link.Url).Host));
     }
 
     [Fact]

@@ -142,7 +142,7 @@ public static partial class HybridRrfRanker
                      lex.MatchedSpecificToken &&
                      ((tokenCoverage >= 0.5 && lex.Score >= MinimumLexicalScore) || tokenCoverage >= 1.0));
                 // A right for one situation only, such as a car bought online, must not answer a question about a fault (#626).
-                var mayAnswer = chunk.OnlyFor.Count == 0 || ShortPart.WordsIn(query, chunk.OnlyFor) > 0 || IsNamed(query, chunk, named);
+                var mayAnswer = chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(query, chunk.OnlyFor) || IsNamed(query, chunk, named);
                 var hasSignal = mayAnswer && (hasLexicalSignal || semScore >= MinimumSemanticOnlyScore);
                 var rrf = hasSignal ? ComputeRrfScore(lexRank, semRank, rrfK) : 0.0;
 

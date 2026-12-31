@@ -15,8 +15,8 @@ const LONG =
   "The dealer pays for the repair, also for the parts and the work.\n" +
   "Write down what is wrong, e.g. The noise and the day that you first heard it, and keep the messages.";
 
-/** A passage of our own sources, as the API sends it (GuidePassage.cs), with the short words of one of its parts. */
-function passage(file: string, ref: string, part = 0) {
+/** A passage of our own sources, as the API sends it (GuidePassage.cs), with the short words of some of its parts. */
+function passage(file: string, ref: string, ...names: string[]) {
   const text = readFileSync(join(__dirname, "../../backend/data/rag-seed", file), "utf8");
   const [, canonicalUrl = "", licence = ""] =
     /^canonical_url: (.+)\nlicence: (.+)$/m.exec(text) ?? [];
@@ -25,38 +25,49 @@ function passage(file: string, ref: string, part = 0) {
   const [heading = ""] = section.split("\n");
   const [content = "", ...short] = section
     .slice(heading.length)
-    .split(/^### In short: .+$/m)
-    .map((words) => words.trim());
+    .replace(/^Only for: .+$/m, "")
+    .split(/^### In short: /m);
+  const parts = short.map((part) => {
+    const [title = "", ...lines] = part.split("\n");
+    const LABEL = /^(Use for|Until [\d-]+|Link|Free advice): (.+)$/;
+    const valuesOf = (label: string) =>
+      lines.flatMap((line) => (line.startsWith(label) ? (LABEL.exec(line)?.[2] ?? []) : []));
+    // The amounts that end on a day are left out, so the picture does not change on that day.
+    const words = lines
+      .filter((line) => !LABEL.test(line))
+      .join("\n")
+      .trim()
+      .replace(/(?<=\S)\n(?=\S)/g, " ")
+      .replace(/\n+/g, "\n");
+    const links = valuesOf("Link").map((link) => {
+      const [, name = "", url = ""] = /^\[(.+)\]\((.+)\)$/.exec(link)!;
+      return { name, url };
+    });
+    return { title, words, links, freeAdvice: valuesOf("Free advice")[0] ?? null };
+  });
+  const isShort = names.length > 0;
+  const words = isShort
+    ? names.map((name) => {
+        const part = parts.find((part) => part.title === name)!;
+        return { ...part, title: names.length > 1 ? name : null };
+      })
+    : [
+        {
+          title: null,
+          words: content.trim().replace(/\n+### More of the rule\n+/, "\n\n"),
+          links: [],
+          freeAdvice: null,
+        },
+      ];
   const title = heading.slice(ref.length + 3);
-  const lines = (short[part] ?? content).split("\n");
-  const LABEL = /^(Use for|Until [\d-]+|Link|Free advice|Source): (.+)$/;
-  const valuesOf = (label: string) =>
-    lines.flatMap((line) => (line.startsWith(label) ? (LABEL.exec(line)?.[2] ?? []) : []));
-  // The amounts that end on a day are left out, so the picture does not change on that day.
-  const words = lines
-    .filter((line) => !LABEL.test(line))
-    .join("\n")
-    .trim()
-    .replace(/(?<=\S)\n(?=\S)/g, " ")
-    .replace(/\n+/g, "\n");
   return {
-    summary: `${ref} (${title}), Open Government Licence v3.0: ${words}`,
+    summary: `${ref} (${title}), Open Government Licence v3.0: ${words.map((part) => part.words).join(" ")}`,
     guide: {
       factId: "source.1",
       words,
-      fullText: short.length > 0 ? content.replace(/\n+### More of the rule\n+/, "\n\n") : null,
+      fullText: isShort ? content.trim().replace(/\n+### More of the rule\n+/, "\n\n") : null,
       where,
-      links: valuesOf("Link").map((link) => {
-        const [, name = "", url = ""] = /^\[(.+)\]\((.+)\)$/.exec(link)!;
-        return { name, url };
-      }),
-      freeAdvice: valuesOf("Free advice")[0] ?? null,
-      citation: {
-        sectionRef: ref,
-        title,
-        canonicalUrl: valuesOf("Source")[0] ?? canonicalUrl,
-        licence,
-      },
+      citation: { sectionRef: ref, title, canonicalUrl, licence },
     },
   };
 }
@@ -185,34 +196,109 @@ const WRITE_OFFS = "uk-rules/insurance-writeoffs.md";
 const TAX = "uk-rules/vehicle-tax-ved.md";
 const QUOTES = "playbooks/garage-quotes.md";
 const DISPUTES = "playbooks/ombudsman-disputes.md";
-for (const { name, file, ref, part, hasPicture } of [
-  { name: "words-discs", file: MOT, ref: "MOT 1.1.14", part: 0, hasPicture: true },
-  { name: "words-tread", file: TYRES, ref: "MOT 5.2.3", part: 0, hasPicture: true },
-  { name: "words-lumps", file: TYRES, ref: "MOT 5.2.3", part: 1 },
-  { name: "words-cuts", file: TYRES, ref: "MOT 5.2.3", part: 2 },
-  { name: "words-rust", file: MOT, ref: "MOT 6.1.1", part: 0 },
-  { name: "words-mounting", file: MOT, ref: "MOT Appendix A", part: 0 },
-  { name: "words-filter", file: MOT, ref: "MOT 8.2.2", part: 0, hasPicture: true },
-  { name: "words-smoke", file: MOT, ref: "MOT 8.2.2", part: 1 },
-  { name: "words-zones", file: ZONES, ref: "UK-CAZ-EURO", part: 0 },
-  { name: "words-standard", file: ZONES, ref: "UK-CAZ-EURO", part: 1, hasPicture: true },
-  { name: "words-london", file: ZONES, ref: "UK-CAZ-EURO", part: 2 },
-  { name: "words-write-off", file: WRITE_OFFS, ref: "UK-WRITEOFF-CAT", part: 0 },
-  { name: "words-tax", file: TAX, ref: "UK-VED-V149", part: 0 },
-  { name: "words-tax-extra", file: TAX, ref: "UK-VED-V149", part: 1 },
-  { name: "words-quote", file: QUOTES, ref: "PLAYBOOK-02", part: 0 },
-  { name: "words-bill", file: QUOTES, ref: "PLAYBOOK-02", part: 1, hasPicture: true },
-  { name: "words-complaint", file: DISPUTES, ref: "PLAYBOOK-01", part: 0, hasPicture: true },
-  { name: "words-finance-complaint", file: DISPUTES, ref: "PLAYBOOK-01", part: 1 },
+const RIGHTS = "statutes/consumer-rights-act-2015.md";
+const CREDIT = "statutes/consumer-credit-act-1974.md";
+const ONLINE = "statutes/consumer-contracts-regs-2013.md";
+const LUMPS = "Lumps, bulges and tears";
+for (const { name, file, ref, parts, hasPicture } of [
+  {
+    name: "words-discs",
+    file: MOT,
+    ref: "MOT 1.1.14",
+    parts: ["Brake discs and drums"],
+    hasPicture: true,
+  },
+  { name: "words-tread", file: TYRES, ref: "MOT 5.2.3", parts: ["Tyre tread"], hasPicture: true },
+  { name: "words-lumps", file: TYRES, ref: "MOT 5.2.3", parts: [LUMPS] },
+  {
+    name: "words-tyre",
+    file: TYRES,
+    ref: "MOT 5.2.3",
+    parts: [LUMPS, "Tyre tread", "Cuts in a tyre"],
+    hasPicture: true,
+  },
+  { name: "words-rust", file: MOT, ref: "MOT 6.1.1", parts: ["Rust on the car's structure"] },
+  { name: "words-mounting", file: MOT, ref: "MOT Appendix A", parts: ["Rust near a mounting"] },
+  {
+    name: "words-filter",
+    file: MOT,
+    ref: "MOT 8.2.2",
+    parts: ["The diesel filter"],
+    hasPicture: true,
+  },
+  {
+    name: "words-diesel",
+    file: MOT,
+    ref: "MOT 8.2.2",
+    parts: ["Diesel smoke", "The diesel filter"],
+  },
+  {
+    name: "words-zones",
+    file: ZONES,
+    ref: "UK-CAZ-EURO",
+    parts: ["Which zones", "Does my car meet the standard", "Central London"],
+    hasPicture: true,
+  },
+  {
+    name: "words-standard",
+    file: ZONES,
+    ref: "UK-CAZ-EURO",
+    parts: ["Does my car meet the standard"],
+  },
+  { name: "words-write-off", file: WRITE_OFFS, ref: "UK-WRITEOFF-CAT", parts: ["The categories"] },
+  {
+    name: "words-tax",
+    file: TAX,
+    ref: "UK-VED-V149",
+    parts: ["The usual rate", "The extra for expensive cars"],
+    hasPicture: true,
+  },
+  { name: "words-bill", file: QUOTES, ref: "PLAYBOOK-02", parts: ["What you have to pay"] },
+  {
+    name: "words-complaint",
+    file: DISPUTES,
+    ref: "PLAYBOOK-01",
+    parts: ["A dealer or a garage", "Finance or a credit card"],
+    hasPicture: true,
+  },
+  {
+    name: "words-reject",
+    file: RIGHTS,
+    ref: "CRA 2015 s.22",
+    parts: ["How long", "If you ask for a repair"],
+    hasPicture: true,
+  },
+  {
+    name: "words-six-months",
+    file: RIGHTS,
+    ref: "CRA 2015 s.19",
+    parts: ["Faults within six months"],
+  },
+  {
+    name: "words-end-finance",
+    file: CREDIT,
+    ref: "CCA 1974 s.99",
+    parts: ["Ending the finance early"],
+    hasPicture: true,
+  },
+  {
+    name: "words-online",
+    file: ONLINE,
+    ref: "CCR 2013 reg.29",
+    parts: ["Bought online or by phone"],
+  },
 ])
   test(`short words come first, and the full rule is one tap away: ${name}`, async ({ page }) => {
-    const source = passage(file, ref, part);
+    const source = passage(file, ref, ...parts);
     const answer = await askSource(page, source);
     const row = answer.getByText("Read the full rule");
     await expect(row).toBeVisible();
     await expect(answer.locator("details p").first()).toBeHidden();
     await expect(answer).not.toContainText("Not used");
     await expect(answer).not.toContainText("OGL-3.0");
+    await expect(answer.getByText("General information, not legal advice.")).toHaveCount(
+      file.startsWith("statutes/") ? 1 : 0,
+    );
     if (hasPicture) await look(page, answer, name);
 
     // From the keyboard too.
@@ -221,12 +307,16 @@ for (const { name, file, ref, part, hasPicture } of [
     if (hasPicture) await look(page, answer, `${name}-open`);
     await atEachSize(page, async (at) => {
       expect((await row.locator("..").boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
+      // Each link is easy to press, also one inside a sentence.
+      for (const link of await answer.getByRole("link").all())
+        if (await link.isVisible())
+          expect((await link.boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
       await expectNoSidewaysScroll(page, at);
     });
   });
 
 test("a passage has its short words in the answer about a car", async ({ page }) => {
-  const { summary, guide } = passage(TYRES, "MOT 5.2.3", 1);
+  const { summary, guide } = passage(TYRES, "MOT 5.2.3", LUMPS);
   const line = { tone: "neutral", title: null, items: [] };
   const answer = await ask(page, summary, "Completed", "mot-history-analyst", {
     guides: [guide],
@@ -253,39 +343,14 @@ test("a passage has its short words in the answer about a car", async ({ page })
   await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
 });
 
-// Nobody has approved short words for these yet.
-for (const { name, file, ref, isTooLong } of [
-  { name: "source-law", file: "statutes/consumer-rights-act-2015.md", ref: "CRA 2015 s.22" },
-  {
-    name: "source-six-months",
-    file: "statutes/consumer-rights-act-2015.md",
-    ref: "CRA 2015 s.19",
-  },
-  // Its first sentence is too long to be large.
-  {
-    name: "source-longest",
-    file: "statutes/consumer-credit-act-1974.md",
-    ref: "CCA 1974 s.100",
-    isTooLong: true,
-  },
-])
-  test(`a law shows all its words, its link, and that it is not advice: ${ref}`, async ({
-    page,
-  }) => {
-    const answer = await askSource(page, passage(file, ref));
-    const text = await answer
-      .locator("> .bg-accent-soft p")
-      .evaluateAll((words) => words.map((word) => parseFloat(getComputedStyle(word).fontSize)));
-    if (isTooLong) expect(text).toEqual([16]);
-    else {
-      expect(text).toEqual([expect.any(Number), 16]);
-      expect(text[0]).toBeGreaterThan(16);
-    }
-    await expect(answer.getByText("General information, not legal advice.")).toBeVisible();
-    await expect(answer.getByText("Read the full rule")).toHaveCount(0);
-    await look(page, answer, name);
-    await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
-  });
+// Nobody has approved short words for a subframe yet.
+test("a question about a part with no short words gets the full rule", async ({ page }) => {
+  const answer = await askSource(page, passage(MOT, "MOT 6.1.1"));
+  await expect(answer).toContainText("subframe");
+  await expect(answer.getByText("Read the full rule")).toHaveCount(0);
+  await look(page, answer, "source-subframe");
+  await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
+});
 
 test("a refusal is not on the blue panel", async ({ page }) => {
   const answer = await ask(page, "We could not check that answer.", "EvidenceUnavailable");
