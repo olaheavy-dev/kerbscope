@@ -4,18 +4,20 @@ using Xunit.Abstractions;
 namespace Kerbscope.Evals;
 
 /// <summary>
-/// Runs only when KERBSCOPE_PAID_EVALS is 1, because every question is a paid AI call. Needs the owner's
+/// Runs only when KERBSCOPE_PAID_EVALS names its own make target, because every question is a paid AI call. Needs the owner's
 /// approval each time.
 /// </summary>
 public sealed class PaidFactAttribute : FactAttribute
 {
     public PaidFactAttribute(string target = "evals-paid")
     {
-        if (Environment.GetEnvironmentVariable("KERBSCOPE_PAID_EVALS") != "1")
+        if (!Runs(target, Environment.GetEnvironmentVariable("KERBSCOPE_PAID_EVALS")))
         {
             Skip = $"Paid AI calls. Run `make {target}` with the owner's approval.";
         }
     }
+
+    internal static bool Runs(string target, string? asked) => asked == target;
 }
 
 /// <summary>

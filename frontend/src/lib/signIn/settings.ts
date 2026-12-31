@@ -5,12 +5,13 @@ type Env = Record<string, string | undefined>;
 
 export const isSignInOn = (env: Env = process.env) => env.SIGN_IN === "on";
 
-/** The owner's figures of 30 and 31 December 2026 (docs/superpowers/plans/2026-12-30-accounts.md, choices 8 and 15). */
+/** The owner's figures of 30 and 31 December 2026 (docs/superpowers/plans/2026-12-30-accounts.md, choices 8, 15 and 19). */
 const LIMITS = {
   SIGN_IN_EMAILS_PER_ADDRESS_HOUR: 3,
   SIGN_IN_EMAILS_PER_VISITOR_HOUR: 10,
-  SIGN_IN_EMAILS_PER_DAY: 100,
-  SIGN_IN_EMAILS_PER_MONTH: 2_900,
+  // The email account sends other mail too, and its free plan ends at 100 a day and 3,000 a month.
+  SIGN_IN_EMAILS_PER_DAY: 80,
+  SIGN_IN_EMAILS_PER_MONTH: 2_400,
   SIGN_IN_EMAILS_PER_VISITOR_DAY: 20,
   // Calls to Neon, except for a new token. Those keep people signed in, and have a limit of their own.
   SIGN_IN_CALLS_PER_VISITOR_HOUR: 60,
