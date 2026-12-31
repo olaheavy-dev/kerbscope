@@ -2,7 +2,7 @@
 import { emailAddress } from "./emailAddress";
 import { countEmail, forgetForTests } from "./emailLimits";
 
-const LIMITS = { addressHour: 3, visitorHour: 10, visitorDay: 20, day: 100, month: 2_900 };
+const LIMITS = { addressHour: 3, visitorHour: 10, visitorDay: 20, day: 80, month: 2_400 };
 const START = 1_800_000_000_000;
 const HOUR = 3_600_000;
 const ask = (address: string, visitor: string, at = START) =>
@@ -39,8 +39,8 @@ describe("the limits on sign-in emails", () => {
     expect(limitOf(ask("another@example.com", "b"))).toBe("sent");
   });
 
-  it("sends 100 a day in all, and starts again a day later", () => {
-    for (let at = 0; at < 100; at++)
+  it("sends 80 a day in all, and starts again a day later", () => {
+    for (let at = 0; at < 80; at++)
       expect(limitOf(ask(`person${at}@example.com`, `visitor${at}`))).toBe("sent");
     expect(limitOf(ask("another@example.com", "b"))).toBe("limit-day");
     expect(limitOf(ask("another@example.com", "b", START + 24 * HOUR))).toBe("sent");
@@ -82,12 +82,12 @@ describe("the limit on sign-in emails in a month", () => {
     return countEmail(`person${person}@example.com`, `visitor${person}`, most, at);
   };
 
-  it("sends 2,900 in a calendar month, and refuses the next one", () => {
+  it("sends 2,400 in a calendar month, and refuses the next one", () => {
     const start = Date.UTC(2026, 11, 1);
-    for (let at = 0; at < 2_900; at++)
-      expect(limitOf(send(start + Math.floor(at / 100) * 24 * HOUR, LIMITS))).toBe("sent");
-    // 29 days of 100 emails: only the limit of the month can refuse on the thirtieth.
-    expect(limitOf(send(start + 29 * 24 * HOUR, LIMITS))).toBe("limit-month");
+    for (let at = 0; at < 2_400; at++)
+      expect(limitOf(send(start + Math.floor(at / 80) * 24 * HOUR, LIMITS))).toBe("sent");
+    // 30 days of 80 emails: only the limit of the month can refuse on the thirty-first.
+    expect(limitOf(send(start + 30 * 24 * HOUR, LIMITS))).toBe("limit-month");
     expect(limitOf(send(JANUARY - 1, LIMITS))).toBe("limit-month");
     expect(limitOf(send(JANUARY, LIMITS))).toBe("sent");
   });
