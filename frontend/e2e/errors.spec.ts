@@ -425,7 +425,7 @@ test.describe("the reference under a message", () => {
     await expect(page.getByText(REFERENCE)).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations).toEqual([]);
-    await expect(around).toHaveScreenshot(picture, { maxDiffPixelRatio: 0.01 });
+    await expect(around).toHaveScreenshot(picture);
     for (const width of [320, 360, 390, 768, 1440])
       for (const size of ["100%", "200%"]) {
         await page.setViewportSize({ width, height: 800 });

@@ -212,7 +212,6 @@ for (const [name, path] of [
       expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`)).toEqual([]);
       await expect(page).toHaveScreenshot(`${name}-${width}.png`, {
         fullPage: true,
-        maxDiffPixelRatio: 0.01,
       });
     });
   }
@@ -227,7 +226,7 @@ for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(GUIDE);
     const box = page.getByRole("region", { name: "Short answer" });
-    await expect(box).toHaveScreenshot(`short-answer-${width}.png`, { maxDiffPixelRatio: 0.01 });
+    await expect(box).toHaveScreenshot(`short-answer-${width}.png`);
 
     const detail = page.locator("[popover]", { hasText: "Only if the car is roadworthy" });
     await expect(detail).toBeHidden();
@@ -244,7 +243,6 @@ for (const width of [390, 768, 1440]) {
     const around = (await box.boundingBox())!;
     await expect(page).toHaveScreenshot(`short-answer-open-${width}.png`, {
       clip: { x: 0, y: around.y - 16, width, height: around.height + 120 },
-      maxDiffPixelRatio: 0.01,
     });
 
     await page.keyboard.press("Escape");

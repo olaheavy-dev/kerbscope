@@ -24,6 +24,12 @@ export default defineConfig({
   ignoreSnapshots: !BROWSER_SERVER,
   // CI never writes a screenshot: a page without one fails until it is made and committed.
   updateSnapshots: CI ? "none" : "missing",
+  // A small, fixed number of pixels, so that a missing button always fails (#447). Two runs of a page in the Linux
+  // image differ by none, on x86_64 and arm64. At the strictest comparison, the most seen was 100 pixels.
+  expect: {
+    toHaveScreenshot: { maxDiffPixels: 100 },
+    toMatchSnapshot: { maxDiffPixels: 100 },
+  },
   snapshotPathTemplate: "{testDir}/screenshots/{testFilePath}/{arg}-{projectName}{ext}",
   use: {
     baseURL: originFor(ports.web),

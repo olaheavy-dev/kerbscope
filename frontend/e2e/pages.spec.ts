@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 import { loadPicturesBelow } from "./late-pictures";
+import { wholeWindow } from "./whole-window";
 
 // The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
 test.beforeEach(({ page }) =>
@@ -73,11 +74,11 @@ for (const path of PAGES) {
     expect(errors).toEqual([]);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     if (path === "/") await loadPicturesBelow(page);
+    // These two open scrolled to their card, where a bar would lie across the words above it (#447).
+    if (path.startsWith("/#")) await wholeWindow(page);
     // Compared only in Playwright's Linux image (see playwright.config.ts).
-    // Allow minor cross-architecture (arm64 vs x86_64) Skia subpixel rounding on WebP/blur filters.
     await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, {
       fullPage: true,
-      maxDiffPixelRatio: 0.01,
     });
   });
 }

@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing } from "./drawings";
+import { wholeWindow } from "./whole-window";
 
 // The cards that start a check, and an answer in words (#514). The limits are in limits.spec.ts. No backend runs here,
 // so the answer is prepared.
@@ -32,7 +33,8 @@ test.beforeEach(async ({ page }) => {
 async function look(page: Page, card: Locator, picture: string) {
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations).toEqual([]);
-  await expect(card).toHaveScreenshot(`${picture}.png`, { maxDiffPixelRatio: 0.01 });
+  await wholeWindow(page);
+  await expect(card).toHaveScreenshot(`${picture}.png`);
 }
 
 for (const { name, chip, button, parts } of [

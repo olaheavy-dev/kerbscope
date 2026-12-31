@@ -192,7 +192,7 @@ test("the credits look right", async ({ page }) => {
     .evaluate((scroller) => scroller.scrollHeight - scroller.clientHeight);
   const { width, height } = page.viewportSize()!;
   await page.setViewportSize({ width, height: height + hidden });
-  await expect(credits(page)).toHaveScreenshot("credits-window.png", { maxDiffPixelRatio: 0.01 });
+  await expect(credits(page)).toHaveScreenshot("credits-window.png");
   await credits(page).getByRole("button", { name: "Close" }).click();
-  await expect(card(page)).toHaveScreenshot("credits-card.png", { maxDiffPixelRatio: 0.01 });
+  await expect(card(page)).toHaveScreenshot("credits-card.png");
 });

@@ -67,7 +67,7 @@ test("a question about something else gets our reply and four topics that open t
     ).toBeGreaterThanOrEqual(44);
   }
   await check(page);
-  await expect(reply).toHaveScreenshot("off-topic-reply.png", { maxDiffPixelRatio: 0.01 });
+  await expect(reply).toHaveScreenshot("off-topic-reply.png");
 
   await reply.getByRole("button", { name: "A garage quote" }).click();
   await expect(page.getByRole("article", { name: "Garage quote" })).toBeInViewport();
@@ -82,7 +82,7 @@ test("a greeting gets a drawing and four buttons, which ask nothing", async ({ p
   await expect(reply).toContainText(GREETING);
   await expect(reply.getByRole("button")).toHaveText(TOPICS);
   await check(page);
-  await expect(reply).toHaveScreenshot("greeting-reply.png", { maxDiffPixelRatio: 0.01 });
+  await expect(reply).toHaveScreenshot("greeting-reply.png");
 
   await atEachSize(page, async (at) => {
     await expectWholeDrawing(reply.locator("[data-drawing]"), 15, at);
@@ -99,7 +99,7 @@ test("a greeting gets a drawing and four buttons, which ask nothing", async ({ p
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
   await page.emulateMedia({ forcedColors: "active" });
   await expect(reply.locator("[data-drawing]")).toHaveCSS("background-color", SKY);
-  await expect(reply).toHaveScreenshot("greeting-forced-colours.png", { maxDiffPixelRatio: 0.01 });
+  await expect(reply).toHaveScreenshot("greeting-forced-colours.png");
   await page.emulateMedia({ forcedColors: "none" });
   let questions = 0;
   page.on("request", (request) => {

@@ -170,7 +170,7 @@ test("the card, its window and the saved picture look as approved", async ({ pag
   await page.setViewportSize({ ...page.viewportSize()!, height: 2200 });
   const card = await openCard(page);
   await pictureLoaded(card);
-  await expect(card).toHaveScreenshot("report-card.png", { maxDiffPixelRatio: 0.01 });
+  await expect(card).toHaveScreenshot("report-card.png");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -178,14 +178,12 @@ test("the card, its window and the saved picture look as approved", async ({ pag
   ]);
   const file = test.info().outputPath("saved.png");
   await download.saveAs(file);
-  expect(await readFile(file)).toMatchSnapshot("report-card-saved.png", {
-    maxDiffPixelRatio: 0.01,
-  });
+  expect(await readFile(file)).toMatchSnapshot("report-card-saved.png");
 
   await card.getByRole("button", { name: "View details" }).click();
   const whole = page.getByRole("dialog").getByRole("article", { name: "Report card" });
   await pictureLoaded(whole);
-  await expect(whole).toHaveScreenshot("report-card-window.png", { maxDiffPixelRatio: 0.01 });
+  await expect(whole).toHaveScreenshot("report-card-window.png");
 });
 
 for (const [name, audit] of Object.entries(KINDS)) {
@@ -199,9 +197,7 @@ for (const [name, audit] of Object.entries(KINDS)) {
     ]);
     const file = test.info().outputPath("saved.png");
     await download.saveAs(file);
-    expect(await readFile(file)).toMatchSnapshot(`report-card-saved-${name}.png`, {
-      maxDiffPixelRatio: 0.01,
-    });
+    expect(await readFile(file)).toMatchSnapshot(`report-card-saved-${name}.png`);
   });
 }
 

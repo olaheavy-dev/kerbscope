@@ -155,7 +155,5 @@ test("a card that the assistant chose says which car it is about", async ({ page
     "This is about the Volkswagen Golf Life, LD21 VWI. For another car, type its number plate.",
   );
   await expectNoAccessProblems(page);
-  await expect(card).toHaveScreenshot("recall-card-from-assistant.png", {
-    maxDiffPixelRatio: 0.01,
-  });
+  await expect(card).toHaveScreenshot("recall-card-from-assistant.png");
 });

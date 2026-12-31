@@ -229,12 +229,10 @@ for (const name of NAMES) {
     await show(page, name);
     await page.mouse.move(0, 0);
     await openUp(page);
-    await expect(inWindow(page)).toHaveScreenshot(`${name}-window.png`, {
-      maxDiffPixelRatio: 0.01,
-    });
+    await expect(inWindow(page)).toHaveScreenshot(`${name}-window.png`);
     await page.keyboard.press("Escape");
     await expect(inWindow(page)).toBeHidden();
-    await expect(card(page)).toHaveScreenshot(`${name}-card.png`, { maxDiffPixelRatio: 0.01 });
+    await expect(card(page)).toHaveScreenshot(`${name}-card.png`);
   });
 }
 

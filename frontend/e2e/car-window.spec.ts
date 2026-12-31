@@ -710,7 +710,7 @@ test("a hatchback with no MOT items has a plain picture in the chat and window",
 test("the window of a car looks as approved", async ({ page }) => {
   const window = await openWindow(page);
   await pictureLoaded(window);
-  await expect(page).toHaveScreenshot("car-window.png", { maxDiffPixelRatio: 0.01 });
+  await expect(page).toHaveScreenshot("car-window.png");
 });
 
 // The car itself is drawn by the graphics card, which differs by machine, so it is covered. Its paint and its
@@ -724,7 +724,7 @@ test("what stands around the 3D car looks as approved", async ({ page }) => {
   await expect3d(window.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
   await expect(window.getByRole("region", { name: "The car", exact: true })).toHaveScreenshot(
     "car-window-3d.png",
-    { maxDiffPixelRatio: 0.01, mask: [window.locator("canvas")] },
+    { mask: [window.locator("canvas")] },
   );
 });
 
@@ -738,7 +738,7 @@ test("a car opened from a quote starts with the answer, and looks as approved", 
   await expect(answer).toBeInViewport();
   await pictureLoaded(car);
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-  await expect(page).toHaveScreenshot("car-window-from-quote.png", { maxDiffPixelRatio: 0.01 });
+  await expect(page).toHaveScreenshot("car-window-from-quote.png");
 });
 
 // A real browser gives the focus back and locks the page's scroll, which the unit tests cannot show.

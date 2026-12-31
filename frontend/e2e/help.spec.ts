@@ -76,12 +76,12 @@ test("closed under a car, as one quiet row", async ({ page }) => {
     .locator("details", { hasText: "Is a record wrong?" });
   await expect(help).toBeVisible();
   await expectAccessible(page);
-  await expect(help).toHaveScreenshot("help-closed.png", { maxDiffPixelRatio: 0.01 });
+  await expect(help).toHaveScreenshot("help-closed.png");
 
   await help.locator("summary").click();
   await help.getByRole("radio", { name: "Northern Ireland" }).check();
   await expectAccessible(page);
-  await expect(help).toHaveScreenshot("help-record-open.png", { maxDiffPixelRatio: 0.01 });
+  await expect(help).toHaveScreenshot("help-record-open.png");
 });
 
 test("open after a rights answer, with the answer first", async ({ page }) => {
@@ -101,9 +101,9 @@ test("open after a rights answer, with the answer first", async ({ page }) => {
   const help = card.getByRole("region", { name: "Talk to a person" });
   await help.getByRole("radio", { name: "England" }).check();
   await expectAccessible(page);
-  await expect(card).toHaveScreenshot("help-open.png", { maxDiffPixelRatio: 0.01 });
+  await expect(card).toHaveScreenshot("help-open.png");
 
   await help.locator("summary", { hasText: "A car on finance" }).click();
   await expectAccessible(page);
-  await expect(help).toHaveScreenshot("help-row-open.png", { maxDiffPixelRatio: 0.01 });
+  await expect(help).toHaveScreenshot("help-row-open.png");
 });

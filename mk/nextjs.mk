@@ -59,8 +59,8 @@ image-frontend: ## Build the web image from frontend/Dockerfile
 up-frontend: ## Run the frontend from its image on http://127.0.0.1:3000
 	docker compose up -d --build --wait web
 
-screenshots-frontend: build-frontend ## Remake the screenshots that changed (frontend/e2e/screenshots/) in Playwright's Linux image, then review and commit them
-	$(FRONTEND) e2e:docker --update-snapshots=changed
+screenshots-frontend: build-frontend ## Remake every screenshot that differs (frontend/e2e/screenshots/) in Playwright's Linux image, then review and commit them
+	$(FRONTEND) e2e:docker --update-snapshots=all
 
 # The backend's OpenAPI document: a URL (an ASP.NET Core API serves /openapi/v1.json) or a file.
 API_SCHEMA ?=
