@@ -97,7 +97,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - **Small faults that people can see:** #544 (the finance card names a button that it does not have), #545 (the rights window says that it could not check when it is a limit), #530 (the car card scrolls sideways on a narrow phone with very large text), #488 (a follow-up loses the fault code).
 - **Server faults:** #502 (the web server uses a full core when its log is closed), #503 (one log line has no limit).
-- **Tests:** #447 (a picture test misses a small change), #490 (journeys can run on an old API build), #493 (some code ignores the clock that tests set), #237 and #319 (tests that failed now and then).
+- **Tests:** #447 (a picture test misses a small change), #490 (journeys can run on an old API build), #237 and #319 (tests that failed now and then).
 - **Epic #428, faults before launch:** the bug hunt is done (#424). Part of #423 is covered by the [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8220518714) and the [production limits plan](../superpowers/plans/2026-12-30-production-controls.md). The independent security hunt remains.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 

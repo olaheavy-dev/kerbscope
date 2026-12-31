@@ -412,8 +412,8 @@ public sealed partial class AiRecordingTests
     private static partial Regex Milliseconds();
 
     /// <summary>
-    /// Always the same day, so the sample cars and the rights checks always say the same. It is a late one, because the
-    /// card compares an MOT's last day with the computer's own clock, and would change when that day passed.
+    /// Always the same day, so the sample cars, the card and the rights checks always say the same. The recordings hold
+    /// this day.
     /// </summary>
     private sealed class LaterClock : TimeProvider
     {
