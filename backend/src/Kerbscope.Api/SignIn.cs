@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
 using System.Security.Claims;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Kerbscope.Api;
@@ -26,6 +28,12 @@ public sealed class SignIn(bool checksTokens, bool hasTestUser)
     private const string TokenScheme = "NeonToken";
     private const string Setting = "NeonAuth__BaseUrl";
     private const string UserId = JwtRegisteredClaimNames.Sub;
+
+    /// <summary>
+    /// The role of a person who signed in. Neon also signs a token for anybody who asks, with no sign-in and the role
+    /// "anonymous", so a good signature alone says nothing. https://neon.com/docs/data-api/access-control
+    /// </summary>
+    private const string SignedInRole = "authenticated";
 
     /// <summary>Neon leaves the person's picture out of the token, so this has room to spare.</summary>
     private const int MostTokenBytes = 8 * 1024;
@@ -64,11 +72,14 @@ public sealed class SignIn(bool checksTokens, bool hasTestUser)
 
         var address = ReadAddress(setting, isOurTesting);
         builder.Services.AddSingleton<RefusedTokens>();
-        builder.Services.AddSingleton<NeonKeyList>();
+        builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<NeonKeyList>(
+            services, address.AbsoluteUri.TrimEnd('/') + "/.well-known/jwks.json"));
         AddKeyListClient(builder.Services);
-        // The library writes why a token was refused, with parts of it. RefusedTokens writes the kind only.
-        builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication", LogLevel.None);
         builder.Services.AddAuthentication().AddJwtBearer(TokenScheme, _ => { });
+        // The library writes why a token was refused, with its issuer and key id, which can be anything. So it gets no
+        // log at all: a log filter could be undone by a setting. RefusedTokens writes the kind only.
+        builder.Services.AddTransient(services => new JwtBearerHandler(
+            services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>(), NullLoggerFactory.Instance, UrlEncoder.Default));
         builder.Services.AddOptions<JwtBearerOptions>(TokenScheme)
             .Configure<NeonKeyList, RefusedTokens>((options, keys, refused) => Configure(options, address, keys, refused));
         return true;
@@ -115,16 +126,8 @@ public sealed class SignIn(bool checksTokens, bool hasTestUser)
         options.SaveToken = false;
         options.TokenHandlers.Clear();
         options.TokenHandlers.Add(new JsonWebTokenHandler { MapInboundClaims = false, MaximumTokenSizeInBytes = MostTokenBytes });
-        options.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
-            address.AbsoluteUri.TrimEnd('/') + "/.well-known/jwks.json", keys, keys)
-        {
-            // An unknown key id asks again at most this often.
-            RefreshInterval = TimeSpan.FromMinutes(1),
-            // Without an unknown key id too, so a key that Neon removed stops within about an hour.
-            AutomaticRefreshInterval = TimeSpan.FromHours(1),
-            // Or a removed key would work for an hour more.
-            UseLastKnownGoodConfiguration = false
-        };
+        // Only the web handler asks it. The token library would also ask for a new list after a bad signature or issuer.
+        options.ConfigurationManager = keys;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidAlgorithms = [Ed25519Key.Algorithm],
@@ -140,15 +143,16 @@ public sealed class SignIn(bool checksTokens, bool hasTestUser)
         {
             OnTokenValidated = context =>
             {
-                if (ReadUserId(context.Principal) is { } id)
+                var (id, fault) = ReadPerson(context.SecurityToken);
+                if (id is not null)
                 {
                     // Only the id goes on. The token also holds an email address and a name.
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(UserId, id)], TokenScheme));
                 }
                 else
                 {
-                    refused.Note("NoUsableUserId");
-                    context.Fail("The token has no user id that can be used.");
+                    refused.Note(fault);
+                    context.Fail("The token is not one of a person who signed in.");
                 }
 
                 return Task.CompletedTask;
@@ -161,12 +165,37 @@ public sealed class SignIn(bool checksTokens, bool hasTestUser)
         };
     }
 
-    /// <summary>One word of plain letters, so that two ids can never be read as one, and the database can keep it.</summary>
-    private static string? ReadUserId(ClaimsPrincipal? principal) =>
-        principal?.FindAll(UserId).ToList() is [{ Value: { Length: > 0 and <= MostUserIdLetters } id }]
-        && id.All(letter => letter is > ' ' and < '\u007f')
-            ? id
-            : null;
+    /// <summary>
+    /// Reads the token's own JSON, because the library's claims hide its types: a list of one role looks like a role, and
+    /// the number 5 like the text "5".
+    /// </summary>
+    private static (string? Id, string Fault) ReadPerson(SecurityToken token)
+    {
+        try
+        {
+            using var claims = JsonDocument.Parse(
+                Base64UrlEncoder.DecodeBytes(((JsonWebToken)token).EncodedPayload),
+                new JsonDocumentOptions { AllowDuplicateProperties = false });
+            if (ReadText(claims, "role") != SignedInRole)
+            {
+                return (null, "NotASignedInPerson");
+            }
+
+            // One word of plain letters, so that two ids can never be read as one, and the database can keep it.
+            return ReadText(claims, UserId) is { Length: > 0 and <= MostUserIdLetters } id
+                && id.All(letter => letter is > ' ' and < '\u007f')
+                    ? (id, string.Empty)
+                    : (null, "NoUsableUserId");
+        }
+        catch (JsonException)
+        {
+            // A name that is there twice.
+            return (null, "UnclearClaims");
+        }
+    }
+
+    private static string? ReadText(JsonDocument claims, string name) =>
+        claims.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
 
 /// <summary>

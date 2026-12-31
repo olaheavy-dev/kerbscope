@@ -41,7 +41,12 @@ public sealed partial class NoPlateInLogsTests
         {
             ["NeonAuth:BaseUrl"] = neon.AuthAddress,
             ["ConnectionStrings:kerbscope"] = schema.ConnectionString,
-            ["VisitorLimits:Burst"] = "1000"
+            ["VisitorLimits:Burst"] = "1000",
+            // Settings that a server can have. None of them may bring back the library's own lines about a token.
+            [$"Logging:{typeof(LogLines).FullName}:LogLevel:Default"] = "Trace",
+            ["Logging:Console:LogLevel:Default"] = "Trace",
+            ["Logging:OpenTelemetry:LogLevel:Default"] = "Trace",
+            ["Logging:LogLevel:Microsoft.AspNetCore.Authentication.JwtBearer"] = "Trace"
         }, async factory =>
         {
             using var client = factory.CreateClient();
@@ -84,6 +89,7 @@ public sealed partial class NoPlateInLogsTests
         {
             Assert.Contains("SecurityTokenExpiredException", lines);
             Assert.Contains("NoUsableUserId", lines);
+            Assert.Contains("NotASignedInPerson", lines);
         }
         else
         {

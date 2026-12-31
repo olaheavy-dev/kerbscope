@@ -48,7 +48,7 @@ function savedCars(visitor, isGood) {
   const now = Math.floor(Date.now() / 1000);
   const origin = "https://auth.example.com";
   const person = `person-${visitor}`;
-  const claims = { iat: now, name: "Made Up", email: `${person}@example.com`, sub: person, exp: now + 900, iss: origin, aud: origin };
+  const claims = { iat: now, name: "Made Up", email: `${person}@example.com`, sub: person, role: "authenticated", exp: now + 900, iss: origin, aud: origin };
   const text = `${part({ alg: "EdDSA", kid: "one" })}.${part(claims)}`;
   const token = `${text}.${sign(null, Buffer.from(text), isGood ? goodKey : wrongKey).toString("base64url")}`;
   const code = createHash("sha256").update(person).digest("hex");

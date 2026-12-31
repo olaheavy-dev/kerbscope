@@ -13,7 +13,7 @@ using NSec.Cryptography;
 namespace Kerbscope.AcceptanceTests;
 
 /// <summary>What the stand-in for Neon gives when its key list is asked for.</summary>
-public enum KeyListAnswer { Keys, Error, Hangs, Redirects, TooLarge, NotJson, NoUsableKey }
+public enum KeyListAnswer { Keys, Error, Hangs, Redirects, TooLarge, NotJson, NotAList, NoUsableKey }
 
 /// <summary>
 /// Neon's side of sign-in (#568), on a free port of this computer: keys that the test makes, the page that lists them,
@@ -91,6 +91,9 @@ internal sealed class StandInForNeon : IAsyncDisposable
             case KeyListAnswer.NotJson:
                 await context.Response.WriteAsync("<html>busy</html>");
                 return;
+            case KeyListAnswer.NotAList:
+                await context.Response.WriteAsync("""{"message":"busy"}""");
+                return;
             case KeyListAnswer.NoUsableKey:
                 await context.Response.WriteAsync("""{"keys":[]}""");
                 return;
@@ -105,9 +108,10 @@ internal sealed class StandInForNeon : IAsyncDisposable
     public static string Part(string text) => Base64UrlEncoder.Encode(text);
 
     /// <summary>A token as Neon's page shows it, with an email address and a name, for 15 minutes.</summary>
+    /// <param name="edit">Changes the JSON of the claims before it is signed, for what a dictionary cannot hold.</param>
     public string Token(
         string person = "person-1", Key? key = null, string? keyId = "one", string algorithm = "EdDSA",
-        Action<Dictionary<string, object?>>? change = null, Func<byte[], byte[]>? sign = null)
+        Action<Dictionary<string, object?>>? change = null, Func<byte[], byte[]>? sign = null, Func<string, string>? edit = null)
     {
         var claims = new Dictionary<string, object?>
         {
@@ -129,7 +133,7 @@ internal sealed class StandInForNeon : IAsyncDisposable
             header["kid"] = keyId;
         }
 
-        var body = $"{Part(JsonSerializer.Serialize(header))}.{Part(JsonSerializer.Serialize(claims))}";
+        var body = $"{Part(JsonSerializer.Serialize(header))}.{Part(edit is null ? JsonSerializer.Serialize(claims) : edit(JsonSerializer.Serialize(claims)))}";
         var bytes = Encoding.ASCII.GetBytes(body);
         return $"{body}.{Base64UrlEncoder.Encode(sign is null ? SignatureAlgorithm.Ed25519.Sign(key ?? One, bytes) : sign(bytes))}";
     }

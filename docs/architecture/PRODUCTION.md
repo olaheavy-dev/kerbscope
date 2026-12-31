@@ -61,9 +61,13 @@ The API can check the sign-in tokens of [Neon's auth service](https://neon.com/d
 | --- | --- |
 | `NeonAuth__BaseUrl` | The whole address of Neon's auth service, with its path, such as `https://<host>/<database>/auth`. It is not a secret. Empty turns sign-in off |
 
-The API stops at the start, and says so without printing the value, when the address is not https, has no path, or has a user name, a query or a fragment. It works out the rest: the issuer and the audience are the address without its path, and the list of public keys is at `<address>/.well-known/jwks.json`. So the API must be able to reach that host over https. It keeps the list, reads it again each hour, and at most once a minute when a token names a key that it does not know.
+The API stops at the start, and says so without printing the value, when the address is not https, has no path, or has a user name, a query or a fragment. It works out the rest: the issuer and the audience are the address without its path, and the list of public keys is at `<address>/.well-known/jwks.json`. So the API must be able to reach that host over https. It keeps the list and reads it again each hour. It never uses a list that is over 2 hours old, so a key that Neon removed works for 2 hours at most. While people use the site, a failure at Neon of less than an hour signs nobody out. On a quiet site they can be refused sooner, until Neon answers again.
 
-When the list cannot be read, only saved cars are refused. Checking a car and asking a question never look at a token. In the API's log, look for `Neon's key list could not be read`, which is written once until it works again, and `A sign-in token was refused (SecurityTokenExpiredException)`, which gives only the kind of fault, at most once a minute for each kind. Neither line holds a token, an email address or a user id.
+A token that names an unknown key makes the API read the list again, at most once a minute for all visitors together. Anybody can use up that one question with a made-up key. So for up to a minute after Neon changes its key, people with a good token can be refused. A bad signature or a wrong issuer does not ask.
+
+Only a token with the role `authenticated` counts. Neon also signs tokens for visitors who did not sign in, with the role `anonymous`.
+
+When there is no list to use, only saved cars are refused. Checking a car and asking a question never look at a token. In the API's log, look for `Neon's key list could not be read`, which is written once until it works again, and `A sign-in token was refused (SecurityTokenExpiredException)`, which gives only the kind of fault, at most once a minute for each kind. Neither line holds a token, an email address or a user id. ASP.NET Core's own lines about a refused token are never made, whatever the log settings say.
 
 With sign-in on, the API also writes three warnings from `Microsoft.AspNetCore.DataProtection` when it starts. They are about keys that a library makes and we do not use.
 

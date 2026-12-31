@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Text.Json;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -8,71 +9,177 @@ using NSec.Cryptography;
 namespace Kerbscope.Api;
 
 /// <summary>
-/// Reads Neon's list of public keys. Neon has no OpenID discovery page, only the list. Microsoft's
-/// <see cref="ConfigurationManager{T}"/> keeps it and decides when to ask again, but before the first success it would ask
-/// once for each visitor, one after the other. So a failure is remembered here for a moment.
+/// Keeps Neon's list of public keys. Neon has no OpenID discovery page, only the list. Microsoft's ConfigurationManager
+/// is not used, because it goes on with an old list for as long as Neon does not answer, and gives an old list once more
+/// after a quiet night. Then a key that Neon removed would still work.
 /// </summary>
-internal sealed class NeonKeyList(IHttpClientFactory clients, TimeProvider clock, ILogger<NeonKeyList> logger)
-    : IConfigurationRetriever<OpenIdConnectConfiguration>, IDocumentRetriever
+/// <remarks>
+/// It gives an empty list and never an error, so that the caller gets a 401 and not a 500. The times come from a clock
+/// that only goes forward, so a correction of the computer's time changes nothing here.
+/// </remarks>
+internal sealed class NeonKeyList(string address, IHttpClientFactory clients, TimeProvider clock, ILogger<NeonKeyList> logger)
+    : IConfigurationManager<OpenIdConnectConfiguration>
 {
+    /// <summary>From this age the list is read again, with nobody waiting.</summary>
+    private static readonly TimeSpan GoodFor = TimeSpan.FromHours(1);
+
+    /// <summary>From this age the list is never used. The hour between the two is for a short failure at Neon.</summary>
+    private static readonly TimeSpan NeverUsedAfter = TimeSpan.FromHours(2);
+
+    /// <summary>Unknown key ids ask for the list again at most this often, because anybody can make one up.</summary>
+    private static readonly TimeSpan BetweenUnknownKeys = TimeSpan.FromMinutes(1);
+
+    /// <summary>Or a failure would make each visitor wait for one of their own.</summary>
     private static readonly TimeSpan PauseAfterFailure = TimeSpan.FromSeconds(5);
 
-    private long _quietUntil;
-    private int _isFailing;
+    private readonly Lock _door = new();
+    private OpenIdConnectConfiguration? _list;
+    private long _readAt;
+    private long? _failedAt;
+    private long? _unknownKeyAt;
+    private Task? _reading;
+    private bool _hasWarned;
 
-    public async Task<OpenIdConnectConfiguration> GetConfigurationAsync(
-        string address, IDocumentRetriever retriever, CancellationToken cancel)
+    /// <summary>The keys that may be used now. Waits for Neon only when there is no list that is young enough.</summary>
+    public async Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
     {
-        if (clock.GetUtcNow().UtcTicks < Volatile.Read(ref _quietUntil))
+        if (Current(out var isOld) is { } list)
         {
-            throw new InvalidOperationException("The key list could not be read a moment ago.");
+            if (isOld)
+            {
+                _ = ReadAgain();
+            }
+
+            return list;
         }
 
-        try
+        // Not stopped with the caller: others wait for the same answer, and the HTTP client stops after 5 seconds.
+        await ReadAgain();
+        return Current(out _) ?? new OpenIdConnectConfiguration();
+    }
+
+    /// <summary>The token library calls this for a key id that is not in the list, and for no other fault.</summary>
+    public void RequestRefresh()
+    {
+        lock (_door)
         {
-            var found = new OpenIdConnectConfiguration();
-            foreach (var entry in new JsonWebKeySet(await retriever.GetDocumentAsync(address, cancel)).Keys)
+            if (IsWithin(_unknownKeyAt, BetweenUnknownKeys) || _list is null || !CanRead)
             {
-                if (Ed25519Key.TryRead(entry, out var key))
-                {
-                    found.SigningKeys.Add(key);
-                }
+                return;
             }
 
-            if (found.SigningKeys.Count == 0)
-            {
-                throw new InvalidOperationException("The key list has no key that can be used.");
-            }
-
-            if (Interlocked.Exchange(ref _isFailing, 0) == 1)
-            {
-                logger.LogInformation("Neon's key list can be read again.");
-            }
-
-            return found;
-        }
-        catch (Exception error)
-        {
-            Volatile.Write(ref _quietUntil, (clock.GetUtcNow() + PauseAfterFailure).UtcTicks);
-            // Once, until it works again. Only the status or the kind of error, and not its text.
-            if (Interlocked.Exchange(ref _isFailing, 1) == 0)
-            {
-                logger.LogWarning(
-                    "Neon's key list could not be read ({Reason}). Saved cars work only with keys that were read earlier.",
-                    error is HttpRequestException { StatusCode: { } status } ? $"status {(int)status}" : error.GetType().Name);
-            }
-
-            throw;
+            _unknownKeyAt = clock.GetTimestamp();
+            _ = ReadAgain();
         }
     }
 
-    public async Task<string> GetDocumentAsync(string address, CancellationToken cancel)
+    private bool CanRead => _reading is null && !IsWithin(_failedAt, PauseAfterFailure);
+
+    private bool IsWithin(long? since, TimeSpan time) => since is { } start && clock.GetElapsedTime(start) < time;
+
+    private OpenIdConnectConfiguration? Current(out bool isOld)
+    {
+        lock (_door)
+        {
+            isOld = !IsWithin(_readAt, GoodFor);
+            return IsWithin(_readAt, NeverUsedAfter) ? _list : null;
+        }
+    }
+
+    /// <summary>One question at a time, which all callers share.</summary>
+    private Task ReadAgain()
+    {
+        lock (_door)
+        {
+            if (CanRead)
+            {
+                _reading = Task.Run(ReadAsync);
+            }
+
+            return _reading ?? Task.CompletedTask;
+        }
+    }
+
+    private async Task ReadAsync()
+    {
+        // The age counts from the question: Neon can remove a key while its answer is on the way.
+        var askedAt = clock.GetTimestamp();
+        OpenIdConnectConfiguration? found = null;
+        string? problem = null;
+        try
+        {
+            found = ReadKeys(await FetchAsync());
+            problem = found.SigningKeys.Count == 0 ? "no key that can be used" : null;
+        }
+#pragma warning disable CA1031 // Every failure means the same here: there is no new list.
+        catch (Exception error)
+#pragma warning restore CA1031
+        {
+            // Only the status or the kind of error, and not its text.
+            problem = error is HttpRequestException { StatusCode: { } status } ? $"status {(int)status}" : error.GetType().Name;
+        }
+
+        lock (_door)
+        {
+            _reading = null;
+            _failedAt = found is null ? clock.GetTimestamp() : null;
+            if (found is not null)
+            {
+                // An empty list too: then Neon says that no key is good.
+                (_list, _readAt) = (found, askedAt);
+            }
+
+            // Once, until it works again.
+            if (_hasWarned == problem is not null)
+            {
+                return;
+            }
+
+            _hasWarned = problem is not null;
+        }
+
+        if (problem is null)
+        {
+            logger.LogInformation("Neon's key list can be read again.");
+        }
+        else
+        {
+            logger.LogWarning(
+                "Neon's key list could not be read or used ({Reason}). An earlier list works for 2 hours after it was read.", problem);
+        }
+    }
+
+    private static OpenIdConnectConfiguration ReadKeys(string text)
+    {
+        using (var json = JsonDocument.Parse(text))
+        {
+            // Microsoft's class reads any other JSON as a list with no keys, which would sign everybody out.
+            if (json.RootElement.ValueKind != JsonValueKind.Object
+                || !json.RootElement.TryGetProperty("keys", out var keys) || keys.ValueKind != JsonValueKind.Array)
+            {
+                throw new JsonException("This is not a key list.");
+            }
+        }
+
+        var found = new OpenIdConnectConfiguration();
+        foreach (var entry in new JsonWebKeySet(text).Keys)
+        {
+            if (Ed25519Key.TryRead(entry, out var key))
+            {
+                found.SigningKeys.Add(key);
+            }
+        }
+
+        return found;
+    }
+
+    private async Task<string> FetchAsync()
     {
         using var client = clients.CreateClient(SignIn.KeyListClient);
-        using var answer = await client.GetAsync(address, cancel);
+        using var answer = await client.GetAsync(address);
         // A redirect is a failure too, because the client follows none.
         return answer.StatusCode == HttpStatusCode.OK
-            ? await answer.Content.ReadAsStringAsync(cancel)
+            ? await answer.Content.ReadAsStringAsync()
             : throw new HttpRequestException("The key list was not given.", inner: null, answer.StatusCode);
     }
 }

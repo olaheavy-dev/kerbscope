@@ -5,13 +5,11 @@ using System.Text;
 using System.Text.Json;
 using Kerbscope.Core.Interfaces;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using NSec.Cryptography;
 
@@ -131,16 +129,137 @@ public sealed class SignInTokenTests : IAsyncLifetime
         Assert.False(key.HasSigned(data, signature));
     }
 
-    [Fact]
-    public async Task TheKeyList_IsAskedForAtMostOnceAMinute_AndReadAgainEachHour()
+    /// <summary>The computer's clock, moved on by the test. A token is still checked against the real one.</summary>
+    private sealed class MovingClock : TimeProvider
     {
-        await using var server = Server();
+        private TimeSpan _moved;
 
-        var manager = Assert.IsAssignableFrom<BaseConfigurationManager>(
-            server.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get("NeonToken").ConfigurationManager);
+        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + _moved;
+        public override long GetTimestamp() => System.GetTimestamp() + (long)(_moved.TotalSeconds * TimestampFrequency);
+        public void Move(TimeSpan time) => _moved += time;
+    }
 
-        Assert.Equal((TimeSpan.FromMinutes(1), TimeSpan.FromHours(1)), (manager.RefreshInterval, manager.AutomaticRefreshInterval));
-        Assert.False(manager.UseLastKnownGoodConfiguration);
+    private readonly MovingClock _clock = new();
+
+    private WebApplicationFactory<Program> ServerWithClock() =>
+        Server(configure: builder => builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(_clock)));
+
+    /// <summary>For what happens behind an answer: the key list is read again after the call that asked for it.</summary>
+    private static async Task UntilAsync(HttpClient client, string token, HttpStatusCode expected)
+    {
+        var waited = Stopwatch.StartNew();
+        while (await AskAsync(client, token) != expected)
+        {
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5), $"It never answered {expected}.");
+            await Task.Delay(20);
+        }
+    }
+
+    [Fact]
+    public async Task AnEmptyKeyList_MeansNoKeys_AndItHealsAMinuteLater()
+    {
+        await using var server = ServerWithClock();
+        using var client = server.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, _neon.Token()));
+
+        _neon.Gives = KeyListAnswer.NoUsableKey;
+        await AskAsync(client, BadTokens["unknown key id"](_neon));
+        await UntilAsync(client, _neon.Token(), HttpStatusCode.Unauthorized);
+
+        _neon.Gives = KeyListAnswer.Keys;
+        _clock.Move(TimeSpan.FromSeconds(61));
+        await UntilAsync(client, _neon.Token(), HttpStatusCode.OK);
+        Assert.Equal(3, _neon.Fetches);
+    }
+
+    [Fact]
+    public async Task AfterAQuietNight_TheFirstCallReadsTheListFirst_SoARemovedKeyIsRefused()
+    {
+        await using var server = ServerWithClock();
+        using var client = server.CreateClient();
+        var old = _neon.Token();
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, old));
+        _neon.Add("two");
+        _neon.Keys.TryRemove("one", out _);
+
+        _clock.Move(TimeSpan.FromHours(8));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(client, old));
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, _neon.Token(key: _neon.Keys["two"], keyId: "two")));
+    }
+
+    [Fact]
+    public async Task AfterAnHour_TheListIsReadAgain_WithNobodyWaiting()
+    {
+        await using var server = ServerWithClock();
+        using var client = server.CreateClient();
+        var old = _neon.Token();
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, old));
+        _neon.Add("two");
+        _neon.Keys.TryRemove("one", out _);
+
+        _clock.Move(TimeSpan.FromMinutes(59));
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, old));
+        Assert.Equal(1, _neon.Fetches);
+        _clock.Move(TimeSpan.FromMinutes(2));
+        await UntilAsync(client, old, HttpStatusCode.Unauthorized);
+        Assert.InRange(_neon.Fetches, 2, 3);
+    }
+
+    [Theory]
+    [InlineData(KeyListAnswer.Error)]
+    [InlineData(KeyListAnswer.Hangs)]
+    [InlineData(KeyListAnswer.NotJson)]
+    public async Task AShortOutage_SignsNobodyOut_AndALongOneRefusesEverybody(KeyListAnswer outage)
+    {
+        await using var server = ServerWithClock();
+        using var client = server.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, _neon.Token()));
+        _neon.Gives = outage;
+
+        _clock.Move(TimeSpan.FromMinutes(119));
+        var clock = Stopwatch.StartNew();
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, _neon.Token()));
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 3);
+
+        _clock.Move(TimeSpan.FromMinutes(2));
+        Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(client, _neon.Token()));
+
+        _neon.Gives = KeyListAnswer.Keys;
+        _clock.Move(TimeSpan.FromSeconds(6));
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, _neon.Token()));
+    }
+
+    /// <summary>Or anybody could use up the one question a minute just before Neon changes its key.</summary>
+    [Fact]
+    public async Task OnlyAnUnknownKeyId_AsksForTheListAgain_AndAtMostOnceAMinute()
+    {
+        await using var server = ServerWithClock();
+        using var client = server.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(client, _neon.Token()));
+        foreach (var kind in (string[])["another key under a known id", "claims changed after signing", "another issuer", "another audience", "expired", "not a token", "no role"])
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(client, BadTokens[kind](_neon)));
+        }
+
+        await Task.Delay(300);
+        Assert.Equal(1, _neon.Fetches);
+
+        await AskAsync(client, BadTokens["unknown key id"](_neon));
+        while (_neon.Fetches < 2)
+        {
+            await Task.Delay(10);
+        }
+
+        await Task.Delay(300);
+        var two = _neon.Add("two");
+        _clock.Move(TimeSpan.FromSeconds(55));
+        Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(client, _neon.Token(key: two, keyId: "two")));
+        await Task.Delay(300);
+        Assert.Equal(2, _neon.Fetches);
+        _clock.Move(TimeSpan.FromSeconds(6));
+        await UntilAsync(client, _neon.Token(key: two, keyId: "two"), HttpStatusCode.OK);
+        Assert.Equal(3, _neon.Fetches);
     }
 
     private static string Changed(string token, int part, Func<string, string> change)
@@ -201,6 +320,22 @@ public sealed class SignInTokenTests : IAsyncLifetime
         ["user id with a null letter"] = n => Signed(n, "sub", "person-1\0"),
         ["user id of 129 letters"] = n => Signed(n, "sub", new string('a', 129)),
         ["two user ids"] = n => Signed(n, "sub", (string[])["person-1", "person-2"]),
+        ["user id that is a number"] = n => Signed(n, "sub", 5),
+        ["user id twice"] = n => n.Token(edit: json => json.Replace("\"sub\":", "\"sub\":\"person-2\",\"sub\":", StringComparison.Ordinal)),
+        ["user id with half a letter"] = n => n.Token(edit: json => json.Replace("\"sub\":\"person-1\"", "\"sub\":\"\\ud800\"", StringComparison.Ordinal)),
+        ["Neon's token for a visitor with no sign-in"] = n => Signed(n, "role", "anonymous"),
+        ["no role"] = n => Signed(n, "role", null),
+        ["role of an administrator"] = n => Signed(n, "role", "admin"),
+        ["role in capitals"] = n => Signed(n, "role", "Authenticated"),
+        ["role with a space"] = n => Signed(n, "role", "authenticated "),
+        ["empty role"] = n => Signed(n, "role", ""),
+        ["list of one role"] = n => Signed(n, "role", (string[])["authenticated"]),
+        ["list of two roles"] = n => Signed(n, "role", (string[])["anonymous", "authenticated"]),
+        ["role that is not text"] = n => Signed(n, "role", true),
+        ["role with half a letter"] = n => n.Token(edit: json => json.Replace("\"role\":\"authenticated\"", "\"role\":\"\\ud800\"", StringComparison.Ordinal)),
+        ["name of a claim with half a letter"] = n => n.Token(edit: json => json.Replace("\"id\":", "\"\\ud800\":", StringComparison.Ordinal)),
+        ["role twice, the good one last"] = n => n.Token(edit: json => json.Replace("\"role\":", "\"role\":\"anonymous\",\"role\":", StringComparison.Ordinal)),
+        ["role twice, the good one first"] = n => n.Token(edit: json => json.Replace("\"id\":", "\"role\":\"anonymous\",\"id\":", StringComparison.Ordinal)),
         ["over 8 KB"] = n => Signed(n, "name", new string('a', 9_000))
     };
 
@@ -424,11 +559,11 @@ public sealed class SignInTokenTests : IAsyncLifetime
     [InlineData(KeyListAnswer.Redirects)]
     [InlineData(KeyListAnswer.TooLarge)]
     [InlineData(KeyListAnswer.NotJson)]
-    [InlineData(KeyListAnswer.NoUsableKey)]
+    [InlineData(KeyListAnswer.NotAList)]
     public async Task WithNoGoodKeyList_SavedCarsAreRefused_WithFewFetches_AndItHealsByItself(KeyListAnswer answer)
     {
         _neon.Gives = answer;
-        await using var server = Server();
+        await using var server = ServerWithClock();
         using var client = server.CreateClient();
 
         var answers = await Task.WhenAll(Enumerable.Range(0, 100).Select(_ => AskAsync(client, _neon.Token())));
@@ -438,7 +573,9 @@ public sealed class SignInTokenTests : IAsyncLifetime
         _neon.Gives = KeyListAnswer.Keys;
         // Refused without a question to Neon until the 5 seconds are over.
         Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(client, _neon.Token()));
-        await Task.Delay(TimeSpan.FromSeconds(5.5));
+        _clock.Move(TimeSpan.FromSeconds(4));
+        Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(client, _neon.Token()));
+        _clock.Move(TimeSpan.FromSeconds(2));
         Assert.Equal(HttpStatusCode.OK, await AskAsync(client, _neon.Token()));
 
         // A list that was read goes on working.
@@ -551,9 +688,10 @@ public sealed class SignInTokenTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(client, "hello"));
         }
 
-        // A good token would need the key list, so no fetch means no check.
-        Assert.Equal(HttpStatusCode.TooManyRequests, await AskAsync(client, _neon.Token()));
-        Assert.Equal(0, _neon.Fetches);
+        // An unknown key id would ask for the list again, so no second fetch means no check.
+        Assert.Equal(HttpStatusCode.TooManyRequests, await AskAsync(client, BadTokens["unknown key id"](_neon)));
+        await Task.Delay(300);
+        Assert.Equal(1, _neon.Fetches);
     }
 
     private const string Marker = "zz-marker";
