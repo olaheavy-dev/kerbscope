@@ -357,7 +357,7 @@ public static class JevVerifiers
                 daysRemaining,
                 cardLiability,
                 "Consumer Rights Act 2015 s.19 & s.23",
-                Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present at sale and the dealer must repair or replace at their expense."))
+                Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present on the day of delivery and the dealer must repair or replace at their expense."))
             {
                 LastDayToReject = thirtyDayBoundary,
                 LastDayOfSixMonths = sixMonthBoundary
