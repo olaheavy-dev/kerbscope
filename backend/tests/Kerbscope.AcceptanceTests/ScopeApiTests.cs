@@ -14,7 +14,7 @@ namespace Kerbscope.AcceptanceTests;
 public sealed class ScopeApiTests
 {
     private const string OffTopicWords =
-        "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
+        "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter.";
     private const string GreetingWords = "Enter a number plate, or ask a question about a used car.";
 
     private sealed class StandInAi(string choice) : HttpMessageHandler
