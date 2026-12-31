@@ -46,6 +46,6 @@ A long passage has more everyday words, such as "car", "drive" and "its", and th
 
 ## Tests
 
-- Unit: `ShortPartTests` (the form, the choice, and that no figure or grade is only in the short words), `AnswerFactsTests`, `FactAnswerHarnessTests`, `McpToolsTests`.
+- Unit: `ShortPartTests` (the form; the choice, with a generated test of each word with each mistake of one letter, of pairs and of unknown damage; that no figure or grade is only in the short words; and a mark for each approved text, so nobody changes one by accident), `AnswerFactsTests`, `FactAnswerHarnessTests`, `McpToolsTests`.
 - Page: `GuideText.test.tsx`, `lead.test.ts`; pictures in `e2e/lively-cards.spec.ts`, closed and open, for phone and laptop, light and dark.
-- Journey: `journeys/source-words.spec.ts` asks the real API about tyre tread, a bulge, a removed filter and a private sale. It needs no sample car. The journeys run with no AI, so the test adds the topic that the AI would choose. With no AI, an answer about a car shows only its records, so `FactAnswerHarnessTests` and the pictures cover a passage in that answer.
+- Journey: `journeys/source-words.spec.ts` asks the real API about tyre tread, a bulge, a removed filter, a blister (which gets every part) and a private sale. It needs no sample car. The journeys run with no AI, so the test adds the topic that the AI would choose. With no AI, an answer about a car shows only its records, so `FactAnswerHarnessTests` and the pictures cover a passage in that answer.

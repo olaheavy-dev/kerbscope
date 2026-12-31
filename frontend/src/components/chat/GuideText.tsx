@@ -26,7 +26,7 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
             href={parts[index + 1]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-text-link py-3 underline underline-offset-2"
+            className="text-text-link py-3.5 underline underline-offset-2"
           >
             {part}
           </a>
@@ -77,7 +77,10 @@ export function GuideText({
         </details>
       ) : null}
       {where ? (
-        <Words text={where} className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed" />
+        <Words
+          text={where}
+          className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed"
+        />
       ) : null}
       <div className="text-sm">
         <SourceLink citation={citation} />

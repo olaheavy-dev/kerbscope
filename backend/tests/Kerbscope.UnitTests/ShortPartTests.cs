@@ -105,6 +105,7 @@ public sealed partial class ShortPartTests
     // The words of one part can tell a person that a dangerous car is all right, for example the 1.6 mm of tread to
     // somebody who sees a bulge. So this makes the questions: each word of each part, with each mistake of one letter, with
     // each word of the other parts, and with damage that we do not know. None may lose a part that applies.
+    // So "worn" is not a word of the tread: one letter makes it "torn".
     [Fact]
     public void NoQuestionGetsLessThanWhatApplies()
     {
@@ -180,6 +181,14 @@ public sealed partial class ShortPartTests
     /// </summary>
     private static readonly Dictionary<string, string> Approved = new()
     {
+        ["MOT 1.1.14, Brake discs and drums"] = "47c45362c48e15a2",
+        ["MOT 5.2.3, Cuts in a tyre"] = "0fe6933f37ae3119",
+        ["MOT 5.2.3, Lumps, bulges and tears"] = "292fee566ba52173",
+        ["MOT 5.2.3, Tyre tread"] = "6bdec683d3a56119",
+        ["MOT 6.1.1, Rust on the car's structure"] = "c40beb76b3ebbfcd",
+        ["MOT 8.2.2, Diesel smoke"] = "5adcf45b30a1b7c7",
+        ["MOT 8.2.2, The diesel filter"] = "07025f628f5bfb9c",
+        ["MOT Appendix A, Rust near a mounting"] = "3096889a1687b26f"
     };
 
     [Fact]

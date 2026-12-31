@@ -170,14 +170,37 @@ const MOT = "mot-manual/dvsa-mot-defects.md";
 const TYRES = "mot-manual/dvsa-mot-tyres.md";
 const LUMPS = "Lumps, bulges and tears";
 for (const { name, file, ref, parts, hasPicture } of [
-  { name: "words-discs", file: MOT, ref: "MOT 1.1.14", parts: ["Brake discs and drums"], hasPicture: true },
+  {
+    name: "words-discs",
+    file: MOT,
+    ref: "MOT 1.1.14",
+    parts: ["Brake discs and drums"],
+    hasPicture: true,
+  },
   { name: "words-tread", file: TYRES, ref: "MOT 5.2.3", parts: ["Tyre tread"], hasPicture: true },
   { name: "words-lumps", file: TYRES, ref: "MOT 5.2.3", parts: [LUMPS] },
-  { name: "words-tyre", file: TYRES, ref: "MOT 5.2.3", parts: [LUMPS, "Tyre tread", "Cuts in a tyre"], hasPicture: true },
+  {
+    name: "words-tyre",
+    file: TYRES,
+    ref: "MOT 5.2.3",
+    parts: [LUMPS, "Tyre tread", "Cuts in a tyre"],
+    hasPicture: true,
+  },
   { name: "words-rust", file: MOT, ref: "MOT 6.1.1", parts: ["Rust on the car's structure"] },
   { name: "words-mounting", file: MOT, ref: "MOT Appendix A", parts: ["Rust near a mounting"] },
-  { name: "words-filter", file: MOT, ref: "MOT 8.2.2", parts: ["The diesel filter"], hasPicture: true },
-  { name: "words-diesel", file: MOT, ref: "MOT 8.2.2", parts: ["Diesel smoke", "The diesel filter"] },
+  {
+    name: "words-filter",
+    file: MOT,
+    ref: "MOT 8.2.2",
+    parts: ["The diesel filter"],
+    hasPicture: true,
+  },
+  {
+    name: "words-diesel",
+    file: MOT,
+    ref: "MOT 8.2.2",
+    parts: ["Diesel smoke", "The diesel filter"],
+  },
 ])
   test(`short words come first, and the full rule is one tap away: ${name}`, async ({ page }) => {
     const source = passage(file, ref, ...parts);

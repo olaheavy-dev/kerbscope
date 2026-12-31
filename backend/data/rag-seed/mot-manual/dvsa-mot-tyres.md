@@ -33,7 +33,7 @@ A lump, bulge or tear is Dangerous if the tyre is coming apart or has partly fai
 
 ### In short: Tyre tread
 
-Use for: tread, tread depth, depth, worn, bald, grooves
+Use for: tread, tread depth, depth, bald, grooves
 
 A car's tyres need at least 1.6 mm of tread. That is in the main grooves, across the middle three quarters of the tread and all the way round. Less is Dangerous: do not drive until it is repaired.
 

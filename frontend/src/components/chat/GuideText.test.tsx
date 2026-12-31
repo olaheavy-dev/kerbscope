@@ -103,7 +103,7 @@ describe("a passage of our sources", () => {
         .slice(0, 2)
         .map((heading) => heading.textContent),
     ).toEqual(["Lumps", "Tread"]);
-    expect(card.querySelector("p.font-semibold")).toBeNull();
+    expect(within(card).getByText("A lump is Dangerous.")).not.toHaveClass("font-semibold");
     expect(within(card).getAllByText("Read the full rule")).toHaveLength(1);
   });
 

@@ -642,7 +642,7 @@ export interface components {
         };
         GuidePassage: {
             factId: string;
-            words: string;
+            words: components["schemas"]["PassageWords"][];
             fullText: null | string;
             where: null | string;
             citation: components["schemas"]["RagCitation"];
@@ -726,6 +726,10 @@ export interface components {
             car: components["schemas"]["SavedCarItem"];
             answers: components["schemas"]["SavedAnswerItem"][];
             hasMore: boolean;
+        };
+        PassageWords: {
+            title: null | string;
+            words: string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
