@@ -21,7 +21,7 @@ The API and the MCP server ask for a purchase date and the date that the fault w
 - **Delivered after the purchase date:** the sentence is true for a fault that appears after delivery, but our six months end too early. A person can get the words for a later fault and lose this help.
 - **Reported later than it appeared:** the sentence stays true, but a fault that appeared in time and was reported late gets the words for a later fault.
 
-A date of delivery in the API would solve the first three. That is a separate change.
+A date of delivery in the API would solve the first three. That is a separate change (#618).
 
 ## Tests
 
