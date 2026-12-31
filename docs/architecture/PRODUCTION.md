@@ -147,7 +147,7 @@ Neither server reached its limit. These figures do not show what the sending its
 | Off | 3,300 | 456 (464) | 156 (162) |
 | On | 3,545 | 458 (467) | 159 (165) |
 
-The difference is smaller than the difference between two runs, so checking tokens costs no memory that this can show. The visitors are not the same as in the tables above, so do not compare the rows with those.
+The difference is smaller than the difference between two runs, so checking tokens costs no memory that this can show. Later that day, after the API began to keep the key list with our own code, two more runs with sign-in on gave 475 (479) and 419 (424) for the API, and one with it off gave 441 (448). The computer was busy, with 754 to 2,215 new visitors a second. The visitors are not the same as in the tables above, so do not compare the rows with those.
 
 **The API is inside its limit, but close to it:** 90% with 8 processors. `DOTNET_gcServer: "0"` in the Compose file is part of this ([Microsoft's page](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector)). With .NET's usual setting for servers, the API went over the limit in an earlier run with 8 processors. Measure again before something new is kept in its memory.
 
