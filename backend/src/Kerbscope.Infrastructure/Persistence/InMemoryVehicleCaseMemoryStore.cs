@@ -33,6 +33,8 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
     public string StorageMode => "in-memory";
 
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>Can change, because what this store holds cannot be opened again under other limits.</summary>
     public SavedLimits Limits { get; set; } = new();
 
@@ -48,7 +50,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         ArgumentNullException.ThrowIfNull(car);
         var trimmedOwner = ownerId.Trim();
         var reg = JevVerifiers.NormaliseRegistration(car.RegistrationNumber);
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
 
         lock (_gate)
         {
@@ -83,7 +85,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
             return Task.FromResult(SaveConversationResult.Saved);
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
         lock (_gate)
         {
             // A run that is saved already stays.

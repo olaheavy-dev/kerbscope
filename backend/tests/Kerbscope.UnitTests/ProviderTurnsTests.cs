@@ -90,6 +90,22 @@ public sealed class ProviderTurnsTests
     }
 
     [Theory]
+    [InlineData(90, 90)]
+    [InlineData(0, 60)]
+    [InlineData(-1, 60)]
+    public async Task RetryDate_UsesTheSharedClock(int offset, int expected)
+    {
+        var clock = new Clock();
+        var turns = new ProviderTurns("DVLA", 3, clock);
+        using var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        response.Headers.RetryAfter = new(clock.GetUtcNow().AddSeconds(offset));
+        await turns.SendAsync(() => Task.FromResult(response), CancellationToken.None);
+
+        var error = await Assert.ThrowsAsync<ProviderException>(() => turns.SendAsync(Ok, CancellationToken.None));
+        Assert.Equal(TimeSpan.FromSeconds(expected), error.RetryAfter);
+    }
+
+    [Theory]
     [InlineData(30, 30)]
     [InlineData(null, 60)]
     public async Task SlowDown_StopsEveryoneForTheTimeItGives_OrAMinute(int? asked, int expected)

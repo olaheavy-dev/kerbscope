@@ -34,6 +34,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
 
     public string StorageMode => "postgres";
 
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
     public SavedLimits Limits { get; init; } = new();
 
     public async Task<SaveCarResult> SaveCarAsync(
@@ -46,7 +47,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         ArgumentNullException.ThrowIfNull(car);
         var trimmedOwner = ownerId.Trim();
         var reg = JevVerifiers.NormaliseRegistration(car.RegistrationNumber);
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
         await using var transaction = await LockAsync(db, trimmedOwner, cancellationToken);
@@ -136,7 +137,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         var letters = runs.Select(run => run.DraftLetter).ToArray();
         var times = runs.Select(run => run.CreatedAt).ToArray();
 
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
         await using var transaction = await LockAsync(db, owner, cancellationToken);
