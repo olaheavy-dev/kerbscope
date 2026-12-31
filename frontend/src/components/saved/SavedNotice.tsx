@@ -18,7 +18,7 @@ export function SavedNotice({ notice, onDone }: { notice: Notice | null; onDone:
   return (
     // On a low screen the question box is not at the bottom of the window, so the notice stands there by itself.
     <div className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center px-4 pb-3 [@media(max-height:31.99rem)]:fixed [@media(max-height:31.99rem)]:bottom-0">
-      <p role="status" className="sr-only">
+      <p role="status" className="sr-only left-0">
         {/* A new key, so that the same words are read again. */}
         {notice ? <span key={notice.number}>{notice.words}</span> : null}
       </p>
@@ -55,11 +55,11 @@ function Shown({ notice, onDone }: { notice: Notice; onDone: () => void }) {
       onPointerLeave={() => setIsHeld(false)}
       onFocus={() => setIsHeld(true)}
       onBlur={() => setIsHeld(false)}
-      className="bg-text-primary text-bg-primary pointer-events-auto inline-flex min-h-12 max-w-full items-center gap-2.5 rounded-3xl py-0.5 pr-2 pl-5 text-base font-semibold shadow-lg transition-[opacity,translate] duration-200 starting:translate-y-2 starting:opacity-0"
+      className="bg-text-primary text-bg-primary pointer-events-auto inline-flex min-h-12 max-w-full flex-wrap items-center gap-x-2.5 rounded-3xl py-0.5 pr-2 pl-5 text-base font-semibold shadow-lg transition-[opacity,translate] duration-200 starting:translate-y-2 starting:opacity-0"
     >
-      <CheckIcon className="h-5 w-5 shrink-0" />
-      <span aria-hidden="true" className="min-w-0 py-2">
-        {notice.words}
+      <span aria-hidden="true" className="flex min-w-0 items-center gap-2.5 py-2">
+        <CheckIcon className="h-5 w-5 shrink-0" />
+        <span className="min-w-0">{notice.words}</span>
       </span>
       <ViewButton
         label={SAVE.view}

@@ -109,7 +109,7 @@ export function CarResult({
           {save ? (
             <div className="text-text-primary flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold">
               <NumberPlate plate={vehicle.registrationNumber} />
-              <span className="max-md:order-1 max-md:basis-full">{carName(vehicle)}</span>
+              <span className="order-1 basis-full">{carName(vehicle)}</span>
               {save}
             </div>
           ) : (

@@ -195,7 +195,7 @@ export function CheckAgainButton({ plate, onPress }: { plate: string; onPress: (
       type="button"
       onClick={onPress}
       aria-label={`${MY_CARS.checkAgain}, ${plate}`}
-      className={`${CHIP_CLASS} !px-3.5 whitespace-nowrap`}
+      className={`${CHIP_CLASS} !px-3.5`}
     >
       <RetryIcon />
       {MY_CARS.checkAgain}

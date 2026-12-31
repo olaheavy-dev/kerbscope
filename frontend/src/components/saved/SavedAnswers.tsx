@@ -85,17 +85,17 @@ export function SavedAnswers({
         {shown.kind === "loading" ? OPENED.loading : said}
       </p>
       {card ? (
-        <div className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
+        <div className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-6 sm:p-5">
           <SavedPicture
             card={card}
             className={`${card.picture ? "w-44" : "h-auto w-32"} mx-auto max-w-full shrink-0 sm:mx-0`}
           />
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:basis-60">
             <SavedAnswerLine card={card} />
             <SavedFacts card={{ ...card, answers: 0 }} />
           </div>
           {onCheck ? (
-            <div className="shrink-0">
+            <div>
               <CheckAgainButton plate={card.plate} onPress={onCheck} />
             </div>
           ) : null}

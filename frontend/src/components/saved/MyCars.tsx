@@ -36,11 +36,11 @@ import { DELETE, MY_CARS } from "@/lib/saved/words";
 type Shown = { kind: "loading" } | LoadProblem | { kind: "done"; data: SavedCars };
 
 const GRID_CLASS =
-  "grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),19rem))] sm:justify-center";
+  "grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),19rem))] sm:justify-center";
 const CARD_BOX_CLASS =
   "border-border-primary bg-bg-secondary flex min-w-0 flex-col rounded-lg border";
 const HEAD_CLASS =
-  "bg-bg-tertiary flex flex-wrap items-center gap-3 rounded-t-[calc(var(--radius-lg)-1px)] p-4 sm:flex-col sm:items-start sm:gap-4";
+  "bg-bg-tertiary flex flex-wrap items-center gap-3 rounded-t-[calc(var(--radius-lg)-1px)] p-[min(1rem,5vw)] sm:min-h-54 sm:flex-col sm:flex-nowrap sm:items-start sm:justify-between sm:gap-4";
 const PICTURE_CLASS = "w-32 shrink-0 sm:mx-auto sm:w-52 max-w-full";
 
 /** In the header while a person is signed in. It opens their saved cars over the page. */
@@ -64,8 +64,10 @@ export function MyCars() {
       title={count > 0 ? `${MY_CARS.name} (${count})` : MY_CARS.name}
       startsAtTop
       onClosed={() => {
-        // What opened it can be gone, such as the notice about a car that was deleted here.
-        if (document.activeElement === document.body) focusOn(buttonRef);
+        // What opened it can be gone, such as the notice about a car that was deleted here. Then the focus is nowhere,
+        // or the browser still names something in the closed window.
+        const focused = document.activeElement;
+        if (focused === document.body || focused?.closest("dialog:not([open])")) focusOn(buttonRef);
       }}
       trigger={(open) => (
         <Trigger
@@ -99,11 +101,12 @@ function Trigger({
       type="button"
       aria-haspopup="dialog"
       onClick={(event) => open(event)}
-      className="text-text-primary hover:bg-surface-hover inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors min-[390px]:px-2 sm:px-3"
+      className="text-text-primary hover:bg-surface-hover inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors min-[390px]:px-2 lg:px-3"
     >
       <BookmarkIcon className="text-accent-primary h-5 w-5 shrink-0 min-[390px]:max-sm:hidden" />
-      {/* Below 390 px the words would need a second row. */}
-      <span className="max-[389.98px]:sr-only">{MY_CARS.name}</span>
+      {/* The words stand where the header keeps one row: not on the narrowest phones, and not from 640 to 1023 px,
+          where the links to the tools take the room. */}
+      <span className="max-[389.98px]:sr-only sm:max-lg:sr-only">{MY_CARS.name}</span>
     </button>
   );
 }
@@ -172,11 +175,7 @@ function Contents({
       <p role="status" className="sr-only">
         {shown.kind === "loading" ? MY_CARS.loading : said}
       </p>
-      <div
-        ref={topRef}
-        tabIndex={-1}
-        className="flex flex-col gap-4 outline-none sm:min-h-[min(30rem,calc(100dvh-10rem))]"
-      >
+      <div ref={topRef} tabIndex={-1} className="flex flex-col gap-4 outline-none">
         {shown.kind === "loading" ? (
           <Skeleton />
         ) : shown.kind !== "done" ? (
@@ -318,7 +317,7 @@ function SavedCarCard({
         </div>
       </div>
       {/* The question lies over what it is about, so nothing below it moves. */}
-      <div className="grid flex-1 p-4 *:[grid-area:1/1]">
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] p-[min(1rem,5vw)] *:min-w-0 *:[grid-area:1/1]">
         <div className={`flex flex-col gap-3 ${isAsking ? "invisible" : ""}`}>
           <SavedAnswerLine card={card} />
           <SavedFacts card={card} />
@@ -427,23 +426,26 @@ const SHAPE_CLASS = "bg-border-primary animate-pulse rounded-md motion-reduce:an
 /** Grey shapes where the cards will be, as high as they are, so that nothing jumps. */
 function Skeleton() {
   return (
-    <div data-testid="cars-loading" aria-hidden="true" className={GRID_CLASS}>
-      {[0, 1, 2].map((place) => (
-        <div key={place} className={`${CARD_BOX_CLASS} ${place ? "max-sm:hidden" : ""}`}>
-          <div className={HEAD_CLASS}>
-            <div className={`${PICTURE_CLASS} aspect-video ${SHAPE_CLASS}`} />
-            <div className="flex flex-col gap-1.5">
-              <div className={`h-6 w-24 ${SHAPE_CLASS}`} />
-              <div className={`h-5 w-28 ${SHAPE_CLASS}`} />
+    <div data-testid="cars-loading" aria-hidden="true" className="flex flex-col gap-4">
+      <div className={GRID_CLASS}>
+        {[0, 1, 2].map((place) => (
+          <div key={place} className={`${CARD_BOX_CLASS} ${place ? "max-sm:hidden" : ""}`}>
+            <div className={HEAD_CLASS}>
+              <div className={`${PICTURE_CLASS} aspect-video ${SHAPE_CLASS}`} />
+              <div className="flex flex-col gap-1.5">
+                <div className={`h-6 w-24 ${SHAPE_CLASS}`} />
+                <div className={`h-5 w-28 ${SHAPE_CLASS}`} />
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 p-4">
+              <div className={`h-11 ${SHAPE_CLASS}`} />
+              <div className={`h-16 w-3/5 ${SHAPE_CLASS}`} />
+              <div className={`mt-1 h-11 ${SHAPE_CLASS} rounded-full`} />
             </div>
           </div>
-          <div className="flex flex-col gap-3 p-4">
-            <div className={`h-11 ${SHAPE_CLASS}`} />
-            <div className={`h-16 w-3/5 ${SHAPE_CLASS}`} />
-            <div className={`mt-1 h-11 ${SHAPE_CLASS} rounded-full`} />
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div className={`mx-auto h-5 w-72 max-w-full ${SHAPE_CLASS}`} />
     </div>
   );
 }

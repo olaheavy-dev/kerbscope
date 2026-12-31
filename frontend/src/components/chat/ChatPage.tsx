@@ -82,7 +82,7 @@ import { nameChatStep, useChatStep } from "@/lib/chat/useChatStep";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
 import { isFinanceQuestion } from "@/lib/finance/question";
 import type { SealedAnswer } from "@/lib/saved/calls";
-import { askForChat, forgetChat, keepChat, takeChat } from "@/lib/saved/comeBack";
+import { askForChat, forgetChat, keepChat, takeChat, whenLeaving } from "@/lib/saved/comeBack";
 import { notIncluded, type PageMade } from "@/lib/saved/conversation";
 import { whenSignedIn } from "@/lib/saved/myCars";
 import { isTourRequest } from "@/lib/help/tourRequest";
@@ -209,7 +209,8 @@ interface KeptChat {
   turns: Turn[];
   car: VehicleAuditResponse | null;
   saves: KeptSaves;
-  wants: { turn: number; place: SavePlace };
+  /** What they pressed Save for. Nothing after "Sign in" in the header. */
+  wants?: { turn: number; place: SavePlace };
 }
 
 /** What a person can save of this turn, and what the page made itself, which has no seal. */
@@ -466,18 +467,20 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     shownRef.current = shownOf(back.at(-1)!);
     setTurns(back);
     setCar(kept.car);
-    setBackAt(kept.wants.turn);
+    setBackAt(kept.wants?.turn ?? back.at(-1)!.id);
     saving.resume(kept.saves);
+    if (!kept.wants) return;
+    const { turn, place } = kept.wants;
     // This is safe without a second press. Only our own page can have written this, after the person pressed "Sign in"
     // in the box about saving, and it is used once (docs/superpowers/plans/2026-12-31-save-and-my-cars.md).
-    if (kept.wants.place === "conversation")
+    if (place === "conversation")
       void saving.onSaveConversation(
         back.flatMap((turn) => sealOf(turn) ?? []),
         true,
       );
     else {
-      const wanted = back.find(({ id }) => id === kept.wants.turn)?.reply;
-      if (wanted?.kind === "car") void saving.onSaveCar(kept.wants.place, wanted.audit, true);
+      const wanted = back.find(({ id }) => id === turn)?.reply;
+      if (wanted?.kind === "car") void saving.onSaveCar(place, wanted.audit, true);
     }
   });
   const isEmpty = useEffectEvent(() => turns.length === 0 && !checking);
@@ -519,13 +522,17 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   }, [backAt]);
 
   /** The person goes to the sign-in page, so the chat waits for them. */
-  function keepForSignIn(place: SavePlace, turn: number) {
-    const chat = { car, saves: saving.kept(), wants: { turn, place } };
+  function keepForSignIn(wants?: KeptChat["wants"]) {
+    if (turns.length === 0) return;
+    const chat = { car, saves: saving.kept(), wants };
+    const shown = wants?.turn ?? turns.at(-1)!.id;
     keepChat<KeptChat>(
       { ...chat, turns },
-      { ...chat, turns: turns.filter(({ id }) => id === turn) },
+      { ...chat, turns: turns.filter(({ id }) => id === shown) },
     );
   }
+  const keepOpen = useEffectEvent(() => keepForSignIn());
+  useEffect(() => (canSave ? whenLeaving(() => keepOpen()) : undefined), [canSave]);
 
   // The records can write the plate with a space, so it is always compared and sent without one.
   const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
@@ -1235,7 +1242,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
 
   const saveProps = (place: SavePlace, turn: number) => ({
     work: saving.workAt(place),
-    onSignIn: () => keepForSignIn(place, turn),
+    onSignIn: () => keepForSignIn({ place, turn }),
     onClose: () => saving.settleAt(place),
   });
   const sealed = canSave ? turns.flatMap((turn) => sealOf(turn) ?? []) : [];

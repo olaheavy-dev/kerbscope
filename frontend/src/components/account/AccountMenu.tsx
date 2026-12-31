@@ -59,7 +59,7 @@ export function AccountMenu({ email }: { email: string }) {
         aria-controls={id}
         aria-label={`Account, ${email}`}
         onClick={() => setIsOpen(!isOpen)}
-        className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover aria-expanded:bg-surface-hover inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors"
+        className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover aria-expanded:bg-surface-hover inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors max-[359.98px]:gap-0.5 max-[359.98px]:px-2"
       >
         <PersonIcon className="h-5 w-5 shrink-0 lg:hidden" />
         <span className="hidden max-w-48 truncate lg:inline">{email}</span>

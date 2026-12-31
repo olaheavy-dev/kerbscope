@@ -14,7 +14,7 @@ async function Account() {
   const { signedInEmail } = await import("@/lib/signIn/neon");
   const email = await signedInEmail();
   return (
-    <div data-account className="flex items-center gap-1 sm:gap-2">
+    <div data-account className="flex items-center min-[360px]:gap-1 sm:gap-2">
       {email ? (
         <>
           <MyCars />

@@ -41,6 +41,18 @@ export function keepChat<Chat>(chat: Chat, smaller: Chat) {
   }
 }
 
+let keepOpenChat: (() => void) | null = null;
+
+/** The chat says how it is kept when a person leaves for the sign-in page from the header. Gives back what stops it. */
+export function whenLeaving(keep: () => void): () => void {
+  keepOpenChat = keep;
+  return () => {
+    if (keepOpenChat === keep) keepOpenChat = null;
+  };
+}
+
+export const leaveToSignIn = () => keepOpenChat?.();
+
 /** The chat from before the sign-in, once. */
 export function takeChat<Chat>(): Chat | null {
   const kept = read();

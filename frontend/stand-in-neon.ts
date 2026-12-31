@@ -84,6 +84,8 @@ export async function startNeon() {
     const text = `${encoded({ alg: "EdDSA", kid })}.${encoded({
       sub: idOf(email),
       email,
+      // Our API takes no token without it: Neon also signs one for a person who is not signed in.
+      role: "authenticated",
       iat: now,
       exp: now + TOKEN_SECONDS,
       iss: origin,

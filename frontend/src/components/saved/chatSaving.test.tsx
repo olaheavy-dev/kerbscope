@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { ChatPage } from "@/components/chat/ChatPage";
+import { leaveToSignIn } from "@/lib/saved/comeBack";
 import { offerMyCars, tellDeleted } from "@/lib/saved/myCars";
 import { finishSteps } from "@/testing/finishSteps";
 
@@ -244,6 +245,20 @@ describe("without a sign-in", () => {
     expect(button("Save car, YP17 KRI")).toBeVisible();
     expect(screen.queryByRole("group", { name: "Sign in to save this car" })).toBeNull();
   });
+});
+
+it("keeps an open chat for a person who presses Sign in in the header, and saves nothing", async () => {
+  const shown = await check();
+  await ask("Is it reliable?");
+  act(() => leaveToSignIn());
+  shown.unmount();
+  leaveToSignIn();
+  await finishSteps();
+  page();
+  await screen.findByRole("article", { name: "Result for YP17 KRI" });
+  expect(screen.getAllByTestId("chat-turn").at(-1)).toHaveFocus();
+  expect(calls("save-car")).toEqual([]);
+  expect(sessionStorage).toHaveLength(0);
 });
 
 describe("a conversation", () => {
