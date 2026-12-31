@@ -65,6 +65,8 @@ The API stops at the start, and says so without printing the value, when the add
 
 When the list cannot be read, only saved cars are refused. Checking a car and asking a question never look at a token. In the API's log, look for `Neon's key list could not be read`, which is written once until it works again, and `A sign-in token was refused (SecurityTokenExpiredException)`, which gives only the kind of fault, at most once a minute for each kind. Neither line holds a token, an email address or a user id.
 
+With sign-in on, the API also writes three warnings from `Microsoft.AspNetCore.DataProtection` when it starts. They are about keys that a library makes and we do not use.
+
 ## A release
 
 1. **Choose only a commit with both images.** Check the summary of the [Containers run](https://github.com/olaheavy-dev/kerbscope/actions/workflows/containers.yml) for that commit on `main`. If either image is missing, wait for the run to finish or choose another commit with both images. The workflow tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
@@ -116,7 +118,7 @@ The code is in `frontend/src/lib/errors/`.
 2. counts 50,000 visitors, the most that it counts, through the web server, with the header that the proxy sets
 3. sends new visitors for 40 seconds, as fast as the servers answer, with 100 requests at once, while the API reads a recall file of about 8 MB again
 
-DVLA, DVSA, Langfuse and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
+DVLA, DVSA, Langfuse, Neon and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
 
 Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run, and every call was answered as it should be. The figure is the most that `docker stats` showed, which leaves out files that Linux can drop. The figure in brackets is Linux's own peak, with those files.
 
@@ -133,6 +135,15 @@ Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run,
 | 8 | 458 | 413 (433) | 149 (152) |
 
 Neither server reached its limit. These figures do not show what the sending itself costs: the computer was busy, so fewer new visitors came each second than in the table above, and two runs can differ by more than the sender holds. Measure again on a quiet computer before you compare.
+
+**With sign-in on** (#568), `MEASURE_SIGN_IN=on make measure-memory` lets the API check tokens against a stand-in for Neon. In step 3, one in five of the new visitors now asks the API for saved cars with a token, and half of these tokens are signed with a wrong key. They do so with sign-in off too, and are then all refused. One run each on 31 December 2026, with 2 processors for each server:
+
+| Sign-in | New visitors a second in step 3 | API, of 512 MB | Web server, of 256 MB |
+| --- | --- | --- | --- |
+| Off | 3,300 | 456 (464) | 156 (162) |
+| On | 3,545 | 458 (467) | 159 (165) |
+
+The difference is smaller than the difference between two runs, so checking tokens costs no memory that this can show. The visitors are not the same as in the tables above, so do not compare the rows with those.
 
 **The API is inside its limit, but close to it:** 90% with 8 processors. `DOTNET_gcServer: "0"` in the Compose file is part of this ([Microsoft's page](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector)). With .NET's usual setting for servers, the API went over the limit in an earlier run with 8 processors. Measure again before something new is kept in its memory.
 
