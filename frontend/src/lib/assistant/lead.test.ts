@@ -152,7 +152,7 @@ describe("an answer from our sources", () => {
   it("is in the forms that this page knows", () => {
     const facts = csharp("Kerbscope.Agents/Harness/AnswerFacts.cs");
     expect(csharp("Kerbscope.Agents/Harness/GuidePassage.cs")).toContain(
-      '$"{Citation.SectionRef} ({Citation.Title}){(Citation.Licence == "OGL-3.0" ? ", Open Government Licence v3.0" : "")}: {Words} {Where}"',
+      '$"{Citation.SectionRef} ({Citation.Title}){(Citation.Licence == "OGL-3.0" ? ", Open Government Licence v3.0" : "")}: {OnOneLine} {Where}"',
     );
     expect(facts).toContain('$"{report.StatutoryCitation}: {report.Summary}"');
   });
@@ -176,7 +176,7 @@ describe("an answer from our sources", () => {
   it("has short words with a large first sentence", () => {
     // One part has no words yet, because nobody has approved any.
     const short = passages.flatMap((passage) => passage.short).filter(Boolean);
-    expect(short).toHaveLength(27);
+    expect(short).toHaveLength(29);
     for (const text of short) {
       const { lead, rest } = splitLead(text, true);
       expect(lead).toMatch(/^[A-Z].*\.$/);
