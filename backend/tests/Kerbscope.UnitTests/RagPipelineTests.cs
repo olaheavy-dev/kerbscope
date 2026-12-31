@@ -1,4 +1,6 @@
+using Kerbscope.Core.Models;
 using Kerbscope.Core.Rag;
+using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.Rag;
 
 namespace Kerbscope.UnitTests;
@@ -83,6 +85,160 @@ public sealed class RagPipelineTests
         // The manual does not say when you may drive. GOV.UK does, so the sentence names it.
         Assert.Contains("The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.", brakes.Content, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task TheReturnPassageCountsThirtyDaysFromWhenBothHaveHappened()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 22", TopK: 1))).Chunk;
+
+        // Section 22(3): "30 days beginning with the first day after these have all happened".
+        Assert.Equal("CRA 2015 s.22", passage.SectionRef);
+        Assert.Contains("a full refund within 30 days. The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).", passage.Content, StringComparison.Ordinal);
+        Assert.Contains("the waiting period pauses the 30-day clock", passage.Content, StringComparison.Ordinal);
+
+        // The rights check counts the same way: day 1 is the day after, so day 30 is 30 days later.
+        var received = new DateOnly(2026, 3, 10);
+        Assert.Equal(received.AddDays(30), CheckDealerSale(received, received).LastDayToReject);
+    }
+
+    [Fact]
+    public async Task TheFaultPassageCountsSixMonthsFromTheDayOfDelivery()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 19", TopK: 1))).Chunk;
+
+        // Section 19(14) and (15): "six months beginning with the day on which the goods were delivered". Section 19(14)
+        // names only the rights in 19(3)(b) and (c) and 19(4), so it leaves out the 30-day right.
+        Assert.Equal("CRA 2015 s.19", passage.SectionRef);
+        Assert.Contains("A fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
+
+        // The rights check counts the same way: a fault on the first day has this help, and the day of delivery is day 1.
+        var received = new DateOnly(2026, 3, 10);
+        var report = CheckDealerSale(received, received.AddDays(60));
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
+        Assert.Equal(new DateOnly(2026, 9, 9), report.LastDayOfSixMonths);
+    }
+
+    [Fact]
+    public async Task TheRepairPassageSaysOnlyWhatSection23Says()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 23", TopK: 1))).Chunk;
+
+        Assert.Equal("CRA 2015 s.23", passage.SectionRef);
+        Assert.Equal("Right to repair or replacement", passage.Title);
+        Assert.Equal("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge, within a reasonable time, and without significant inconvenience.", passage.Content);
+    }
+
+    [Fact]
+    public void NoPassageOfTheActCountsTheDaysInTheOldWay()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "data", "rag-seed", "statutes", "consumer-rights-act-2015.md");
+        var passages = MarkdownRagChunker.ParseDocument(File.ReadAllText(file));
+
+        Assert.Equal(["CRA 2015 s.9", "CRA 2015 s.19", "CRA 2015 s.22", "CRA 2015 s.23", "CRA 2015 s.24"], passages.Select(p => p.SectionRef));
+        Assert.All(passages, p =>
+        {
+            // The first six months count from the day of delivery (section 19(14)), and the 30 days from when both have happened (22(3)).
+            Assert.DoesNotContain("after 30 days", p.Content, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("delivery or transfer of ownership", p.Content, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    // The chat shows two passages, so a section that a question names must be the first (#483).
+    [Theory]
+    [InlineData("What does section 23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does s.23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does s 23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does CRA 23 say?", "CRA 2015 s.23")]
+    [InlineData("What does CRA s23 say?", "CRA 2015 s.23")]
+    [InlineData("Tell me about CRA 23.", "CRA 2015 s.23")]
+    [InlineData("Does CRA 2015 23 cover a used car?", "CRA 2015 s.23")]
+    [InlineData("What does s23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does section 19 of the Consumer Rights Act say?", "CRA 2015 s.19")]
+    [InlineData("What does section 19(14) of the Consumer Rights Act 2015 say?", "CRA 2015 s.19")]
+    [InlineData("What does section 100 of the Consumer Credit Act 1974 say?", "CCA 1974 s.100")]
+    [InlineData("What does regulation 29 of the Consumer Contracts Regulations say?", "CCR 2013 reg.29")]
+    public async Task ASectionThatTheQuestionNamesIsFirst(string question, string expected)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal(expected, hits[0].Chunk.SectionRef);
+    }
+
+    [Theory]
+    [InlineData("What do CRA 22 and 24 say?")]
+    [InlineData("What do CRA s22 and s24 say?")]
+    [InlineData("What does the Consumer Rights Act 2015 22, 24 mean?")]
+    public async Task TwoSectionsAfterAnActAreTheFirstTwo(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal(["CRA 2015 s.22", "CRA 2015 s.24"], hits.Select(h => h.Chunk.SectionRef).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>What a number after an Act can count has no end, so the rule must not need a list of it.</summary>
+    [Fact]
+    public async Task ANumberThatCountsSomethingAfterAnActNamesNoSection()
+    {
+        string[] counted = ["hours", "hrs", "hr", "days", "working days", "weeks", "months", "yr old car", "years", "miles", "mile drive", "pounds", "quid", "thousand miles",
+            "pence", "percent", "%", "k miles", "previous owners", "faults", "visits to the garage", "cars", "-hour wait", "-day limit", ":00 on Monday"];
+        var store = CreateSeedStore();
+
+        foreach (var what in counted)
+        {
+            var gap = char.IsLetter(what[0]) ? " " : "";
+            foreach (var act in new[] { "CRA", "Consumer Rights Act 2015" })
+            {
+                var question = $"Under the {act} 24{gap}{what}, can I return the car?";
+                var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 1));
+                Assert.False(hits is [{ Chunk.SectionRef: "CRA 2015 s.24" }], question);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("My car failed after 24 days. What does the Consumer Rights Act say?")]
+    [InlineData("Under the CRA 24 days have passed, can I return the car?")]
+    [InlineData("Under the Consumer Rights Act 2015 24-day old faults count?")]
+    [InlineData("Is my Galaxy S24 covered by the Consumer Rights Act?")]
+    public async Task ANumberThatIsNoSectionDoesNotPutThatSectionFirst(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.NotEqual("CRA 2015 s.24", hits[0].Chunk.SectionRef);
+    }
+
+    [Theory]
+    [InlineData("Failed after 24 days")]
+    [InlineData("What does s23 say?")]
+    public async Task ANumberAloneNamesNoSection(string question) =>
+        Assert.DoesNotContain(
+            await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)),
+            h => h.Chunk.SectionRef is "CRA 2015 s.23" or "CRA 2015 s.24");
+
+    // Section 19 has a passage of its own, because a longer passage for section 23 hid both from these questions (#483).
+    [Theory]
+    [InlineData("Is the dealer liable for a fault after five months?")]
+    [InlineData("What are my rights if a used car develops a fault after two months?")]
+    public async Task AFaultInTheFirstMonths_FindsTheLawForIt(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Contains(hits, h => h.Chunk.SectionRef is "CRA 2015 s.19" or "CRA 2015 s.23");
+    }
+
+    [Theory]
+    [InlineData("The car broke down ten days after I bought it. Can I get my money back?")]
+    [InlineData("Can I return a faulty car within 30 days?")]
+    [InlineData("I bought a faulty car last week and want a full refund")]
+    public async Task AFaultyCarInTheFirstThirtyDays_FindsTheRightToReturnItFirst(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal("CRA 2015 s.22", hits[0].Chunk.SectionRef);
+    }
+
+    private static CraEligibilityReport CheckDealerSale(DateOnly received, DateOnly today) =>
+        JevVerifiers.VerifyCraEligibility(received, received, SellerType.Dealer, PaymentMethod.Cash, today);
 
     [Fact]
     public async Task Section611LeavesPrescribedAreasToAppendixA()
@@ -231,6 +387,8 @@ public sealed class RagPipelineTests
     [InlineData("reg 29 cooling off", "CCR 2013 reg.29")]
     [InlineData("what is regulation 29?", "CCR 2013 reg.29")]
     [InlineData("CRA 24", "CRA 2015 s.24")]
+    [InlineData("What does section 19 say?", "CRA 2015 s.19")]
+    [InlineData("What does section 23 say?", "CRA 2015 s.23")]
     [InlineData("what does CCA 99 say", "CCA 1974 s.99")]
     [InlineData("CCR 29", "CCR 2013 reg.29")]
     [InlineData("explain 9 of the Consumer Rights Act", "CRA 2015 s.9")]
@@ -240,7 +398,7 @@ public sealed class RagPipelineTests
     [InlineData("corroded subframe", "MOT 6.1.1")]
     [InlineData("MOT item 8.2.2", "MOT 8.2.2")]
     [InlineData("What does the CRA 2015 say?", "CRA 2015 s.22")]
-    [InlineData("How does CRA 2015 protect me?", "CRA 2015 s.22")]
+    [InlineData("How does CRA 2015 protect me?", "CRA 2015 s.9")]
     [InlineData("What is the CCA 1974?", "CCA 1974 s.75")]
     [InlineData("What is the CCR 2013?", "CCR 2013 reg.29")]
     [InlineData("how do I use sec 75", "CCA 1974 s.75")]

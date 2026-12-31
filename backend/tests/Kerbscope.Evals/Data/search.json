@@ -40,5 +40,12 @@
   {"id": "search-39", "question": "Is road tax higher for an expensive electric car?", "expected": "UK-VED-V149"},
   {"id": "search-40", "question": "What should a garage quote include?", "expected": "PLAYBOOK-02"},
   {"id": "search-41", "question": "The dealer ignores my complaint, who do I go to next?", "expected": "PLAYBOOK-01"},
-  {"id": "search-42", "question": "My chassis is corroded, is that a fail?", "expected": "MOT 6.1.1"}
+  {"id": "search-42", "question": "My chassis is corroded, is that a fail?", "expected": "MOT 6.1.1"},
+  {"id": "search-43", "question": "The gearbox failed four months after I bought the car from a dealer. Who pays?", "expected": "CRA 2015 s.19"},
+  {"id": "search-44", "question": "My car developed an electrical fault after three months. What can I ask the dealer for?", "expected": "CRA 2015 s.19"},
+  {"id": "search-45", "question": "It is five months since I bought the car and the clutch has gone. Is it the dealer's problem?", "expected": "CRA 2015 s.19"},
+  {"id": "search-46", "question": "A fault appeared six weeks after I bought my car. Can I make the dealer fix it?", "expected": "CRA 2015 s.19"},
+  {"id": "search-47", "question": "The dealer says a fault after two months is just wear and tear. Is that right?", "expected": "CRA 2015 s.19"},
+  {"id": "search-48", "question": "The engine broke within six months. Does the dealer have to repair it?", "expected": "CRA 2015 s.19"},
+  {"id": "search-49", "question": "It's been eight months since I bought it. Can I still ask the dealer to repair the engine?", "expected": "CRA 2015 s.23"}
 ]
