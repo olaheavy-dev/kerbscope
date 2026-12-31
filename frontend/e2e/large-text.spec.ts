@@ -177,7 +177,7 @@ for (const [place, reach] of Object.entries(PLACES))
     }
   });
 
-// The button goes under the box from about 103% on a phone of 320 px, 118% on one of 360 px and 128% on one of 390 px.
+// The button goes under the box from about 103% on a phone of 320 px, 115% on one of 360 px and 125% on one of 390 px.
 test("the bar stays easy to tap, and hides nothing, at each size of text", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
@@ -185,7 +185,7 @@ test("the bar stays easy to tap, and hides nothing, at each size of text", async
   await checkCar(page);
   const wrong: string[] = [];
   for (const width of [320, 360, 390])
-    for (const size of [100, 112.5, 125, 130, 150, 175, 200]) {
+    for (const size of [100, 103, 105, 109, 112.5, 125, 130, 150, 175, 200]) {
       await page.setViewportSize({ width, height: 800 });
       await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), size);
       const { bar, room, lowest } = await box(page).evaluate((input) => {
