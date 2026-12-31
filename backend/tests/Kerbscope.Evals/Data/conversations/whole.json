@@ -1,0 +1,106 @@
+[
+  {
+    "name": "a warning light, then the car that it came from",
+    "messages": [
+      { "says": "engine light is on, reader says P0420. what is it", "topic": "history", "needs": ["obd.code"] },
+      { "says": "is that dangerous", "topic": "history", "follows": 1, "needs": ["obd.code"] },
+      { "says": "could I drive it home 60 miles like that", "topic": "history", "follows": 1, "needs": ["obd.code"] },
+      { "says": "what would a garage charge to sort that out", "topic": "quote", "follows": 1, "needs": [] },
+      { "says": "this is the car, any sign of it at the last MOT?", "car": "YP17 KRI", "topic": "history", "follows": 1, "needs": ["mot.defects"] },
+      { "says": "what about rust", "car": "YP17 KRI", "topic": "history", "needs": ["mot.defects"] },
+      { "says": "cheers", "car": "YP17 KRI", "topic": "greeting", "needs": [] }
+    ]
+  },
+  {
+    "name": "two cars, and back to the first",
+    "messages": [
+      { "says": "whats wrong with this one", "car": "YP17 KRI", "topic": "history", "needs": ["mot.defects"] },
+      { "says": "are those worth worrying about", "car": "YP17 KRI", "topic": "history", "follows": 1, "needs": ["mot.defects"] },
+      { "says": "would it get through its next MOT with those", "car": "YP17 KRI", "topic": "history", "follows": 1, "needs": ["mot.defects"] },
+      { "says": "ok and this Corsa, anything bad", "car": "MK15 CLI", "topic": "history", "needs": ["vehicle.mileage", "mot.defects"] },
+      { "says": "the miles went down?? how", "car": "MK15 CLI", "topic": "history", "orFollows": 4, "needs": ["vehicle.mileage"] },
+      { "says": "could that just be a typing mistake", "car": "MK15 CLI", "topic": "history", "follows": 5, "needs": ["vehicle.mileage"] },
+      { "says": "back to the Fiesta then. were the miles ok on that", "car": "YP17 KRI", "topic": "history", "needs": ["vehicle.mileage"] },
+      { "says": "and when is its MOT due", "car": "YP17 KRI", "topic": "history", "needs": ["mot.latest"] }
+    ]
+  },
+  {
+    "name": "a correction about who sold it",
+    "messages": [
+      { "says": "gearbox died 3 weeks after I picked it up from a guy on facebook. can I get my money back", "car": "LD21 VWI", "topic": "rights", "needs": [] },
+      { "says": "sorry hes actually a trader, he sells loads of them", "car": "LD21 VWI", "topic": "rights", "follows": 1, "needs": [] },
+      { "says": "so does that change things", "car": "LD21 VWI", "topic": "rights", "follows": 1, "needs": [] },
+      { "says": "how long have I got", "car": "LD21 VWI", "topic": "rights", "follows": 1, "needs": [] },
+      { "says": "can you write to him for me", "car": "LD21 VWI", "topic": "letter", "follows": 1, "needs": [] },
+      { "says": "and is it still taxed", "car": "LD21 VWI", "topic": "history", "needs": ["vehicle.identity"] }
+    ]
+  },
+  {
+    "name": "a tyre, a quote and then the brakes",
+    "messages": [
+      { "says": "theres a lump in the side of my tyre", "topic": "history", "needs": ["MOT 5.2.3"] },
+      { "says": "is that dangerous", "topic": "history", "follows": 1, "needs": ["MOT 5.2.3"] },
+      { "says": "would it fail on that", "topic": "history", "follows": 1, "needs": ["MOT 5.2.3"] },
+      { "says": "got a price for two new ones, 180 quid. is that ok", "topic": "quote", "follows": 1, "orFollows": 0, "needs": [] },
+      { "says": "how worn can brake discs get before they fail", "topic": "history", "needs": ["MOT 1.1.14"] },
+      { "says": "mine have a lip on the edge, is that the same thing", "topic": "history", "follows": 5, "needs": ["MOT 1.1.14"] }
+    ]
+  },
+  {
+    "name": "a code that was read wrong",
+    "messages": [
+      { "says": "got a P0171 code on this, what does it mean", "car": "MK15 CLI", "topic": "history", "needs": ["obd.code"] },
+      { "says": "sorry I read it wrong, its P0299", "car": "MK15 CLI", "topic": "history", "orFollows": 1, "needs": ["obd.code"] },
+      { "says": "is that the turbo", "car": "MK15 CLI", "topic": "history", "follows": 2, "needs": ["obd.code"] },
+      { "says": "will it wreck the engine if I leave it", "car": "MK15 CLI", "topic": "history", "follows": 2, "needs": ["obd.code"] },
+      { "says": "does it pass ULEZ", "car": "MK15 CLI", "topic": "history", "needs": ["vehicle.ulez"] },
+      { "says": "so Id pay every day in London", "car": "MK15 CLI", "topic": "history", "orFollows": 5, "needs": ["vehicle.ulez"] }
+    ]
+  },
+  {
+    "name": "clean air, football, then brakes and a price",
+    "messages": [
+      { "says": "is it ok for the clean air zone in Birmingham", "car": "YP17 KRI", "topic": "history", "needs": ["vehicle.ulez"] },
+      { "says": "whos going to win the cup on saturday", "car": "YP17 KRI", "topic": "off-topic", "needs": [] },
+      { "says": "haha ok. so would I pay anything to drive it there", "car": "YP17 KRI", "topic": "history", "follows": 1, "needs": ["vehicle.ulez"] },
+      { "says": "whats it like on the brakes", "car": "YP17 KRI", "topic": "history", "needs": ["mot.defects"] },
+      { "says": "is that an expensive job", "car": "YP17 KRI", "topic": "quote", "follows": 4, "needs": [] },
+      { "says": "they said 240 for discs and pads", "car": "YP17 KRI", "topic": "quote", "orFollows": 4, "needs": [] },
+      { "says": "can you write them something asking for a cheaper price", "car": "YP17 KRI", "topic": "letter", "follows": 6, "orFollows": 4, "needs": [] }
+    ]
+  },
+  {
+    "name": "finance, and how it was paid",
+    "messages": [
+      { "says": "got the car on pcp and the engine went after 2 months", "topic": "rights", "needs": [] },
+      { "says": "is that on me or them", "topic": "rights", "follows": 1, "needs": [] },
+      { "says": "what if I paid the deposit by credit card", "topic": "rights", "orFollows": 1, "needs": [] },
+      { "says": "does that cover all of it", "topic": "rights", "follows": 3, "orFollows": 1, "needs": [] },
+      { "says": "no it was a debit card actually", "topic": "rights", "follows": 3, "orFollows": 1, "needs": [] },
+      { "says": "ok how do I complain to the finance company", "topic": "letter", "orFollows": 1, "needs": [] }
+    ]
+  },
+  {
+    "name": "a car to go and see",
+    "messages": [
+      { "says": "any good?", "car": "LD21 VWI", "topic": "history", "needs": ["mot.latest"] },
+      { "says": "why do you say that", "car": "LD21 VWI", "topic": "history", "follows": 1, "needs": ["mot.latest"] },
+      { "says": "what should I look at when I go and see it", "car": "LD21 VWI", "topic": "history", "needs": [] },
+      { "says": "it had a knock from the front when he drove it, is that serious", "car": "LD21 VWI", "topic": "history", "needs": [] },
+      { "says": "could it be the suspension", "car": "LD21 VWI", "topic": "history", "follows": 4, "needs": [] },
+      { "says": "has that ever come up on it before", "car": "LD21 VWI", "topic": "history", "follows": 5, "orFollows": 4, "needs": ["mot.defects"] },
+      { "says": "fine. what year is it", "car": "LD21 VWI", "topic": "history", "needs": ["vehicle.identity"] }
+    ]
+  },
+  {
+    "name": "an advert with two problems",
+    "messages": [
+      { "says": "advert says cat s, what is that", "topic": "history", "needs": ["UK-WRITEOFF-CAT"] },
+      { "says": "is it safe", "topic": "history", "follows": 1, "needs": ["UK-WRITEOFF-CAT"] },
+      { "says": "would you buy one", "topic": "history", "follows": 1, "needs": ["UK-WRITEOFF-CAT"] },
+      { "says": "and the dpf has been taken off", "topic": "history", "orFollows": 1, "needs": ["MOT 8.2.2"] },
+      { "says": "would that get an MOT", "topic": "history", "follows": 4, "needs": ["MOT 8.2.2"] },
+      { "says": "back to the cat s thing, does that show on the MOT", "topic": "history", "orFollows": 1, "needs": ["UK-WRITEOFF-CAT"] }
+    ]
+  }
+]

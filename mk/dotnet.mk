@@ -4,7 +4,7 @@
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid dev-aspire ratings
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid dev-aspire ratings
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + Dashboard)
 	dotnet run --project backend/src/Kerbscope.AppHost/Kerbscope.AppHost.csproj
@@ -37,6 +37,9 @@ evals-paid: ## PAID: score the AI that chooses a specialist, 225 questions (SETS
 
 evals-facts-paid: ## PAID: compare two models at choosing facts (#329), 120 calls, stopping at 45p. Needs Llm__ApiKey and the owner's approval
 	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidFactEvals" --logger "console;verbosity=detailed"
+
+evals-conversations-paid: ## PAID: score whole conversations (#283), 59 messages, each asked at most twice, stopping at 10p. Needs Llm__ApiKey and the owner's approval
+	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
 
 evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.html
 	dotnet tool restore
