@@ -53,6 +53,8 @@ async function check(page: Page) {
   await page.getByLabel(/number plate$/).fill("YP17 KRI");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("article", { name: "Result for YP17 KRI" })).toBeVisible();
+  // The page moves to the answer just after it shows it, and not when a card already has the focus.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 }
 async function ask(page: Page, text: string) {
   const before = await page.getByTestId("chat-turn").count();
