@@ -17,7 +17,8 @@ const FOLDERS: [folder: string, files: RegExp][] = [
   ["backend/data", /\.(md|csv)$/],
 ];
 const SINGLE = ["global.json", "backend/Directory.Build.props"];
-const NOT_BUILT = /(^|\/)(\.|(bin|obj)\/)|^backend\/src\/Kerbscope\.AppHost\/|\/launchSettings\.json$/;
+const NOT_BUILT =
+  /(^|\/)(\.|(bin|obj)\/)|^backend\/src\/Kerbscope\.AppHost\/|\/launchSettings\.json$/;
 
 function sources(root: string): string[] {
   const found = FOLDERS.flatMap(([folder, files]) =>
