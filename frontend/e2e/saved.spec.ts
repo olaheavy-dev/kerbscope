@@ -524,7 +524,7 @@ test.describe("one browser, two people", () => {
     await check(page);
     await nextPersonSignsIn(page);
     await button(page, "Save car, YP17 KRI").click();
-    await expect(page.getByText(/^This browser is signed in to an account now\./)).toBeVisible();
+    await expect(page.getByText(/^Someone is now signed in on this browser\./)).toBeVisible();
     await expect(button(page, `Account, ${NEXT}`)).toBeVisible();
     expect(callsOf(NEXT)).toEqual([]);
     await button(page, "Save car, YP17 KRI").click();

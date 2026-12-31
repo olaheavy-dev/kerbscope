@@ -24,6 +24,12 @@ function took() {
   until(takeChat((chat) => chats.push(chat)));
   return chats;
 }
+/** The browser stops the tab, or loads another page: no timer runs. Clearing them also sets the clock back. */
+function sleep(ms: number) {
+  const now = Date.now();
+  vi.clearAllTimers();
+  vi.setSystemTime(now + ms);
+}
 const PLATE = { plate: "YP17 KRI" };
 
 afterEach(() => {
@@ -73,27 +79,53 @@ it("goes away with the next page of ours, and stays on the sign-in page", () => 
   expect(sessionStorage).toHaveLength(0);
 });
 
-it("is removed after 30 minutes, while the page stays open and after a new load", () => {
+it("is removed after 5 minutes when nobody asked for a link or for Google", () => {
   vi.useFakeTimers();
   arrive("/sign-in");
   keepChat(PLATE, PLATE);
-  vi.advanceTimersByTime(30 * 60_000 - 1);
+  vi.advanceTimersByTime(5 * 60_000 - 1);
+  expect(sessionStorage).toHaveLength(1);
+  vi.advanceTimersByTime(1);
+  expect(sessionStorage).toHaveLength(0);
+  // Also when the timer did not run, because the browser had stopped the tab.
+  keepChat(PLATE, PLATE);
+  sleep(5 * 60_000);
+  expect(sessionStorage).toHaveLength(1);
+  until(endOldChat());
+  expect(sessionStorage).toHaveLength(0);
+});
+
+it("is removed 30 minutes after it was kept, once somebody asked, also after a new load", () => {
+  vi.useFakeTimers();
+  arrive("/sign-in");
+  keepChat(PLATE, PLATE);
+  vi.advanceTimersByTime(4 * 60_000);
+  noteAsked("alex@example.com");
+  vi.advanceTimersByTime(26 * 60_000 - 1);
   expect(sessionStorage).toHaveLength(1);
   vi.advanceTimersByTime(1);
   expect(sessionStorage).toHaveLength(0);
 
   keepChat(PLATE, PLATE);
+  noteAsked("alex@example.com");
   // Another load: its own timer, for what is left of the time.
-  vi.clearAllTimers();
-  vi.advanceTimersByTime(20 * 60_000);
+  sleep(20 * 60_000);
   until(endOldChat());
-  vi.advanceTimersByTime(10 * 60_000);
+  vi.advanceTimersByTime(10 * 60_000 - 1);
+  expect(sessionStorage).toHaveLength(1);
+  vi.advanceTimersByTime(1);
   expect(sessionStorage).toHaveLength(0);
 });
 
 it("does not count after its time, from another version, or when it is no chat", () => {
   const old = { version: 1, at: Date.now(), attempt: OTHER, chat: PLATE };
-  const late = { version: 2, at: Date.now() - 30 * 60_000, attempt: OTHER, chat: PLATE };
+  const late = {
+    version: 2,
+    isAsked: true,
+    at: Date.now() - 30 * 60_000,
+    attempt: OTHER,
+    chat: PLATE,
+  };
   for (const text of ["no json", "null", "{}", JSON.stringify(old), JSON.stringify(late)]) {
     sessionStorage.setItem(KEY, text);
     arrive("/", OTHER);

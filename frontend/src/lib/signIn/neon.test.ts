@@ -589,6 +589,26 @@ describe("when Neon does not answer", () => {
     );
     expect(await browser.email()).toBeUndefined();
   });
+
+  it.each(["before", "after"])(
+    "shows nobody when it breaks %s the new session, and not the person before",
+    async (when) => {
+      const browser = new Browser();
+      await browser.signIn("alex@example.com");
+      await browser.post(askEmail, { email: "sam@example.com" });
+      const { headers } = await fetch(neon.emails.at(-1)!.link, { redirect: "manual" });
+      if (when === "before") neon.state.mode = 500;
+      else neon.state.breaksAfterSignIn = true;
+      expect(await browser.finish(headers.get("location")!)).toBe(
+        `${SITE}/sign-in?state=unavailable`,
+      );
+      neon.state.mode = "up";
+      expect(await browser.email()).toBeUndefined();
+      expect(await browser.run(accountCode)).toBeUndefined();
+      // So nothing can be saved, for either of the two.
+      expect(await browser.credentials()).toEqual({});
+    },
+  );
 });
 
 describe("a visitor with too many tries", () => {

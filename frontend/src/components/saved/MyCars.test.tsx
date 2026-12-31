@@ -209,7 +209,7 @@ it("shows saved answers by conversation, and deletes one", async () => {
 
   await press("Delete the conversation: Can I send it back?");
   expect(screen.getByRole("group", { name: "Delete this conversation?" })).toHaveTextContent(
-    "All its answers go, also any about other cars or no car.",
+    "This deletes every answer in it, including any that are not about this car.",
   );
   await act(
     async () => void fireEvent.click(within(newest!).getByRole("button", { name: "Delete" })),
@@ -235,7 +235,7 @@ it("names what goes in the window of the answers about no car", async () => {
   await press("General answers (1)");
   await press("Delete the conversation: What is MOT?");
   expect(screen.getByRole("group", { name: "Delete this conversation?" })).toHaveTextContent(
-    "All its answers go, also any about a car.",
+    "This deletes every answer in it, including any about a car.",
   );
 });
 

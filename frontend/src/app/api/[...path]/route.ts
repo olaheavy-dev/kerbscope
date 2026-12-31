@@ -27,7 +27,12 @@ async function handle(request: Request, { params }: RouteContext<"/api/[...path]
   if (isPersonal) {
     const { accountCode } = await import("@/lib/signIn/neon");
     const now = await accountCode();
-    if (now && now !== request.headers.get(ACCOUNT_HEADER)) {
+    // Without an account we cannot tell whose session it is, so its token must not be used.
+    if (!now) {
+      watch.onEnd(401, "answered");
+      return problem(401, "Unauthorized", "Nobody is signed in.");
+    }
+    if (now !== request.headers.get(ACCOUNT_HEADER)) {
       watch.onEnd(OTHER_ACCOUNT, "answered");
       return problem(OTHER_ACCOUNT, "Precondition Failed", "Another account is signed in now.");
     }

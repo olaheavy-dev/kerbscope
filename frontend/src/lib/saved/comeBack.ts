@@ -1,14 +1,18 @@
 // The chat that waits while a person signs in (#586). It is in this tab's own storage, never in an address, because it
 // holds a number plate. It belongs to one attempt to sign in: an id that goes with the request for a link or for Google,
 // and comes back only at the end of that sign-in (/sign-in/finish). No other way to a page of ours brings the chat back,
-// and any other page removes it. After 30 minutes it is removed too.
+// and any other page removes it. It is removed too after 5 minutes, or after 30 when the person asked for a link or for
+// Google in that time.
 import { pageAccount } from "@/lib/saved/person";
 import { ATTEMPT_HASH, attemptIn, SIGN_IN_PAGE } from "@/lib/signIn/paths";
 
 const KEY = "kerbscope-come-back";
 /** Raise it when the shape of a kept chat changes, so that a new page never reads an old one. */
 const VERSION = 2;
-const GOOD_FOR_MS = 30 * 60_000;
+/** Until the person asks for a link or for Google. Somebody who only left the page open can be followed by another. */
+const GOOD_UNASKED_MS = 5 * 60_000;
+/** After that. Both count from the moment that the chat was kept. */
+const GOOD_ASKED_MS = 30 * 60_000;
 /** The new tab does not wait longer for the first one. A tab in the background of a phone can be asleep. */
 const PATIENCE_MS = 2_000;
 
@@ -23,13 +27,14 @@ type Kept<Chat> = {
   chat: Chat;
 };
 
+const endOf = ({ at, isAsked }: Kept<unknown>) => at + (isAsked ? GOOD_ASKED_MS : GOOD_UNASKED_MS);
+
 function read(): Kept<unknown> | null {
   try {
     const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Kept<unknown> | null;
-    const age = Date.now() - Number(kept?.at);
-    return kept?.version === VERSION && kept.attempt && kept.chat && age >= 0 && age < GOOD_FOR_MS
-      ? kept
-      : null;
+    if (kept?.version !== VERSION || !kept.attempt || !kept.chat) return null;
+    const now = Date.now();
+    return kept.at <= now && now < endOf(kept) ? kept : null;
   } catch {
     return null;
   }
@@ -60,7 +65,7 @@ function endInTime() {
   clearTimeout(timer);
   const kept = read();
   if (!kept) forgetChat();
-  else timer = setTimeout(endInTime, kept.at + GOOD_FOR_MS - Date.now());
+  else timer = setTimeout(endInTime, endOf(kept) - Date.now());
 }
 
 /** Keeps the chat, or the smaller one when there is no room for it. */

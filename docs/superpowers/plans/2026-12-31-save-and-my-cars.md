@@ -26,11 +26,12 @@ Before the person leaves, the chat goes into this tab's own storage (`sessionSto
 | Comes to any page of ours in another way | Is removed |
 | Asks for a second link, to another address, or for Google after a link | Is removed: it can be another person on a shared computer. A correction before the first link went out changes nothing |
 | Was signed in when the chat was made, and another account signs in | Is removed |
-| Does nothing for 30 minutes | Is removed by a timer. A tab that the browser had stopped removes it when it runs again |
+| Asks for no link and does not press Google for 5 minutes | Is removed by a timer |
+| Asked, but does not finish within 30 minutes of leaving the chat | Is removed by the same timer. A tab that the browser had stopped removes it when it runs again |
 
 On a phone, a tab in the background can be asleep. Then the new tab shows the home page, signed in, and the person goes back to the car themselves. "Sign in" in the header keeps an open chat too, but nothing is saved then: the person did not press Save.
 
-**What we cannot tell:** a person presses "Sign in", asks for nothing and leaves, and within 30 minutes somebody else signs in on that open page. For us that is one sign-in, so the chat comes back in the account of the second person.
+**What we cannot tell:** a person presses "Sign in", asks for nothing and leaves, and within 5 minutes somebody else signs in on that open page. For us that is one sign-in, so the chat comes back in the account of the second person.
 
 **Is it safe to save without a second press?** Yes, apart from that case. The wish exists only when the person pressed "Sign in" in our own box. Another website cannot write our storage, speak on our channel or know the id, and cannot finish a sign-in here: a link works only with the cookie of the browser that asked for it. The save itself is a normal call from our page, which the server takes only from our own website.
 
@@ -43,7 +44,7 @@ A tab that stays open knows only the person it was drawn for. So the header give
 3. **Signing out tells the other tabs of this browser,** and they load again too.
 4. **A person who comes back to a tab, or presses Back:** the page asks our server who is signed in (`/api/auth/account`, which never asks Neon). After Back it shows nothing until it knows.
 
-The ticks of the viewing checklist are not part of an account. They stay in the browser after a sign-out, as the page says, and the next person sees them if they check the same car.
+The ticks of the viewing checklist are not part of an account. They stay in the browser after a sign-out, as the page says, and the next person sees them if they check the same car. The owner chose this on 31 December 2026: "Keep the ticks (Recommended)".
 
 ## Where it is
 
@@ -71,7 +72,7 @@ Nothing in `lib/saved/` draws anything, so the MCP server can offer the same fea
 | Delete | Asks in the card itself, in the same space, so nothing moves. Escape cancels the question, and the window stays. Then the focus goes to the next car or conversation |
 | "Saved" for a conversation | Words and no button, because there is nothing more to press. "View in My cars" stands beside it |
 | More cars than the list shows | "My cars (50+)" |
-| Deleting one conversation | All its answers go, also those about other cars or no car, so the question says so |
+| Deleting one conversation | All its answers go, also those about other cars or no car. The question says: "This deletes every answer in it, including any that are not about this car." For the general answers: "This deletes every answer in it, including any about a car." |
 | An MOT that has ended since the save | "MOT ended on ...", in the colour of a warning, and "Ask for a new MOT before you buy" in place of the saved answer. Only three saved answers stay, because they are more serious: the mileage, the faults and a recall |
 | A car that only has a conversation | An outline and not a picture, because we did not save what it looks like |
 | "Check again" | Shows today's records in the chat. The saved record changes only when the person presses "Save car" there |

@@ -106,6 +106,16 @@ it.each([
 });
 
 describe("401 always means that nobody is signed in", () => {
+  it("refuses a session whose account it cannot read, and does not use its token", async () => {
+    accountCode.mockResolvedValue(undefined);
+    for (const account of ["a", ""]) {
+      const headers = { origin: SITE, "x-kerbscope-account": account };
+      expect((await call("/api/v1/cases/save-car", headers)).status).toBe(401);
+    }
+    expect(personToken).not.toHaveBeenCalled();
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
   it("says so itself, without a call to the API", async () => {
     personToken.mockResolvedValue(undefined);
     accountCode.mockResolvedValue(undefined);

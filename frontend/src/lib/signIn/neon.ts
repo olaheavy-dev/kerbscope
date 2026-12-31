@@ -148,16 +148,19 @@ export async function finishSignIn(from: URLSearchParams): Promise<ReturnState |
 
   const old = jar.get(SESSION_COOKIE)?.value;
   try {
-    const { data } = await ask<{ session?: unknown }>(() =>
-      neon().getSession({
+    const { data } = await ask<{ session?: unknown }>(async () => {
+      // The person before goes first. The package can stop halfway, and must not leave their name beside a new session.
+      // The challenge stays, because the exchange needs it.
+      if (old) forgetToken(old);
+      await clearCookies([SESSION_COOKIE, DATA_COOKIE]);
+      return neon().getSession({
         query: { neon_auth_session_verifier: verifier, disableCookieCache: "true" },
-      } as object),
-    );
+      } as object);
+    });
     if (!data?.session) return failed;
   } catch (error) {
     return error instanceof TooManyTries ? "limit-tries" : "unavailable";
   }
-  if (old) forgetToken(old);
   // The package asks Neon twice, and says nothing when only the second fails. Then nobody would seem signed in.
   if (await signedInEmail()) return;
   await clearCookies();
@@ -226,9 +229,9 @@ export async function signOut() {
   await clearCookies();
 }
 
-async function clearCookies() {
+async function clearCookies(names = [SESSION_COOKIE, DATA_COOKIE, CHALLENGE_COOKIE]) {
   const jar = await cookies();
-  for (const name of [SESSION_COOKIE, DATA_COOKIE, CHALLENGE_COOKIE])
+  for (const name of names)
     // A browser takes a change to a "__Secure-" cookie only with `secure`.
     jar.set(name, "", { path: "/", maxAge: 0, secure: true, httpOnly: true, sameSite: "lax" });
 }

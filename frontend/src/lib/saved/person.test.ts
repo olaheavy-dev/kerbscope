@@ -66,7 +66,7 @@ it("only draws the header again on a page from before anybody signed in", async 
   openPage(null);
   fetched.mockImplementation(async () => Response.json({}, { status: 412 }));
   expect(await saveCar("YP17KRI")).toMatchObject({
-    words: expect.stringMatching(/^This browser is signed in to an account now\./),
+    words: expect.stringMatching(/^Someone is now signed in on this browser\./),
   });
   expect(draw).toHaveBeenCalledTimes(1);
   expect(load).not.toHaveBeenCalled();
