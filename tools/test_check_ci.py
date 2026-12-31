@@ -1,11 +1,12 @@
 """Every way of writing a permission that can publish is found, wherever it stands (check_ci.py, #274)."""
 
+import copy
 import itertools
 import re
 import unittest
 from pathlib import Path
 
-from check_ci import ON_MAIN, publishing_problems, read_workflows
+from check_ci import ON_MAIN, SUMS_UP, publishing_problems, read_workflows, summing_up_problems
 
 # What stands after "permissions:", with > for one more level of space.
 CAN_WRITE = [
@@ -92,6 +93,68 @@ class Publishing(unittest.TestCase):
         self.assertEqual(allowed, [])
         for case, found in zip(cases[1:], refused, strict=True):
             self.assertTrue(found, case[1])
+
+
+class SummingUp(unittest.TestCase):
+    """The required checks look at every other job of their workflow, one change at a time (#638)."""
+
+    def setUp(self):
+        root = Path(__file__).resolve().parents[1] / ".github/workflows"
+        self.workflows = dict(zip(SUMS_UP, read_workflows([(root / name).read_text() for name in SUMS_UP]), strict=True))
+
+    def test_the_name_is_the_required_check_and_nothing_is_left_out(self):
+        for name, title in {"ci.yml": "make check", "backend-dotnet.yml": "dotnet build and test"}.items():
+            self.assertEqual(self.workflows[name]["jobs"][SUMS_UP[name]]["name"], title)
+            self.assertEqual(summing_up_problems(name, self.workflows[name]), [])
+
+    def test_each_way_to_miss_a_job_is_found(self):
+        for name, at in SUMS_UP.items():
+            jobs = self.workflows[name]["jobs"]
+            changes = {
+                "a new job": lambda all_jobs: all_jobs.update(extra={"steps": []}),
+                "no if": lambda all_jobs: all_jobs[at].pop("if"),
+                "another if": lambda all_jobs: all_jobs[at].update({"if": "success()"}),
+                "no needs": lambda all_jobs: all_jobs[at].pop("needs"),
+                "no such job": lambda all_jobs: all_jobs.pop(at),
+            }
+            for other in set(jobs) - {at}:
+                changes[f"{other} not needed"] = lambda all_jobs, other=other: all_jobs[at]["needs"].remove(other)
+            for word in jobs[at]["steps"][0]["env"]:
+                changes[f"{word} not read"] = lambda all_jobs, word=word: all_jobs[at]["steps"][0]["env"].pop(word)
+                changes[f"{word} not checked"] = lambda all_jobs, word=word: all_jobs[at]["steps"][0].update(
+                    run=all_jobs[at]["steps"][0]["run"].replace(f'[ "${word}" = success ]', "true")
+                )
+                changes[f"{word} may fail"] = lambda all_jobs, word=word: all_jobs[at]["steps"][0].update(
+                    run=all_jobs[at]["steps"][0]["run"].replace(f'"${word}" = success', f'"${word}" != success')
+                )
+            for what, edit in {
+                "or": lambda run: run.replace(" && ", " || "),
+                "or true": lambda run: run.rstrip() + " || true\n",
+                "a line after it": lambda run: run.rstrip() + "\necho done\n",
+                "a comment": lambda run: run.replace("\n[ ", "\n# [ "),
+                "an early end": lambda run: "exit 0\n" + run,
+                "a trap": lambda run: "trap 'exit 0' EXIT\n" + run,
+                "a command in an echo": lambda run: 'echo "$(kill $$)"\n' + run,
+                "nothing": lambda run: "",
+            }.items():
+                changes[what] = lambda all_jobs, edit=edit: all_jobs[at]["steps"][0].update(
+                    run=edit(all_jobs[at]["steps"][0]["run"])
+                )
+            for each in jobs:
+                changes[f"{each} may go wrong"] = lambda all_jobs, each=each: all_jobs[each].update(
+                    {"continue-on-error": True}
+                )
+                changes[f"a step of {each} may go wrong"] = lambda all_jobs, each=each: all_jobs[each]["steps"][-1].update(
+                    {"continue-on-error": True}
+                )
+            for more in ({"continue-on-error": True}, {"if": "success()"}):
+                changes[f"the step has {more}"] = lambda all_jobs, more=more: all_jobs[at]["steps"][0].update(more)
+            changes["a second step"] = lambda all_jobs: all_jobs[at]["steps"].insert(0, {"run": "true"})
+            for what, change in changes.items():
+                changed = copy.deepcopy(jobs)
+                change(changed)
+                with self.subTest(f"{name}: {what}"):
+                    self.assertTrue(summing_up_problems(name, {"jobs": changed}))
 
 
 class HookDownloads(unittest.TestCase):
