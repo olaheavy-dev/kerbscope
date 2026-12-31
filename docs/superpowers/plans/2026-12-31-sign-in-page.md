@@ -37,8 +37,8 @@ All are for the web service. With `SIGN_IN` on, the server does not start when o
 | `NEON_AUTH_COOKIE_SECRET` | 32 characters or more, from `openssl rand -base64 32`. A new value signs everybody out | Yes, as a file | No start |
 | `SIGN_IN_EMAILS_PER_ADDRESS_HOUR` | Emails to one address in an hour | No | 3 |
 | `SIGN_IN_EMAILS_PER_VISITOR_HOUR` | Emails for one visitor in an hour | No | 10 |
-| `SIGN_IN_EMAILS_PER_DAY` | Emails in all in 24 hours | No | 80 |
-| `SIGN_IN_EMAILS_PER_MONTH` | Emails in all in a calendar month (UTC) | No | 2400 |
+| `SIGN_IN_EMAILS_PER_DAY` | Emails in all in 24 hours. The email account is shared with other mail, which gets the other 20 of a day (#591) | No | 80 |
+| `SIGN_IN_EMAILS_PER_MONTH` | Emails in all in a calendar month (UTC). The other mail gets the other 600 of a month (#591) | No | 2400 |
 | `SIGN_IN_EMAILS_PER_VISITOR_DAY` | Emails for one visitor in 24 hours | No | 20 |
 | `SIGN_IN_CALLS_PER_VISITOR_HOUR` | Calls to Neon for one visitor in an hour: Google, links, the end of a sign-in, sign-out | No | 60 |
 | `SIGN_IN_TOKENS_PER_VISITOR_HOUR` | New tokens for one visitor in an hour. They count towards nothing else | No | 300 |
