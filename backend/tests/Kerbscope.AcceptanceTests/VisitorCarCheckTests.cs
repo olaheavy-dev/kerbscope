@@ -265,6 +265,34 @@ public sealed class VisitorCarCheckTests
         Assert.Contains(Words, await AskAsync(client, "/v1/cases/save-car", "save", "BB22BBB"), StringComparison.Ordinal);
     }
 
+    /// <summary>Our web server checks the car before each save, and says that the check is for one (#586).</summary>
+    [Fact]
+    public async Task OurOwnCheckBeforeASave_CountsOnlyWhenItLooksTheCarUp()
+    {
+        var records = new Records();
+        await using var server = Server(records, carChecks: 2);
+        using var client = server.CreateClient();
+        using var saving = server.CreateClient();
+        saving.DefaultRequestHeaders.Add("X-Kerbscope-For-Save", "1");
+        async Task<string> SaveAsync(string plate)
+        {
+            var audit = await AskAsync(saving, "/v1/vehicles/audit", "check", plate);
+            return audit.Contains(Words, StringComparison.Ordinal) ? audit : await AskAsync(client, "/v1/cases/save-car", "save", plate);
+        }
+
+        await AskAsync(client, "/v1/vehicles/audit", "check", "AA11AAA");
+        // Held in memory: free, however often.
+        Assert.DoesNotContain(Words, await SaveAsync("AA11AAA"), StringComparison.Ordinal);
+        Assert.DoesNotContain(Words, await SaveAsync("AA11AAA"), StringComparison.Ordinal);
+        // Not in memory: one car check for the whole save, and it was the last.
+        Assert.DoesNotContain(Words, await SaveAsync("BB22BBB"), StringComparison.Ordinal);
+        Assert.Contains(Words, await SaveAsync("CC33CCC"), StringComparison.Ordinal);
+        Assert.Contains(Words, await AskAsync(client, "/v1/vehicles/audit", "check", "LD21VWI"), StringComparison.Ordinal);
+        Assert.Equal(["AA11AAA", "BB22BBB"], records.Cars);
+        // And a car that we hold can still be saved.
+        Assert.DoesNotContain(Words, await SaveAsync("BB22BBB"), StringComparison.Ordinal);
+    }
+
     /// <summary>The car is in memory and DVSA's answer is not, so the limit, and not an outage, is the reason.</summary>
     [Fact]
     public async Task ASaveThatWouldAskDvsaAgain_AfterTheLimit_SavesNothing()

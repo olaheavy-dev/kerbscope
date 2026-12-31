@@ -4,7 +4,11 @@ import { POST } from "@/app/api/[...path]/route";
 // Our web server adds our short answer to a car that a person saves, and takes nothing else from the browser (#586).
 
 const forgetPersonToken = vi.hoisted(() => vi.fn<() => Promise<void>>());
-vi.mock("@/lib/signIn/neon", () => ({ personToken: async () => "a.b.c", forgetPersonToken }));
+vi.mock("@/lib/signIn/neon", () => ({
+  personToken: async () => "a.b.c",
+  accountCode: async () => "a",
+  forgetPersonToken,
+}));
 
 const SITE = "https://www.example.com";
 const AUDIT = {
@@ -39,7 +43,13 @@ const AUDIT = {
 };
 
 const fetched = vi.fn<typeof fetch>();
-const calls: { path: string; body: unknown; token: string | null; visitor: string | null }[] = [];
+const calls: {
+  path: string;
+  body: unknown;
+  token: string | null;
+  visitor: string | null;
+  isForSave: boolean;
+}[] = [];
 let audit: () => Response;
 
 beforeEach(() => {
@@ -57,6 +67,7 @@ beforeEach(() => {
       body: await new Response(init?.body).json(),
       token: headers.get("authorization"),
       visitor: headers.get("x-kerbscope-visitor"),
+      isForSave: headers.has("x-kerbscope-for-save"),
     });
     return path.endsWith("/audit") ? audit() : Response.json({ keptEarlier: false });
   });
@@ -69,7 +80,12 @@ afterEach(() => {
 function save(body: string) {
   const request = new Request(`${SITE}/api/v1/cases/save-car`, {
     method: "POST",
-    headers: { origin: SITE, "content-type": "application/json", "x-forwarded-for": "192.0.2.1" },
+    headers: {
+      origin: SITE,
+      "content-type": "application/json",
+      "x-forwarded-for": "192.0.2.1",
+      "x-kerbscope-account": "a",
+    },
     body,
   });
   return POST(request, {
@@ -87,6 +103,8 @@ it("works out the short answer itself, and drops the one from the browser", asyn
       // Checking a car never says who is signed in, but it counts for this visitor.
       token: null,
       visitor: expect.stringMatching(/^[0-9a-f]{64}$/),
+      // So the API counts it only when it has to look the car up.
+      isForSave: true,
     },
     {
       path: "/base/v1/cases/save-car",
@@ -96,6 +114,7 @@ it("works out the short answer itself, and drops the one from the browser", asyn
       },
       token: "Bearer a.b.c",
       visitor: calls[0]!.visitor,
+      isForSave: false,
     },
   ]);
 });

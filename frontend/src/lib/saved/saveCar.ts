@@ -45,6 +45,8 @@ export async function withOurAnswer(
   // Not who is signed in: checking a car never says that (src/lib/auth.ts).
   const asked = new Headers({ ...headers, ...credentials });
   asked.delete("authorization");
+  // This check is part of the save, so the API counts it only when it has to look the car up (VisitorLimits.cs).
+  asked.set("x-kerbscope-for-save", "1");
   watch.onSent();
   try {
     const checked = await fetch(
