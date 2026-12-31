@@ -1,9 +1,10 @@
-import { type FormEvent, type Ref } from "react";
+import { useId, type FormEvent, type Ref } from "react";
 
 import { AskCar } from "@/components/chat/AskCar";
 import { ChatIcon } from "@/components/Icons";
 import { canBecomePlate, findPlate, readPlateBox } from "@/lib/vehicles/plate";
 
+const QUESTION_LIMIT = 1_000;
 const PLATE_TEXT_CLASS =
   "text-plate-ink font-mono text-xl font-bold tracking-wider uppercase min-[390px]:@min-[20.5rem]:text-2xl @max-[17.6rem]:tracking-normal";
 
@@ -51,11 +52,14 @@ export function AskBox({
   isLarge?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }) {
-  const isEmpty = value.trim() === "";
-  const isWhole = wantsPlate
-    ? readPlateBox(value)?.kind === "plate"
-    : findPlate(value)?.question === "";
-  const isPlate = isWhole || (wantsPlate && (isEmpty || canBecomePlate(value)));
+  // Keep the draft intact. Native maxLength silently cuts the end off pasted text.
+  const lengthProblem = useId();
+  const tooLong = value.length > QUESTION_LIMIT;
+  const isEmpty = !tooLong && value.trim() === "";
+  const isWhole =
+    !tooLong &&
+    (wantsPlate ? readPlateBox(value)?.kind === "plate" : findPlate(value)?.question === "");
+  const isPlate = isWhole || (!tooLong && wantsPlate && (isEmpty || canBecomePlate(value)));
   const action = busy ? "Checking" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
   // With very large letters on a phone, the button goes to the next line, and the box has room for a number plate
   // (#572). At the usual size of text, the box of a phone of 320 px is 18rem wide.
@@ -66,7 +70,7 @@ export function AskBox({
       noValidate
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        if (!busy) onSubmit();
+        if (isReady && !busy && !tooLong) onSubmit();
       }}
       className="@container flex flex-wrap gap-[min(0.625rem,2.8vw)]"
     >
@@ -100,22 +104,21 @@ export function AskBox({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-label={label}
-          aria-invalid={isWrong || undefined}
-          aria-describedby={problemId}
+          aria-invalid={tooLong || isWrong || undefined}
+          aria-describedby={tooLong ? lengthProblem : problemId}
           autoComplete="off"
           spellCheck={!isPlate}
           enterKeyHint="go"
-          maxLength={1000}
           className={`relative min-w-0 flex-1 bg-transparent px-3 focus:outline-none @max-[17.6rem]:px-1 ${isPlate && !isEmpty ? PLATE_TEXT_CLASS : `text-base ${isPlate ? "text-plate-ink" : "text-text-primary"}`}`}
         />
       </div>
       <button
         type="submit"
-        disabled={busy || !isReady}
+        disabled={busy || !isReady || tooLong}
         // Firefox keeps a button's old state after a reload, unless this is off. React's types do not know it:
         // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#autocomplete
         {...{ autoComplete: "off" }}
-        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:gap-2 ${isLarge ? "w-21 grow min-[360px]:w-30" : "w-21 px-[min(0.75rem,3vw)] min-[360px]:w-auto min-[360px]:min-w-[min(7.5rem,34vw)] @max-[17.6rem]:grow"} ${height}`}
+        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold ${tooLong && isReady && !busy ? "disabled:cursor-not-allowed" : "disabled:cursor-wait"} min-[360px]:gap-2 ${isLarge ? "w-21 grow min-[360px]:w-30" : "w-21 px-[min(0.75rem,3vw)] min-[360px]:w-auto min-[360px]:min-w-[min(7.5rem,34vw)] @max-[17.6rem]:grow"} ${height}`}
       >
         <AskCar
           isLit={!isEmpty || busy}
@@ -125,6 +128,11 @@ export function AskBox({
         {/* While it works, the car moves on its own. A narrow phone has no car, so it keeps the word. */}
         <span className={busy ? "text-sm min-[360px]:sr-only" : undefined}>{action}</span>
       </button>
+      {tooLong ? (
+        <p id={lengthProblem} role="alert" className="text-status-danger basis-full text-base">
+          Use {QUESTION_LIMIT.toLocaleString("en-GB")} characters or fewer.
+        </p>
+      ) : null}
     </form>
   );
 }

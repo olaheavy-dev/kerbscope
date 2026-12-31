@@ -53,3 +53,48 @@ test("only the home page's box is a form before the page is ready", async ({ req
   };
   expect(await formsIn("/")).toBe(1);
 });
+
+test("a long question keeps its ending and waits for a correction", async ({ page }) => {
+  const sent: string[] = [];
+  await page.route("**/api/v1/assistant/stream", (route) => {
+    sent.push(route.request().postDataJSON().message);
+    return route.fulfill({ status: 503 });
+  });
+  await page.goto("/");
+  const box = page.getByLabel(BOX);
+  const submit = page.locator("form button[type=submit]");
+  await expect(submit).toBeEnabled();
+  const start = "Is this a fair price? ";
+  const end = " The garage wants £130.";
+  const question = (length: number) => start.padEnd(length - end.length, "a") + end;
+
+  // Type across the limit, then replace only the middle, keeping the price at the end.
+  await box.fill(question(999));
+  await box.press("End");
+  await box.press("?");
+  await expect(submit).toBeEnabled();
+  await box.press("?");
+  await expect(box).toHaveValue(question(999) + "??");
+  await expect(submit).toBeDisabled();
+  await box.fill(question(999));
+  for (const length of [999, 1000, 1001]) {
+    await box.evaluate(
+      (input: HTMLInputElement, [first, last]) => {
+        input.setSelectionRange(first!, input.value.length - last!);
+      },
+      [start.length, end.length],
+    );
+    await page.keyboard.insertText(question(length).slice(start.length, -end.length));
+    await expect(box).toHaveValue(question(length));
+    await expect(submit).toBeEnabled({ enabled: length <= 1000 });
+  }
+  await expect(box).toHaveAccessibleDescription("Use 1,000 characters or fewer.");
+  await box.press("Enter");
+  await expect(box).toHaveValue(question(1001));
+  expect(sent).toEqual([]);
+
+  await box.fill(question(1000));
+  await expect(box).not.toHaveAttribute("aria-invalid");
+  await box.press("Enter");
+  await expect.poll(() => sent).toEqual([question(1000)]);
+});
