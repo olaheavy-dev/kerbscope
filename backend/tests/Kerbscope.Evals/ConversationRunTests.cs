@@ -132,10 +132,24 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal((4, 3, 1), (score.RightTopics, score.Needed, score.MissingFacts));
     }
 
-    [Fact]
-    public async Task AWrongTopicAndABrokenReply_AreWrongAnswers_AndNotFailures()
+    /// <summary>Text that is no JSON, every kind of JSON that is no object, and an object without a specialist.</summary>
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{")]
+    [InlineData("[]")]
+    [InlineData("[{\"follows\":\"1\"}]")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("1")]
+    [InlineData("\"none\"")]
+    [InlineData("{}")]
+    [InlineData("{\"follows\":null}")]
+    [InlineData("{\"follows\":[1]}")]
+    [InlineData("{\"follows\":{\"follows\":1}}")]
+    [InlineData("{\"follows\":\"99999999999\"}")]
+    public async Task ABrokenReply_IsAWrongAnswer_AndNotAFailure(string broken)
     {
-        using var ai = new StandInAi { Reply = (_, isSorting) => isSorting ? "not json" : null };
+        using var ai = new StandInAi { Reply = (_, isSorting) => isSorting ? broken : null };
 
         var run = await ConversationRun.AskAsync(ai, new LlmOptions(), Set);
 

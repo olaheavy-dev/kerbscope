@@ -275,7 +275,7 @@ public static class ConversationRun
         try
         {
             using var json = JsonDocument.Parse(string.IsNullOrWhiteSpace(reply) ? "{}" : reply);
-            return json.RootElement.TryGetProperty("follows", out var follows)
+            return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("follows", out var follows)
                 && int.TryParse(follows.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
         }
         catch (JsonException)
