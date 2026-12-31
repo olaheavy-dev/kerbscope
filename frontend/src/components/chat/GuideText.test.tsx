@@ -10,7 +10,14 @@ const REST =
   "That is in the main grooves, across the middle three quarters of the tread and all the way round. Less is Dangerous.";
 const TYRE: GuidePassage = {
   factId: "source.1",
-  words: [{ title: null, words: `A car's tyres need at least 1.6 mm of tread. ${REST}`, links: [], freeAdvice: null }],
+  words: [
+    {
+      title: null,
+      words: `A car's tyres need at least 1.6 mm of tread. ${REST}`,
+      links: [],
+      freeAdvice: null,
+    },
+  ],
   fullText:
     "Section 5.2.3 requires at least 1.6 mm (see the [GOV.UK note](https://www.gov.uk/note)). It is a Dangerous defect.",
   where: "For England. [Northern Ireland differs.](https://www.nidirect.gov.uk/mot)",
@@ -24,7 +31,12 @@ const TYRE: GuidePassage = {
 const LAW: GuidePassage = {
   factId: "source.1",
   words: [
-    { title: null, words: "Section 22 gives a short-term right to reject. It ends after 30 days.", links: [], freeAdvice: null },
+    {
+      title: null,
+      words: "Section 22 gives a short-term right to reject. It ends after 30 days.",
+      links: [],
+      freeAdvice: null,
+    },
   ],
   fullText: null,
   where: null,
