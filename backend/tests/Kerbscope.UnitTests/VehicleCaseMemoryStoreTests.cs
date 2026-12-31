@@ -80,6 +80,39 @@ public sealed class VehicleCaseMemoryStoreTests
         });
     }
 
+    /// <summary>A save that says it worked is kept, or a delete took it, and then it can be saved again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeleteDuringASave_NeverLeavesAnAnswerThatCannotBeSavedAgain(bool everything)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            var store = new InMemoryVehicleCaseMemoryStore();
+            VehicleCaseRunRecord[] runs =
+            [
+                .. Enumerable.Range(0, 500).Select(_ => new VehicleCaseRunRecord(
+                    Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow))
+            ];
+            using var saved = new CancellationTokenSource();
+            var deletes = Task.Run(async () =>
+            {
+                while (!saved.IsCancellationRequested)
+                {
+                    await (everything ? store.DeleteAllAsync("owner") : store.DeleteCarAsync("owner", "YP17 KRI"));
+                }
+            });
+            await Task.Run(() => store.AppendAgentRunsAsync(runs));
+            await saved.CancelAsync();
+            await deletes;
+
+            // Saves whatever the delete took, and nothing twice.
+            await store.AppendAgentRunsAsync(runs);
+
+            Assert.Equal(500, (await store.GetCaseAsync("owner", "YP17 KRI"))?.RunCount);
+        }
+    }
+
     [Fact]
     public async Task AConversationSavedNow_IsAtTheTopOfTheList_WheneverItWasAsked()
     {

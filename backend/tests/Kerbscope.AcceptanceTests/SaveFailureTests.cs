@@ -242,6 +242,10 @@ public sealed class SaveFailureTests
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal(words, JsonElement.Parse(body).GetProperty("error").GetString());
+        if (words.StartsWith("Could not load", StringComparison.Ordinal))
+        {
+            Assert.True(response.Headers.CacheControl?.NoStore);
+        }
         Assert.Contains(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal) && line.Contains(log, StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Lines, line => line.Contains(Plate, StringComparison.OrdinalIgnoreCase)
             || line.Contains(Secret, StringComparison.Ordinal));

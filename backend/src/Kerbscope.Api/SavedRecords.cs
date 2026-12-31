@@ -51,17 +51,19 @@ public static class SavedRecords
 
         return read.File is { } file
             ? Results.Ok(new OpenCarResponse(
-                // The count of the answers that are here, which is at most 200.
                 new SavedCarItem(
-                    file.RegistrationNumber, file.Make, file.Model, file.MotExpiryDate, file.CheckedOn, file.Runs.Count),
-                Answers(file)))
+                    file.RegistrationNumber, file.Make, file.Model, file.MotExpiryDate, file.CheckedOn, file.RunCount),
+                Answers(file),
+                HasMore(file)))
             : NotFound();
     }
 
     public static async Task<IResult> OpenNoCarAsync(IVehicleCaseMemoryStore store, string ownerId, ILogger logger, CancellationToken ct)
     {
         var read = await ReadAsync(store, ownerId, SavedCases.NoCar, logger, ct);
-        return read is null ? Failed(NotLoaded) : Results.Ok(new SavedAnswersResponse(Answers(read.File)));
+        return read is null
+            ? Failed(NotLoaded)
+            : Results.Ok(new SavedAnswersResponse(Answers(read.File), read.File?.RunCount ?? 0, HasMore(read.File)));
     }
 
     /// <summary>The same reply whether there was such a car or not.</summary>
@@ -112,6 +114,8 @@ public static class SavedRecords
         var reg = JevVerifiers.NormaliseRegistration(plate);
         return reg.Length is 0 or > SaveSeals.LongestPlate || reg == SavedCases.NoCar ? null : reg;
     }
+
+    private static bool HasMore(VehicleCaseFileRecord? file) => file is not null && file.RunCount > file.Runs.Count;
 
     private static IReadOnlyList<SavedAnswerItem> Answers(VehicleCaseFileRecord? file) =>
     [

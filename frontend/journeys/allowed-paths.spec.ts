@@ -14,7 +14,12 @@ test("an address that the pages do not use gets the same 404", async ({ request 
   for (const [method, path] of [
     ["GET", "/api/mcp"],
     ["POST", "/api/mcp"],
-    ["POST", "/api/v1/cases/lookup"],
+    ["GET", "/api/v1/cases/list"],
+    ["GET", "/api/v1/cases/no-car"],
+    ["POST", "/api/v1/cases/open-car"],
+    ["POST", "/api/v1/cases/delete-car"],
+    ["POST", "/api/v1/cases/delete-no-car"],
+    ["POST", "/api/v1/cases/delete-all"],
     ["GET", "/api/health/live"],
     ["GET", "/api/v1/vehicles/audit"],
     ["DELETE", "/api/v1/vehicles/audit"],

@@ -123,7 +123,7 @@ public sealed class SavedListTests
 
         var opened = await ReadAsync(client, OpenCar, new { registrationNumber = "yp17 kri" });
 
-        Assert.Equal(["answers", "car"], Names(opened));
+        Assert.Equal(["answers", "car", "hasMore"], Names(opened));
         Assert.Equal((Plate, 1), (
             opened.GetProperty("car").GetProperty("registrationNumber").GetString(),
             opened.GetProperty("car").GetProperty("savedAnswers").GetInt32()));
@@ -173,7 +173,7 @@ public sealed class SavedListTests
             await SendAsync(client, DeleteCar, new { registrationNumber = word });
         }
 
-        Assert.Equal("""{"answers":[]}""", none.GetRawText());
+        Assert.Equal("""{"answers":[],"savedAnswers":0,"hasMore":false}""", none.GetRawText());
         Assert.Equal([Plate], Plates(list));
         Assert.Equal(1, list.GetProperty("answersWithNoCar").GetInt32());
         Assert.DoesNotContain("GENERAL", list.GetRawText() + opened.GetRawText(), StringComparison.Ordinal);
@@ -308,6 +308,86 @@ public sealed class SavedListTests
         using var response = await client.PostAsJsonAsync(path, new { registrationNumber = " " });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>The list counts every answer, and so does the call that opens them. It gives the newest 200.</summary>
+    [Theory]
+    [InlineData(Plate, 250)]
+    [InlineData("GENERAL", 250)]
+    [InlineData(Plate, 200)]
+    public async Task Opening_GivesTheTrueCount_AndSaysWhenThereAreMore(string key, int answers)
+    {
+        await using var server = Server();
+        using var client = SignedIn(server);
+        var start = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        await Store(server).AppendAgentRunsAsync(
+        [
+            .. Enumerable.Range(0, answers).Select(i => new VehicleCaseRunRecord(
+                Guid.NewGuid(), "alice", key, "a", "A", "i", "r", "s", $"{i}", "s", false, null, start.AddSeconds(i)))
+        ]);
+
+        var opened = key == "GENERAL" ? await ReadAsync(client, NoCar) : await ReadAsync(client, OpenCar, new { registrationNumber = key });
+
+        var count = key == "GENERAL" ? opened : opened.GetProperty("car");
+        Assert.Equal(answers, count.GetProperty("savedAnswers").GetInt32());
+        Assert.Equal(answers > 200, opened.GetProperty("hasMore").GetBoolean());
+        Assert.Equal(
+            Enumerable.Range(answers - 200, 200).Select(i => $"{i}"),
+            opened.GetProperty("answers").EnumerateArray().Select(answer => answer.GetProperty("question").GetString()));
+    }
+
+    /// <summary>A browser on a shared computer must not keep what a person saved.</summary>
+    [Theory]
+    [InlineData("GET", List, "alice", null, HttpStatusCode.OK)]
+    [InlineData("GET", List, null, null, HttpStatusCode.Unauthorized)]
+    [InlineData("GET", NoCar, "alice", null, HttpStatusCode.OK)]
+    [InlineData("GET", NoCar, null, null, HttpStatusCode.Unauthorized)]
+    [InlineData("POST", OpenCar, "alice", """{"registrationNumber":"YP17KRI"}""", HttpStatusCode.OK)]
+    [InlineData("POST", OpenCar, "alice", """{"registrationNumber":"LD21VWI"}""", HttpStatusCode.NotFound)]
+    [InlineData("POST", OpenCar, "alice", """{"registrationNumber":" "}""", HttpStatusCode.BadRequest)]
+    [InlineData("POST", OpenCar, "alice", "{", HttpStatusCode.BadRequest)]
+    [InlineData("POST", OpenCar, null, """{"registrationNumber":"YP17KRI"}""", HttpStatusCode.Unauthorized)]
+    public async Task WhatIsRead_IsNotToBeKept(string method, string path, string? driver, string? body, HttpStatusCode expected)
+    {
+        await using var server = Server();
+        using var alice = SignedIn(server);
+        await SaveCarAsync(alice);
+        using var client = driver is null ? server.CreateClient() : SignedIn(server, driver);
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (body is not null)
+        {
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        }
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore, response.Headers.ToString());
+    }
+
+    /// <summary>
+    /// A form on another site can send these, with the person's sign-in. It cannot send JSON, so nothing is deleted.
+    /// </summary>
+    [Theory]
+    [InlineData(DeleteCar, "text/plain")]
+    [InlineData(DeleteCar, "application/x-www-form-urlencoded")]
+    [InlineData(DeleteNoCar, "text/plain")]
+    [InlineData(DeleteNoCar, "application/x-www-form-urlencoded")]
+    [InlineData(DeleteAll, "text/plain")]
+    [InlineData(DeleteAll, "application/x-www-form-urlencoded")]
+    public async Task ADeleteThatIsNotJson_IsRefused_AndDeletesNothing(string path, string type)
+    {
+        await using var server = Server();
+        using var client = SignedIn(server);
+        await SaveCarAsync(client);
+        await SaveAnswersAsync(client, await AskAsync(client, "Check the MOT history"),
+            await AskAsync(client, "What can the law do for me?", plate: null));
+        var body = type == "text/plain" ? $$"""{"registrationNumber":"{{Plate}}"}""" : $"registrationNumber={Plate}";
+
+        using var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, type));
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal((2, 2), await LeftAsync(server));
     }
 
     /// <summary>The two calls that these replace are gone.</summary>

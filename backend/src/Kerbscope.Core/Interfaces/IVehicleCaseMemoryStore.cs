@@ -27,7 +27,14 @@ public sealed record VehicleCaseFileRecord(
     DateOnly? CheckedOn,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<VehicleCaseRunRecord> Runs);
+    IReadOnlyList<VehicleCaseRunRecord> Runs)
+{
+    /// <summary>The most runs that a read of one car gives: the newest.</summary>
+    public const int MostRuns = 200;
+
+    /// <summary>All the saved runs, which can be more than <see cref="Runs"/>.</summary>
+    public int RunCount { get; init; }
+}
 
 public sealed record VehicleCaseSummaryRecord(
     Guid CaseId,

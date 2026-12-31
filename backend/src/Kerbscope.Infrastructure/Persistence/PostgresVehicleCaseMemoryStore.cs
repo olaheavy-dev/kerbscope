@@ -13,9 +13,6 @@ namespace Kerbscope.Infrastructure.Persistence;
 /// </summary>
 public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IAsyncDisposable, IDisposable
 {
-    // A car is checked a few times and not hundreds, so this only stops a list from having no end.
-    private const int MostRuns = 200;
-
     // The first number of the two that name a person's lock. The lock of migrate uses one long number, and
     // PostgreSQL keeps the two kinds apart, so they can never be the same lock.
     private const int OwnerLocks = 1;
@@ -237,9 +234,13 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
             .AsNoTracking()
             .Where(row => row.OwnerId == ownerId && row.RegistrationNumber == reg)
             .OrderByDescending(row => row.CreatedAt)
-            .Take(MostRuns)
+            .Take(VehicleCaseFileRecord.MostRuns)
             .ToListAsync(cancellationToken);
         runs.Reverse();
+        // Only a full read can have left some out, so only then are they counted.
+        var count = runs.Count < VehicleCaseFileRecord.MostRuns
+            ? runs.Count
+            : await db.CaseRuns.CountAsync(row => row.OwnerId == ownerId && row.RegistrationNumber == reg, cancellationToken);
 
         return new VehicleCaseFileRecord(
             file.CaseId,
@@ -258,7 +259,10 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                     row.RunId, row.OwnerId, row.RegistrationNumber, row.AgentId, row.AgentName, row.Intent,
                     row.ReasonCode, row.Status, row.UserMessage, row.Summary, row.RequiresHumanApproval,
                     row.DraftLetter, row.CreatedAt))
-            ]);
+            ])
+        {
+            RunCount = count
+        };
     }
 
     public async Task<SavedCases> ListSavedAsync(string ownerId, CancellationToken cancellationToken = default)

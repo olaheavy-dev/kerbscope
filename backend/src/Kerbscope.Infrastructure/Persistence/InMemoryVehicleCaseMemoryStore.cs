@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Verifiers;
 
@@ -24,9 +23,11 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         public List<VehicleCaseRunRecord> Runs { get; } = [];
     }
 
-    private readonly ConcurrentDictionary<string, MutableCase> _cases = new(StringComparer.Ordinal);
-
-    private readonly ConcurrentDictionary<Guid, byte> _runIds = new();
+    // One lock for the whole store, around every read and write, so a delete cannot come in the middle of a save.
+    // This store is for a computer with no database, where nothing waits long for it.
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, MutableCase> _cases = new(StringComparer.Ordinal);
+    private readonly HashSet<Guid> _runIds = [];
 
     public string StorageMode => "in-memory";
 
@@ -44,17 +45,9 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         var reg = JevVerifiers.NormaliseRegistration(car.RegistrationNumber);
         var now = DateTimeOffset.UtcNow;
 
-        var entry = _cases.GetOrAdd(MakeKey(trimmedOwner, reg), _ => new MutableCase
+        lock (_gate)
         {
-            CaseId = Guid.NewGuid(),
-            OwnerId = trimmedOwner,
-            RegistrationNumber = reg,
-            CreatedAt = now,
-            UpdatedAt = now
-        });
-
-        lock (entry)
-        {
+            var entry = GetOrAdd(trimmedOwner, reg, createdAt: now, updatedAt: now);
             if (keepSavedCheck && entry.Car is { MotSource: not "unavailable" } kept)
             {
                 return Task.FromResult(new SaveCarResult(kept, KeptEarlier: true));
@@ -79,28 +72,20 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         }
 
         var now = DateTimeOffset.UtcNow;
-        foreach (var run in runs)
+        lock (_gate)
         {
-            // A run that is saved already stays.
-            if (!_runIds.TryAdd(run.RunId, 0))
+            foreach (var run in runs)
             {
-                continue;
-            }
+                // A run that is saved already stays.
+                if (!_runIds.Add(run.RunId))
+                {
+                    continue;
+                }
 
-            var owner = run.OwnerId.Trim();
-            var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
-            var keyReg = string.IsNullOrWhiteSpace(reg) ? SavedCases.NoCar : reg;
-            var entry = _cases.GetOrAdd(MakeKey(owner, keyReg), _ => new MutableCase
-            {
-                CaseId = Guid.NewGuid(),
-                OwnerId = owner,
-                RegistrationNumber = keyReg,
-                CreatedAt = run.CreatedAt,
-                UpdatedAt = now
-            });
-
-            lock (entry)
-            {
+                var owner = run.OwnerId.Trim();
+                var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
+                var keyReg = string.IsNullOrWhiteSpace(reg) ? SavedCases.NoCar : reg;
+                var entry = GetOrAdd(owner, keyReg, run.CreatedAt, now);
                 entry.Runs.Add(run with { OwnerId = owner, RegistrationNumber = keyReg });
                 entry.UpdatedAt = now;
             }
@@ -120,14 +105,12 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         }
 
         var reg = JevVerifiers.NormaliseRegistration(registrationNumber);
-        if (string.IsNullOrWhiteSpace(reg) || !_cases.TryGetValue(MakeKey(ownerId.Trim(), reg), out var entry))
+        lock (_gate)
         {
-            return Task.FromResult<VehicleCaseFileRecord?>(null);
-        }
-
-        lock (entry)
-        {
-            return Task.FromResult<VehicleCaseFileRecord?>(ToRecord(entry));
+            return Task.FromResult(
+                !string.IsNullOrWhiteSpace(reg) && _cases.TryGetValue(MakeKey(ownerId.Trim(), reg), out var entry)
+                    ? ToRecord(entry)
+                    : null);
         }
     }
 
@@ -142,14 +125,9 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         var withNoCar = 0;
         var summaries = new List<VehicleCaseSummaryRecord>();
 
-        foreach (var entry in _cases.Values)
+        lock (_gate)
         {
-            if (!string.Equals(entry.OwnerId, trimmedOwner, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            lock (entry)
+            foreach (var entry in _cases.Values.Where(entry => entry.OwnerId == trimmedOwner))
             {
                 if (entry.RegistrationNumber == SavedCases.NoCar)
                 {
@@ -181,7 +159,12 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
     public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
-        Remove(MakeKey(ownerId.Trim(), JevVerifiers.NormaliseRegistration(registrationNumber)));
+        var key = MakeKey(ownerId.Trim(), JevVerifiers.NormaliseRegistration(registrationNumber));
+        lock (_gate)
+        {
+            Remove(key);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -189,9 +172,9 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
         var owner = ownerId.Trim();
-        foreach (var (key, entry) in _cases)
+        lock (_gate)
         {
-            if (entry.OwnerId == owner)
+            foreach (var key in _cases.Where(pair => pair.Value.OwnerId == owner).Select(pair => pair.Key).ToArray())
             {
                 Remove(key);
             }
@@ -200,23 +183,31 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         return Task.CompletedTask;
     }
 
-    /// <summary>A deleted answer can be saved again, so its id goes too.</summary>
+    /// <summary>Called inside the lock.</summary>
+    private MutableCase GetOrAdd(string owner, string reg, DateTimeOffset createdAt, DateTimeOffset updatedAt)
+    {
+        var key = MakeKey(owner, reg);
+        if (!_cases.TryGetValue(key, out var entry))
+        {
+            _cases[key] = entry = new MutableCase
+            {
+                CaseId = Guid.NewGuid(),
+                OwnerId = owner,
+                RegistrationNumber = reg,
+                CreatedAt = createdAt,
+                UpdatedAt = updatedAt
+            };
+        }
+
+        return entry;
+    }
+
+    /// <summary>Called inside the lock. A deleted answer can be saved again, so its id goes too.</summary>
     private void Remove(string key)
     {
-        if (!_cases.TryRemove(key, out var entry))
+        if (_cases.Remove(key, out var entry))
         {
-            return;
-        }
-
-        Guid[] ids;
-        lock (entry)
-        {
-            ids = [.. entry.Runs.Select(run => run.RunId)];
-        }
-
-        foreach (var id in ids)
-        {
-            _runIds.TryRemove(id, out _);
+            _runIds.ExceptWith(entry.Runs.Select(run => run.RunId));
         }
     }
 
@@ -233,5 +224,9 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
             entry.Car?.CheckedOn,
             entry.CreatedAt,
             entry.UpdatedAt,
-            entry.Runs.ToArray());
+            // The newest ones, and then the oldest first, as the database gives them.
+            [.. entry.Runs.OrderBy(run => run.CreatedAt).TakeLast(VehicleCaseFileRecord.MostRuns)])
+        {
+            RunCount = entry.Runs.Count
+        };
 }

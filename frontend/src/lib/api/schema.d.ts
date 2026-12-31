@@ -697,6 +697,7 @@ export interface components {
         OpenCarResponse: {
             car: components["schemas"]["SavedCarItem"];
             answers: components["schemas"]["SavedAnswerItem"][];
+            hasMore: boolean;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
@@ -795,6 +796,9 @@ export interface components {
         };
         SavedAnswersResponse: {
             answers: components["schemas"]["SavedAnswerItem"][];
+            /** Format: int32 */
+            savedAnswers: number | string;
+            hasMore: boolean;
         };
         SavedCarItem: {
             registrationNumber: string;

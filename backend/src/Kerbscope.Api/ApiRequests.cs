@@ -64,15 +64,21 @@ public sealed record SavedAnswerItem(
     DateTimeOffset AskedAt);
 
 /// <param name="Answers">The newest 200, the oldest of them first.</param>
-public sealed record OpenCarResponse(SavedCarItem Car, IReadOnlyList<SavedAnswerItem> Answers);
+/// <param name="HasMore">True when older answers are saved too. <c>Car.SavedAnswers</c> counts them all.</param>
+public sealed record OpenCarResponse(SavedCarItem Car, IReadOnlyList<SavedAnswerItem> Answers, bool HasMore);
 
-public sealed record SavedAnswersResponse(IReadOnlyList<SavedAnswerItem> Answers);
+/// <param name="Answers">The newest 200, the oldest of them first.</param>
+/// <param name="SavedAnswers">All that are saved with no car.</param>
+public sealed record SavedAnswersResponse(IReadOnlyList<SavedAnswerItem> Answers, int SavedAnswers, bool HasMore);
 
 /// <summary>
 /// The body of a call that needs nothing: <c>{}</c>. A call that reads its body refuses a large one, and a form on
 /// another site cannot send JSON.
 /// </summary>
 public sealed record NoFields;
+
+/// <summary>Put on an endpoint whose replies no browser or cache may keep.</summary>
+public sealed record NotKept;
 
 public sealed record SampleCarsResponse(IReadOnlyList<string> Plates);
 

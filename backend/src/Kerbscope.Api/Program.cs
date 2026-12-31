@@ -319,6 +319,21 @@ if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = _ => Task.CompletedTask });
 
 app.MapDefaultEndpoints();
+// What a person saved must not stay in a browser or a cache. Here, so it holds for every status, also for one that
+// comes before the endpoint runs.
+app.Use((context, next) =>
+{
+    if (context.GetEndpoint()?.Metadata.GetMetadata<NotKept>() is not null)
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+
+    return next(context);
+});
 app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
@@ -657,7 +672,7 @@ app.MapGet("/v1/cases/list", async (
     ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
         ? await SavedRecords.ListAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
-    .WithName("ListSavedCars").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces<SavedCarsResponse>();
+    .WithName("ListSavedCars").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<SavedCarsResponse>();
 
 app.MapPost("/v1/cases/open-car", async (
     HttpContext httpContext,
@@ -668,7 +683,7 @@ app.MapPost("/v1/cases/open-car", async (
     ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
         ? await SavedRecords.OpenCarAsync(caseStore, ownerId, req.RegistrationNumber, app.Logger, ct)
         : Results.Unauthorized())
-    .WithName("OpenSavedCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces<OpenCarResponse>();
+    .WithName("OpenSavedCar").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<OpenCarResponse>();
 
 app.MapGet("/v1/cases/no-car", async (
     HttpContext httpContext,
@@ -678,7 +693,7 @@ app.MapGet("/v1/cases/no-car", async (
     ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
         ? await SavedRecords.OpenNoCarAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
-    .WithName("OpenSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces<SavedAnswersResponse>();
+    .WithName("OpenSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<SavedAnswersResponse>();
 
 app.MapPost("/v1/cases/delete-car", async (
     HttpContext httpContext,
