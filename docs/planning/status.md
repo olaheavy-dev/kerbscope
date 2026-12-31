@@ -8,8 +8,8 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 ## Start of the next session
 
-1. **Get the owner's answers for accounts step 5** (the Save button and My cars, in the [accounts plan](../superpowers/plans/2026-12-30-accounts.md)). Steps 1 to 4 have merged, and sign-in is switched off. The pictures of the choices are drawn: where Save goes, the way to saved cars, and words for the empty My cars page. A saved car has no colour or body shape yet, so step 5 should save them. Also show the sign-in page, its new sentences and its limits ([plan](../superpowers/plans/2026-12-31-sign-in-page.md)).
-2. **Then build step 5.** Two points wait for it: an answer that the page itself makes, such as similar cars or a quick recall answer, cannot be saved in a conversation yet, and calls for a token count towards the 60 calls an hour of one visitor.
+1. **The owner has answered the choices for accounts step 5** (the Save button and My cars), and approved the sentences and limits of the sign-in page. The answers are choices 11 to 18 in the [accounts plan](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner). Steps 1 to 4 have merged, and sign-in is switched off.
+2. **Build step 5 in three parts:** #584 (the API: short answer, colour, body shape and the limits on saved things), #585 (the limits on sign-in) and #586 (the Save button and My cars, after the other two). One point waits for #586: an answer that the page itself makes, such as similar cars or a quick recall answer, cannot be saved in a conversation yet. A new token has its own limit of 300 an hour for one visitor (#585).
 3. **Beside it,** take a small fault from "Work for any agent".
 
 ## Open pull requests
@@ -101,7 +101,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 2. **Words that need the owner.** #525 and #539 also ask for a law adviser:
    - **#525:** the rights check and the letter to the dealer leave out points that the guide on returning a car explains.
    - **#539:** plain English for the 20 source passages that the chat shows.
-3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and ten choices for the owner. Steps 1 to 4 have merged. Seven choices are answered: check Neon's own sign-in token with NSec, stay with Neon's sign-in, keep our short result for a saved car, send emails with Resend, use Neon's web package, open My cars in a window over the chat, and the limits. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
+3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and the owner's choices. Steps 1 to 4 have merged, and step 5 is #584, #585 and #586. Every choice is answered except choice 10, the privacy words: check Neon's own sign-in token with NSec, stay with Neon's sign-in, keep our short result for a saved car, send emails with Resend, use Neon's web package, open My cars in a window over the chat, delete the Neon account with a small job every few minutes, keep `/mcp` off, and the choices for step 5 and the limits. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
 4. **Batch 5, conversation:** the memory (#63) and Microsoft Agent Framework (#487) have merged. Left: the paid part of #283 (how well the real AI understands a follow-up), #284, and the trial of two ways to write answers (#278, with the paid run of #282, and #285). That is about 100 questions for under £10. **The owner says yes before any paid call.**
 5. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, which needs a data supplier) and videos (#171, made before launch and posted after it).
 6. **Launch:** the security hunt (#423), the speed and accessibility check (#169), five people try it (#170), then open the site.
@@ -137,7 +137,7 @@ Take an issue that nobody has claimed, and comment first.
 ## Blockers
 
 - **The public website** waits for batches 3 to 6, for infra's part of #256, and for the words that are still missing on the Privacy page.
-- **Batch 4:** step 5 needs new words from the owner for the empty My cars page. Step 6 waits for choice 5, step 7 for choices 9 and 10, and a real sign-in waits for infra (the plan lists what).
+- **Batch 4:** step 5 waits for nothing from the owner. Step 7 waits for choice 10, the privacy words, and a real sign-in waits for infra (the plan lists what).
 - **New legal words** (#525 and #539) wait for the owner, and both issues ask for a law adviser. The finance check (#155) does not wait: the owner chose "Approve as they are", and no lawyer has read it.
 - **No test yet** on a physical phone, in Firefox or with a screen reader (#421).
 
@@ -146,7 +146,7 @@ Take an issue that nobody has claimed, and comment first.
 **Most useful now**
 
 - Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
-- Accounts: approve new words for the empty My cars page and a limit of 2,900 sign-in emails a month (an agent brings both). Look at the sign-in page, its new sentences, and its limits for one visitor: 20 emails a day, 60 calls to Neon an hour and 8 open at once. Open a free [Resend](https://resend.com) account. Answer choices [5, 9 and 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner) later. Set up sign-in with Google in infra.
+- Accounts: open a free [Resend](https://resend.com) account, and set up sign-in with Google in infra. Approve the privacy words later, after the test on Neon ([choice 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner)). They must name the colour and body shape of a saved car.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 

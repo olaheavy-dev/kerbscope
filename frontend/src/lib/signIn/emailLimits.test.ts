@@ -2,7 +2,7 @@
 import { emailAddress } from "./emailAddress";
 import { countEmail, forgetForTests } from "./emailLimits";
 
-const LIMITS = { addressHour: 3, visitorHour: 10, visitorDay: 20, day: 100 };
+const LIMITS = { addressHour: 3, visitorHour: 10, visitorDay: 20, day: 100, month: 2_900 };
 const START = 1_800_000_000_000;
 const HOUR = 3_600_000;
 const ask = (address: string, visitor: string, at = START) =>
@@ -11,6 +11,7 @@ const limitOf = (answer: ReturnType<typeof countEmail>) =>
   "limit" in answer ? answer.limit : "sent";
 
 beforeEach(forgetForTests);
+afterEach(() => void vi.unstubAllEnvs());
 
 describe("the limits on sign-in emails", () => {
   it("sends 3 an hour to one address, whoever asks", () => {
@@ -67,6 +68,88 @@ describe("the limits on sign-in emails", () => {
     }
     expect(limitOf(countEmail("alex@example.com", "a", limits, START))).toBe("limit-hour");
     expect(limitOf(countEmail("alex@example.com", "b", limits, START))).toBe("sent");
+  });
+});
+
+describe("the limit on sign-in emails in a month", () => {
+  const limits = { ...LIMITS, month: 3 };
+  const DECEMBER = Date.UTC(2026, 11, 30);
+  const JANUARY = Date.UTC(2027, 0, 1);
+  let person = 0;
+  /** Each email has a new address and a new visitor, so that no other limit is in the way. */
+  const send = (at: number, most = limits) => {
+    person += 1;
+    return countEmail(`person${person}@example.com`, `visitor${person}`, most, at);
+  };
+
+  it("sends 2,900 in a calendar month, and refuses the next one", () => {
+    const start = Date.UTC(2026, 11, 1);
+    for (let at = 0; at < 2_900; at++)
+      expect(limitOf(send(start + Math.floor(at / 100) * 24 * HOUR, LIMITS))).toBe("sent");
+    // 29 days of 100 emails: only the limit of the month can refuse on the thirtieth.
+    expect(limitOf(send(start + 29 * 24 * HOUR, LIMITS))).toBe("limit-month");
+    expect(limitOf(send(JANUARY - 1, LIMITS))).toBe("limit-month");
+    expect(limitOf(send(JANUARY, LIMITS))).toBe("sent");
+  });
+
+  // One place where January begins before it does in UTC, and one where it begins after.
+  it.each([
+    ["Pacific/Auckland", JANUARY - HOUR, 0],
+    ["America/Los_Angeles", JANUARY, 11],
+  ])("starts at zero with the month in UTC, on a server in %s", (zone, moment, localMonth) => {
+    vi.stubEnv("TZ", zone);
+    // The clock here really is another one, or this test would prove nothing.
+    expect(new Date(moment).getMonth()).toBe(localMonth);
+    for (let at = 0; at < 3; at++) expect(limitOf(send(DECEMBER))).toBe("sent");
+    expect(limitOf(send(JANUARY - 1))).toBe("limit-month");
+    for (let at = 0; at < 3; at++) expect(limitOf(send(JANUARY))).toBe("sent");
+    expect(limitOf(send(JANUARY))).toBe("limit-month");
+  });
+
+  it("does not take the same month of another year for this one", () => {
+    for (let at = 0; at < 3; at++) send(DECEMBER);
+    expect(limitOf(send(Date.UTC(2027, 11, 30)))).toBe("sent");
+  });
+
+  it("keeps the limit of 24 hours over the change of the month", () => {
+    const most = { ...limits, day: 2 };
+    for (let at = 0; at < 2; at++) expect(limitOf(send(JANUARY - HOUR, most))).toBe("sent");
+    expect(limitOf(send(JANUARY + HOUR, most))).toBe("limit-day");
+    expect(limitOf(send(JANUARY + 23 * HOUR, most))).toBe("sent");
+  });
+
+  it("does not count an email that another limit stopped, or that never went out", () => {
+    for (let at = 0; at < 5; at++) {
+      const answer = send(DECEMBER);
+      expect(limitOf(answer)).toBe("sent");
+      if ("noEmail" in answer) answer.noEmail();
+    }
+    const one = { ...limits, addressHour: 1 };
+    expect(limitOf(countEmail("alex@example.com", "a", one, DECEMBER))).toBe("sent");
+    for (let at = 0; at < 5; at++)
+      expect(limitOf(countEmail("alex@example.com", "a", one, DECEMBER))).toBe("limit-hour");
+    for (let at = 0; at < 2; at++) expect(limitOf(send(DECEMBER))).toBe("sent");
+    expect(limitOf(send(DECEMBER))).toBe("limit-month");
+  });
+
+  it("gives back an email that was never asked for, for every limit", () => {
+    for (const name of ["addressHour", "visitorHour", "visitorDay", "day", "month"] as const) {
+      forgetForTests();
+      const one = { ...limits, [name]: 1 };
+      const again = () => countEmail("alex@example.com", "a", one, DECEMBER);
+      const answer = again();
+      expect(limitOf(again()), name).not.toBe("sent");
+      if ("giveBack" in answer) answer.giveBack();
+      expect(limitOf(again()), name).toBe("sent");
+      expect(limitOf(again()), name).not.toBe("sent");
+    }
+  });
+
+  it("takes a refused address off the month that it was counted in", () => {
+    const last = send(JANUARY - 1);
+    for (let at = 0; at < 3; at++) send(JANUARY);
+    if ("noEmail" in last) last.noEmail();
+    expect(limitOf(send(JANUARY))).toBe("limit-month");
   });
 });
 

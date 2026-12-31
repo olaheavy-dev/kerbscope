@@ -5,14 +5,16 @@ type Env = Record<string, string | undefined>;
 
 export const isSignInOn = (env: Env = process.env) => env.SIGN_IN === "on";
 
-/** The first three are the owner's figures of 30 December 2026 (docs/superpowers/plans/2026-12-30-accounts.md, choice 8). */
+/** The owner's figures of 30 and 31 December 2026 (docs/superpowers/plans/2026-12-30-accounts.md, choices 8 and 15). */
 const LIMITS = {
   SIGN_IN_EMAILS_PER_ADDRESS_HOUR: 3,
   SIGN_IN_EMAILS_PER_VISITOR_HOUR: 10,
   SIGN_IN_EMAILS_PER_DAY: 100,
-  // Ours, and not approved by the owner yet: one visitor's emails in a day, and calls to Neon in an hour.
+  SIGN_IN_EMAILS_PER_MONTH: 2_900,
   SIGN_IN_EMAILS_PER_VISITOR_DAY: 20,
+  // Calls to Neon, except for a new token. Those keep people signed in, and have a limit of their own.
   SIGN_IN_CALLS_PER_VISITOR_HOUR: 60,
+  SIGN_IN_TOKENS_PER_VISITOR_HOUR: 300,
 } as const;
 
 export type SignInSettings = {
@@ -25,7 +27,9 @@ export type SignInSettings = {
     visitorHour: number;
     visitorDay: number;
     day: number;
+    month: number;
     callsHour: number;
+    tokensHour: number;
   };
 };
 
@@ -65,7 +69,9 @@ function read(env: Env): { settings: SignInSettings; wrong: string[] } {
         visitorHour: limit("SIGN_IN_EMAILS_PER_VISITOR_HOUR"),
         visitorDay: limit("SIGN_IN_EMAILS_PER_VISITOR_DAY"),
         day: limit("SIGN_IN_EMAILS_PER_DAY"),
+        month: limit("SIGN_IN_EMAILS_PER_MONTH"),
         callsHour: limit("SIGN_IN_CALLS_PER_VISITOR_HOUR"),
+        tokensHour: limit("SIGN_IN_TOKENS_PER_VISITOR_HOUR"),
       },
     },
     wrong,
