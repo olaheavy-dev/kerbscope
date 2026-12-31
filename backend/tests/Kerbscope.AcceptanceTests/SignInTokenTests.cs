@@ -193,13 +193,18 @@ public sealed class SignInTokenTests : IAsyncLifetime
         foreach (var answer in given)
         {
             _neon.Gives = answer;
-            _clock.Move(TimeSpan.FromSeconds(61));
             var before = _neon.Fetches;
-            await AskAsync(client, BadTokens["unknown key id"](_neon));
-            await WaitAsync(() => _neon.Fetches > before);
+            // The answer before this one may still be on its way in. No new list is asked for until then, and the pause
+            // after a failure starts then. So the time moves on, and the call is made again, until a list is asked for.
+            await WaitAsync(async () =>
+            {
+                _clock.Move(TimeSpan.FromSeconds(61));
+                await AskAsync(client, BadTokens["unknown key id"](_neon));
+                return _neon.Fetches > before;
+            });
         }
 
-        await WaitAsync(() => log.Lines.Count >= 3);
+        await WaitAsync(() => Task.FromResult(log.Lines.Count >= 3));
         Assert.Collection(
             log.Lines,
             line => Assert.Contains("could not be read (status 503)", line, StringComparison.Ordinal),
@@ -207,10 +212,10 @@ public sealed class SignInTokenTests : IAsyncLifetime
             line => Assert.Contains("can be read again", line, StringComparison.Ordinal));
     }
 
-    private static async Task WaitAsync(Func<bool> isTrue)
+    private static async Task WaitAsync(Func<Task<bool>> isTrue)
     {
         var waited = Stopwatch.StartNew();
-        while (!isTrue())
+        while (!await isTrue())
         {
             Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5), "It never happened.");
             await Task.Delay(20);
