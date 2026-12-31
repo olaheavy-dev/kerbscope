@@ -233,6 +233,10 @@ public sealed class RagPipelineTests
     [InlineData("paid by creditcard, can I claim", "CCA 1974 s.75")]
     [InlineData("Can I end my hire-purchase early?", "CCA 1974 s.99")]
     [InlineData("the 6-month rule for a fault", "CRA 2015 s.19")]
+    [InlineData("termination notice", "CCA 1974 s.99")]
+    [InlineData("voluntary termination in arrears", "CCA 1974 s.100")]
+    [InlineData("50% rule for pcp", "CCA 1974 s.100")]
+    [InlineData("the fourteen-day right", "CCR 2013 reg.29")]
     [InlineData("Can I end my PCP early and hand the car back?", "CCA 1974 s.99")]
     [InlineData("How much do I owe on hire purchase if I have paid half?", "CCA 1974 s.100")]
     public async Task ARuleForOneSituationStillAnswersAQuestionAboutIt(string question, string expected)

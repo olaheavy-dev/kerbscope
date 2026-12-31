@@ -69,6 +69,10 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\bcancel(?:ed|ing)\b", Options)]
     private static partial Regex Cancel();
 
+    // "Half" is the word of the passages on ending a finance agreement.
+    [GeneratedRegex(@"\b(?:fifty|50)\s*(?:%|per\s?cent\b)", Options)]
+    private static partial Regex Half();
+
     [GeneratedRegex(@"\b(?:six|6)[\s-]*months?\b", Options)]
     private static partial Regex SixMonths();
 
@@ -99,6 +103,7 @@ internal static partial class OneSpelling
         text = CreditCard().Replace(text, "credit card");
         text = HirePurchase().Replace(text, "hire purchase");
         text = Cancel().Replace(text, "cancelled");
+        text = Half().Replace(text, "half ");
         text = SixMonths().Replace(text, "six months");
         return Sidewall().Replace(text, "tyre");
     }

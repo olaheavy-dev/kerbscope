@@ -8,7 +8,7 @@ effective_date: 2014-06-13
 
 ## [CCR 2013 reg.29] Fourteen-day cooling-off right for distance car purchases
 
-Only for: online, on line, internet, website, app, phone, telephone, distance, delivered, unseen, without seeing, without visiting, cancel, cancelled, cancelling, cancellation, cooling, changed my mind, change my mind, 14 day, 14 days, fourteen days
+Only for: online, on line, internet, website, app, phone, telephone, distance, delivered, unseen, without seeing, without visiting, cancel, cancelled, cancelling, cancellation, cooling, changed my mind, change my mind, 14 day, 14 days, fourteen day, fourteen days
 
 Under Regulations 29 and 30 of the Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013, a consumer who buys a vehicle entirely at a distance (online or by phone without face-to-face contract conclusion at the dealership) has a cancellation period that begins when the contract is made and ends 14 days after the day of delivery.
 
