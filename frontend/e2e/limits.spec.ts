@@ -208,38 +208,30 @@ test("a letter over the limit says so above it, and keeps what was typed", async
   await check(page, message, "letter.png", message.locator(".."));
 });
 
-for (const [name, limit] of [
-  ["a short time", BUSY],
-  ["the day", CHECKS],
-] as const) {
-  test(`a rights check over the limit of ${name} says so in the window and on the card`, async ({
-    page,
-  }) => {
-    await page.clock.setFixedTime(new Date("2026-07-08T12:00:00Z"));
-    await refuse(page, "verifiers/cra-window", limit);
-    await page.goto("/rights");
-    await page.getByRole("button", { name: "Answer four questions" }).click();
-    const window = page.getByRole("dialog");
-    await window.getByLabel("A dealer", { exact: true }).check();
-    await window.getByLabel("When did you get the car?").fill("2026-03-10");
-    await window.getByLabel("When did you first notice the fault?").fill("2026-07-01");
-    await window.getByLabel("Hire purchase (HP)").check();
-    await window.getByRole("button", { name: "Check your rights" }).click();
+test("a rights check over the limit says so in the window and on the card", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-07-08T12:00:00Z"));
+  await refuse(page, "verifiers/cra-window", BUSY);
+  await page.goto("/rights");
+  await page.getByRole("button", { name: "Answer four questions" }).click();
+  const window = page.getByRole("dialog");
+  await window.getByLabel("A dealer", { exact: true }).check();
+  await window.getByLabel("When did you get the car?").fill("2026-03-10");
+  await window.getByLabel("When did you first notice the fault?").fill("2026-07-01");
+  await window.getByLabel("Hire purchase (HP)").check();
+  await window.getByRole("button", { name: "Check your rights" }).click();
 
-    const form = window.locator("form");
-    await expect(form.getByRole("alert")).toHaveText(limit);
-    await expect(window.getByLabel("When did you get the car?")).toHaveValue("2026-03-10");
-    await expect(window.getByText(/could not check/)).toHaveCount(0);
-    const picture = name === "the day" ? "day" : "busy";
-    await check(page, form.getByRole("alert"), `rights-${picture}.png`, form);
-    await page.keyboard.press("Escape");
-    const card = page.getByRole("article", { name: "Your rights" });
-    await expect(window).toBeHidden();
-    // The card's own line, and the words for a person who hears the page.
-    const lines = card.locator("p:not(dialog *)").filter({ hasText: limit });
-    await expect(lines).toHaveCount(2);
-    // Without this, the question box at the bottom of a phone is over the card in its picture.
-    await wholeWindow(page);
-    await check(page, lines.first(), `rights-${picture}-card.png`, card);
-  });
-}
+  const form = window.locator("form");
+  await expect(form.getByRole("alert")).toHaveText(BUSY);
+  await expect(window.getByLabel("When did you get the car?")).toHaveValue("2026-03-10");
+  await expect(window.getByText(/could not check/)).toHaveCount(0);
+  await check(page, form.getByRole("alert"), "rights-busy.png", form);
+  await page.keyboard.press("Escape");
+  const card = page.getByRole("article", { name: "Your rights" });
+  await expect(window).toBeHidden();
+  // The card's own line, and the words for a person who hears the page.
+  const lines = card.locator("p:not(dialog *)").filter({ hasText: BUSY });
+  await expect(lines).toHaveCount(2);
+  // Without this, the question box at the bottom of a phone is over the card in its picture.
+  await wholeWindow(page);
+  await check(page, lines.first(), "rights-busy-card.png", card);
+});

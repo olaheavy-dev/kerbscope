@@ -401,10 +401,8 @@ it("asks about the dates when the API refuses them", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("check the date on your device");
 });
 
-it.each([
-  "You have asked a lot in a short time. Wait a moment and try again.",
-  "You have reached today's limit for car checks. You can check more cars after midnight.",
-])("says that it is a limit, and when to try again: %s", async (limit) => {
+it("says that it is a limit, and when to try again", async () => {
+  const limit = "You have asked a lot in a short time. Wait a moment and try again.";
   post.mockResolvedValue({
     error: { error: limit },
     response: new Response(null, { status: 429 }),
@@ -424,15 +422,20 @@ it.each([
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("keeps its own words for a refusal that is no limit", async () => {
+// A limit for the day names the car checks or the ratings, which would be untrue here.
+it.each([
+  "Something that we do not know.",
+  "You have reached today's limit for car checks. You can check more cars after midnight.",
+])("keeps its own words for any other refusal: %s", async (error) => {
   post.mockResolvedValue({
-    error: { error: "Something that we do not know." },
+    error: { error },
     response: new Response(null, { status: 503 }),
   } as never);
   render(<RightsTool />);
   fillIn();
   check();
   expect(await screen.findByRole("alert")).toHaveTextContent("We could not check your dates");
+  expect(screen.queryByText(/today's limit/)).toBeNull();
 });
 
 it("asks for everything that is missing", async () => {

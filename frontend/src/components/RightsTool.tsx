@@ -46,10 +46,10 @@ const FAILED = "We could not check your dates just now. They are still here. Try
 const STOPPED = "This check stopped when you left this page.";
 const REFUSED = "We could not use these dates. Check them, and check the date on your device.";
 
-/** A limit in the API's own words, which say when to try again. Any other refusal gets ours. */
+/** A limit for a short time, in the API's own words. One for the day names another check, so it gets ours, as any other refusal does. */
 function reasonFrom(error: unknown, status: number): string {
   const reason = (error as { error?: unknown } | undefined)?.error;
-  if (typeof reason === "string" && limitOf(reason)) return reason;
+  if (typeof reason === "string" && limitOf(reason)?.kind === "busy") return reason;
   return status === 400 ? REFUSED : FAILED;
 }
 

@@ -175,10 +175,8 @@ describe("the rights card", () => {
     expect(screen.getAllByRole("status").at(-1)).toHaveTextContent("We could not check your dates");
   });
 
-  it.each([
-    "You have asked a lot in a short time. Wait a moment and try again.",
-    "You have reached today's limit for car checks. You can check more cars after midnight.",
-  ])("says on the card too that it is a limit: %s", async (limit) => {
+  it("says on the card too that it is a limit", async () => {
+    const limit = "You have asked a lot in a short time. Wait a moment and try again.";
     vi.spyOn(api, "POST").mockResolvedValue({
       error: { error: limit },
       response: new Response(null, { status: 429 }),
