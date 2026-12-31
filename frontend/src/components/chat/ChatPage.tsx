@@ -32,7 +32,7 @@ import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
-import { ScopeReply } from "@/components/chat/ScopeReply";
+import { type ReplyTopic, ScopeReply } from "@/components/chat/ScopeReply";
 import { Hint } from "@/components/chat/Hint";
 import { TourCard } from "@/components/chat/TourCard";
 import { ExampleCar } from "@/components/home/ExampleCar";
@@ -510,7 +510,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   }
 
   /** A topic under an off-topic reply opens its tool. The question is not about it, so it is not asked again. */
-  function openTopic(topic: HelpTopic) {
+  function openTopic(topic: ReplyTopic) {
     if (topic !== "History") {
       openTool(topic, carPlate);
       return;
