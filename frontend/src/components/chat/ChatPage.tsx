@@ -944,7 +944,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
               openTool(topic, carPlate);
             }}
             aria-label={label}
-            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[70rem]:gap-1.5 sm:max-[70rem]:px-2.5 @max-[17.5rem]:min-h-[max(2rem,44px)] @max-[17.5rem]:[&_svg]:hidden`}
+            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[70rem]:gap-1.5 sm:max-[70rem]:px-2.5 @max-[17.6rem]:min-h-[max(2rem,44px)] @max-[17.6rem]:[&_svg]:hidden`}
           >
             <Icon />
             <span className="sm:hidden">{short}</span>

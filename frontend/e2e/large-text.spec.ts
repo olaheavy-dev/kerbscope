@@ -185,7 +185,7 @@ test("the bar stays easy to tap, and hides nothing, at each size of text", async
   await checkCar(page);
   const wrong: string[] = [];
   for (const width of [320, 360, 390])
-    for (const size of [100, 103, 105, 109, 112.5, 125, 130, 150, 175, 200]) {
+    for (const size of [100, 102, 103, 105, 109, 112.5, 114, 124, 125, 130, 150, 175, 200]) {
       await page.setViewportSize({ width, height: 800 });
       await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), size);
       const { bar, room, lowest } = await box(page).evaluate((input) => {

@@ -6,7 +6,7 @@ to a person", "Is a record wrong?" and the safety recalls.
 
 **Change.** Nothing changes at normal text size.
 
-- **The question box.** When it is narrower than 17.5rem, the button goes to the next line, as at the start of a chat. The
+- **The question box.** When it is narrower than 17.6rem, the button goes to the next line, as at the start of a chat. The
   blue strip and the edges are smaller, so that a whole number plate shows in letters of double the size. The buttons
   above the box are less high, but never less than 44 px. The bar at the bottom grows by about 50 px, and the page keeps
   room for it at each size of text. So a whole plate also shows at 125%, a size that many phones offer.
