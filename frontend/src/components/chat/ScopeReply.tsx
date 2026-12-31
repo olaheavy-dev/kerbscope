@@ -1,10 +1,23 @@
 import { TOPIC_ICON } from "@/components/AnswerDetails";
-import { CarIcon } from "@/components/Icons";
+import { CarIcon, SumsIcon } from "@/components/Icons";
 import { CARD_CLASS, CHIP_CLASS } from "@/components/chat/ChatCards";
 import { HelloPanel } from "@/components/chat/ToolPictures";
 import { isOffTopic, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import { IconTile } from "@/components/IconTile";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
+
+/** What a reply can open: the topics of the assistant, and the finance check, which the assistant does not answer. */
+export type ReplyTopic = HelpTopic | "Finance";
+
+const CHOICES: readonly { topic: ReplyTopic; label: string }[] = [
+  ...TOPICS.slice(0, 2),
+  { topic: "Finance", label: "Finance offer" },
+  ...TOPICS.slice(2),
+];
+
+/** On a phone, two by two under the first one where there is room. */
+const BUTTONS_CLASS =
+  "grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2 max-sm:*:first:col-span-full";
 
 /**
  * The reply to a question that is not about used cars, or to a greeting. Each topic button opens its tool:
@@ -17,17 +30,17 @@ export function ScopeReply({
 }: {
   result: AgentRunResult;
   busy: boolean;
-  onOpen: (topic: HelpTopic) => void;
+  onOpen: (topic: ReplyTopic) => void;
 }) {
-  const buttons = TOPICS.map(({ topic, label }) => {
-    const Icon = TOPIC_ICON[topic];
+  const buttons = CHOICES.map(({ topic, label }) => {
+    const Icon = topic === "Finance" ? SumsIcon : TOPIC_ICON[topic];
     return (
       <button
         key={topic}
         type="button"
         disabled={busy}
         onClick={() => onOpen(topic)}
-        className={`${CHIP_CLASS} py-2 text-left`}
+        className={`${CHIP_CLASS} py-2 text-left max-sm:px-3`}
       >
         <Icon />
         {label}
@@ -43,7 +56,11 @@ export function ScopeReply({
             {result.summary}
           </p>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">{buttons}</div>
+        <div
+          className={`${BUTTONS_CLASS} sm:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]`}
+        >
+          {buttons}
+        </div>
       </article>
     );
   return (
@@ -57,9 +74,7 @@ export function ScopeReply({
           <p className="text-text-primary text-xl leading-snug font-bold tracking-tight text-balance">
             {result.summary}
           </p>
-          <div className="grid gap-2 @sm:grid-cols-2 @xl:grid-cols-1 @3xl:grid-cols-2">
-            {buttons}
-          </div>
+          <div className={`${BUTTONS_CLASS} sm:flex sm:flex-wrap`}>{buttons}</div>
         </div>
       </div>
     </article>

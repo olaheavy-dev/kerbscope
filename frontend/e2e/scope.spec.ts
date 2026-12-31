@@ -1,14 +1,21 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { PCP, PCP_TYPED } from "../src/lib/finance/testing/reports";
 import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing, SKY } from "./drawings";
 
 // No backend runs here, so these replies are prepared. The words are the server's, and it has its own
 // tests for them. `journeys/scope.spec.ts` asks the real server with the AI off.
 const OFF_TOPIC =
-  "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
+  "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter.";
 const GREETING = "Enter a number plate, or ask a question about a used car.";
-const TOPICS = ["Car history and MOT", "A garage quote", "Your rights", "Write a letter"];
+const CHOICES = [
+  "Car history and MOT",
+  "A garage quote",
+  "Finance offer",
+  "Your rights",
+  "Write a letter",
+];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function ask(page: Page, words: string, status: string, summary: string) {
@@ -41,6 +48,22 @@ async function ask(page: Page, words: string, status: string, summary: string) {
   return reply;
 }
 
+async function expectButtonsFit(page: Page, reply: Locator) {
+  await atEachSize(page, async (at) => {
+    await expectNoSidewaysScroll(page, at);
+    const frame = (await reply.boundingBox())!;
+    const cut = await reply
+      .getByRole("button")
+      .evaluateAll((all) => all.filter((button) => button.scrollWidth > button.clientWidth).length);
+    expect(cut, at).toBe(0);
+    for (const name of CHOICES) {
+      const button = (await reply.getByRole("button", { name }).boundingBox())!;
+      expect(button.height, at).toBeGreaterThanOrEqual(44);
+      expect(button.x + button.width, at).toBeLessThanOrEqual(frame.x + frame.width);
+    }
+  });
+}
+
 async function check(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations).toEqual([]);
@@ -56,18 +79,19 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("a question about something else gets our reply and four topics that open tools", async ({
+test("a question about something else gets our reply and five buttons that open tools", async ({
   page,
 }) => {
   const reply = await ask(page, "best pizza in Leeds", "OffTopic", OFF_TOPIC);
-  await expect(reply.getByRole("button")).toHaveText(TOPICS);
-  for (const name of TOPICS) {
+  await expect(reply.getByRole("button")).toHaveText(CHOICES);
+  for (const name of CHOICES) {
     expect(
       (await reply.getByRole("button", { name }).boundingBox())!.height,
     ).toBeGreaterThanOrEqual(44);
   }
   await check(page);
   await expect(reply).toHaveScreenshot("off-topic-reply.png");
+  await expectButtonsFit(page, reply);
 
   await reply.getByRole("button", { name: "A garage quote" }).click();
   await expect(page.getByRole("article", { name: "Garage quote" })).toBeInViewport();
@@ -77,23 +101,17 @@ test("a question about something else gets our reply and four topics that open t
   );
 });
 
-test("a greeting gets a drawing and four buttons, which ask nothing", async ({ page }) => {
+test("a greeting gets a drawing and five buttons, which ask nothing", async ({ page }) => {
   const reply = await ask(page, "thanks!", "Greeting", GREETING);
   await expect(reply).toContainText(GREETING);
-  await expect(reply.getByRole("button")).toHaveText(TOPICS);
+  await expect(reply.getByRole("button")).toHaveText(CHOICES);
   await check(page);
   await expect(reply).toHaveScreenshot("greeting-reply.png");
 
   await atEachSize(page, async (at) => {
     await expectWholeDrawing(reply.locator("[data-drawing]"), 15, at);
-    await expectNoSidewaysScroll(page, at);
-    const frame = (await reply.boundingBox())!;
-    for (const name of TOPICS) {
-      const button = (await reply.getByRole("button", { name }).boundingBox())!;
-      expect(button.height, at).toBeGreaterThanOrEqual(44);
-      expect(button.x + button.width, at).toBeLessThanOrEqual(frame.x + frame.width);
-    }
   });
+  await expectButtonsFit(page, reply);
   // The drawing keeps its own colours, so it needs its own sky too.
   await page.setViewportSize({ width: 390, height: 800 });
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
@@ -107,5 +125,27 @@ test("a greeting gets a drawing and four buttons, which ask nothing", async ({ p
   });
   await reply.getByRole("button", { name: "A garage quote" }).click();
   await expect(page.getByRole("article", { name: "Garage quote" })).toBeInViewport();
+  expect(questions).toBe(0);
+});
+
+test("the finance button of a greeting opens the finance card, up to a result", async ({
+  page,
+}) => {
+  const reply = await ask(page, "hello", "Greeting", GREETING);
+  await page.route("**/api/v1/finance/check", (route) => route.fulfill({ json: PCP }));
+  let questions = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/assistant/")) questions++;
+  });
+  await reply.getByRole("button", { name: "Finance offer" }).click();
+  const card = page.getByRole("article", { name: "Finance check" });
+  await expect(card).toBeInViewport();
+  await card.getByRole("button", { name: "Type in the figures" }).click();
+  const form = page.getByRole("dialog", { name: "Check a finance offer" });
+  for (const [label, value] of Object.entries(PCP_TYPED))
+    await form.getByLabel(label, { exact: true }).fill(value);
+  await form.getByRole("button", { name: "Check these figures" }).click();
+  await form.getByRole("button", { name: "Close" }).click();
+  await expect(card).toContainText("£23,170 total amount payable");
   expect(questions).toBe(0);
 });
