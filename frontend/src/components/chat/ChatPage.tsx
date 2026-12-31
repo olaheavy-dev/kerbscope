@@ -1320,7 +1320,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         className="relative flex flex-1 flex-col [--bar-room:10rem] max-sm:[--bar-room:13rem] [&_a]:scroll-mt-16 [&_a]:scroll-mb-(--bar-room) [&_button]:scroll-mt-16 [&_button]:scroll-mb-(--bar-room) [&_input]:scroll-mt-32 [&_input]:scroll-mb-(--bar-room) [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-(--bar-room)"
       >
         <div
-          className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
+          className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_CARDS_CLASS}` : PAGE_COLUMN_CLASS}`}
         >
           <p role="status" className="sr-only">
             {isAway
@@ -1475,6 +1475,9 @@ function watchForPerson(
 /** The same sides as the header and the footer. */
 const PAGE_COLUMN_CLASS = "mx-auto w-full max-w-[1320px] px-4 sm:px-8";
 const CHAT_COLUMN_CLASS = "mx-auto w-full max-w-[844px] px-4 sm:px-8";
+/** The same column for the cards. Their edges stop at a twentieth of the screen, so very large letters on a narrow
+ * phone keep their room (#530). */
+const CHAT_CARDS_CLASS = "mx-auto w-full max-w-[844px] px-[min(1rem,5vw)] sm:px-8";
 const BAR_BUTTON_CLASS =
   "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
 

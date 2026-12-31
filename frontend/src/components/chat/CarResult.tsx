@@ -85,7 +85,7 @@ export function CarResult({
       className={`${CARD_CLASS} sm:gap-6`}
     >
       <div
-        className={`flex flex-col gap-3 rounded-md p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-6 ${PANEL_CLASS[tone]}`}
+        className={`flex flex-col gap-3 rounded-md p-[min(1rem,5vw)] sm:flex-row sm:items-center sm:gap-6 sm:p-6 ${PANEL_CLASS[tone]}`}
       >
         <figure className="mx-auto w-52 max-w-full shrink-0 sm:mx-0 sm:w-[min(16rem,36%)]">
           <PaintedCar

@@ -306,15 +306,39 @@ for (const [place, reach] of Object.entries(PLACES))
           expect(box.x + box.width, at).toBeLessThanOrEqual(width);
           expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(43.99);
         }
-        const sideways = () => document.documentElement.scrollWidth - innerWidth;
-        // The card of a car is too wide with twice as large letters on a small phone, without these buttons too (#530).
-        if (place !== "with a car" || size === "100%" || width > 360)
-          expect(await page.evaluate(sideways), at).toBeLessThanOrEqual(0);
+        // Not innerWidth, which grows with the page on a phone.
+        const whole = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(whole, at).toBeLessThanOrEqual(width);
       }
     }
     await page.evaluate(() => (document.documentElement.style.fontSize = ""));
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoAccessProblems(page);
+  });
+
+for (const width of [320, 360])
+  test(`the card of a car fits a ${width} px phone with very large letters`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await PLACES["with a car"]!(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    const car = page.getByRole("article", { name: /^Result for/ });
+    // Not innerWidth, which grows with the page on a phone.
+    const sideways = async () =>
+      (await page.evaluate(() => document.documentElement.scrollWidth)) - width;
+    expect(await sideways()).toBeLessThanOrEqual(0);
+    // The longest word of the answer stays inside its heading.
+    const spill = await car
+      .getByRole("heading", { level: 2 })
+      .evaluate((heading) => heading.scrollWidth - heading.clientWidth);
+    expect(spill).toBeLessThanOrEqual(0);
+    // Also with the help under the card open.
+    await car.getByText("Is a record wrong?").click();
+    for (const place of ["England, Scotland or Wales", "Northern Ireland"]) {
+      await car.getByRole("radio", { name: place }).check();
+      expect(await sideways(), place).toBeLessThanOrEqual(0);
+    }
   });
 
 test("the icon of the tour starts where the box and the buttons do", async ({ page }) => {

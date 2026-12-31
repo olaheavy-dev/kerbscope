@@ -291,8 +291,7 @@ for (const width of [320, 360, 390, 1280]) {
           });
           expect(lines, `"${await grade.textContent()}" is on one line`).toBe(1);
         }
-        // The card's own content, not the page: with 200% letters the plate of the car card above is wider than 360 px.
-        // The beam goes past the edge on purpose, and is cut there.
+        // The card's own content. The beam goes past the edge on purpose, and is cut there.
         const right = await card
           .locator("*:not(path)")
           .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
