@@ -85,6 +85,12 @@ const PLACES: Record<string, (page: Page) => Promise<void>> = {
   "after a rights answer": answerRights,
 };
 
+/** Words that still break in the middle at 200% on 320 px (#608). */
+const BROKEN: Record<string, string[]> = {
+  "at the start": ["Dangerous"],
+  "after a rights answer": ["faulty", "return", "refund", "January", "2027", "Ombudsman"],
+};
+
 /** The words, buttons and boxes that leave a box around them that a person can see: one with an edge or a colour. */
 const outside = (page: Page) =>
   page.evaluate(() => {
@@ -107,6 +113,13 @@ const outside = (page: Page) =>
       if ([parent, parent.parentElement!].some(({ offsetWidth }) => offsetWidth === 1)) continue;
       range.selectNodeContents(text);
       let inside = [...range.getClientRects()];
+      // A word that does not fit goes on in the next line, letter by letter.
+      for (const { 0: word, index } of text.textContent!.matchAll(/[\p{L}\p{N}]+/gu)) {
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1)
+          found.add(`${word}: broken in two`);
+      }
       for (
         let box: Element | null = parent;
         box && box !== document.body;
@@ -144,7 +157,11 @@ for (const [place, reach] of Object.entries(PLACES))
       await page.setViewportSize({ width, height: 800 });
       // Empty, so that the words in the box count too.
       await box(page).fill("");
-      expect(await outside(page), at).toEqual([]);
+      const known = (BROKEN[place] ?? []).map((word) => `${word}: broken in two`);
+      expect(
+        (await outside(page)).filter((what) => !known.includes(what)),
+        at,
+      ).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), at).toBe(width);
 
       await box(page).fill(PLATE);
@@ -159,3 +176,38 @@ for (const [place, reach] of Object.entries(PLACES))
       expect((await button.boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
     }
   });
+
+// The button goes under the box from about 103% on a phone of 320 px, 118% on one of 360 px and 128% on one of 390 px.
+test("the bar stays easy to tap, and hides nothing, at each size of text", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await checkCar(page);
+  const wrong: string[] = [];
+  for (const width of [320, 360, 390])
+    for (const size of [100, 112.5, 125, 130, 150, 175, 200]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), size);
+      const { bar, room, lowest } = await box(page).evaluate((input) => {
+        const bar = input.closest<HTMLElement>(".sticky, [class*='bottom-0']")!;
+        const answer = document.querySelector("article button")!;
+        return {
+          bar: bar.getBoundingClientRect().height,
+          room: parseFloat(getComputedStyle(answer).scrollMarginBottom),
+          lowest: Math.min(
+            ...[...bar.querySelectorAll("button")]
+              .filter((button) => button.checkVisibility())
+              .map((button) => button.getBoundingClientRect().height),
+          ),
+        };
+      });
+      await box(page).fill(PLATE);
+      const cut = await box(page).evaluate((input) => input.scrollWidth - input.clientWidth);
+      await box(page).fill("");
+      if (cut > 0) wrong.push(`${width} px at ${size}%: ${cut} px of the plate do not show`);
+      if (lowest < 44) wrong.push(`${width} px at ${size}%: a button of ${lowest} px`);
+      if (bar > room)
+        wrong.push(`${width} px at ${size}%: the bar is ${bar} px, with room for ${room}`);
+    }
+  expect(wrong).toEqual([]);
+});

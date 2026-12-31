@@ -35,9 +35,6 @@ import type { PaymentMethod } from "@/lib/rights/rightsForm";
 
 type Icon = ComponentType<{ className?: string }>;
 
-// With very large letters on a phone, this panel is narrower than 12rem. Its edges and icons are then smaller, so that
-// the words have the room (#572). At the usual size of text, no phone from 320 px makes it that narrow.
-
 /** Where an MOT was done. It decides the office and the time limit, wherever the person lives now. */
 const TEST_PLACES = ["England, Scotland or Wales", "Northern Ireland"] as const;
 
@@ -293,6 +290,8 @@ function Row({
   );
 }
 
+// With very large letters on a phone, this panel is narrower than 12rem. Its edges and icons are then smaller, so that
+// the words have the room (#572). At the usual size of text, no phone from 320 px makes it that narrow.
 const NARROW_LINK_CLASS =
   "@max-[12rem]:max-w-full @max-[12rem]:rounded-2xl @max-[12rem]:px-1 @max-[12rem]:py-2 @max-[12rem]:[&_svg]:hidden";
 

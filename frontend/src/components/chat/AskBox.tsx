@@ -5,7 +5,7 @@ import { ChatIcon } from "@/components/Icons";
 import { canBecomePlate, findPlate, readPlateBox } from "@/lib/vehicles/plate";
 
 const PLATE_TEXT_CLASS =
-  "text-plate-ink font-mono text-xl font-bold tracking-wider uppercase min-[390px]:text-2xl @max-[16rem]:tracking-normal";
+  "text-plate-ink font-mono text-xl font-bold tracking-wider uppercase min-[390px]:@min-[20.5rem]:text-2xl @max-[17.5rem]:tracking-normal";
 
 /**
  * The one box of the chat. It looks like a UK number plate while it waits for one, and like a text box for a
@@ -58,8 +58,8 @@ export function AskBox({
   const isPlate = isWhole || (wantsPlate && (isEmpty || canBecomePlate(value)));
   const action = busy ? "Checking" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
   // With very large letters on a phone, the button goes to the next line, and the box has room for a number plate
-  // (#572). At the usual size of text, no phone from 320 px is as narrow as 16rem.
-  const height = isLarge ? "min-h-15" : "min-h-13 @max-[16rem]:min-h-11";
+  // (#572). At the usual size of text, the box of a phone of 320 px is 18rem wide.
+  const height = isLarge ? "min-h-15" : "min-h-13 @max-[17.5rem]:min-h-11";
 
   return (
     <form
@@ -72,11 +72,11 @@ export function AskBox({
     >
       <div
         data-look={isPlate ? "plate" : "text"}
-        className={`focus-within:outline-focus-ring relative flex items-stretch overflow-hidden rounded-md border transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 motion-reduce:transition-none ${height} ${isLarge ? "min-w-0 flex-[9999_1_11rem] sm:flex-[9999_1_16rem]" : "min-w-0 flex-1 @max-[16rem]:basis-full"} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
+        className={`focus-within:outline-focus-ring relative flex items-stretch overflow-hidden rounded-md border transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 motion-reduce:transition-none ${height} ${isLarge ? "min-w-0 flex-[9999_1_11rem] sm:flex-[9999_1_16rem]" : "min-w-0 flex-1 @max-[17.5rem]:basis-full"} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
       >
         <span
           aria-hidden="true"
-          className={`flex shrink-0 items-center justify-center text-sm font-bold transition-colors duration-150 motion-reduce:transition-none sm:w-12 @max-[16rem]:w-5 @max-[16rem]:text-[0.625rem] ${isLarge ? "w-10" : "w-[min(2.5rem,11.2vw)]"} ${isPlate ? "bg-plate-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}
+          className={`flex shrink-0 items-center justify-center text-sm font-bold transition-colors duration-150 motion-reduce:transition-none sm:w-12 @max-[17.5rem]:w-5 @max-[17.5rem]:text-[0.625rem] ${isLarge ? "w-10" : "w-[min(2.5rem,11.2vw)]"} ${isPlate ? "bg-plate-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}
         >
           {isPlate ? "UK" : <ChatIcon />}
         </span>
@@ -88,7 +88,7 @@ export function AskBox({
         {value === "" ? (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 pr-0 text-base leading-tight sm:left-12 @max-[16rem]:left-5 @max-[16rem]:pl-1.5 ${isLarge ? "left-10" : "left-[min(2.5rem,11.2vw)]"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
+            className={`pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 pr-0 text-base leading-tight sm:left-12 @max-[17.5rem]:left-5 @max-[17.5rem]:pl-1.5 ${isLarge ? "left-10" : "left-[min(2.5rem,11.2vw)]"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
           >
             <span className="sm:hidden">{shortHint}</span>
             <span className="max-sm:hidden">{hint}</span>
@@ -106,7 +106,7 @@ export function AskBox({
           spellCheck={!isPlate}
           enterKeyHint="go"
           maxLength={1000}
-          className={`relative min-w-0 flex-1 bg-transparent px-3 focus:outline-none @max-[16rem]:px-1 ${isPlate && !isEmpty ? PLATE_TEXT_CLASS : `text-base ${isPlate ? "text-plate-ink" : "text-text-primary"}`}`}
+          className={`relative min-w-0 flex-1 bg-transparent px-3 focus:outline-none @max-[17.5rem]:px-1 ${isPlate && !isEmpty ? PLATE_TEXT_CLASS : `text-base ${isPlate ? "text-plate-ink" : "text-text-primary"}`}`}
         />
       </div>
       <button
@@ -115,7 +115,7 @@ export function AskBox({
         // Firefox keeps a button's old state after a reload, unless this is off. React's types do not know it:
         // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#autocomplete
         {...{ autoComplete: "off" }}
-        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:gap-2 ${isLarge ? "w-21 grow min-[360px]:w-30" : "w-21 px-[min(0.75rem,3vw)] min-[360px]:w-auto min-[360px]:min-w-[min(7.5rem,34vw)] @max-[16rem]:grow"} ${height}`}
+        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:gap-2 ${isLarge ? "w-21 grow min-[360px]:w-30" : "w-21 px-[min(0.75rem,3vw)] min-[360px]:w-auto min-[360px]:min-w-[min(7.5rem,34vw)] @max-[17.5rem]:grow"} ${height}`}
       >
         <AskCar
           isLit={!isEmpty || busy}
