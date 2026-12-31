@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import { PANEL_CLASS } from "@/components/chat/cardClasses";
+import { FinanceStartPanel, ResultRoad } from "@/components/chat/FinanceRoad";
 import { BUTTONS_CLASS, OpenButton, ToolCard } from "@/components/chat/ToolCards";
 import { Waiting } from "@/components/chat/Waiting";
 import { LimitLine } from "@/components/ErrorBox";
@@ -253,14 +253,11 @@ export function FinanceCard({ number }: { number: number }) {
               text={isAbove(missed) ? `With ${plural(missed, "missed payment")}` : undefined}
             />
             {view.isChanged ? <ChangedNotice /> : null}
-            <div
-              className={`text-text-primary flex flex-col gap-1 rounded-md p-4 sm:px-5 ${PANEL_CLASS.neutral}`}
-            >
-              <p className="text-2xl leading-tight font-bold tracking-[-0.01em] text-balance break-words">
-                {formatGbp(report.totalPayableGbp)} total amount payable
-              </p>
-              {about ? <p className="text-base">{about}</p> : null}
-            </div>
+            <ResultRoad
+              report={report}
+              headline={`${formatGbp(report.totalPayableGbp)} total amount payable`}
+              about={about}
+            />
             <Facts report={report} />
             <EndingNow report={report} isShort />
             {report.printedTotal && Number(report.printedTotal.differenceGbp) !== 0 ? (
@@ -299,10 +296,14 @@ export function FinanceCard({ number }: { number: number }) {
         }
         return (
           <>
-            <Head
-              title="Check a finance offer"
-              text="PCP or hire purchase. You do not need a number plate."
-            />
+            <div>
+              <h2 className="text-text-primary text-xl leading-tight font-bold sm:text-2xl">
+                Check a finance offer
+              </h2>
+              <p className="text-text-secondary mt-1.5 text-base leading-relaxed">
+                PCP or hire purchase. You do not need a number plate.
+              </p>
+            </div>
             <ul className="flex flex-col gap-3">
               {POINTS.map(({ Icon, text }) => (
                 <li key={text} className="text-text-primary flex items-start gap-3 text-base">
@@ -323,6 +324,7 @@ export function FinanceCard({ number }: { number: number }) {
       windowName="Check a finance offer"
       WindowIcon={SumsIcon}
       number={number}
+      picture={view.kind === "empty" && !isStarted ? <FinanceStartPanel /> : null}
       said={spoken(view)}
       card={(open) => (
         <>

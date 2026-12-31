@@ -14,7 +14,7 @@
 ## The reply to a hello
 
 - The drawing has a number plate with blocks in place of letters, and a speech bubble. The sentence is the title.
-- The four buttons are those of the off-topic reply. They open a tool and send no question. The off-topic reply does not change.
+- The four buttons are those of the off-topic reply. They open a tool and send no question. The off-topic reply does not change. Since #551 both replies also have "Finance offer" ([plan](2026-12-31-finance-road-card.md)).
 
 ## Tests
 

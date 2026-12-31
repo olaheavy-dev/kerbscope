@@ -56,6 +56,54 @@ async function answer({ typed, report }: State) {
   await inWindow().findByText("How the total is made");
 }
 
+describe("the drawings", () => {
+  const start = () => document.querySelector("article > div > [data-drawing]");
+  const road = () => document.querySelector("[data-road]");
+  const all = (name: string) => [...document.querySelectorAll<HTMLElement>(`[${name}]`)];
+
+  it("shows the signs only while the form is empty", () => {
+    render(<FinanceCard number={1} />);
+    expect(start()).toHaveAttribute("aria-hidden", "true");
+    expect(road()).toBeNull();
+    press("Type in the figures");
+    type({ Deposit: "2,000" });
+    expect(start()).toBeNull();
+    type({ Deposit: "" });
+    expect(start()).not.toBeNull();
+  });
+
+  it("draws the answer as a road that a screen reader skips, and that adds no words", async () => {
+    await answer(STATES["missed-payments"]);
+    expect(start()).toBeNull();
+    expect(road()).toHaveAttribute("aria-hidden", "true");
+    expect(road()).toHaveTextContent(/^$/);
+    expect(all("data-stretch").map(({ dataset }) => dataset.stretch)).toEqual([
+      "deposit",
+      "monthly",
+      "end",
+    ]);
+    // 22 payments of 48 are made. The two that were missed are not paid.
+    expect(all("data-paid").map(({ style }) => Math.round(parseFloat(style.width)))).toEqual([
+      100, 46, 0,
+    ]);
+  });
+
+  it("has no road for a wait, a wrong figure or a failure", async () => {
+    fail({});
+    render(<FinanceCard number={1} />);
+    press("Type in the figures");
+    type(PCP_TYPED);
+    press(CHECK);
+    await waitFor(() => expect(cardText()).toContain("We could not check the figures"));
+    expect(start()).toBeNull();
+    expect(road()).toBeNull();
+    type({ Deposit: "-1" });
+    press(CHECK);
+    await waitFor(() => expect(cardText()).toContain("It cannot be right"));
+    expect(road()).toBeNull();
+  });
+});
+
 describe("where the figures come from", () => {
   // Figures that no sum can give: none follows from what was typed, or from another one.
   const odd = (seed: number): FinanceReport => {
