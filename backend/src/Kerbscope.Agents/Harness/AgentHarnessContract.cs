@@ -176,6 +176,9 @@ public sealed record AgentRunResult(
     /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
     public IReadOnlyList<string> FactIds { get; init; } = [];
 
+    /// <summary>The passages that <see cref="Summary"/> shows, for the page to draw with the full text behind them (#539).</summary>
+    public IReadOnlyList<GuidePassage> Guides { get; init; } = [];
+
     /// <summary>
     /// The fact of the earlier question that this one goes on from (#590). When it comes first, <see cref="Summary"/> holds
     /// it too. When it stands under the answer, only this does.

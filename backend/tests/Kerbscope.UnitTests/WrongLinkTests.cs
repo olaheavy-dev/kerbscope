@@ -15,9 +15,9 @@ using Xunit.Abstractions;
 namespace Kerbscope.UnitTests;
 
 /// <summary>
-/// The AI can link a question to the wrong earlier one. Every question in our sets is linked here to every unlike one,
-/// and the answer has to be the one with no link, with the earlier fact in a part of its own (#590). It may differ only
-/// where the question alone gave nothing, or matched a guide by an everyday word, as "is that dangerous?" does.
+/// The AI can link a question to the wrong earlier one. Every question in our sets, and one made for each subject that we can
+/// think of, is linked here to every unlike one. The answer has to be the one with no link (#590). Only a question that names
+/// nothing at all, as "is that dangerous?" does, gets the earlier fact first.
 /// </summary>
 public sealed class WrongLinkTests(ITestOutputHelper output)
 {
@@ -34,15 +34,39 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
     ];
 
     /// <summary>
-    /// The only questions in our sets that may lose a guide to a link. A person read each one: it has only everyday words, so
-    /// the guide says nothing about what "it" is. Written out, and not worked out with the code under test, so a question that
-    /// starts to lose one fails here until somebody has read it.
+    /// The only questions in our sets that a link may answer. A person read each one: it names nothing. Written out, and not
+    /// worked out with the code under test, so a new one fails here until somebody has read it.
     /// </summary>
-    private static readonly string[] MayLoseItsGuide =
+    private static readonly string[] MayGetTheEarlierFactFirst =
     [
-        "What did it fail on?", "and is that expensive to fix?", "can I get it repaired?", "dangerous?", "is it dangerous?", "is it expensive?",
-        "is that a fail?", "is that dangerous?", "is that likely?", "is this any good?", "is this dangerous to drive?", "so is it dangerous?",
-        "will that fail?"
+        "and is that expensive to fix?", "can I still drive with it?", "dangerous?", "is it dangerous?", "is it expensive?", "is it safe to drive?",
+        "is that bad?", "is that code serious?", "is that dangerous?", "is that serious?", "is this dangerous to drive?", "so is it dangerous?"
+    ];
+
+    /// <summary>What a question can be about: parts, the MOT, records, money, rights, and the car as a whole.</summary>
+    private static readonly string[] OwnSubjects =
+    [
+        "tyre", "bald tyre", "brake", "brake disc", "pedal", "airbag light", "seat belt", "headlight", "windscreen", "wiper", "horn", "mirror",
+        "exhaust", "DPF", "turbo", "clutch", "gearbox", "steering", "suspension", "spring", "battery", "cambelt", "oil leak", "coolant", "rust",
+        "sill", "door", "wheel", "engine", "smoke", "noise", "warning light", "P0171", "MOT", "failed MOT", "advisory", "dangerous fault", "major fault",
+        "mileage", "recall", "logbook", "V5C", "number plate", "write off", "Cat S", "stolen car", "owner", "insurance", "road tax", "ULEZ",
+        "finance", "PCP", "deposit", "refund", "money", "price", "quote", "warranty", "dealer", "private seller", "garage", "contract", "letter",
+        "car", "van", "charger", "towbar", "pizza"
+    ];
+
+    private static readonly string[] AskedWith =
+    [
+        "is the {0} dangerous?", "is that {0} safe to drive?", "is this a {0} and is it serious?", "can I still drive it with the {0}?",
+        "what does that mean for the {0}?", "it has a {0}, can I drive it?", "is it bad for the {0}?", "how much would that cost for the {0}?"
+    ];
+
+    /// <summary>From the reviews of #590. Each one lost its answer, or got a fact that it did not ask for.</summary>
+    private static readonly string[] FromReviews =
+    [
+        "it failed the MOT as dangerous, can I drive it?", "if it has a dangerous fault can I still drive it?", "can I drive it if it failed its MOT?",
+        "my pedal goes to the floor, is that dangerous?", "that bald tyre, is it a fail?", "is it stolen?", "how many owners has it had?",
+        "what engine is it?", "is this insured?", "can I get my money back for it?", "how old is it?", "is it taxed?", "when is its MOT due?",
+        "is that legal?", "is it any good?", "is that a lot of miles?", "is it cheap to run?", "how long will it last?"
     ];
 
     private static readonly string[] Codes = ["P0420", "P0171", "P2002"];
@@ -58,9 +82,8 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
         var guides = new RememberedGuides();
         var worse = new ConcurrentBag<string>();
         var compared = 0;
-        var beside = 0;
-        var hadNothing = 0;
-        var lostAGuide = new ConcurrentDictionary<string, bool>();
+        var rows = 0;
+        var gotItFirst = new ConcurrentDictionary<string, bool>();
 
         // Two that find the same thing alone are alike, so one of them is enough.
         var unlike = new Dictionary<string, string>();
@@ -93,40 +116,20 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
 
                     var linked = await chat.AskAsync(question.Says, car, specialist, earlier, ct);
                     Interlocked.Increment(ref compared);
-                    // Looking for the earlier fact can find none, and that is one more step.
-                    if (linked.Whole == alone.Whole || (linked.Earlier is null && linked.Own == alone.Own))
-                    {
-                        continue;
-                    }
-
                     if (linked.Earlier is { ComesFirst: true })
                     {
-                        // Nothing about a car was there to lose.
-                        if (alone.Guides.Length == 0 && alone.FactIds.Length == 0)
+                        gotItFirst[question.Says] = true;
+                        // A warning about the car is never lost.
+                        if (!alone.CarFacts.Contains("mot.defects") || linked.FactIds.Contains("mot.defects"))
                         {
-                            Interlocked.Increment(ref hadNothing);
-                            continue;
-                        }
-
-                        if (alone.FactIds.All(id => id.StartsWith("source.", StringComparison.Ordinal)))
-                        {
-                            lostAGuide[question.Says] = true;
                             continue;
                         }
                     }
-                    else if (linked.Earlier is not null)
+                    else if (linked.Own == alone.Own)
                     {
-                        Interlocked.Increment(ref beside);
-                        if (linked.Own == alone.Own)
-                        {
-                            continue;
-                        }
-
-                        if (HasOnlyLostGuides(alone, linked))
-                        {
-                            lostAGuide[question.Says] = true;
-                            continue;
-                        }
+                        // Looking for the earlier fact can find none, and that is one more step.
+                        Interlocked.Add(ref rows, linked.Earlier is null ? 0 : 1);
+                        continue;
                     }
 
                     worse.Add($"{specialist}: \"{question.Says}\" after \"{earlier}\"");
@@ -135,22 +138,40 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
         });
 
         Assert.True(worse.IsEmpty, $"{worse.Count} of {compared} worse\n{string.Join('\n', worse.Order().DistinctBy(w => w.Split("\" after")[0]).Take(40))}");
-        Assert.True(beside > 0, "No earlier fact stood beside an answer, so this compared nothing.");
-        output.WriteLine($"{questions.Length} questions, {compared} links, {beside} with the earlier fact beside the answer, {hadNothing} with it where there was no answer.");
-        output.WriteLine($"Lost a guide: {string.Join(" | ", lostAGuide.Keys.Order(StringComparer.Ordinal))}");
-        Assert.Equal(car is null, hadNothing > 0);
-        Assert.Equal(MayLoseItsGuide.Order(StringComparer.Ordinal), lostAGuide.Keys.Order(StringComparer.Ordinal));
+        Assert.True(rows > 0, "No earlier fact stood under an answer, so this compared nothing.");
+        output.WriteLine($"{questions.Length} questions, {compared} links, {rows} with the earlier fact in a row under the answer.");
+        output.WriteLine($"First: {string.Join(" | ", gotItFirst.Keys.Order(StringComparer.Ordinal))}");
+        Assert.Equal(MayGetTheEarlierFactFirst.Order(StringComparer.Ordinal), gotItFirst.Keys.Order(StringComparer.Ordinal));
     }
 
-    /// <summary>Every fact and every line about the car is still there. All that is gone is a guide.</summary>
-    private static bool HasOnlyLostGuides(Answer alone, Answer linked) =>
-        alone.CarFacts.Length > 0
-        && alone.CarFacts.SequenceEqual(linked.CarFacts)
-        && linked.Guides.All(alone.Guides.Contains)
-        && linked.FactIds.All(alone.FactIds.Contains)
-        && alone.FactIds.Except(linked.FactIds).All(id => id.StartsWith("source.", StringComparison.Ordinal))
-        && alone.Offered.Except(linked.Offered).All(line => line.StartsWith("source.", StringComparison.Ordinal))
-        && linked.Lines.All(alone.Lines.Contains);
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public async Task AQuestionWithItsOwnSubjectGetsTheAnswerThatItGetsAlone(string? car)
+    {
+        string[] asked = [.. FromReviews, .. OwnSubjects.SelectMany(subject => AskedWith.Select(words => words.Replace("{0}", subject, StringComparison.Ordinal)))];
+        string[] links =
+        [
+            "engine light is on, reader says P0420", "theres a lump in the side of my tyre", "Is a worn brake disc a fail?", "my sills are rusty",
+            "someone removed the DPF", "how do I check a garage quote", "airbag light is on, is it an MOT fail", "can I reject a faulty car?"
+        ];
+        var guides = new RememberedGuides();
+        var worse = new ConcurrentBag<string>();
+        await Parallel.ForEachAsync(asked, async (says, ct) =>
+        {
+            using var chat = new Chat(guides);
+            var alone = await chat.AskAsync(says, car, History, null, ct);
+            foreach (var earlier in links)
+            {
+                var linked = await chat.AskAsync(says, car, History, earlier, ct);
+                if (linked.Own != alone.Own || linked.GoesOnFrom is not null || linked.Earlier is { ComesFirst: true })
+                {
+                    worse.Add($"\"{says}\" after \"{earlier}\"");
+                }
+            }
+        });
+
+        Assert.True(worse.IsEmpty, $"{worse.Count} of {asked.Length * links.Length} worse\n{string.Join('\n', worse.Order().Take(40))}");
+    }
 
     private static Question[] Questions()
     {
@@ -188,8 +209,7 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
 
     /// <param name="Whole">All that the page gets but the run id and the times, and the facts that the AI can pick from.</param>
     /// <param name="Own">The same without the earlier fact and the steps, which name one more lookup.</param>
-    /// <param name="Offered">The facts that the AI could pick from, one on each line. Empty when it was not asked, because there was one or none.</param>
-    private sealed record Answer(string Whole, string Own, EarlierFact? Earlier, string[] CarFacts, string[] Guides, string[] Offered, string[] FactIds, string[] Lines);
+    private sealed record Answer(string Whole, string Own, EarlierFact? Earlier, int? GoesOnFrom, string[] CarFacts, string[] FactIds);
 
     private sealed class Chat : IDisposable
     {
@@ -231,11 +251,9 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
                 own + JsonSerializer.Serialize(new { result.Earlier, Receipts = result.ToolReceipts.Select(r => new { r.ToolName, r.Succeeded, r.Summary }) }),
                 own,
                 result.Earlier,
+                result.GoesOnFrom,
                 [.. result.FactIds.Where(id => id.StartsWith("vehicle.", StringComparison.Ordinal) || id.StartsWith("mot.", StringComparison.Ordinal))],
-                [.. result.Citations.Select(c => c.SectionRef)],
-                _ai.Picking.Split('\n', StringSplitOptions.RemoveEmptyEntries)[Math.Min(1, _ai.Picking.Length)..],
-                [.. result.FactIds],
-                result.Summary.Split('\n'));
+                [.. result.FactIds]);
         }
     }
 

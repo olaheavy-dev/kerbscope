@@ -101,14 +101,14 @@ public sealed class ChatMemoryApiTests
 
     /// <summary>What the page gets for a code and then "is that dangerous?" (#590), and what a save of it keeps.</summary>
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("YP17 KRI", false)]
-    public async Task TheEarlierFactIsInAPartOfItsOwn_AndIsSavedWithoutThePersonsWords(string? car, bool comesFirst)
+    [InlineData(null)]
+    [InlineData("YP17 KRI")]
+    public async Task TheEarlierFactIsInAPartOfItsOwn_AndIsSavedWithoutThePersonsWords(string? car)
     {
         using var ai = new StandInAi();
         await using var server = Server(ai);
         using var client = server.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Dev-User", $"driver-earlier-{comesFirst}");
+        client.DefaultRequestHeaders.Add("X-Dev-User", $"driver-earlier-{car is null}");
 
         var answer = await AskAsync(client, new
         {
@@ -120,17 +120,18 @@ public sealed class ChatMemoryApiTests
         Assert.Equal("Completed", answer.GetProperty("status").GetString());
         var earlier = answer.GetProperty("earlier");
         Assert.Equal(1, earlier.GetProperty("number").GetInt32());
-        Assert.Equal(comesFirst, earlier.GetProperty("comesFirst").GetBoolean());
-        Assert.Equal("Fault code P0420", earlier.GetProperty("title").GetString());
-        Assert.Equal("Catalyst System Efficiency Below Threshold (Bank 1).", earlier.GetProperty("text").GetString());
-        Assert.Equal(JsonValueKind.Null, earlier.GetProperty("citation").ValueKind);
+        Assert.True(earlier.GetProperty("comesFirst").GetBoolean());
+        Assert.True(earlier.GetProperty("saysNoAnswer").GetBoolean());
+        Assert.Equal("Fault code P0420", earlier.GetProperty("code").GetProperty("title").GetString());
+        Assert.Equal("Catalyst System Efficiency Below Threshold (Bank 1).", earlier.GetProperty("code").GetProperty("text").GetString());
+        Assert.Equal(JsonValueKind.Null, earlier.GetProperty("guide").ValueKind);
         Assert.Empty(answer.GetProperty("citations").EnumerateArray());
         Assert.DoesNotContain("zzreader", answer.GetRawText(), StringComparison.Ordinal);
 
         var seal = answer.GetProperty("saveSeal");
         var kept = seal.GetProperty("summary").GetString()!;
         Assert.Contains("About your earlier question\nOBD P0420", kept, StringComparison.Ordinal);
-        Assert.Equal(comesFirst, kept.EndsWith("Kerbscope could not find a checked answer to this question.", StringComparison.Ordinal));
+        Assert.Contains("\nKerbscope could not find a checked answer to your new question.", kept, StringComparison.Ordinal);
         using var save = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { conversationId = Guid.NewGuid(), answers = new[] { seal } });
         Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
     }
@@ -153,7 +154,8 @@ public sealed class ChatMemoryApiTests
             history = new object[] { new { question = "is it ok?", goesOnFrom = JsonElement.Parse(mark) }, new { question = "What does P0420 mean?" } }
         });
 
-        Assert.Equal(1, answer.GetProperty("goesOnFrom").GetInt32());
+        // Question 1 names nothing, so the answer goes on from nothing.
+        Assert.Equal(JsonValueKind.Null, answer.GetProperty("goesOnFrom").ValueKind);
         Assert.DoesNotContain("P0420", answer.GetProperty("summary").GetString(), StringComparison.Ordinal);
     }
 

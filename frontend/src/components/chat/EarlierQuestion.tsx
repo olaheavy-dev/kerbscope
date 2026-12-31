@@ -1,15 +1,17 @@
 import { useId } from "react";
 
-import { LINK_CLASS } from "@/components/chat/cardClasses";
-import { ChevronDownIcon, EarlierIcon, LinkOutIcon, NotKnownIcon } from "@/components/Icons";
+import { GuideText } from "@/components/chat/GuideText";
+import { ChevronDownIcon, EarlierIcon, NotKnownIcon } from "@/components/Icons";
 import type { EarlierFact } from "@/lib/vehicles/auditClient";
 
 // The checked fact of an earlier question, for a new one such as "is that dangerous?" (#590). The owner chose "Earlier
 // fact first". The two sentences are the same as in backend/src/Kerbscope.Agents/Harness/EarlierFact.cs.
 
 const TITLE = "About your earlier question";
-const NO_ANSWER = "Kerbscope could not find a checked answer to this question.";
+const NO_ANSWER = "Kerbscope could not find a checked answer to your new question.";
 const LONGEST = 60;
+/** How much stays in front of the subject, when the cut would lose the subject. */
+const BEFORE = 20;
 
 interface Props {
   fact: EarlierFact;
@@ -17,103 +19,111 @@ interface Props {
   question?: string;
 }
 
-/** Cut between two words, so that no half word shows. */
-export const shortQuote = (question: string) =>
-  `“${
-    question.length > LONGEST
-      ? `${question
-          .slice(0, LONGEST + 1)
-          .replace(/\s+\S*$/, "")
-          .slice(0, LONGEST)}…`
-      : question
-  }”`;
+/** One entry for each letter or picture that a person sees, so that no cut goes through one. */
+const lettersOf = (text: string) =>
+  Array.from(new Intl.Segmenter("en-GB").segment(text), ({ segment }) => segment);
 
-/** The MOT manual has numbers that a person can look up. The names of our other guides are only for us. */
-function sourceName({ sectionRef, canonicalUrl }: NonNullable<EarlierFact["citation"]>): string {
-  const { hostname } = new URL(canonicalUrl);
-  const site = hostname === "www.gov.uk" ? "GOV.UK" : hostname.replace(/^www\./, "");
-  return sectionRef.startsWith("MOT ") ? `${sectionRef}, on ${site}` : site;
+/**
+ * About 60 letters of the question, cut between two words. When what it is about comes later, such as "P0420" at the end of
+ * a long story, the part around that shows.
+ */
+export function shortQuote(question: string, names: string): string {
+  if (lettersOf(question).length <= LONGEST) return `“${question}”`;
+  const at = question.toLowerCase().indexOf(names.toLowerCase());
+  const start = question.slice(0, Math.max(0, at));
+  const isLate = lettersOf(start + names).length > LONGEST;
+  const before = isLate
+    ? lettersOf(start)
+        .slice(-BEFORE)
+        .join("")
+        .replace(/^\S*\s*/, "")
+    : "";
+  const shown = isLate ? before + question.slice(at) : question;
+  const letters = lettersOf(shown);
+  if (letters.length <= LONGEST) return `“…${shown}”`;
+  const whole = letters
+    .slice(0, LONGEST + 1)
+    .join("")
+    .replace(/\s+\S*$/, "");
+  return `“${isLate ? "…" : ""}${lettersOf(whole).slice(0, LONGEST).join("")}…”`;
 }
 
-function Fact({ fact: { title, text, source, citation } }: { fact: EarlierFact }) {
+function Fact({ fact: { code, guide } }: { fact: EarlierFact }) {
+  const title = code?.title ?? (guide?.words.length === 1 ? guide.words[0]!.title : null);
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-text-primary text-base leading-snug font-bold break-words">{title}</p>
-      <p className="text-text-primary max-w-[68ch] text-base leading-relaxed break-words">{text}</p>
-      {citation ? (
-        <div>
-          <a
-            href={citation.canonicalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${LINK_CLASS} text-sm`}
-          >
-            {sourceName(citation)}
-            <LinkOutIcon className="h-4 w-4" />
-          </a>
-          <p className="text-text-secondary text-xs">
-            {citation.licence === "OGL-3.0" ? "Open Government Licence v3.0" : citation.licence}
+    <div className="flex min-w-0 flex-col gap-1">
+      {title ? (
+        <h3 className="text-text-primary text-base leading-snug font-bold break-words">{title}</h3>
+      ) : null}
+      {code ? (
+        <>
+          <p className="text-text-primary max-w-[68ch] text-base leading-relaxed break-words">
+            {code.text}
           </p>
-        </div>
-      ) : (
-        <p className="text-text-secondary text-sm">{source}</p>
-      )}
+          <p className="text-text-secondary text-sm break-words">{code.source}</p>
+        </>
+      ) : null}
+      {guide ? <GuideText guide={guide} /> : null}
     </div>
   );
 }
 
-/** Nothing answers the new question, so the earlier fact is open and comes first. */
+/** The new question names nothing, so the earlier fact is open and comes first. */
 export function EarlierFirst({ fact, question }: Props) {
   const id = useId();
   return (
     <>
       <section
         aria-labelledby={id}
-        className="border-border-primary bg-bg-primary overflow-hidden rounded-md border"
+        className="border-border-primary bg-bg-primary @container min-w-0 overflow-hidden rounded-md border"
       >
-        <div className="bg-accent-soft flex items-start gap-3 px-4 py-3">
-          <EarlierIcon className="text-accent-primary mt-0.5 h-5.5 w-5.5 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <h2 id={id} className="text-text-primary text-base font-bold">
+        <div className="bg-accent-soft flex items-start gap-3 px-4 py-3 @max-[12rem]:flex-col @max-[12rem]:gap-1.5 @max-[12rem]:px-1.5">
+          <EarlierIcon className="text-accent-primary mt-0.5 h-5 w-5 shrink-0" />
+          <div className="max-w-full min-w-0 flex-1">
+            <h2 id={id} className="text-text-primary text-base font-bold break-words">
               {TITLE}
             </h2>
             {question ? (
-              <p className="text-text-primary text-sm break-words">{shortQuote(question)}</p>
+              <p className="text-text-primary text-sm break-words">
+                {shortQuote(question, fact.names)}
+              </p>
             ) : null}
           </div>
         </div>
-        <div className="p-4">
+        <div className="p-4 @max-[12rem]:p-1.5">
           <Fact fact={fact} />
         </div>
       </section>
-      {/* A guide can hold the answer to the new question. The meaning of a fault code does not. */}
-      {fact.citation ? null : (
+      {fact.saysNoAnswer ? (
         <p className="text-text-primary flex items-start gap-3 px-4 text-base leading-relaxed">
           <NotKnownIcon className="text-text-secondary mt-0.5 h-5.5 w-5.5 shrink-0" />
           <span className="min-w-0 flex-1">{NO_ANSWER}</span>
         </p>
-      )}
+      ) : null}
     </>
   );
 }
 
-/** The new question has an answer of its own, so the earlier fact is a closed row under it. */
+/** The new question has an answer of its own, so the earlier fact is a closed row under it, like "Is a record wrong?". */
 export function EarlierRow({ fact, question }: Props) {
   return (
-    <details className="border-border-primary bg-bg-primary group min-w-0 rounded-md border">
-      <summary className="hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-start gap-3 rounded-md p-4 [&::-webkit-details-marker]:hidden">
-        <EarlierIcon className="text-accent-primary mt-0.5 h-5.5 w-5.5 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="text-text-primary block text-base font-semibold">{TITLE}</span>{" "}
+    <details className="border-border-primary bg-bg-primary group @container min-w-0 rounded-md border">
+      <summary className="hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 focus-visible:-outline-offset-2 @max-[12rem]:flex-wrap @max-[12rem]:gap-1.5 @max-[12rem]:px-1 [&::-webkit-details-marker]:hidden">
+        <EarlierIcon className="text-accent-primary h-5 w-5 shrink-0" />
+        {/* Below the two icons when it is narrow. */}
+        <span className="min-w-0 flex-1 break-words @max-[12rem]:order-last @max-[12rem]:basis-full">
+          <span className="text-text-primary block text-base leading-snug font-semibold">
+            {TITLE}
+          </span>{" "}
           {question ? (
-            <span className="text-text-secondary block text-sm break-words">
-              {shortQuote(question)}
+            <span className="text-text-secondary block text-sm">
+              {shortQuote(question, fact.names)}
             </span>
           ) : null}
         </span>
-        <ChevronDownIcon className="text-text-secondary mt-1 h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        <ChevronDownIcon className="text-text-secondary ml-auto h-5 w-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
-      <div className="pt-2 pr-4 pb-4 pl-12.5">
+      <div className="border-border-primary border-t p-4 @max-[12rem]:px-0.5 @max-[12rem]:py-2">
         <Fact fact={fact} />
       </div>
     </details>

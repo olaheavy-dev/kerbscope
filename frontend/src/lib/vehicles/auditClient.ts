@@ -155,6 +155,9 @@ export interface AgentRunEvent {
   data: Record<string, unknown>;
 }
 
+/** A passage in short words, with its full text when there is more to read. */
+export type GuidePassage = components["schemas"]["GuidePassage"];
+
 export interface AgentRunResult {
   runId: string;
   handoff: AgentHandoff;
@@ -181,6 +184,8 @@ export interface AgentRunResult {
   verificationReasonCode?: string;
   /** The checked facts that the summary shows, by id. */
   factIds?: string[];
+  /** The passages of our sources that the summary shows (#539). Missing from an older API. */
+  guides?: GuidePassage[];
   /** The number of the question in `history` that says what this one was about. */
   goesOnFrom?: number | null;
   /** The fact of an earlier question, for a new one such as "is that dangerous?". Absent from an older API. */

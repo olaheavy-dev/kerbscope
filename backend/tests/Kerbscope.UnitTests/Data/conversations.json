@@ -51,7 +51,7 @@
       { "says": "is that serious?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["source.1"], "source": "MOT 1.1.14" },
       { "says": "can I still drive with it?", "specialist": "mot-history-analyst", "follows": 2, "subject": 1, "facts": ["source.1"], "source": "MOT 1.1.14" },
       { "says": "what about ULEZ?", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["source.1"], "source": "UK-CAZ-EURO" },
-      { "says": "is that bad?", "specialist": "mot-history-analyst", "follows": 3, "facts": ["source.1"], "source": "UK-CAZ-EURO" }
+      { "says": "is that bad?", "specialist": "mot-history-analyst", "follows": 3, "status": "EvidenceUnavailable" }
     ]
   },
   {

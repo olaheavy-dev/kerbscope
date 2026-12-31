@@ -60,7 +60,7 @@ public sealed class ToolBudgetTests
                         // What a search found is in the answer.
                         Assert.All(
                             result.ToolReceipts.Where(r => r.ToolName == Search && r.Succeeded),
-                            r => Assert.Contains(result.Citations.Append(result.Earlier?.Citation).OfType<RagCitation>(), c => r.Summary.Contains(c.SectionRef, StringComparison.Ordinal)));
+                            r => Assert.Contains(result.Citations.Append(result.Earlier?.Guide?.Citation).OfType<RagCitation>(), c => r.Summary.Contains(c.SectionRef, StringComparison.Ordinal)));
                     }
                 }
             }
@@ -69,8 +69,9 @@ public sealed class ToolBudgetTests
 
     [Theory]
     [InlineData("what about P0171?", null, Code, Search)]
-    [InlineData("is that code serious?", "What does P2002 mean?", Search, Code)]
-    [InlineData("is that bad?", "Is a worn brake disc a fail?", Search, Search)]
+    [InlineData("is that code serious?", "What does P2002 mean?", Code)]
+    [InlineData("is that bad?", "Is a worn brake disc a fail?", Search)]
+    [InlineData("is that the turbo?", "What does P2002 mean?", Search, Code)]
     public async Task AnOpenCarLeavesRoomForTwoMore(string says, string? earlier, params string[] more)
     {
         var (result, _) = await AskAsync(new AgentHarnessOptions().MaximumToolIterations, Specialists[0], says, Car, earlier);
@@ -82,11 +83,11 @@ public sealed class ToolBudgetTests
         }
     }
 
-    /// <summary>The search has to run first, because it decides if the old code may help. With no room for the code, the answer has nothing about the earlier question.</summary>
+    /// <summary>The new question comes first. With no room for the code, the answer has nothing about the earlier question.</summary>
     [Fact]
     public async Task AnOldCodeThatDoesNotFitIsNotLookedUpAndNotShown()
     {
-        var (result, _) = await AskAsync(4, Specialists[0], "is that code serious?", Car, "What does P2002 mean?");
+        var (result, _) = await AskAsync(4, Specialists[0], "is that the turbo?", Car, "What does P2002 mean?");
 
         Assert.Equal([.. CarChecks, Search], Tools(result));
         Assert.Null(result.Earlier);

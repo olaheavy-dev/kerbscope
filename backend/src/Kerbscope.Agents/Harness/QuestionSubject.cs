@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Kerbscope.Core.Rag;
 
 namespace Kerbscope.Agents.Harness;
 
@@ -28,35 +29,96 @@ internal static partial class QuestionSubject
 
     /// <summary>The words that point to something said before, or to the open car.</summary>
     private static readonly HashSet<string> PointingWords = new(
-        ["it", "its", "that", "thats", "this", "these", "those", "they", "them", "one", "ones"], StringComparer.OrdinalIgnoreCase);
+        ["it", "its", "that", "thats", "this", "these", "those", "they", "them"], StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Words of nearly every guide. "Would it fail on that?" is not about any one of them.</summary>
-    private static readonly HashSet<string> GuideWords = new(
-        ["fail", "fails", "failed", "failing", "failure", "mot", "mots"], StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// What a person asks about a thing that they do not name again: is it dangerous, may I drive on, what does it mean, what
+    /// does it cost. A missing word only leaves out an earlier fact. A word too many can show the wrong one, so keep out all
+    /// that can be a subject: a part, "MOT", "fail", money, the seller, and "good" or "legal", which are about the car.
+    /// </summary>
+    private static readonly HashSet<string> DangerWords = new(
+        """
+        bad danger dangerous drive driving ignore important keep safe safely serious seriously urgent worried worry worrying
+        """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HashSet<string> OtherAskingWords = new(
+        ["cost", "costly", "costs", "expensive", "explain", "fix", "mean", "meaning", "means", "repair"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The small words around them. "Is that ok" and "and that?" ask nothing that we can tell.</summary>
+    private static readonly HashSet<string> SmallWords = new(
+        """
+        a an and are be but can could did do does for happen happens how i if im in is isnt just leave like me now ok okay on
+        or please really should so still tell the then to very what whats will with would you
+        """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The rules of the MOT manual that an earlier question can name, with the words that name each. Its short parts also have
+    /// words such as "missing", "cut" and "wire", which can be about anything.
+    /// </summary>
+    private static readonly (string SectionRef, Regex Names)[] MotRules =
+    [
+        ("MOT 5.2.3", TyreWord()),
+        ("MOT 1.1.14", BrakeDiscWord()),
+        ("MOT 6.1.1", StructureWord()),
+        ("MOT 8.2.2", DieselWord())
+    ];
 
     public static bool IsIn(string? question) => Words(question).Any(word => !OpenWords.Contains(word));
 
-    /// <summary>"Is that dangerous?" and "would you buy one?" do. "Anything dangerous?" does not.</summary>
-    public static bool PointsBack(string? question) => Words(question).Any(PointingWords.Contains);
+    /// <summary>"Would it fail on that?" does. "Is it stolen?" and "is this insured?" can be about the car.</summary>
+    public static bool PointsBack(string? question) =>
+        Words(question).Any(word => word.ToLowerInvariant() is "that" or "thats" or "those" or "them" or "they");
 
     /// <summary>
-    /// True when every word is an everyday one. A guide that such a question matches was found by chance: "is that
-    /// dangerous?" finds the guide about brakes, only because that guide says "dangerous".
+    /// True for "is that dangerous?" and "can I still drive it?". Every word has to be in one of the small lists, and one of
+    /// them has to ask something. "Is it stolen?" has a word that is not. "That code" is only a fault code.
     /// </summary>
-    public static bool HasOnlyEverydayWords(string? question) =>
-        Words(question).All(word => OpenWords.Contains(word) || GuideWords.Contains(word));
+    public static bool OnlyAsksAboutThat(string? question, bool afterAFaultCode)
+    {
+        // "Could I drive it home 60 miles?" A distance alone can be about the mileage.
+        string[] words = [.. Words(DrivingDistance().Replace(question ?? string.Empty, "$1"))];
+        return words.Any(word => DangerWords.Contains(word) || OtherAskingWords.Contains(word))
+            && words.All(word => DangerWords.Contains(word) || OtherAskingWords.Contains(word) || SmallWords.Contains(word) || PointingWords.Contains(word)
+                || (afterAFaultCode && word.Equals("code", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>A rule of the MOT manual can answer these. It says nothing about a cost.</summary>
+    public static bool AsksAboutDanger(string? question) => Words(question).Any(DangerWords.Contains);
+
+    /// <summary>The one rule that a question names. Null for none, and for two, because nobody knows which one "that" is.</summary>
+    public static string? MotRuleIn(string question) =>
+        MotRules.Where(rule => rule.Names.IsMatch(question)).ToArray() is [var only] ? only.SectionRef : null;
 
     /// <summary>
-    /// True when the records of a car hold the answer, as for "is it taxed?" and "how old is it?". A word that is missing here
-    /// only means that a mistaken link shows the earlier fact where the page would have asked for a car.
+    /// Our own word for the part of a rule that the question names (#539), such as "lump". Null when it has none, or one word
+    /// that we do not know: "tyre, and the airbag light is on" can be about the light.
     /// </summary>
-    public static bool AsksForRecords(string? question) => RecordWord().IsMatch(question ?? string.Empty);
+    public static string? NamedIn(string question, IReadOnlyList<ShortPart> parts) =>
+        ShortPart.Named(question, parts, KnownWords) is [var part, ..]
+            ? part.UseFor.Where(word => Regex.IsMatch(question, $@"\b{Regex.Escape(word)}\b", RegexOptions.IgnoreCase)).MaxBy(word => word.Length)
+                ?? MotRules.Select(rule => rule.Names.Match(question)).First(match => match.Success).Value
+            : null;
+
+    /// <summary>"Is it a fail?" names no other part.</summary>
+    private static readonly HashSet<string> KnownWords = [.. OpenWords, "fail", "failed", "failing", "fails", "failure"];
 
     private static IEnumerable<string> Words(string? question) => Word().Matches(question ?? string.Empty)
         .Select(word => word.Value.Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal));
 
-    [GeneratedRegex(@"\b(?:tax|taxed|mileage|odometer|clock|clocked|readings?|how (?:many miles|far|old)|registered|recalls?|recalled|due|expir(?:e|es|ed|y)|advisor(?:y|ies)|tests?|tested|certificate|records?|dvla|colour|ulez)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex RecordWord();
+    [GeneratedRegex(@"\b(driv(?:e|ing)(?: it| this| that)?)(?: home)?(?: \d{1,3} miles)?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DrivingDistance();
+
+    [GeneratedRegex(@"\btyres?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex TyreWord();
+
+    [GeneratedRegex(@"\bbrake (?:disc|drum)s?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex BrakeDiscWord();
+
+    [GeneratedRegex(@"\b(?:chassis|sills?|sub[ -]?frames?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex StructureWord();
+
+    [GeneratedRegex(@"\b(?:dpf|diesel|particulate)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DieselWord();
 
     [GeneratedRegex(@"[\p{L}\p{N}'\u2019]+")]
     private static partial Regex Word();

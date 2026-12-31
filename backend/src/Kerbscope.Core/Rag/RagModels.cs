@@ -22,7 +22,20 @@ public sealed record RagDocumentChunk(
     string CanonicalUrl,
     string Licence,
     DateOnly EffectiveDate,
-    string ContentHash);
+    string ContentHash)
+{
+    /// <summary>
+    /// What search reads: <see cref="Content"/> without its end under "### More of the rule". A long passage with many
+    /// everyday words would match questions about something else.
+    /// </summary>
+    public string SearchText { get => field ?? Content; init; }
+
+    /// <summary>Where in the UK the passage applies, from "where:" at the top of its file. It can hold a Markdown link.</summary>
+    public string? Where { get; init; }
+
+    /// <summary>The same in short words, one part or more. Empty when nobody has approved any yet. Search does not read them.</summary>
+    public IReadOnlyList<ShortPart> ShortParts { get; init; } = [];
+}
 
 public sealed record RagCitation(
     string SectionRef,

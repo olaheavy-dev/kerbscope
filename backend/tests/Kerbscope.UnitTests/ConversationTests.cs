@@ -82,7 +82,7 @@ public sealed partial class ConversationTests
             Assert.All(message.Never ?? [], id => Assert.DoesNotContain(id, shown));
             if (message.Source is not null)
             {
-                Assert.Equal([message.Source], result.Citations.Append(result.Earlier?.Citation).OfType<RagCitation>().Select(c => c.SectionRef));
+                Assert.Equal([message.Source], result.Citations.Append(result.Earlier?.Guide?.Citation).OfType<RagCitation>().Select(c => c.SectionRef));
             }
 
             if (message.Reason is not null)
@@ -168,7 +168,7 @@ public sealed partial class ConversationTests
         var without = await alone.AskAsync(new AgentRunRequest("and is that bad?", History: earlier));
 
         Assert.Equal(AgentRunStatuses.Completed, answer.Status);
-        Assert.Equal("MOT 1.1.14", answer.Earlier?.Citation?.SectionRef);
+        Assert.Equal("MOT 1.1.14", answer.Earlier?.Guide?.Citation.SectionRef);
         Assert.Equal(AgentRunStatuses.EvidenceUnavailable, without.Status);
     }
 
@@ -186,7 +186,7 @@ public sealed partial class ConversationTests
 
     /// <summary>
     /// The AI can link the wrong question. A question with a subject of its own then gets the facts that it gets with no
-    /// link. One without can only lose a guide, never a fact of the car: the earlier fact stands in a part of its own.
+    /// link. "Is that bad?" gets the earlier fact first, and every warning about the car stays under it.
     /// </summary>
     [Theory]
     [InlineData(null)]
@@ -202,10 +202,7 @@ public sealed partial class ConversationTests
                 foreach (var subject in Subjects)
                 {
                     var linked = await FactsAsync("1", subject);
-                    if (NewSubjects.Contains(says)
-                        ? !linked.SequenceEqual(alone)
-                        : alone[0] == AgentRunStatuses.Completed
-                            && (linked[0] != alone[0] || alone.Except(linked).Any(line => !line.StartsWith("source.", StringComparison.Ordinal) && line.Contains(':', StringComparison.Ordinal))))
+                    if (says == "is that bad?" ? linked[0] != alone[0] && alone[0] == AgentRunStatuses.Completed : !linked.SequenceEqual(alone))
                     {
                         worse.Add($"{specialist}: \"{says}\" after \"{subject}\"");
                     }
@@ -224,16 +221,13 @@ public sealed partial class ConversationTests
         Assert.True(worse.Count == 0, $"{worse.Count} worse\n{string.Join('\n', worse.Take(20))}");
     }
 
-    /// <summary>These name no subject, so a fault code from before still counts.</summary>
+    /// <summary>These name nothing, or only "that code", so a fault code from before comes first.</summary>
     [Theory]
     [InlineData("is that code serious?")]
     [InlineData("what does that code mean?")]
-    [InlineData("is that fault serious?")]
-    [InlineData("is it an easy fix?")]
-    [InlineData("is that a big problem?")]
-    [InlineData("can I ignore this issue?")]
-    [InlineData("will it still pass?")]
-    [InlineData("is it a big job?")]
+    [InlineData("can I ignore it?")]
+    [InlineData("what would that cost to fix?")]
+    [InlineData("can I still drive it?")]
     public async Task AFollowUpAboutAFaultKeepsItsCode(string says)
     {
         foreach (var car in new[] { null, Fiesta })
@@ -241,8 +235,8 @@ public sealed partial class ConversationTests
             var result = await new Chat(new ScriptedAi(History, "1", ["obd.code"])).AskAsync(
                 new AgentRunRequest(says, car, History: [new("What does P0420 mean?", HelpTopic.History)]));
 
-            Assert.Equal("Fault code P0420", result.Earlier?.Title);
-            Assert.Equal(car is null, result.Earlier!.ComesFirst);
+            Assert.Equal("Fault code P0420", result.Earlier?.Code?.Title);
+            Assert.True(result.Earlier!.ComesFirst);
         }
     }
 
@@ -252,7 +246,6 @@ public sealed partial class ConversationTests
     [InlineData("Is it dangerous?")]
     [InlineData("is this dangerous to drive with?")]
     [InlineData("so it's dangerous then?")]
-    [InlineData("is that likely?")]
     [InlineData("is it expensive?")]
     public async Task AFollowUpThatMatchesAGuideByAnEverydayWordGetsTheCodeAndNotTheGuide(string says)
     {
@@ -263,11 +256,10 @@ public sealed partial class ConversationTests
 
             Assert.NotEmpty(alone.Citations);
             Assert.DoesNotContain("obd.code", alone.FactIds);
-            Assert.Equal("Fault code P0420", linked.Earlier?.Title);
+            Assert.Equal("Fault code P0420", linked.Earlier?.Code?.Title);
             Assert.Empty(linked.Citations);
-            Assert.DoesNotContain("source.1", linked.FactIds);
             Assert.DoesNotContain("MOT 1.1.14", JsonSerializer.Serialize(linked), StringComparison.Ordinal);
-            Assert.All(alone.FactIds.Where(id => id != "source.1"), id => Assert.Contains(id, linked.FactIds));
+            Assert.Equal(car is null ? ["obd.code"] : ["obd.code", "mot.defects"], linked.FactIds);
 
             Task<AgentRunResult> AskAsync(string follows) =>
                 new Chat(new ScriptedAi(History, follows, follows == "1" ? ["obd.code", "source.1"] : ["source.1"])).AskAsync(

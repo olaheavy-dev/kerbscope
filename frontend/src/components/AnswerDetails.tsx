@@ -2,14 +2,8 @@
 
 import { useEffect, useId, useRef } from "react";
 import { CHIP_CLASS } from "@/components/chat/cardClasses";
-import {
-  CarIcon,
-  ChevronDownIcon,
-  LetterIcon,
-  LinkOutIcon,
-  ScalesIcon,
-  WrenchIcon,
-} from "@/components/Icons";
+import { CarIcon, ChevronDownIcon, LetterIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
+import { SourceLink } from "@/components/SourceLink";
 import { howItWasMade, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
 
@@ -84,38 +78,29 @@ export function TopicChoices({
   );
 }
 
+/**
+ * The sources that do not stand beside their own words. A search finds two passages, so when the whole answer is
+ * passages, the others were found and not used.
+ */
+function otherSources({ citations, guides = [], factIds = [], draftLetter }: AgentRunResult) {
+  if (guides.length > 0 && guides.length === factIds.length && !draftLetter) return [];
+  return citations.filter(
+    ({ sectionRef }) => !guides.some(({ citation }) => citation.sectionRef === sectionRef),
+  );
+}
+
 /** The sources, then how the answer was made, which stays closed until opened. */
 export function AnswerDetails({ result }: { result: AgentRunResult }) {
+  const citations = otherSources(result);
   return (
     <>
-      {result.citations.length > 0 ? (
+      {citations.length > 0 ? (
         <div>
           <p className="text-text-secondary text-sm font-semibold">Where this comes from</p>
           <ul>
-            {result.citations.map((citation, index) => (
+            {citations.map((citation, index) => (
               <li key={`${citation.sectionRef}-${index}`} className="text-sm">
-                {citation.canonicalUrl ? (
-                  <a
-                    href={citation.canonicalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-text-link inline-flex min-h-11 items-center underline underline-offset-2"
-                  >
-                    {citation.title} ({citation.sectionRef})
-                    <LinkOutIcon className="ml-1.5 inline h-4 w-4" />
-                  </a>
-                ) : (
-                  <span className="text-text-secondary">
-                    {citation.title} ({citation.sectionRef})
-                  </span>
-                )}
-                {citation.licence ? (
-                  <span className="text-text-secondary block text-xs">
-                    {citation.licence === "OGL-3.0"
-                      ? "Open Government Licence v3.0"
-                      : citation.licence}
-                  </span>
-                ) : null}
+                <SourceLink citation={citation} />
               </li>
             ))}
           </ul>

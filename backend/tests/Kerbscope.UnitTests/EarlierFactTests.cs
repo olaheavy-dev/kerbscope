@@ -26,76 +26,136 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
     private const string Code = "engine light is on, reader says P0420. what is it";
     private const string Tyre = "theres a lump in the side of my tyre";
 
-    /// <summary>The 11 messages of our 59 whose answer needs the link: Kerbscope.Evals/Data/conversations/whole.json.</summary>
+    private const string Turbo = "sorry I read it wrong, its P0299";
+
+    /// <summary>
+    /// The 11 messages of our 59 whose answer needs the link: Kerbscope.Evals/Data/conversations/whole.json. Five get nothing
+    /// from it, because a wrong fact costs more than a missing one.
+    /// </summary>
     [Theory]
     [InlineData("is that dangerous", null, Code, "P0420", true)]
     [InlineData("could I drive it home 60 miles like that", null, Code, "P0420", true)]
     [InlineData("is that dangerous", null, Tyre, "MOT 5.2.3", true)]
-    [InlineData("would it fail on that", null, Tyre, "MOT 5.2.3", true)]
-    [InlineData("mine have a lip on the edge, is that the same thing", null, "how worn can brake discs get before they fail", "MOT 1.1.14", true)]
-    [InlineData("is that the turbo", Corsa, "sorry I read it wrong, its P0299", "P0299", false)]
-    [InlineData("will it wreck the engine if I leave it", Corsa, "sorry I read it wrong, its P0299", "P0299", false)]
-    [InlineData("haha ok. so would I pay anything to drive it there", Fiesta, "is it ok for the clean air zone in Birmingham", "UK-CAZ-EURO", false)]
-    [InlineData("is it safe", null, "advert says cat s, what is that", "UK-WRITEOFF-CAT", true)]
-    [InlineData("would you buy one", null, "advert says cat s, what is that", "UK-WRITEOFF-CAT", true)]
-    [InlineData("would that get an MOT", null, "and the dpf has been taken off", "MOT 8.2.2", true)]
-    public async Task EachMessageThatNeedsTheLinkGetsTheEarlierFact(string says, string? car, string earlier, string fact, bool comesFirst)
+    [InlineData("would it fail on that", null, Tyre, "MOT 5.2.3", false)]
+    [InlineData("would that get an MOT", null, "and the dpf has been taken off", "MOT 8.2.2", false)]
+    [InlineData("is that the turbo", Corsa, Turbo, "P0299", false)]
+    [InlineData("will it wreck the engine if I leave it", Corsa, Turbo, null, false)]
+    [InlineData("mine have a lip on the edge, is that the same thing", null, "how worn can brake discs get before they fail", null, false)]
+    [InlineData("haha ok. so would I pay anything to drive it there", Fiesta, "is it ok for the clean air zone in Birmingham", null, false)]
+    [InlineData("is it safe", null, "advert says cat s, what is that", null, false)]
+    [InlineData("would you buy one", null, "advert says cat s, what is that", null, false)]
+    public async Task WhatEachMessageThatNeedsTheLinkGets(string says, string? car, string earlier, string? fact, bool comesFirst)
     {
+        var alone = await AskAsync(says, car, null);
         var result = await AskAsync(says, car, earlier);
 
-        Assert.Equal(AgentRunStatuses.Completed, result.Status);
-        var block = result.Earlier!;
-        Assert.Equal((1, comesFirst), (block.Number, block.ComesFirst));
-        Assert.Equal(fact, block.Citation?.SectionRef ?? block.Title.Replace("Fault code ", "", StringComparison.Ordinal));
-        Assert.Equal(block.FactId, block.Citation is null ? "obd.code" : "source.1");
-        // No guide that only matched "dangerous" or "MOT" is left, in the sources or in the steps.
-        Assert.Empty(result.Citations);
-        Assert.Equal(comesFirst, result.Card is null);
-        Assert.Equal(1, result.GoesOnFrom);
+        Assert.Equal(fact, result.Earlier?.Guide?.Citation.SectionRef ?? result.Earlier?.Names);
+        Assert.Equal(comesFirst, result.Earlier?.ComesFirst == true);
+        Assert.Equal(comesFirst ? 1 : null, result.GoesOnFrom);
         if (comesFirst)
         {
-            Assert.Equal([block.FactId], result.FactIds);
-            Assert.Equal(block.Words, result.Summary);
-            Assert.DoesNotContain(result.ToolReceipts, r => r.Summary.Contains("MOT 1.1.14", StringComparison.Ordinal) && fact != "MOT 1.1.14");
+            Assert.Equal([result.Earlier!.FactId], result.FactIds);
+            Assert.Equal(result.Earlier.Words, result.Summary);
+            // No guide that only matched "dangerous" is left, in the sources or in the steps.
+            Assert.Empty(result.Citations);
+            Assert.Single(result.ToolReceipts);
         }
         else
         {
-            Assert.Equal((await AskAsync(says, car, null)).Card!.Lines.Count, result.Card!.Lines.Count);
-            Assert.DoesNotContain(EarlierFact.Label, result.Summary, StringComparison.Ordinal);
+            Assert.Equal((alone.Status, alone.Summary), (result.Status, result.Summary));
+            Assert.Equal(alone.Citations, result.Citations);
         }
     }
 
+    /// <summary>
+    /// With a car open, the earlier fact still comes first. Its warnings stay under it, because "is it safe?" can mean the
+    /// car. A clean record that nobody asked for does not.
+    /// </summary>
+    [Theory]
+    [InlineData(Tyre, "source.1")]
+    [InlineData(Code, "obd.code")]
+    public async Task WithACarOpenItComesFirstToo_AndOnlyTheWarningsStayUnderIt(string earlier, string id)
+    {
+        var alone = await AskAsync("is that dangerous?", Fiesta, null);
+        var result = await AskAsync("is that dangerous?", Fiesta, earlier);
+
+        Assert.True(result.Earlier!.ComesFirst);
+        Assert.Contains("vehicle.mileage", alone.FactIds);
+        Assert.Equal([id, "mot.defects"], result.FactIds);
+        Assert.Equal(["mot.defects"], result.Card!.Lines.Select(line => line.Id));
+        Assert.StartsWith(result.Earlier.Words + "\nDVSA", result.Summary, StringComparison.Ordinal);
+    }
+
     [Fact]
-    public async Task TheWordsAreTheApprovedOnes_AndOnlyAFaultCodeSaysThatThereIsNoAnswer()
+    public async Task TheWordsAreTheApprovedOnes()
     {
         var code = await AskAsync("is that dangerous?", null, Code);
         var guide = await AskAsync("is that dangerous?", null, Tyre);
+        var cost = await AskAsync("is that expensive to fix?", null, Tyre);
 
         Assert.Equal(
-            "About your earlier question\nOBD P0420 (SAE J2012 / ISO 15031-6 generic OBD-II DTC): Catalyst System Efficiency Below Threshold (Bank 1).\nKerbscope could not find a checked answer to this question.",
+            "About your earlier question\nOBD P0420 (SAE J2012 / ISO 15031-6 generic OBD-II DTC): Catalyst System Efficiency Below Threshold (Bank 1).\nKerbscope could not find a checked answer to your new question.",
             code.Summary);
-        Assert.StartsWith("About your earlier question\nMOT 5.2.3 [OGL-3.0] (", guide.Summary, StringComparison.Ordinal);
-        Assert.DoesNotContain("could not find", guide.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("About your earlier question\nMOT 5.2.3 (", guide.Summary, StringComparison.Ordinal);
+        // Only the short words of the part that the question names.
+        Assert.Contains("lump", Assert.Single(guide.Earlier!.Guide!.Words).Words, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Lumps, bulges and tears", guide.Earlier.Guide.Words[0].Title);
+        Assert.NotNull(guide.Earlier.Guide.FullText);
+        // The rule says what is dangerous, and nothing about a cost.
+        Assert.False(guide.Earlier.SaysNoAnswer);
+        Assert.True(cost.Earlier!.SaysNoAnswer);
+        Assert.Equal(("P0420", "lump"), (code.Earlier!.Names, guide.Earlier.Names));
         // The person's words stay on the page: nothing sends them back, so nothing can save them.
         Assert.All([code, guide], result => Assert.DoesNotContain("reader says", JsonSerializer.Serialize(result), StringComparison.Ordinal));
         Assert.All([code, guide], result => Assert.DoesNotContain("lump in the side of my", JsonSerializer.Serialize(result), StringComparison.Ordinal));
     }
 
-    /// <summary>A question with an answer of its own keeps it word for word, and the earlier fact stands under it.</summary>
-    [Fact]
-    public async Task AGoodAnswerStaysFirst()
+    /// <summary>The earlier question has to name the rule. Where our search puts a guide says nothing: a light finds brake discs.</summary>
+    [Theory]
+    [InlineData("airbag light is on, is it an MOT fail")]
+    [InlineData("my seat belt is torn, is it a fail")]
+    [InlineData("is a cracked headlight a fail")]
+    [InlineData("there is a tear in my seat")]
+    [InlineData("a wire is hanging out")]
+    [InlineData("the mirror is missing")]
+    [InlineData("my tyre is fine, but the airbag light is on")]
+    [InlineData("rust on the exhaust")]
+    [InlineData("a bulge in my tyre and worn brake discs")]
+    [InlineData("P0420 and a bulge in my tyre")]
+    [InlineData("my tyre")]
+    [InlineData("how do I check a garage quote")]
+    [InlineData("what happens when I end my PCP early")]
+    [InlineData("how much is road tax")]
+    [InlineData("advert says cat s, what is that")]
+    public async Task AnEarlierQuestionThatDoesNotNameTheRuleShowsNothing(string earlier)
     {
-        var alone = await AskAsync("is this brake disc worn too much?", null, null);
-        var linked = await AskAsync("is this brake disc worn too much?", null, Code);
+        foreach (var car in new[] { null, Fiesta })
+        {
+            foreach (var says in new[] { "is that dangerous?", "is that right?", "what does that mean?", "is that expensive?" })
+            {
+                var alone = await AskAsync(says, car, null);
+                var linked = await AskAsync(says, car, earlier);
 
-        Assert.Contains("MOT 1.1.14 [", alone.Summary, StringComparison.Ordinal);
-        Assert.Equal((alone.Summary, alone.Citations), (linked.Summary, linked.Citations), Same);
-        Assert.Equal(alone.FactIds, linked.FactIds);
-        Assert.False(linked.Earlier!.ComesFirst);
-        Assert.Null(linked.GoesOnFrom);
+                Assert.Null(linked.Earlier);
+                Assert.Null(linked.GoesOnFrom);
+                Assert.Equal((alone.Status, alone.Summary), (linked.Status, linked.Summary));
+                Assert.Equal(alone.Citations, linked.Citations);
+            }
+        }
+    }
 
-        static bool Same((string, IReadOnlyList<RagCitation>) a, (string, IReadOnlyList<RagCitation>) b) =>
-            a.Item1 == b.Item1 && a.Item2.SequenceEqual(b.Item2);
+    [Theory]
+    [InlineData("is a worn brake disc a fail", "MOT 1.1.14", "brake disc")]
+    [InlineData("how worn can brake discs get before they fail", "MOT 1.1.14", "brake discs")]
+    [InlineData("my sills are rusty", "MOT 6.1.1", "sills")]
+    [InlineData("my diesel is smoking", "MOT 8.2.2", "smoking")]
+    [InlineData("someone removed the DPF", "MOT 8.2.2", "removed")]
+    [InlineData("my tyre is bald", "MOT 5.2.3", "bald")]
+    public async Task AnEarlierQuestionThatNamesTheRuleShowsIt(string earlier, string rule, string names)
+    {
+        var result = await AskAsync("is that dangerous?", null, earlier);
+
+        Assert.Equal((rule, names, true), (result.Earlier?.Guide?.Citation.SectionRef, result.Earlier?.Names, result.Earlier?.ComesFirst));
     }
 
     public static TheoryData<string, string?, string, string> NoBlock() => new()
@@ -105,15 +165,21 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
         // It already shows this fact.
         { "is this brake disc worn too much?", null, "Is a worn brake disc a fail?", History },
         { "is that P0420 bad?", null, Code, History },
-        // The page asks for a car, because only its records say.
+        // Nothing else is there, so the page asks for a car.
         { "is it taxed?", null, Code, History },
-        { "when is its MOT due?", null, Code, History },
-        { "how old is it?", null, Code, History },
+        { "is it taxed?", Fiesta, Code, History },
+        { "is it stolen?", null, Code, History },
+        { "is it stolen?", Fiesta, Code, History },
+        { "is this insured?", Fiesta, Code, History },
+        { "how many owners has it had?", null, Code, History },
+        { "what engine is it?", null, Code, History },
+        { "is this insured?", null, Code, History },
+        { "can I get my money back for it?", null, Code, History },
         // The earlier question names nothing, has no fact, or has an unknown code.
         { "is that dangerous?", null, "is that bad?", History },
         { "is that dangerous?", null, "best pizza in Leeds", History },
         { "is that dangerous?", null, "What does P9999 mean?", History },
-        // The earlier fact is buyer rights law, and nobody said who the seller is.
+        // Never law.
         { "is that right?", null, "can I reject a faulty car within 30 days of buying it from a dealer?", History },
         { "is that dangerous?", Fiesta, "can I reject a faulty car within 30 days of buying it from a dealer?", History },
         // A form, or the note about private sales, takes the answer's place.
@@ -166,18 +232,6 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
         Assert.True(recalls.ShowsRecallCard);
     }
 
-    /// <summary>The limit on tools is for the new question first.</summary>
-    [Fact]
-    public async Task WithNoRoomForAnotherLookupTheAnswerStaysAsItIs()
-    {
-        var full = await AskAsync("is that dangerous?", Fiesta, Code, limits: new AgentHarnessOptions { MaximumToolIterations = 4 });
-        var alone = await AskAsync("is that dangerous?", Fiesta, null, limits: new AgentHarnessOptions { MaximumToolIterations = 4 });
-
-        Assert.Null(full.Earlier);
-        Assert.Equal(alone.Summary, full.Summary);
-        Assert.Equal(alone.Citations, full.Citations);
-    }
-
     /// <summary>
     /// Each question of our sets with a label that names the guides it needs, linked to every one of a few unlike questions. A
     /// guide that is left out was never one that the label needs.
@@ -195,7 +249,7 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
             foreach (var earlier in new[] { Code, Tyre, "Do I have to pay ULEZ?", "advert says cat s, what is that" })
             {
                 var linked = await AskAsync(says, null, earlier);
-                string[] shown = [.. linked.Citations.Append(linked.Earlier?.Citation).OfType<RagCitation>().Select(c => c.SectionRef)];
+                string[] shown = [.. linked.Citations.Append(linked.Earlier?.Guide?.Citation).OfType<RagCitation>().Select(c => c.SectionRef)];
                 kept += alone.Length;
                 lost.AddRange(alone.Except(shown).Select(guide => $"\"{says}\" after \"{earlier}\": {guide}"));
             }

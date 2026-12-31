@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { send, startApi, startWeb } from "../own-servers";
 import { startAi } from "../stand-in-ai";
@@ -28,7 +28,8 @@ test.afterEach(() => {
   ai.stop();
 });
 
-test("a question about a fault code and then 'is that dangerous?'", async ({ page }) => {
+/** Asks one question after another in the open page. */
+function asker(page: Page) {
   const answers = page.getByRole("article", { name: "Answer" });
   const newest = answers.last();
   const ask = async (words: string, count: number) => {
@@ -36,6 +37,11 @@ test("a question about a fault code and then 'is that dangerous?'", async ({ pag
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     await expect(answers).toHaveCount(count);
   };
+  return { ask, newest };
+}
+
+test("a question about a fault code and then 'is that dangerous?'", async ({ page }) => {
+  const { ask, newest } = asker(page);
 
   await ask("My reader says P0420. What is it?", 1);
   await expect(newest).toContainText("Catalyst System Efficiency Below Threshold (Bank 1).");
@@ -46,11 +52,13 @@ test("a question about a fault code and then 'is that dangerous?'", async ({ pag
   await expect(newest.getByRole("region", { name: "About your earlier question" })).toContainText(
     "“My reader says P0420. What is it?”Fault code P0420Catalyst System Efficiency Below Threshold (Bank 1).",
   );
-  await expect(newest).toContainText("Kerbscope could not find a checked answer to this question.");
+  await expect(newest).toContainText(
+    "Kerbscope could not find a checked answer to your new question.",
+  );
   await expect(newest).not.toContainText(/brake/i);
 
   // A question with an answer of its own keeps it, and the code waits in a closed row.
-  await ask("is this brake disc worn too much?", 3);
+  await ask("would that brake disc fail?", 3);
   await expect(newest).toContainText("MOT 1.1.14");
   const row = newest.getByRole("group").filter({ hasText: "About your earlier question" });
   await expect(row.getByText("Fault code P0420")).toBeHidden();
@@ -59,4 +67,25 @@ test("a question about a fault code and then 'is that dangerous?'", async ({ pag
 
   // The stand-in was asked, so the choice did not come from the four topics.
   expect(ai.asked.length).toBeGreaterThan(2);
+});
+
+test("a lump in a tyre and then 'is that dangerous?', with a car open", async ({ page }) => {
+  await page.getByLabel(/number plate$/).fill("YP17 KRI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByRole("article", { name: "Result for YP17 KRI" })).toBeVisible();
+  const { ask, newest } = asker(page);
+
+  await ask("theres a lump in the side of my tyre", 1);
+  await ask("is that dangerous?", 2);
+
+  // The rule about the lump comes before the records of the car, and has the word that answers.
+  const block = newest.getByRole("region", { name: "About your earlier question" });
+  await expect(block).toContainText(
+    "“theres a lump in the side of my tyre”Lumps, bulges and tears",
+  );
+  await expect(block).toContainText("is Dangerous if the tyre is coming apart");
+  await expect(newest).toContainText(/About your earlier question.*Nearside front brake disc/is);
+  // Nobody asked for the mileage, and it is no warning.
+  await expect(newest).not.toContainText(/mileage/i);
+  await expect(newest).not.toContainText("Kerbscope could not find a checked answer");
 });

@@ -426,6 +426,7 @@ export interface components {
             verificationReasonCode: string;
             factIds?: string[];
             earlier?: null | components["schemas"]["EarlierFact"];
+            guides?: components["schemas"]["GuidePassage"][];
             /** Format: int32 */
             goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
@@ -547,15 +548,20 @@ export interface components {
             /** Format: date-time */
             fetchedAtUtc?: null | string;
         };
+        EarlierCode: {
+            title: string;
+            text: string;
+            source: string;
+        };
         EarlierFact: {
             /** Format: int32 */
             number: number | string;
             factId: string;
-            title: string;
-            text: string;
-            source: null | string;
-            citation: null | components["schemas"]["RagCitation"];
+            names: string;
             comesFirst: boolean;
+            saysNoAnswer: boolean;
+            code?: null | components["schemas"]["EarlierCode"];
+            guide?: null | components["schemas"]["GuidePassage"];
         };
         EarlierQuestion: {
             question: string;
@@ -650,6 +656,13 @@ export interface components {
             /** Format: double */
             paymentsMissed?: null | number | string;
         };
+        GuidePassage: {
+            factId: string;
+            words: components["schemas"]["PassageWords"][];
+            fullText: null | string;
+            where: null | string;
+            citation: components["schemas"]["RagCitation"];
+        };
         HalfwayPoint: {
             /** Format: double */
             amountGbp: number | string;
@@ -729,6 +742,10 @@ export interface components {
             car: components["schemas"]["SavedCarItem"];
             answers: components["schemas"]["SavedAnswerItem"][];
             hasMore: boolean;
+        };
+        PassageWords: {
+            title: null | string;
+            words: string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";

@@ -5,25 +5,41 @@ import { AssistantAnswer } from "@/components/chat/ChatCards";
 import { shortQuote } from "@/components/chat/EarlierQuestion";
 import type { AgentRunResult, EarlierFact } from "@/lib/vehicles/auditClient";
 
-const NO_ANSWER = "Kerbscope could not find a checked answer to this question.";
+const NO_ANSWER = "Kerbscope could not find a checked answer to your new question.";
 const code: EarlierFact = {
   number: 1,
   factId: "obd.code",
-  title: "Fault code P0420",
-  text: "Catalyst System Efficiency Below Threshold (Bank 1).",
-  source: "SAE J2012",
-  citation: null,
+  names: "P0420",
+  code: {
+    title: "Fault code P0420",
+    text: "Catalyst System Efficiency Below Threshold (Bank 1).",
+    source: "SAE J2012",
+  },
+  guide: null,
   comesFirst: true,
+  saysNoAnswer: true,
 };
-const guide = (sectionRef: string, canonicalUrl: string): EarlierFact => ({
+const guide: EarlierFact = {
   ...code,
   factId: "source.1",
-  title: "Tyre tread depth",
-  source: null,
-  citation: { sectionRef, title: "Tyre tread depth", canonicalUrl, licence: "OGL-3.0" },
-});
+  names: "lump",
+  saysNoAnswer: false,
+  code: null,
+  guide: {
+    factId: "source.1",
+    words: [{ title: "Lumps, bulges and tears", words: "A lump is Dangerous." }],
+    fullText: "The whole rule.",
+    where: null,
+    citation: {
+      sectionRef: "MOT 5.2.3",
+      title: "Tyres",
+      canonicalUrl: "https://www.gov.uk/a",
+      licence: "OGL-3.0",
+    },
+  },
+};
 
-function show(earlier: EarlierFact, earlierQuestion?: string) {
+function show(earlier: EarlierFact, earlierQuestion?: string, card?: AgentRunResult["card"]) {
   render(
     <AssistantAnswer
       question="is that dangerous?"
@@ -40,6 +56,7 @@ function show(earlier: EarlierFact, earlierQuestion?: string) {
           events: [],
           draftLetter: null,
           earlier,
+          card,
         } as unknown as AgentRunResult
       }
       busy={false}
@@ -61,19 +78,42 @@ describe("the fact of an earlier question", () => {
     expect(card).not.toHaveTextContent("The words of the summary.");
   });
 
-  it.each([
-    ["MOT 5.2.3", "https://www.gov.uk/a", "MOT 5.2.3, on GOV.UK"],
-    ["UK-CAZ-EURO", "https://www.gov.uk/b", "GOV.UK"],
-    ["UK-ULEZ", "https://tfl.gov.uk/c", "tfl.gov.uk"],
-  ])(
-    "links the guide %s with its licence, and does not say that it is no answer",
-    (ref, url, name) => {
-      const card = show(guide(ref, url), "a lump in my tyre");
-      expect(within(card).getByRole("link", { name })).toHaveAttribute("href", url);
-      expect(card).toHaveTextContent("Open Government Licence v3.0");
-      expect(card).not.toHaveTextContent(NO_ANSWER);
-    },
-  );
+  it("shows the short words of a rule under their title, with the full rule and its source", () => {
+    const card = show(guide, "a lump in my tyre");
+    expect(
+      within(card).getByRole("heading", { level: 3, name: "Lumps, bulges and tears" }),
+    ).toBeVisible();
+    expect(card).toHaveTextContent("A lump is Dangerous.");
+    expect(within(card).getByText("The whole rule.").closest("details")).not.toHaveAttribute(
+      "open",
+    );
+    expect(within(card).getByRole("link", { name: /MOT 5.2.3/ })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/a",
+    );
+    expect(card).toHaveTextContent("Open Government Licence v3.0");
+    expect(card).not.toHaveTextContent(NO_ANSWER);
+  });
+
+  it("comes before the records of an open car", () => {
+    const card = show(guide, "a lump in my tyre", {
+      intro: null,
+      car: {
+        registrationNumber: "YP17 KRI",
+        yearOfManufacture: 2017,
+        make: "Ford",
+        model: "Fiesta",
+      },
+      lines: [
+        { id: "mot.defects", tone: "warning", title: "On the last MOT", text: null, items: [] },
+      ],
+      sources: null,
+    });
+    expect(card.textContent).toMatch(
+      /About your earlier question.*A lump is.*YP17 KRI.*On the last MOT/,
+    );
+    expect(card).not.toHaveTextContent("The words of the summary.");
+  });
 
   it("is a closed row under an answer", () => {
     const card = show({ ...code, comesFirst: false }, "reader says P0420");
@@ -98,7 +138,23 @@ describe("the fact of an earlier question", () => {
     [`${"a".repeat(80)}`, `“${"a".repeat(60)}…”`],
     [`${"word ".repeat(12)}and more`, `“${"word ".repeat(12).trim()}…”`],
     [`${"a".repeat(58)} longer words`, `“${"a".repeat(58)}…”`],
+    // What it is about comes late, so the words around it show.
+    [`${"word ".repeat(20)}and now it says p0420`, "“…and now it says p0420”"],
+    [
+      `${"word ".repeat(20)}and now it says P0420 ${"again ".repeat(20)}`,
+      "“…and now it says P0420 again again again again again again…”",
+    ],
+    [`${"a".repeat(90)}P0420`, "“…P0420”"],
   ])("cuts long words at about 60 letters: %s", (question, quoted) =>
-    expect(shortQuote(question)).toBe(quoted),
+    expect(shortQuote(question, "P0420")).toBe(quoted),
   );
+
+  it("never cuts through a picture or a letter with an accent", () => {
+    for (const letter of ["🚗", "👩🏽‍🔧", "🇬🇧", "e\u0301"])
+      for (let before = 55; before < 62; before++) {
+        const quoted = shortQuote(`${"a".repeat(before)}${letter.repeat(9)}`, "P0420");
+        const rest = quoted.slice(1, -2).replace(/^a+/, "");
+        expect(rest).toBe(letter.repeat(rest.length / letter.length));
+      }
+  });
 });

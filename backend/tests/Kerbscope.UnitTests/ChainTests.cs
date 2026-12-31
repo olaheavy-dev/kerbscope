@@ -14,7 +14,8 @@ namespace Kerbscope.UnitTests;
 
 /// <summary>
 /// Every chat of up to 4 questions, where each one starts something new or goes on from an earlier one. The subject of an
-/// answer is always the one that its own chain started with, never one from beside it.
+/// answer is always the one that its own chain started with, never one from beside it. A chain goes on only from a fault code
+/// or a named rule of the MOT manual (#590). After anything else, the follow-up starts again.
 /// </summary>
 public sealed class ChainTests
 {
@@ -25,7 +26,7 @@ public sealed class ChainTests
 
     /// <summary>New questions that name nothing, so no words can tell them from a follow-up.</summary>
     private static readonly string[] Open = ["is this any good?", "is it ok?", "should I get it?", "is it right?"];
-    private static readonly string[] Follow = ["why?", "is that bad?", "can I still drive with it?", "is it an easy fix?"];
+    private static readonly string[] Follow = ["what does that mean?", "is that bad?", "can I still drive with it?", "is it expensive to fix?"];
 
     [Theory]
     [InlineData(0)]
@@ -65,14 +66,14 @@ public sealed class ChainTests
             async Task AskAsync(string says, int? link)
             {
                 count++;
-                var start = link is { } from ? before[from].Start : at;
+                var start = link is { } from && before[from].Start is var its && its < at && (Codes.Any(before[its].Says.Contains) || before[its].Says is not "Do I have to pay ULEZ?" && Guides.Contains(before[its].Says)) ? its : at;
                 var asked = before.Append(new Turn(says, car, start, null)).ToArray();
                 var result = await chat.AskAsync(says, car, before, link + 1);
 
                 var found = result.GoesOnFrom is { } number ? number - 1 : at;
                 // The one code in the answer is the code of the start.
                 var code = asked[start].Says.Split(' ').FirstOrDefault(Codes.Contains);
-                var shown = Codes.Where(c => $"{result.Summary} {result.Earlier?.Title}".Contains(c, StringComparison.Ordinal)).ToArray();
+                var shown = Codes.Where(c => $"{result.Summary} {result.Earlier?.Names}".Contains(c, StringComparison.Ordinal)).ToArray();
                 if (found != start || !shown.SequenceEqual(code is null ? [] : [code]))
                 {
                     wrong.Add($"{string.Join(" | ", asked.Select(t => t.Says))}: found {found}, not {start}; shows {string.Join(", ", shown)}");
@@ -96,7 +97,7 @@ public sealed class ChainTests
             [new("What does P0420 mean?", Fiesta, 0, code.GoesOnFrom), new("is this any good?", Fiesta, 1, good.GoesOnFrom)], 2);
 
         Assert.Null(good.GoesOnFrom);
-        Assert.Equal(2, why.GoesOnFrom);
+        Assert.Null(why.GoesOnFrom);
         Assert.DoesNotContain("obd.code", why.FactIds);
         Assert.Null(why.Earlier);
     }
@@ -153,7 +154,7 @@ public sealed class ChainTests
     public async Task AFourthFollowUpSaysThatItFoundNothing()
     {
         using var chat = new Chat();
-        string[] chain = ["What does P0420 mean?", "why?", "is that bad?", "is it an easy fix?", "why?"];
+        string[] chain = ["What does P0420 mean?", "is that bad?", "what does that mean?", "is it expensive to fix?", "is that bad?"];
         var asked = new List<(string Says, int? Start)>();
         AgentRunResult? result = null;
         foreach (var says in chain)
@@ -188,11 +189,10 @@ public sealed class ChainTests
         var other = await chat.AskAsync("is that bad?", Fiesta, [new("What does P0420 mean?", "MK15 CLI", 0, null), new("why?", Fiesta, 0, mark)], 1);
 
         Assert.Equal(isUsed, own.Earlier?.FactId == "obd.code");
-        Assert.Equal(isUsed ? 1 : 2, own.GoesOnFrom);
+        Assert.Equal(isUsed ? 1 : null, own.GoesOnFrom);
         Assert.DoesNotContain("obd.code", other.FactIds);
         Assert.Null(other.Earlier);
-        // The number is the one in the list that was sent, also when a question before it was left out.
-        Assert.Equal(2, other.GoesOnFrom);
+        Assert.Null(other.GoesOnFrom);
     }
 
     /// <summary>With no AI, or a pressed topic, nobody linked anything.</summary>
