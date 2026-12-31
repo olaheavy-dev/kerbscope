@@ -155,7 +155,7 @@ public sealed class RagPipelineTests
     // Adverts say "Cat S", so the heading of the note does too.
     [Theory]
     [InlineData("advert says cat s, what is that")]
-    [InlineData("what does cat n mean")]
+    [InlineData("does a cat n car lose value")]
     public async Task TheShortNameOfAWriteOffCategoryFindsTheNoteFirst(string question)
     {
         var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 1))).Chunk;
