@@ -1,5 +1,6 @@
 // Takes a browser's report that a page broke (src/lib/errors/report.ts), and writes one line to our own log (#266).
 // Next.js picks this route before /api/[...path], so nothing here reaches the API.
+import { readSmall } from "@/lib/api/readSmall";
 import { visitorCode } from "@/lib/api/visitor";
 import { record } from "@/lib/errors/log";
 import { BROWSER_KINDS, type BrowserKind } from "@/lib/errors/report";
@@ -11,25 +12,6 @@ const MOST_BYTES = 256;
 /** No words: nobody reads them, and the browser's console would show them. */
 const answer = (status: number) =>
   new Response(null, { status, headers: { "cache-control": "no-store" } });
-
-/** The body, or nothing as soon as it is too large. It need not say its length. */
-async function readSmall(request: Request): Promise<string | undefined> {
-  if (Number(request.headers.get("content-length")) > MOST_BYTES) return;
-  const reader = request.body?.getReader();
-  const decoder = new TextDecoder();
-  let size = 0;
-  let text = "";
-  for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
-    size += part.value.byteLength;
-    if (size > MOST_BYTES) {
-      // Not awaited: a caller could keep it waiting.
-      void reader?.cancel().catch(() => {});
-      return;
-    }
-    text += decoder.decode(part.value, { stream: true });
-  }
-  return text;
-}
 
 function read(text: string): { kind: BrowserKind; page: string } | undefined {
   try {
@@ -49,7 +31,7 @@ export async function POST(request: Request) {
   // Another website cannot send JSON here without asking first, and we never say yes.
   if (request.headers.get("content-type") !== "application/json") return answer(415);
   // A person who leaves while it arrives is no error.
-  const text = await readSmall(request).catch(() => "");
+  const text = await readSmall(request, MOST_BYTES).catch(() => "");
   if (text === undefined) return answer(413);
   const report = read(text);
   if (!report) return answer(400);

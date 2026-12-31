@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { THEME_SCRIPT } from "@/lib/theme";
 import { connectOrigins, contentSecurityPolicy, usesNonce } from "./csp";
 
 function directives(policy: string): Record<string, string[]> {
@@ -23,8 +24,20 @@ describe("the Content Security Policy", () => {
 
   it("allows only the response's own scripts on a nonce page", () => {
     const policy = directives(contentSecurityPolicy({ nonce: "abc123" }));
-    expect(policy["script-src"]).toEqual(["'self'", "'nonce-abc123'", "'strict-dynamic'"]);
+    expect(policy["script-src"]).toEqual([
+      "'self'",
+      "'nonce-abc123'",
+      expect.stringMatching(/^'sha256-/),
+      "'strict-dynamic'",
+    ]);
     expect(policy["script-src"]).not.toContain("'unsafe-inline'");
+  });
+
+  it("allows the one script of the layout on a nonce page, by its hash", async () => {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(THEME_SCRIPT));
+    const hash = `'sha256-${Buffer.from(digest).toString("base64")}'`;
+    expect(contentSecurityPolicy({ nonce: "abc" })).toContain(hash);
+    expect(contentSecurityPolicy({})).not.toContain("sha256-");
   });
 
   it("allows eval only in development", () => {

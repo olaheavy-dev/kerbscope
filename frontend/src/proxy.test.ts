@@ -44,6 +44,35 @@ describe("the proxy", () => {
     );
   });
 
+  it("lets a browser keep a page for Back, but not the page of a person who is signed in", () => {
+    const cacheOf = (cookie = "") =>
+      proxy(new NextRequest("http://app.test/", { headers: cookie ? { cookie } : {} })).headers.get(
+        "cache-control",
+      );
+    expect(cacheOf("a=b")).toBe("private, no-cache");
+    vi.stubEnv("SIGN_IN", "on");
+    expect(cacheOf()).toBe("private, no-cache");
+    expect(cacheOf("a=b")).toBeNull();
+  });
+
+  describe("the sign-in page", () => {
+    const sent = (path: string) => proxy(new NextRequest(`http://app.test${path}`));
+
+    it.each(["/sign-in", "/sign-in?to=%2Fguides", "/sign-in/finish?way=email"])(
+      "is an address that is not there while sign-in is off: %s",
+      (path) => {
+        const rewritten = new URL(sent(path).headers.get("x-middleware-rewrite")!).pathname;
+        expect(rewritten).toBe("/_sign-in-is-off");
+        expect(policyOf(sent(path))).toBe(policyOf(sent("/a-page-that-does-not-exist")));
+      },
+    );
+
+    it("is itself, with a policy of its own, when sign-in is on", () => {
+      vi.stubEnv("SIGN_IN", "on");
+      expect(sent("/sign-in").headers.get("x-middleware-rewrite")).toBeNull();
+    });
+  });
+
   it.each(["/", "/courses/42", "/apiary", "/account"])("runs for the page %s", (url) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
   });

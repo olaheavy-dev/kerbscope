@@ -14,8 +14,18 @@
  *   blocks them (the end-to-end tests fail on any CSP violation).
  */
 
+import { createHash } from "node:crypto";
+
+import { THEME_SCRIPT } from "@/lib/theme";
+
+/**
+ * The script in src/app/layout.tsx that sets light or dark before the page shows. The layout is made once for all
+ * pages, so it has no nonce. A nonce page allows exactly this text by its hash.
+ */
+const THEME_HASH = `'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'`;
+
 /** Path prefixes whose pages get the nonce policy, e.g. ["/account"]. */
-export const NONCE_PATHS: readonly string[] = [];
+export const NONCE_PATHS: readonly string[] = ["/sign-in"];
 
 export function usesNonce(pathname: string, paths: readonly string[] = NONCE_PATHS): boolean {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -39,7 +49,9 @@ export type PolicyOptions = {
 };
 
 export function contentSecurityPolicy({ nonce, dev = false, connectSrc = [] }: PolicyOptions) {
-  const scripts = nonce ? [`'nonce-${nonce}'`, "'strict-dynamic'"] : ["'unsafe-inline'"];
+  const scripts = nonce
+    ? [`'nonce-${nonce}'`, THEME_HASH, "'strict-dynamic'"]
+    : ["'unsafe-inline'"];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", ...scripts, ...(dev ? ["'unsafe-eval'"] : [])],

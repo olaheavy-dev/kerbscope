@@ -54,9 +54,12 @@ export function startOwn(command: string[], env: Record<string, string | undefin
   };
 }
 
-/** Our own copy of the built server, and everything that it prints. */
-export async function startWeb(env: Record<string, string> = {}) {
+type Settings = Record<string, string>;
+
+/** Our own copy of the built server, and everything that it prints. A setting can need the server's own address. */
+export async function startWeb(settings: Settings | ((origin: string) => Settings) = {}) {
   const port = await freePort();
+  const env = typeof settings === "function" ? settings(`http://127.0.0.1:${port}`) : settings;
   const web = startOwn(["node", ".next/standalone/server.js"], {
     PORT: String(port),
     HOSTNAME: "127.0.0.1",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { LogoSymbol } from "@/components/Logo";
 import { ToolLink } from "@/components/ToolLink";
@@ -21,9 +22,16 @@ function Name() {
 }
 
 /** The top of every page, with links to the other parts of the site. */
-export function SiteHeader({ page }: { page: SitePage }) {
+export function SiteHeader({
+  page,
+  account,
+}: {
+  page: SitePage;
+  /** `HeaderAccount`, which only the server can draw. The page for an error has none. */
+  account?: ReactNode;
+}) {
   return (
-    <header className="border-border-primary bg-bg-secondary border-b">
+    <header className="group/header border-border-primary bg-bg-secondary border-b">
       <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-1 px-4 py-2 min-[360px]:gap-2 sm:px-8">
         {page === "home" ? (
           <span className={NAME_CLASS}>
@@ -42,7 +50,11 @@ export function SiteHeader({ page }: { page: SitePage }) {
                 Check a car
               </Link>
             ) : null}
-            <ToolLink topic="Quote" className={`${LINK_CLASS} inline-flex`}>
+            {/* On a phone the account takes this place. The link is in the footer too, and on the home page. */}
+            <ToolLink
+              topic="Quote"
+              className={`${LINK_CLASS} inline-flex max-sm:group-has-[[data-account]]/header:hidden`}
+            >
               Garage quote
             </ToolLink>
             <ToolLink topic="Rights" className={`${LINK_CLASS} hidden sm:inline-flex`}>
@@ -53,6 +65,7 @@ export function SiteHeader({ page }: { page: SitePage }) {
               Guides
             </Link>
           </nav>
+          {account}
           <ThemeToggle />
         </div>
       </div>

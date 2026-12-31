@@ -35,4 +35,11 @@ describe("instrumentation", () => {
       rmSync(folder, { recursive: true });
     }
   });
+
+  it("stops the start when sign-in is on without its settings", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("SIGN_IN", "on");
+    await expect(register()).rejects.toThrow(/SITE_ORIGIN, NEON_AUTH_BASE_URL/);
+    vi.unstubAllEnvs();
+  });
 });

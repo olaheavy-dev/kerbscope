@@ -4,6 +4,10 @@ import "@testing-library/jest-dom/vitest";
 // modules directly.
 vi.mock("server-only", () => ({}));
 
+// The account in the header is drawn on the server for each request, and a test of a page has none. Its own test
+// (src/components/account/HeaderAccount.test.tsx) uses the real one.
+vi.mock("@/components/account/HeaderAccount", () => ({ HeaderAccount: () => null }));
+
 // jsdom does not open dialogs yet: https://github.com/jsdom/jsdom/issues/3294
 if (typeof HTMLDialogElement !== "undefined") {
   HTMLDialogElement.prototype.showModal = function () {

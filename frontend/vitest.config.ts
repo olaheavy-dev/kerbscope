@@ -17,6 +17,8 @@ export default defineConfig({
   plugins: [react(), pictures],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
+    // Node cannot find "next/headers" from inside this package, and Vite can. It also lets a test replace it.
+    server: { deps: { inline: [/@neon\/auth/] } },
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],

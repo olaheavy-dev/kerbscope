@@ -39,6 +39,7 @@ describe("the meaning of colours", () => {
       "ReportCardView.tsx",
       "ReportCardView.tsx",
       "SellerQuestions.tsx",
+      "SignInForm.tsx",
       "buyerAnswer.ts",
       "cardClasses.ts",
     ]);

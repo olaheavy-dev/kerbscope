@@ -11,6 +11,8 @@ export const PAGES: readonly string[] = [
   "/guides/what-each-mot-result-means",
   "/guides/what-to-check-when-you-view-a-used-car",
   "/privacy",
+  // Only when sign-in is on (src/lib/signIn/settings.ts). Without it, this address is not a page.
+  "/sign-in",
 ];
 
 /** What Next.js calls the page for an address that is not ours. */
