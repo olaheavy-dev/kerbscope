@@ -13,6 +13,7 @@ import {
 import { CheckIcon, ClockIcon, InfoIcon, WarningIcon } from "@/components/Icons";
 import { GoogleMark } from "@/components/account/GoogleMark";
 import { MAIN_ACTION_CLASS } from "@/components/Recovery";
+import { attemptFor, noteAsked, offerChat } from "@/lib/saved/comeBack";
 import { emailAddress } from "@/lib/signIn/emailAddress";
 import { type AskState, type ReturnState, SIGN_IN_CALLS } from "@/lib/signIn/paths";
 
@@ -121,6 +122,9 @@ export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: Retu
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
+  // An email link opens a new tab, which asks this one for the chat that waits here (#586).
+  useEffect(() => offerChat(), []);
+
   async function sendLink(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -135,9 +139,15 @@ export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: Retu
     setBusy("email");
     setNotice(undefined);
     try {
-      const { state = "unavailable" } = await post(SIGN_IN_CALLS.email, { email: address, to });
-      if (state === "sent") setSentTo(address);
-      else setNotice(state);
+      const { state = "unavailable" } = await post(SIGN_IN_CALLS.email, {
+        email: address,
+        to,
+        attempt: attemptFor(address),
+      });
+      if (state === "sent") {
+        noteAsked(address);
+        setSentTo(address);
+      } else setNotice(state);
       if (state === "wrong-email") inputRef.current?.focus();
     } catch {
       setNotice(noAnswer());
@@ -150,8 +160,9 @@ export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: Retu
     setBusy("google");
     setNotice(undefined);
     try {
-      const answer = await post(SIGN_IN_CALLS.google, { to });
+      const answer = await post(SIGN_IN_CALLS.google, { to, attempt: attemptFor("google") });
       if (answer.url) {
+        noteAsked("google");
         // It stays busy until the browser has gone there.
         window.location.assign(answer.url);
         return;

@@ -87,7 +87,7 @@ No test here talks to Neon, Google or an email service. Before accounts open, tr
 
 ## Not here
 
-My cars and its link in the header, Save, and the line about going back to a car (step 5). Deleting an account (step 6). The words on Privacy, the terms and the start (step 7). The sentence "We do not use cookies" is true while sign-in is off, and must change before it is on.
+My cars and its link in the header, and Save ([step 5](2026-12-31-save-and-my-cars.md)). Deleting an account (step 6). The words on Privacy, the terms and the start (step 7). The sentence "We do not use cookies" is true while sign-in is off, and must change before it is on.
 
 ## Tests
 

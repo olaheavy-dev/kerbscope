@@ -4,6 +4,7 @@ import { createPublicKey, verify } from "node:crypto";
 
 import { startNeon } from "../../../stand-in-neon";
 import { POST as askEmail } from "@/app/api/auth/email/route";
+import { POST as askAccount } from "@/app/api/auth/account/route";
 import { POST as askGoogle } from "@/app/api/auth/google/route";
 import { POST as askSignOut } from "@/app/api/auth/sign-out/route";
 import { GET as finish } from "@/app/sign-in/finish/route";
@@ -11,7 +12,7 @@ import { backendCredentials } from "@/lib/auth";
 import { forgetForTests as forgetErrors } from "@/lib/errors/log";
 
 import { forgetForTests as forgetEmails } from "./emailLimits";
-import { signedInEmail } from "./neon";
+import { accountCode, signedInEmail } from "./neon";
 import {
   forgetForTests as forgetTries,
   MOST_OPEN,
@@ -153,6 +154,59 @@ class Browser {
 const claims = ({ Authorization }: Record<string, string>) =>
   JSON.parse(Buffer.from(Authorization!.split(".")[1]!, "base64url").toString());
 const stateOf = async (reply: Response) => [reply.status, (await reply.json()).state];
+
+describe("the attempt, for the chat that waits (#586)", () => {
+  const attempt = "0b0e5a1c-1f3d-4c8e-9a55-0123456789ab";
+  const at = `#signed-in=${attempt}`;
+
+  it("comes back at the end of its sign-in, by email and by Google", async () => {
+    const browser = new Browser();
+    await browser.post(askEmail, { email: "alex@example.com", to: "/", attempt });
+    const { link } = neon.emails.at(-1)!;
+    expect(await browser.follow(link)).toBe(`${SITE}/${at}`);
+    expect(await browser.follow(link)).toBe(`${SITE}/sign-in?state=expired${at}`);
+    const { url } = await (await browser.post(askGoogle, { to: "/", attempt })).json();
+    const { origin, search } = new URL(url);
+    expect(await browser.follow(`${origin}/google/yes${search}`)).toBe(`${SITE}/${at}`);
+  });
+
+  it("is nothing else than an id", async () => {
+    const browser = new Browser();
+    const wrongs = ["", "x", `${attempt}/`, `${attempt}#x`, { a: 1 }, [attempt]];
+    for (const [at, wrong] of wrongs.entries()) {
+      await browser.post(askEmail, { email: `alex${at}@example.com`, to: "/", attempt: wrong });
+      expect(await browser.follow(neon.emails.at(-1)!.link)).toBe(`${SITE}/`);
+    }
+    const changed = `${SITE}/sign-in/finish?way=email&attempt=%2F%2Fevil.example`;
+    expect(await browser.finish(changed)).toBe(`${SITE}/sign-in?state=expired`);
+  });
+});
+
+describe("the code of an account (#586)", () => {
+  const codeIn = async (browser: Browser) =>
+    (await (await browser.post(askAccount)).json()).account;
+
+  it("is the same for one person, another for the next, and says nothing about them", async () => {
+    const [first, second] = [new Browser(), new Browser()];
+    expect(await codeIn(first)).toBeNull();
+    await first.signIn("alex@example.com");
+    await second.signIn("alex@example.com");
+    const code = await codeIn(first);
+    expect(code).toMatch(/^[\w-]{43}$/);
+    expect(await codeIn(second)).toBe(code);
+    expect(await first.run(accountCode)).toBe(code);
+    await first.post(askSignOut);
+    expect(await codeIn(first)).toBeNull();
+    await first.signIn("sam@example.com");
+    expect(await codeIn(first)).toMatch(/^[\w-]{43}$/);
+    expect(await codeIn(first)).not.toBe(code);
+  });
+
+  it("is not for another website", async () => {
+    const reply = await new Browser().post(askAccount, {}, { origin: "https://evil.example" });
+    expect(reply.status).toBe(403);
+  });
+});
 
 describe("an email link", () => {
   it("signs a person in, and returns to the page where they were", async () => {
@@ -535,6 +589,26 @@ describe("when Neon does not answer", () => {
     );
     expect(await browser.email()).toBeUndefined();
   });
+
+  it.each(["before", "after"])(
+    "shows nobody when it breaks %s the new session, and not the person before",
+    async (when) => {
+      const browser = new Browser();
+      await browser.signIn("alex@example.com");
+      await browser.post(askEmail, { email: "sam@example.com" });
+      const { headers } = await fetch(neon.emails.at(-1)!.link, { redirect: "manual" });
+      if (when === "before") neon.state.mode = 500;
+      else neon.state.breaksAfterSignIn = true;
+      expect(await browser.finish(headers.get("location")!)).toBe(
+        `${SITE}/sign-in?state=unavailable`,
+      );
+      neon.state.mode = "up";
+      expect(await browser.email()).toBeUndefined();
+      expect(await browser.run(accountCode)).toBeUndefined();
+      // So nothing can be saved, for either of the two.
+      expect(await browser.credentials()).toEqual({});
+    },
+  );
 });
 
 describe("a visitor with too many tries", () => {

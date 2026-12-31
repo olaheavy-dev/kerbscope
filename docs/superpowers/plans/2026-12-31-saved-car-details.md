@@ -52,12 +52,12 @@ Each car also has `colour`, `bodyArchetype` and `shortAnswer`, as above. For a c
 | Status | `code` | `error` |
 | --- | --- | --- |
 | 409 | `too-many-cars` | You can keep up to 50 cars. Delete one to save another. |
-| 409 | `too-many-conversations` | You can keep up to 200 conversations. Delete some to save another. |
+| 409 | `too-many-conversations` | You can keep up to 200 conversations. Delete one to save another. |
 | 409 | `conversation-full` | One conversation can keep up to 100 answers. Start a new one to save more. |
 | 409 | `answers-refused` | This conversation can no longer be saved. Ask your question again to save it. |
 | 400 | none | A short answer that is not in the list, or no conversation id. This is a fault in our page, not something to show |
 
-The owner has not seen the first three sentences yet.
+The owner approved the first three sentences on 31 December 2026.
 
 ## Choices
 
@@ -116,7 +116,7 @@ No page uses this yet, so the journey test comes with #586.
 
 ## Delete one conversation (#587)
 
-At the limit of 200 conversations we say "Delete some to save another". Without this call, that could cost a person a saved car.
+At the limit of 200 conversations we say "Delete one to save another". Without this call, that could cost a person a saved car.
 
 `POST /v1/cases/delete-conversation` with `{ "conversationId": "<a UUID>" }` answers 204, also when the person has no such conversation. No id, or one that is not a UUID, gets 400. A delete that fails gets 503 with "Could not delete just now. Try again." Each answer in `open-car` and `no-car` now has a `conversationId`, which is `null` in an answer from before #584.
 

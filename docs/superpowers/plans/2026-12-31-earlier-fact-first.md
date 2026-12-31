@@ -40,7 +40,7 @@ Of the 11 messages of our 59 that need the link, two get the fact first, two get
 
 ## The person's words
 
-The server sends back the number of the earlier question and never its words. The page has them, and shows them as text, cut between two words at about 60 letters and never through an emoji. When the code or the part comes after the cut, the words around it show. A saved answer has the label and the fact, and not the words.
+The server sends back the number of the earlier question and never its words. The page has them, and shows them as text, cut between two words at about 60 letters and never through an emoji. When the code or the part comes after the cut, the words around it show. A saved answer has the label, the fact and, when the chat showed it, "Kerbscope could not find a checked answer to your new question.", each on a line of its own. It has none of the person's words from the earlier question, and a closed row is not saved.
 
 ## Tests
 
@@ -53,6 +53,7 @@ The server sends back the number of the earlier question and never its words. Th
 | Each code and each part beside words that we do not know, denied, or with another subject after it: 496 earlier chats, each with 5 follow-ups. All get the answer of no link | `WrongLinkTests` |
 | "My diesel is missing" does not find the rule on the filter | `McpToolsTests` |
 | The whole server, and what a save keeps | `ChatMemoryApiTests` |
+| How My cars shows it | `SavedAnswers.test.tsx`, `e2e/saved.spec.ts` |
 | The page, the 60 letters, words as text | `EarlierQuestion.test.tsx` |
 | Pictures on a phone and a laptop, light and dark, and the usual checks for access | `e2e/earlier-question.spec.ts` |
 | P0420, and a lump in a tyre with a car open, each with "is that dangerous?", with the real server | `journeys/earlier-question.spec.ts`. Only the AI is a stand-in, and it only chooses ids |

@@ -50,7 +50,7 @@ public static class CaseSaving
         {
             null => NotSaved(),
             SaveConversationResult.TooManyConversations => Refused(
-                $"You can keep up to {limits.Conversations} conversations. Delete some to save another.", TooManyConversations),
+                $"You can keep up to {limits.Conversations} conversations. Delete one to save another.", TooManyConversations),
             SaveConversationResult.TooManyAnswers => Refused(
                 $"One conversation can keep up to {limits.AnswersInAConversation} answers. Start a new one to save more.",
                 ConversationFull),

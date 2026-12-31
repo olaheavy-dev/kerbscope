@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { recordUnavailable } from "@/lib/signIn/handle";
-import { FINISH_PATH, returnPath, SIGN_IN_PAGE } from "@/lib/signIn/paths";
+import { ATTEMPT_HASH, attemptIn, FINISH_PATH, returnPath, SIGN_IN_PAGE } from "@/lib/signIn/paths";
 import { isSignInOn, signInSettings } from "@/lib/signIn/settings";
 
 export async function GET(request: Request) {
@@ -22,6 +22,9 @@ export async function GET(request: Request) {
     next.searchParams.set("state", state);
     if (to !== "/") next.searchParams.set("to", to);
   }
+  // The page finds the chat that waited for this sign-in, or tries the same one again.
+  const attempt = attemptIn(asked.get("attempt"));
+  if (attempt) next.hash = `${ATTEMPT_HASH}${attempt}`;
   return new Response(null, {
     status: 303,
     headers: { location: next.href, "cache-control": "no-store" },

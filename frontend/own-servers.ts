@@ -74,14 +74,16 @@ export async function startWeb(settings: Settings | ((origin: string) => Setting
   return { port, ...web };
 }
 
-/** Our own copy of the built API, with the made-up cars and none of this machine's settings. */
+/** Our own copy of the built API with its made-up cars, for a journey that needs other settings than the shared one. */
 export async function startApi(settings: Settings) {
   const port = await freePort();
   const api = startOwn(
     ["dotnet", "../backend/src/Kerbscope.Api/bin/Release/net11.0/Kerbscope.Api.dll"],
+    // None of this computer's settings, as in playwright.journeys.config.ts.
     {
+      NODE_ENV: "test",
       HOME: process.env.HOME,
-      DOTNET_ROOT: process.env.DOTNET_ROOT,
+      ...(process.env.DOTNET_ROOT ? { DOTNET_ROOT: process.env.DOTNET_ROOT } : {}),
       ASPNETCORE_ENVIRONMENT: "Testing",
       ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
       ...settings,

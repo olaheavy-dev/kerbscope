@@ -46,10 +46,10 @@ export function SiteHeader({
           <nav aria-label="Main" className="flex items-center">
             {page !== "home" ? (
               // A phone has room for one link beside the name, and the name goes to the same place. Beside the account
-              // there is room for this link from 768 px.
+              // there is room for this link from 1280 px.
               <Link
                 href="/"
-                className={`${LINK_CLASS} hidden ${account ? "md:inline-flex" : "sm:inline-flex"}`}
+                className={`${LINK_CLASS} hidden ${account ? "xl:inline-flex" : "sm:inline-flex"}`}
               >
                 Check a car
               </Link>

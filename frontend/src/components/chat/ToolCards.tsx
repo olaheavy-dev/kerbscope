@@ -26,6 +26,7 @@ import { CHANGED_QUOTE, type QuoteSummary, QuoteTool } from "@/components/QuoteT
 import { Notice } from "@/components/FinanceAnswer";
 import { SourceLinks } from "@/components/RightsResult";
 import { type RightsSummary, RightsTool, type RightsToolHandle } from "@/components/RightsTool";
+import { NOT_ADVICE } from "@/lib/assistant/notes";
 import { formatMoney } from "@/lib/quote/money";
 import { PRIVATE_SALE, rightsAnswer, rightsInShort } from "@/lib/rights/rights";
 import { formatDate } from "@/lib/vehicles/dates";
@@ -476,8 +477,7 @@ export function RightsCard({
               </OpenButton>
             </div>
             <p className={NOTE_CLASS}>
-              From the Consumer Rights Act 2015{answer.sources}. General information, not legal
-              advice.
+              From the Consumer Rights Act 2015{answer.sources}. {NOT_ADVICE}
             </p>
             <WhoCanHelp
               about="seller"
@@ -509,8 +509,7 @@ export function RightsCard({
             </div>
             {hint}
             <p className={NOTE_CLASS}>
-              From the Consumer Rights Act 2015. General information, not legal advice. We do not
-              save your answers.
+              From the Consumer Rights Act 2015. {NOT_ADVICE} We do not save your answers.
             </p>
           </>
         )

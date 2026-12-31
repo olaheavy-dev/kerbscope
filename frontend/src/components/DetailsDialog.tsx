@@ -2,8 +2,9 @@
 
 import {
   type ComponentType,
-  type MouseEvent,
+  createContext,
   type ReactNode,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -57,6 +58,18 @@ function takeStepAway(step: OpenStep | null) {
   if (!step || !openSteps.includes(step)) return;
   openSteps = openSteps.filter((each) => each !== step);
   leaveUnusedStep();
+}
+
+/**
+ * Runs when the browser has left the steps of the windows that just closed. For work that goes on in the chat, which
+ * adds a step of its own: a step back that is still to come would take that one away.
+ */
+export function afterWindows(run: () => void) {
+  if (!isGoingBack) {
+    run();
+    return;
+  }
+  window.addEventListener("popstate", () => afterWindows(run), { once: true });
 }
 
 /** From the back/forward cache, a step back that was asked for may never report. */
@@ -118,7 +131,11 @@ export function DetailsDialog({
 }
 
 /** Opens the window, at the heading with this `data-part` when one is given. */
-export type OpenWindow = (event: MouseEvent<HTMLButtonElement>, part?: string) => void;
+export type OpenWindow = (event: { currentTarget: HTMLElement }, part?: string) => void;
+
+const CloseWindow = createContext(() => {});
+/** Closes the large window that this stands in, for a button whose work goes on in the chat. */
+export const useCloseWindow = () => useContext(CloseWindow);
 
 const Trigger = ({ render, open }: { render: (open: OpenWindow) => ReactNode; open: OpenWindow }) =>
   render(open);
@@ -135,6 +152,7 @@ export function LargeWindow({
   trigger,
   notice,
   keepsContent = false,
+  startsAtTop = keepsContent,
   onClosed,
   children,
 }: {
@@ -145,6 +163,8 @@ export function LargeWindow({
   notice?: string;
   /** For a form: what the person typed stays when the window closes. */
   keepsContent?: boolean;
+  /** For content that comes later or changes: the window keeps its place while it grows. */
+  startsAtTop?: boolean;
   onClosed?: () => void;
   children: ReactNode;
 }) {
@@ -170,7 +190,7 @@ export function LargeWindow({
     };
   }, []);
 
-  function open(event: MouseEvent<HTMLButtonElement>, part?: string) {
+  function open(event: { currentTarget: HTMLElement }, part?: string) {
     if (dialogRef.current?.open) return;
     // Safari does not focus a clicked button. Give the dialog a return point.
     event.currentTarget.focus({ preventScroll: true });
@@ -234,7 +254,7 @@ export function LargeWindow({
         }}
         // A centred window moves everything in it when its content grows. A window with a form starts at the top,
         // so a note or an answer only adds to its lower end (#517).
-        className={`bg-bg-primary text-text-primary border-border-primary m-0 max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 max-sm:h-dvh sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border ${keepsContent ? "sm:mx-auto sm:mt-6 sm:mb-auto" : "sm:m-auto"}`}
+        className={`bg-bg-primary text-text-primary border-border-primary m-0 max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 max-sm:h-dvh sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border ${startsAtTop ? "sm:mx-auto sm:mt-6 sm:mb-auto" : "sm:m-auto"}`}
       >
         <div className="flex flex-col max-sm:h-full sm:max-h-[calc(100dvh-3rem)]">
           <div className="border-border-primary bg-bg-tertiary flex flex-wrap items-center gap-x-4 border-b py-1.5 pr-2 pl-4 sm:pl-6">
@@ -271,7 +291,7 @@ export function LargeWindow({
             className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2 [--bar-room:1rem]"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-6">
-              {keepsContent || isOpen ? children : null}
+              <CloseWindow value={close}>{keepsContent || isOpen ? children : null}</CloseWindow>
             </div>
           </div>
         </div>
