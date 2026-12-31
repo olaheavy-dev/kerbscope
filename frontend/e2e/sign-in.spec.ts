@@ -321,6 +321,20 @@ test.describe("with sign-in on", () => {
     await expect.poll(neon.hanging).toBe(0);
   });
 
+  test("a page says what its real address is, also at the address of its twin", async ({
+    request,
+  }) => {
+    for (const [asked, real] of [
+      ["/", "/"],
+      ["/about", "/about"],
+      ["/with-account/about", "/about"],
+    ]) {
+      const { link } = (await request.get(site + asked)).headers();
+      expect(link).toContain(`<${site}${real}>; rel="canonical"`);
+      expect(link!.match(/canonical/g)).toHaveLength(1);
+    }
+  });
+
   test("signing out works in every tab, and the next person sees only their own", async ({
     page,
     browserName,
