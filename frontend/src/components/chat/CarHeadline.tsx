@@ -10,7 +10,7 @@ export function CarHeadline({ tone, headline }: { tone: AnswerTone; headline: st
       <span data-testid="verdict-icon" data-tone={tone}>
         <Icon className={`mt-0.5 h-6 w-6 ${ANSWER_ICON_CLASS[tone]}`} />
       </span>
-      <span className="flex-1 text-balance break-words">{headline}</span>
+      <span className="min-w-0 grow basis-[min-content] text-balance break-words">{headline}</span>
     </h2>
   );
 }

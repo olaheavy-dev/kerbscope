@@ -341,6 +341,29 @@ for (const width of [320, 360])
     }
   });
 
+// Beside the picture, which starts at 640 px, the words have the least room.
+test("the longest word of an answer stays inside the card with very large letters", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({
+      json: { ...AUDIT, verification: { ...AUDIT.verification, ulezStatus: "Unknown" } },
+    }),
+  );
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel(/number plate$/).fill("YP17 KRI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const heading = page
+    .getByRole("article", { name: /^Result for/ })
+    .getByRole("heading", { level: 2, name: /everything$/ });
+  await expect(heading).toBeVisible();
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const spill = () => heading.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(await spill()).toBeLessThanOrEqual(0);
+});
+
 test("the icon of the tour starts where the box and the buttons do", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
