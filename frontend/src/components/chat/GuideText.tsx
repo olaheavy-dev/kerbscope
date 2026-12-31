@@ -68,13 +68,16 @@ export function GuideText({
         </>
       )}
       {fullText ? (
-        <details className="border-border-primary bg-bg-primary group mt-2 min-w-0 rounded-md border">
-          <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold [&::-webkit-details-marker]:hidden">
+        <details className="border-border-primary bg-bg-primary group @container mt-2 min-w-0 rounded-md border">
+          <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold @max-[12rem]:flex-wrap @max-[12rem]:gap-1.5 @max-[12rem]:px-1 [&::-webkit-details-marker]:hidden">
             <RecordIcon className="text-accent-primary h-5 w-5 shrink-0" />
-            <span className="min-w-0 flex-1">Read the full rule</span>
-            <ChevronDownIcon className="text-text-secondary h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            {/* Below the two icons when it is narrow. */}
+            <span className="min-w-0 flex-1 break-words @max-[12rem]:order-last @max-[12rem]:basis-full">
+              Read the full rule
+            </span>
+            <ChevronDownIcon className="text-text-secondary ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
-          <div className="border-border-primary border-t p-4">
+          <div className="border-border-primary border-t p-4 @max-[12rem]:px-0.5 @max-[12rem]:py-2">
             <Words text={fullText} />
           </div>
         </details>

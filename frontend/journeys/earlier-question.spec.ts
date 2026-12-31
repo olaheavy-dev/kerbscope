@@ -84,8 +84,10 @@ test("a lump in a tyre and then 'is that dangerous?', with a car open", async ({
     "“theres a lump in the side of my tyre”Lumps, bulges and tears",
   );
   await expect(block).toContainText("is Dangerous if the tyre is coming apart");
-  await expect(newest).toContainText(/About your earlier question.*Nearside front brake disc/is);
+  await expect(newest).toContainText(/About your earlier question.*front brake disc worn/s);
   // Nobody asked for the mileage, and it is no warning.
-  await expect(newest).not.toContainText(/mileage/i);
+  const records = newest.getByRole("list", { name: "What the records say" });
+  await expect(records.getByText("front brake disc worn")).toBeVisible();
+  await expect(records).not.toContainText(/mileage/i);
   await expect(newest).not.toContainText("Kerbscope could not find a checked answer");
 });

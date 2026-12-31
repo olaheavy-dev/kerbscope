@@ -25,62 +25,74 @@ const code = {
   guide: null,
 };
 
-/** The rule on tyres as our own file has it. */
+/** A rule as our own file has it, with the short words of one part. */
+function rule(name: string, ref: string, part: string, title: string | null) {
+  const file = readFileSync(
+    join(__dirname, "../../backend/data/rag-seed/mot-manual", name),
+    "utf8",
+  );
+  const section = file.split(/^## /m).find((words) => words.startsWith(`[${ref}]`))!;
+  const heading = section.slice(0, section.indexOf("\n"));
+  const [full = "", ...parts] = section
+    .slice(heading.length)
+    .replace(/\n+### More of the rule\n+/, "\n\n")
+    .split(/^### In short: /m);
+  const [, ...lines] = parts.find((words) => words.startsWith(`${part}\n`))!.split("\n");
+  const words = lines.filter((line) => !line.startsWith("Use for: ")).join("\n");
+  return {
+    factId: "source.1",
+    words: [{ title, words: words.trim() }],
+    fullText: full.trim(),
+    where: /^where: (.+)$/m.exec(file)![1]!,
+    citation: {
+      sectionRef: ref,
+      title: heading.slice(ref.length + 3),
+      canonicalUrl: /^canonical_url: (.+)$/m.exec(file)![1]!,
+      licence: "OGL-3.0",
+    },
+  };
+}
+
 const LUMPS = "Lumps, bulges and tears";
-const file = readFileSync(
-  join(__dirname, "../../backend/data/rag-seed/mot-manual/dvsa-mot-tyres.md"),
-  "utf8",
-);
-const section = file.split(/^## /m).find((part) => part.startsWith("[MOT 5.2.3]"))!;
-const [full = "", ...parts] = section
-  .slice(section.indexOf("\n"))
-  .replace(/\n+### More of the rule\n+/, "\n\n")
-  .split(/^### In short: /m);
 const tyre = {
   number: 1,
   factId: "source.1",
   names: "lump",
   saysNoAnswer: false,
   code: null,
-  guide: {
-    factId: "source.1",
-    words: [
-      {
-        title: LUMPS,
-        words: parts
-          .find((part) => part.startsWith(LUMPS))!
-          .split("\n\n")
-          .at(-2)!
-          .trim(),
-      },
-    ],
-    fullText: full.trim(),
-    where: /^where: (.+)$/m.exec(file)![1]!,
-    citation: {
-      sectionRef: "MOT 5.2.3",
-      title: section.slice("[MOT 5.2.3] ".length, section.indexOf("\n")),
-      canonicalUrl: /^canonical_url: (.+)$/m.exec(file)![1]!,
-      licence: "OGL-3.0",
-    },
-  },
+  guide: rule("dvsa-mot-tyres.md", "MOT 5.2.3", LUMPS, LUMPS),
 };
-const BRAKES =
-  "MOT 1.1.14 (Brake discs and drums), Open Government Licence v3.0: A brake disc or drum fails the MOT for wear only when it is significantly and obviously worn.";
+const brakes = rule("dvsa-mot-defects.md", "MOT 1.1.14", "Brake discs and drums", null);
+const BRAKES = `MOT 1.1.14 (${brakes.citation.title}), Open Government Licence v3.0: ${brakes.words[0]!.words}`;
 
 /** What the real server says about its made-up car. journeys/earlier-question.spec.ts asks it. */
 const car = {
   intro: null,
-  car: { registrationNumber: "YP17 KRI", yearOfManufacture: 2017, make: "FORD", model: "FIESTA" },
+  car: {
+    registrationNumber: "YP17 KRI",
+    yearOfManufacture: 2017,
+    make: "FORD",
+    model: "FIESTA ZETEC",
+  },
   lines: [
     {
       id: "mot.defects",
       tone: "attention",
-      title: "Advisories at the last MOT",
+      title: "2 advisories on 14 March 2026",
       text: null,
-      items: [{ text: "Nearside front brake disc worn, but not seriously weakened", note: null }],
+      items: [
+        {
+          text: "Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened",
+          note: null,
+        },
+        {
+          text: "Nearside front suspension arm pin or bush worn but not resulting in excessive movement",
+          note: "Also on 11 March 2025.",
+        },
+      ],
     },
   ],
-  sources: "Source: DVSA MOT history.",
+  sources: "MOT from DVSA. Car from DVLA. Sample data, not a real car.",
 };
 
 interface Example {
@@ -107,7 +119,7 @@ const EXAMPLES: Record<string, Example> = {
   },
   row: {
     first: "I have had it checked by two garages who do not agree, and now my reader says P0420",
-    quote: "“…agree, and now my reader says P0420”",
+    quote: "“…now my reader says P0420”",
     then: "would that disc be worn too much?",
     earlier: { ...code, comesFirst: false },
   },
@@ -131,6 +143,7 @@ const answer = (summary: string, earlier: object | null = null, card: object | n
   approvalNote: null,
   events: [],
   factIds: [],
+  guides: summary === BRAKES ? [brakes] : [],
   earlier,
   card,
 });
@@ -185,7 +198,7 @@ for (const [name, example] of Object.entries(EXAMPLES))
       await expect(card.getByText(code.code.title)).toBeVisible();
       await looks("row-open");
     }
-    if (name === "code" || name === "row") {
+    if (name !== "car") {
       // The smallest phone with letters of double the size: every word is whole.
       await page.setViewportSize({ width: 320, height: 800 });
       const letters = (fontSize: string) =>

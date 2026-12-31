@@ -98,10 +98,12 @@ export function EarlierFirst({ fact, question }: Props) {
         </div>
       </section>
       {fact.saysNoAnswer ? (
-        <p className="text-text-primary flex items-start gap-3 px-4 text-base leading-relaxed">
-          <NotKnownIcon className="text-text-secondary mt-0.5 h-5.5 w-5.5 shrink-0" />
-          <span className="min-w-0 flex-1">{NO_ANSWER}</span>
-        </p>
+        <div className="@container">
+          <p className="text-text-primary flex items-start gap-3 px-4 text-base leading-relaxed @max-[12rem]:flex-col @max-[12rem]:gap-1.5 @max-[12rem]:px-1.5">
+            <NotKnownIcon className="text-text-secondary mt-0.5 h-5.5 w-5.5 shrink-0" />
+            <span className="max-w-full min-w-0 flex-1">{NO_ANSWER}</span>
+          </p>
+        </div>
       ) : null}
     </>
   );
