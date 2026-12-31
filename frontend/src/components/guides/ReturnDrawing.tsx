@@ -6,21 +6,21 @@ import { CarIcon, HelpIcon, PersonIcon } from "@/components/Icons";
 /** From the question to one of its two answers. The line of the last answer ends there. */
 function Branch({ isLast = false, children }: { isLast?: boolean; children: ReactNode }) {
   return (
-    <li className="relative pt-5 pl-9">
+    <li className="relative pt-5 pl-9 @max-[12rem]:pl-0">
       <svg
         viewBox="0 0 24 40"
         aria-hidden="true"
         fill="none"
         strokeWidth="2"
         strokeLinecap="round"
-        className="stroke-border-secondary absolute top-0 left-4 h-10 w-6 overflow-visible"
+        className="stroke-border-secondary absolute top-0 left-4 h-10 w-6 overflow-visible @max-[12rem]:hidden"
       >
         <path d="M1 0V26a12 12 0 0 0 12 12H16" />
       </svg>
       {isLast ? null : (
         <span
           aria-hidden="true"
-          className="bg-border-secondary absolute top-0 bottom-0 left-4 w-0.5"
+          className="bg-border-secondary absolute top-0 bottom-0 left-4 w-0.5 @max-[12rem]:hidden"
         />
       )}
       {children}
@@ -28,7 +28,8 @@ function Branch({ isLast = false, children }: { isLast?: boolean; children: Reac
   );
 }
 
-const BRANCH_NAME_CLASS = "flex min-h-10 items-center gap-2.5 text-base font-semibold";
+const BRANCH_NAME_CLASS =
+  "flex min-h-10 items-center gap-2.5 text-base font-semibold @max-[12rem]:flex-col @max-[12rem]:items-start";
 
 const STAGES = [
   {
@@ -55,8 +56,8 @@ const STAGES = [
 export function ReturnDrawing() {
   return (
     <GuideDrawing label="Dealer or private seller? From a dealer, you get a refund for 30 days, and one repair or replacement first up to 6 months. If the fault appears after 6 months, you show it was there. From a private seller, these time limits do not apply.">
-      <div>
-        <p className="flex items-center gap-3 text-lg leading-snug font-semibold">
+      <div className="@container">
+        <p className="flex items-center gap-3 text-lg leading-snug font-semibold @max-[12rem]:flex-col @max-[12rem]:items-start">
           <HelpIcon className="text-accent-primary h-8.5 w-8.5 shrink-0" />
           Dealer or private seller?
         </p>
@@ -70,12 +71,12 @@ export function ReturnDrawing() {
               {STAGES.map(({ when, what, look, width }, index) => (
                 <li
                   key={when}
-                  className={`flex min-w-0 flex-col gap-0.5 rounded-sm px-4 py-3 text-base leading-snug ${look} ${width}`}
+                  className={`flex min-w-0 flex-col gap-0.5 rounded-sm px-4 py-3 text-base leading-snug @max-[12rem]:px-1.5 ${look} ${width}`}
                 >
                   <strong className="font-semibold">{when}</strong>
                   <span>{what}</span>
                   {index === 0 ? (
-                    <span className="mt-1.5 flex items-start gap-2 text-sm leading-snug">
+                    <span className="mt-1.5 flex items-start gap-2 text-sm leading-snug @max-[12rem]:flex-col">
                       <svg
                         viewBox="0 0 24 24"
                         aria-hidden="true"
@@ -97,7 +98,7 @@ export function ReturnDrawing() {
             </ol>
           </Branch>
           <Branch isLast>
-            <div className="border-border-secondary rounded-md border border-dashed px-4 py-2.5">
+            <div className="border-border-secondary rounded-md border border-dashed px-4 py-2.5 @max-[12rem]:px-1.5">
               <p className={BRANCH_NAME_CLASS}>
                 <PersonIcon className="text-accent-primary h-5.5 w-5.5 shrink-0" />A private seller
               </p>
