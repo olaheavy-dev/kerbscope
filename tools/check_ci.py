@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail on three mistakes in the workflows that nothing else would show.
+"""Fail on four mistakes in the workflows that nothing else would show.
 
 - ci.yml leaves out a part of a browser suite: its tests are lost while `make check` stays green.
+- A required check that sums up other jobs leaves one out, or does not run when one fails (#638).
 - A workflow in the merge queue uses actions/checkout without Git's limit for a stuck download (#345):
   one stuck `git fetch` then takes a pull request out of the queue.
 - A job in these files can publish an image, other than the one that the owner allowed, on `main` only (#274).
@@ -21,6 +22,8 @@ ROW = re.compile(r"^\s*- \{ suite: (\w+), part: (\d+)/(\d+) \}\s*$", re.MULTILIN
 
 
 ON_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+# The job in each workflow whose name is a required check on `main`.
+SUMS_UP = {"ci.yml": "check", "backend-dotnet.yml": "dotnet"}
 LIMITS = ("GIT_HTTP_LOW_SPEED_LIMIT", "GIT_HTTP_LOW_SPEED_TIME")
 
 
@@ -80,6 +83,28 @@ def publishing_problems(name: str, workflow: dict) -> list[str]:
     return found
 
 
+def summing_up_problems(name: str, workflow: dict) -> list[str]:
+    """GitHub waits only for the required check, so a job that it does not look at can fail and still merge."""
+    if name not in SUMS_UP:
+        return []
+    at = SUMS_UP[name]
+    job = workflow["jobs"].get(at, {})
+    others = sorted(set(workflow["jobs"]) - {at})
+    needs = job.get("needs", [])
+    found = []
+    if sorted([needs] if isinstance(needs, str) else needs) != others:
+        found.append(f"{name}: {at} must need every other job: {', '.join(others)}")
+    if job.get("if") != "always()":
+        found.append(f"{name}: {at} must have `if: always()`, because GitHub counts a skipped check as passed")
+    step = (job.get("steps") or [{}])[0]
+    looks_at = {value: key for key, value in (step.get("env") or {}).items()}
+    for other in others:
+        word = looks_at.get(f"${{{{ needs.{other}.result }}}}")
+        if not word or f'[ "${word}" = success ]' not in step.get("run", ""):
+            found.append(f"{name}: {at} must fail when {other} did not succeed")
+    return found
+
+
 def has_compose() -> bool:
     try:
         return subprocess.run(["docker", "compose", "version"], capture_output=True).returncode == 0
@@ -96,8 +121,8 @@ if __name__ == "__main__":
         errors += missing_limits(name, text)
     if os.environ.get("CI") or has_compose():
         for name, data in zip(workflows, read_workflows(list(workflows.values())), strict=True):
-            errors += publishing_problems(name, data)
+            errors += publishing_problems(name, data) + summing_up_problems(name, data)
     else:
-        print("Which jobs can publish: not checked, because Docker Compose was not found")
-    print("\n".join(errors) or "CI workflows: every browser part, every limit for a stuck download, and one job that publishes")
+        print("Which jobs can publish, and what the required checks look at: not checked, because Docker Compose was not found")
+    print("\n".join(errors) or "CI workflows: every browser part, every limit for a stuck download, every job behind a required check, and one job that publishes")
     sys.exit(bool(errors))
