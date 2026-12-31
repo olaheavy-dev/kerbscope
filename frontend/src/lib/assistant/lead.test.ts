@@ -104,7 +104,14 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
       .map((section) => {
         const [, ref, title, body] = /^\[([^\]]+)\]\s+(.+)\n([^]+)$/.exec(section)!;
         const [full, ...parts] = body!.split(/^### In short: .+$/m);
-        const short = parts.map((part) => part.replace(/^\s*Use for: .+$/m, "").trim());
+        // As MarkdownRagChunker.cs reads them: without the labelled lines, and lines together are one paragraph.
+        const short = parts.map((part) =>
+          part
+            .replace(/^(Use for|Until [\d-]+|Link|Free advice): .+$/gm, "")
+            .trim()
+            .replace(/(?<=\S)\n(?=\S)/g, " ")
+            .replace(/\n+/g, "\n"),
+        );
         // What the page shows first: the short words, when somebody has approved them.
         const content = short[0] ?? full!.trim();
         const guide = {
@@ -169,7 +176,7 @@ describe("an answer from our sources", () => {
   it("has short words with a large first sentence", () => {
     // One part has no words yet, because nobody has approved any.
     const short = passages.flatMap((passage) => passage.short).filter(Boolean);
-    expect(short).toHaveLength(8);
+    expect(short).toHaveLength(18);
     for (const text of short) {
       const { lead, rest } = splitLead(text, true);
       expect(lead).toMatch(/^[A-Z].*\.$/);

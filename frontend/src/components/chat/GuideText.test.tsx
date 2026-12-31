@@ -136,6 +136,8 @@ describe("a passage of our sources", () => {
     const card = answer([{ ...TYRE, citation }], { citations: [citation] });
     expect(within(card).getByRole("link", { name: citation.title })).toBeVisible();
     expect(card).not.toHaveTextContent(/PLAYBOOK|curated/);
+  });
+
   it("says where in the UK it applies, with a link", () => {
     const card = answer([TYRE]);
     expect(card).toHaveTextContent("For England. Northern Ireland differs.");
