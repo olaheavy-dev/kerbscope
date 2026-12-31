@@ -10,7 +10,10 @@ vi.mock("@/lib/signIn/neon", () => {
 });
 vi.mock("next/server", () => ({ connection: async () => {} }));
 let pathname = "/with-account/guides";
-vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ push: () => {} }),
+}));
 
 /** The part inside <Suspense>, as the server draws it. */
 async function draw() {
@@ -41,4 +44,5 @@ it("is a link that comes back to this page, or the account", async () => {
   signedInEmail.mockResolvedValue("alex@example.com");
   await draw();
   expect(screen.getByRole("button", { name: "Account, alex@example.com" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "My cars" })).toBeVisible();
 });

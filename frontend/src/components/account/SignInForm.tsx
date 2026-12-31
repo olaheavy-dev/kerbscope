@@ -13,6 +13,7 @@ import {
 import { CheckIcon, ClockIcon, InfoIcon, WarningIcon } from "@/components/Icons";
 import { GoogleMark } from "@/components/account/GoogleMark";
 import { MAIN_ACTION_CLASS } from "@/components/Recovery";
+import { offerChat } from "@/lib/saved/comeBack";
 import { emailAddress } from "@/lib/signIn/emailAddress";
 import { type AskState, type ReturnState, SIGN_IN_CALLS } from "@/lib/signIn/paths";
 
@@ -120,6 +121,9 @@ export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: Retu
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
+
+  // An email link opens a new tab, which asks this one for the chat that waits here (#586).
+  useEffect(() => offerChat(), []);
 
   async function sendLink(event: FormEvent) {
     event.preventDefault();
