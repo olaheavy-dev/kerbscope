@@ -47,7 +47,7 @@ it("asks for a real address without a call, beside the field", () => {
   expect(field()).toHaveAccessibleDescription(/Enter a valid email address.*Check for a missing @/);
 });
 
-it.each(["limit-hour", "limit-day", "limit-tries", "unavailable"] as const)(
+it.each(["limit-hour", "limit-day", "limit-month", "limit-tries", "unavailable"] as const)(
   "shows %s",
   async (state) => {
     render(<SignInForm to="/" />);

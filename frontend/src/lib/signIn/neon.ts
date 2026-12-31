@@ -19,7 +19,7 @@ import { cookies, headers } from "next/headers";
 
 import { visitorCode } from "@/lib/api/visitor";
 
-import { callNeon, SignInUnavailable, TooManyTries } from "./neonCalls";
+import { callNeon, type CallKind, SignInUnavailable, TooManyTries } from "./neonCalls";
 import { FINISH_PATH, type ReturnState } from "./paths";
 import { signInSettings } from "./settings";
 import { forgetToken, tokenFor } from "./tokens";
@@ -54,10 +54,14 @@ type Answer<Data> = {
 };
 
 /** The answer of a call. It throws when Neon is slow, away or broken, or when this visitor asked too often. */
-async function ask<Data>(call: () => Promise<unknown>): Promise<Answer<Data>> {
-  const { callsHour } = signInSettings().limits;
+async function ask<Data>(
+  call: () => Promise<unknown>,
+  kind: CallKind = "sign-in",
+): Promise<Answer<Data>> {
+  const { callsHour, tokensHour } = signInSettings().limits;
   const visitor = visitorCode(await headers());
-  const answer = (await callNeon(visitor, callsHour, call)) as Answer<Data>;
+  const most = kind === "token" ? tokensHour : callsHour;
+  const answer = (await callNeon(kind, visitor, most, call)) as Answer<Data>;
   const status = answer.error?.status ?? 200;
   // 429: Neon can count all our visitors as one, because it sees our server's address.
   if (answer.error && (status >= 500 || status === 429)) throw new SignInUnavailable();
@@ -167,13 +171,17 @@ export async function signedInEmail(): Promise<string | undefined> {
   return user?.email;
 }
 
-/** The token for our API, or nothing when nobody is signed in. Only in a Route Handler, which may set cookies. */
+/**
+ * The token for our API, or nothing when nobody is signed in. Only in a Route Handler, which may set cookies. It
+ * throws when Neon is away or this visitor asked for too many. Then the person stays signed in.
+ */
 export async function personToken(): Promise<string | undefined> {
   const session = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!session) return;
   return tokenFor(session, async () => {
-    const { data, error } = await ask<{ token?: string }>(() =>
-      (neon() as unknown as TokenCall).token(),
+    const { data, error } = await ask<{ token?: string }>(
+      () => (neon() as unknown as TokenCall).token(),
+      "token",
     );
     // The session has ended at Neon, so the header must not go on showing a name.
     if (error?.status === 401) await clearCookies();
