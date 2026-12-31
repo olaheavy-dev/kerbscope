@@ -3,6 +3,7 @@ import { visitorCode } from "@/lib/api/visitor";
 import { emailAddress } from "@/lib/signIn/emailAddress";
 import { countEmail } from "@/lib/signIn/emailLimits";
 import { answer, answerFailure, readCall, refusedCall } from "@/lib/signIn/handle";
+import { isNeverSent } from "@/lib/signIn/neonCalls";
 import { returnPath, SIGN_IN_CALLS } from "@/lib/signIn/paths";
 import { signInSettings } from "@/lib/signIn/settings";
 
@@ -20,7 +21,8 @@ export async function POST(request: Request) {
     counted.noEmail();
     return answer("wrong-email");
   } catch (error) {
-    // It stays counted: when Neon is only slow, the email can still go out.
+    // Otherwise it stays counted: when Neon is only slow, the email can still go out.
+    if (isNeverSent(error)) counted.giveBack();
     return answerFailure(error, SIGN_IN_CALLS.email, request.headers);
   }
 }

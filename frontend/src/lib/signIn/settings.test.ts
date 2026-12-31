@@ -23,9 +23,22 @@ describe("the settings of signing in", () => {
       siteOrigin: "https://www.example.com",
       neonUrl: "https://auth.example.com/db/auth",
       cookieSecret: "x".repeat(32),
-      limits: { addressHour: 3, visitorHour: 10, visitorDay: 20, day: 100, callsHour: 60 },
+      limits: {
+        addressHour: 3,
+        visitorHour: 10,
+        visitorDay: 20,
+        day: 100,
+        month: 2_900,
+        callsHour: 60,
+        tokensHour: 300,
+      },
     });
     expect(signInSettings({ ...GOOD, SIGN_IN_EMAILS_PER_DAY: "50" }).limits.day).toBe(50);
+    const other = { SIGN_IN_EMAILS_PER_MONTH: "9000", SIGN_IN_TOKENS_PER_VISITOR_HOUR: "7" };
+    expect(signInSettings({ ...GOOD, ...other }).limits).toMatchObject({
+      month: 9_000,
+      tokensHour: 7,
+    });
   });
 
   it.each([
@@ -40,6 +53,8 @@ describe("the settings of signing in", () => {
     ["SIGN_IN_EMAILS_PER_ADDRESS_HOUR", "0"],
     ["SIGN_IN_EMAILS_PER_VISITOR_HOUR", "-1"],
     ["SIGN_IN_EMAILS_PER_DAY", "many"],
+    ["SIGN_IN_EMAILS_PER_MONTH", "2,900"],
+    ["SIGN_IN_TOKENS_PER_VISITOR_HOUR", "0"],
   ])("stops the start for %s = %j, and does not say the value", (name, value) => {
     const start = () => checkSignInSettings({ ...GOOD, [name]: value });
     expect(start).toThrow(name);

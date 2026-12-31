@@ -15,8 +15,8 @@ export const isAboutPerson = (pathname: string) =>
  * Who is calling, as the backend should hear it, for the call with this address (`/api/v1/...`).
  *
  * With sign-in on, it is Neon's token for the session in the request's cookies (src/lib/signIn/neon.ts). `{}` means
- * that nobody is signed in: the backend then answers 401 on protected routes. It throws SignInUnavailable when Neon
- * does not answer, because "signed out" would then be wrong.
+ * that nobody is signed in: the backend then answers 401 on protected routes. It throws when Neon does not
+ * answer or this visitor asked for too many tokens, because "signed out" would then be wrong.
  *
  * With sign-in off it fails closed. In production nobody is signed in. In development and tests,
  * `DEV_USER` stands in for a signed-in user through the backend's `X-Dev-User` header, which the
