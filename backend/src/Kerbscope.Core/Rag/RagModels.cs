@@ -30,6 +30,12 @@ public sealed record RagDocumentChunk(
     /// </summary>
     public string SearchText { get => field ?? Content; init; }
 
+    /// <summary>
+    /// Search leaves the passage out unless the question has one of these words, or names its section. Empty for a passage
+    /// that any question can find.
+    /// </summary>
+    public IReadOnlyList<string> OnlyFor { get; init; } = [];
+
     /// <summary>Where in the UK the passage applies, from "where:" at the top of its file. It can hold a Markdown link.</summary>
     public string? Where { get; init; }
 

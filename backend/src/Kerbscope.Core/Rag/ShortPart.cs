@@ -31,9 +31,15 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(parts);
 
-        var asked = Spaced(question);
         // MaxBy keeps the first of the equal ones.
-        return parts.MaxBy(part => part.UseFor.Count(word => asked.Contains(Spaced(word), StringComparison.Ordinal)));
+        return parts.MaxBy(part => WordsIn(question, part.UseFor));
+    }
+
+    /// <summary>How many of the words are in the question.</summary>
+    internal static int WordsIn(string question, IReadOnlyList<string> words)
+    {
+        var asked = Spaced(question);
+        return words.Count(word => asked.Contains(Spaced(word), StringComparison.Ordinal));
     }
 
     /// <summary>Whole words only, with a space at each side: "cut" is not in "cute".</summary>

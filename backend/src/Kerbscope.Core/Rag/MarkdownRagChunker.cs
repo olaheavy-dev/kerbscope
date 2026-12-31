@@ -9,6 +9,7 @@ namespace Kerbscope.Core.Rag;
 /// Structure-aware Markdown chunker that splits Kerbscope RAG seed documents by
 /// section headings ("## [SECTION_REF] Title") so statutory clauses and MOT
 /// inspection items remain intact rather than being severed at fixed token counts.
+/// A line "Only for: word, word" under a heading keeps search from giving the passage to a question about something else.
 /// "### More of the rule" begins the end of the full text, which people and the AI read and search does not.
 /// "### In short: Name" begins a part in short words. Every part after the first has a line "Use for: word, word",
 /// which says when to show it. A part can also have these lines, each of them after its words: "Until 2027-03-31: words"
@@ -24,6 +25,7 @@ public static partial class MarkdownRagChunker
 
     private const string MoreHeading = "### More of the rule";
     private const string UseForLabel = "Use for:";
+    private const string OnlyForLabel = "Only for:";
 
     [GeneratedRegex(@"^(?<label>Use for|Until (?<day>\d{4}-\d{2}-\d{2})|Link|Free advice|Source): *(?<value>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex LabelledLineRegex();
@@ -58,6 +60,7 @@ public static partial class MarkdownRagChunker
         string? currentTitle = null;
         var currentBody = new StringBuilder();
         StringBuilder? moreBody = null;
+        IReadOnlyList<string> onlyFor = [];
         var shortParts = new List<(string Title, StringBuilder Body)>();
 
         void FlushCurrent()
@@ -91,7 +94,8 @@ public static partial class MarkdownRagChunker
             {
                 SearchText = searchText,
                 Where = metadata.GetValueOrDefault("where"),
-                ShortParts = parts
+                ShortParts = parts,
+                OnlyFor = onlyFor
             });
         }
 
@@ -107,6 +111,7 @@ public static partial class MarkdownRagChunker
                 currentBody.Clear();
                 shortParts.Clear();
                 moreBody = null;
+                onlyFor = [];
             }
             else if (currentRef is not null && ShortHeadingRegex().Match(line) is { Success: true } shortHeading)
             {
@@ -115,6 +120,10 @@ public static partial class MarkdownRagChunker
             else if (line.TrimEnd() == MoreHeading && moreBody is null && shortParts.Count == 0)
             {
                 moreBody = new StringBuilder();
+            }
+            else if (currentRef is not null && line.StartsWith(OnlyForLabel, StringComparison.Ordinal))
+            {
+                onlyFor = SplitWords(line[OnlyForLabel.Length..]);
             }
             else if (line.StartsWith("###", StringComparison.Ordinal))
             {
@@ -140,7 +149,7 @@ public static partial class MarkdownRagChunker
 
         string[] useFor =
         [
-            .. Values("Use for").SelectMany(words => words.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .. Values("Use for").SelectMany(SplitWords)
         ];
         var words = Paragraphs(lines.Where(line => !LabelledLineRegex().IsMatch(line)));
         if (words.Length == 0)
@@ -163,6 +172,9 @@ public static partial class MarkdownRagChunker
             SourceUrl = Values("Source").SingleOrDefault()
         };
     }
+
+    private static string[] SplitWords(string words) =>
+        words.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>As in Markdown: lines together are one paragraph, and an empty line begins the next.</summary>
     private static string Paragraphs(IEnumerable<string> lines) => string.Join('\n', string.Join('\n', lines)

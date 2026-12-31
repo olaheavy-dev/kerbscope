@@ -141,7 +141,9 @@ public static partial class HybridRrfRanker
                     (lex.MatchedTokens == 1 &&
                      lex.MatchedSpecificToken &&
                      ((tokenCoverage >= 0.5 && lex.Score >= MinimumLexicalScore) || tokenCoverage >= 1.0));
-                var hasSignal = hasLexicalSignal || semScore >= MinimumSemanticOnlyScore;
+                // A right for one situation only, such as a car bought online, must not answer a question about a fault (#626).
+                var mayAnswer = chunk.OnlyFor.Count == 0 || ShortPart.WordsIn(query, chunk.OnlyFor) > 0 || IsNamed(query, chunk, named);
+                var hasSignal = mayAnswer && (hasLexicalSignal || semScore >= MinimumSemanticOnlyScore);
                 var rrf = hasSignal ? ComputeRrfScore(lexRank, semRank, rrfK) : 0.0;
 
                 return new RagSearchHit(
@@ -157,12 +159,17 @@ public static partial class HybridRrfRanker
             })
             .Where(h => h.Score > 0)
             // A section that the question names comes first, whatever the other words match.
-            .OrderByDescending(h => Tokenize(h.Chunk.SectionRef).Any(named.Contains))
+            .OrderByDescending(h => NamesSection(h.Chunk, named))
             .ThenByDescending(h => h.Score)
             .ThenBy(h => h.LexicalRank)
             .Take(topK)
             .ToList();
     }
+
+    private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);
+
+    private static bool IsNamed(string query, RagDocumentChunk chunk, HashSet<string> named) =>
+        NamesSection(chunk, named) || query.Contains(chunk.SectionRef, StringComparison.OrdinalIgnoreCase);
 
     private static (double Score, int MatchedTokens, bool MatchedSectionRef, bool MatchedSpecificToken) ScoreLexical(
         string rawQuery,
