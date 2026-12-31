@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef } from "react";
+import { type RefObject, useEffect, useEffectEvent, useId, useLayoutEffect, useRef } from "react";
 
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/cardClasses";
 import { BookmarkIcon } from "@/components/Icons";
@@ -13,9 +13,18 @@ const VIEW_CLASS =
   "text-text-link inline-flex min-h-11 cursor-pointer items-center rounded-md px-1 text-sm font-semibold underline underline-offset-4";
 
 /** Opens My cars, and the focus comes back here. */
-export function ViewButton({ label, className }: { label: string; className: string }) {
+export function ViewButton({
+  label,
+  className,
+  ref,
+}: {
+  label: string;
+  className: string;
+  ref?: RefObject<HTMLButtonElement | null>;
+}) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-haspopup="dialog"
       onClick={({ currentTarget }) => openMyCars(currentTarget)}
@@ -35,6 +44,13 @@ type SaveProps = {
   /** Closes the box about signing in. */
   onClose: () => void;
 };
+
+/** Is there no room for all of it between what stays at the top and the question box at the bottom? */
+function isTooHigh(box: HTMLElement) {
+  const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(box);
+  const room = innerHeight - parseFloat(scrollMarginTop) - parseFloat(scrollMarginBottom);
+  return box.offsetHeight > room;
+}
 
 /** "Save", then "Saved". Without a sign-in, a press opens a small box with the way to the sign-in page. */
 function SaveButton({
@@ -62,7 +78,8 @@ function SaveButton({
   useEffect(() => {
     if (!asks) return;
     boxRef.current?.focus({ preventScroll: true });
-    boxRef.current?.scrollIntoView?.({ block: "nearest" });
+    // With large text on a small phone it is higher than the room above the question box. Then its title comes first.
+    boxRef.current?.scrollIntoView?.({ block: isTooHigh(boxRef.current) ? "start" : "nearest" });
     const onPress = ({ target }: PointerEvent) => {
       if (!wholeRef.current?.contains(target as Node)) close();
     };
@@ -108,7 +125,7 @@ function SaveButton({
           role="group"
           aria-labelledby={`${id}-title`}
           aria-describedby={`${id}-line`}
-          className={`border-border-secondary bg-bg-secondary absolute z-30 flex w-[min(17rem,calc(100vw-4rem))] scroll-mt-16 scroll-mb-(--bar-room) flex-col gap-3 rounded-lg border p-4 text-left shadow-lg outline-none ${what === "car" ? "top-full right-0 mt-2" : "bottom-full left-0 mb-2"}`}
+          className={`border-border-secondary bg-bg-secondary absolute z-30 flex w-[min(17rem,calc(100vw-64px))] scroll-mt-20 scroll-mb-(--bar-room) flex-col gap-3 rounded-lg border p-[min(1rem,5vw)] text-left shadow-lg outline-none ${what === "car" ? "top-full right-0 mt-2" : "bottom-full left-0 mb-2"}`}
         >
           <span>
             <strong id={`${id}-title`} className="text-text-primary block text-base font-bold">
@@ -156,13 +173,37 @@ export function SaveCar({ plate, ...save }: SaveProps & { plate: string }) {
 
 /** Under the newest answer. `note` names what cannot be saved, so that nobody thinks that everything is. */
 export function SaveConversation({ note, ...save }: SaveProps & { note: string | null }) {
+  const viewRef = useRef<HTMLButtonElement>(null);
+  /** The person pressed the button with the keyboard still on it. */
+  const hadFocusRef = useRef(false);
+  const isDone = save.isSaved && !save.work;
+  // The button is gone once all is saved, so the keyboard goes on at "View in My cars".
+  useLayoutEffect(() => {
+    if (isDone && hadFocusRef.current && document.activeElement === document.body)
+      viewRef.current?.focus({ preventScroll: true });
+    hadFocusRef.current = false;
+  }, [isDone]);
   return (
-    <div data-testid="save-conversation" className="flex flex-col gap-2">
+    <div
+      data-testid="save-conversation"
+      onFocus={() => (hadFocusRef.current = true)}
+      onBlur={({ relatedTarget }) => {
+        if (relatedTarget) hadFocusRef.current = false;
+      }}
+      className="flex flex-col gap-2"
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <SaveButton what="conversation" {...save} />
-        {save.isSaved && !save.work ? (
-          <ViewButton label={SAVE.viewInMyCars} className={VIEW_CLASS} />
-        ) : null}
+        {isDone ? (
+          <>
+            <span className="text-accent-primary inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+              <BookmarkIcon isFull className="h-4.5 w-4.5 shrink-0" />
+              <span>{SAVE.saved}</span>
+            </span>
+            <ViewButton ref={viewRef} label={SAVE.viewInMyCars} className={VIEW_CLASS} />
+          </>
+        ) : (
+          <SaveButton what="conversation" {...save} />
+        )}
       </div>
       <Problem work={save.work} />
       {note ? <p className="text-text-secondary text-sm leading-relaxed">{note}</p> : null}

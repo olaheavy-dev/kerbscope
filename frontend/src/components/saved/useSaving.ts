@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveAnswers, saveCar, type SealedAnswer } from "@/lib/saved/calls";
 import { saveInCalls } from "@/lib/saved/conversation";
 import { onDeleted } from "@/lib/saved/myCars";
+import { drawOldHeader } from "@/lib/saved/person";
 import { SAVE } from "@/lib/saved/words";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { plainPlate } from "@/lib/vehicles/plate";
@@ -78,9 +79,12 @@ export function useSaving() {
       setChecks(new Set());
       setRuns(new Map());
       conversationRef.current = null;
+      drawOldHeader();
     } else if (outcome.kind === "refused")
       set(place, { kind: "failed", words: outcome.words, isFull: outcome.status === 409 });
     else set(place);
+    // "Saved to My cars" from a moment ago would stand beside what went wrong now.
+    if (outcome.kind !== "done") setNotice(null);
     return outcome.kind === "done";
   }
 

@@ -39,6 +39,7 @@ import { type ChatRequest, sendToChat } from "@/lib/chat/handoff";
 import { deleteCar, listCars, openCar, openGeneral, type SavedCars } from "@/lib/saved/calls";
 import { cardOf, type SavedCard } from "@/lib/saved/cards";
 import { offerMyCars, tellDeleted } from "@/lib/saved/myCars";
+import { drawOldHeader, isSignedOut } from "@/lib/saved/person";
 import { DELETE, MY_CARS } from "@/lib/saved/words";
 
 type Shown = { kind: "loading" } | LoadProblem | { kind: "done"; data: SavedCars };
@@ -48,7 +49,7 @@ const GRID_CLASS =
 const CARD_BOX_CLASS =
   "border-border-primary bg-bg-secondary flex min-w-0 flex-col rounded-lg border";
 const HEAD_CLASS =
-  "bg-bg-tertiary flex flex-wrap items-center gap-3 rounded-t-[calc(var(--radius-lg)-1px)] p-[min(1rem,5vw)] sm:min-h-54 sm:flex-col sm:flex-nowrap sm:items-start sm:justify-between sm:gap-4";
+  "bg-bg-tertiary flex flex-wrap items-center gap-3 rounded-t-[calc(var(--radius-lg)-1px)] p-[min(1rem,5vw)] sm:min-h-54 sm:flex-col sm:flex-nowrap sm:items-start sm:gap-4";
 const PICTURE_CLASS = "w-32 shrink-0 sm:mx-auto sm:w-52 max-w-full";
 
 /** In the header while a person is signed in. It opens their saved cars over the page. */
@@ -58,6 +59,7 @@ export function MyCars() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const count = shown.kind === "done" ? shown.data.cars.length : 0;
+  const hasMore = shown.kind === "done" && shown.data.hasMore;
 
   useEffect(() => offerMyCars((from) => openRef.current({ currentTarget: from })), []);
 
@@ -69,13 +71,15 @@ export function MyCars() {
 
   return (
     <LargeWindow
-      title={count > 0 ? `${MY_CARS.name} (${count})` : MY_CARS.name}
+      title={count > 0 ? `${MY_CARS.name} (${count}${hasMore ? "+" : ""})` : MY_CARS.name}
       startsAtTop
       onClosed={() => {
         // What opened it can be gone, such as the notice about a car that was deleted here. Then the focus is nowhere,
         // or the browser still names something in the closed window.
         const focused = document.activeElement;
         if (focused === document.body || focused?.closest("dialog:not([open])")) focusOn(buttonRef);
+        // The window said so itself. Now the header stops showing the account too.
+        drawOldHeader();
       }}
       trigger={(open) => (
         <Trigger
@@ -112,9 +116,9 @@ function Trigger({
       className="text-text-primary hover:bg-surface-hover inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors min-[390px]:px-2 lg:px-3"
     >
       <BookmarkIcon className="text-accent-primary h-5 w-5 shrink-0 min-[390px]:max-sm:hidden" />
-      {/* The words stand where the header keeps one row: not on the narrowest phones, and not from 640 to 1023 px,
+      {/* The words stand where the header keeps one row: not on the narrowest phones, and not from 640 to 767 px,
           where the links to the tools take the room. */}
-      <span className="max-[389.98px]:sr-only sm:max-lg:sr-only">{MY_CARS.name}</span>
+      <span className="max-[389.98px]:sr-only sm:max-md:sr-only">{MY_CARS.name}</span>
     </button>
   );
 }
@@ -228,8 +232,12 @@ function Contents({
                   ))}
                 </ul>
                 <p className="text-text-secondary text-center text-sm">
-                  {MY_CARS.illustrations}
-                  {shown.data.hasMore ? ` ${MY_CARS.onlyNewest}` : ""}
+                  {[
+                    shown.data.cars.some((car) => cardOf(car).picture) && MY_CARS.illustrations,
+                    shown.data.hasMore && MY_CARS.onlyNewest,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 </p>
               </>
             )}
@@ -343,7 +351,7 @@ function SavedCarCard({
         <div className={`flex flex-col gap-3 ${isAsking ? "invisible" : ""}`}>
           <SavedAnswerLine card={card} />
           <SavedFacts card={card} />
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+          <div className="mt-auto flex flex-wrap items-center gap-2 pt-1 max-[359.98px]:gap-1.5">
             <LargeWindow
               startsAtTop
               title={
@@ -353,6 +361,7 @@ function SavedCarCard({
                 </span>
               }
               onClosed={() => {
+                if (isSignedOut()) onSignedOut();
                 if (!isChangedRef.current) return;
                 isChangedRef.current = false;
                 onChanged();
@@ -443,6 +452,8 @@ function General({ count, onChanged }: { count: number; onChanged: () => void })
   );
 }
 
+/** One row of shapes: a second card fits beside the first from 720 px, and a third from 1040 px. */
+const SHAPE_SHOWS = ["", "max-[719.98px]:hidden", "max-[1039.98px]:hidden"];
 const SHAPE_CLASS = "bg-border-primary animate-pulse rounded-md motion-reduce:animate-none";
 
 /** Grey shapes where the cards will be, as high as they are, so that nothing jumps. */
@@ -451,7 +462,7 @@ function Skeleton() {
     <div data-testid="cars-loading" aria-hidden="true" className="flex flex-col gap-4">
       <div className={GRID_CLASS}>
         {[0, 1, 2].map((place) => (
-          <div key={place} className={`${CARD_BOX_CLASS} ${place ? "max-sm:hidden" : ""}`}>
+          <div key={place} className={`${CARD_BOX_CLASS} ${SHAPE_SHOWS[place]}`}>
             <div className={HEAD_CLASS}>
               <div className={`${PICTURE_CLASS} aspect-video ${SHAPE_CLASS}`} />
               <div className="flex flex-col gap-1.5">

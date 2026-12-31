@@ -52,7 +52,8 @@ export const MY_CARS = {
   general: "General answers",
   illustrations: "The pictures are illustrations, not your cars.",
   onlyNewest: "Only your newest cars are shown here.",
-  notSavedYet: "Only answers are saved for this car. Check it again to save the car too.",
+  notSavedYet:
+    "Only answers are saved for this car. To save the car too, check it again and choose Save car.",
   noAnswerKept: "Check it again to see our answer.",
   noMotDate: "No current MOT date",
 } as const;
@@ -66,7 +67,7 @@ export const OPENED = {
   none: "No saved answers for this car. Ask about it in the chat, then choose Save conversation.",
   noneLeft: "No saved answers left here.",
   onlyNewest: "Only the newest answers are shown here.",
-  asSaved: "Each answer is as it was on its date. The records can have changed since then.",
+  asSaved: "Each answer shows the records as they were on that day. They can have changed since.",
   recalls: "You saw this car's safety recalls. Check the car again to see them as they are now.",
   /** Approved for the chat (ChatCards.tsx). */
   letter: "Check this letter before you send it",
@@ -83,14 +84,11 @@ export const DELETE = {
   final: "This cannot be undone.",
   car: (plate: string, count: number) =>
     count > 0 ? `Delete ${plate} and its ${answers(count)}?` : `Delete ${plate}?`,
-  conversation: (count: number) =>
-    count === 1
-      ? "Delete this saved answer?"
-      : `Delete this conversation and its ${answers(count)}?`,
-  /** One conversation can be about two cars, or no car, and all of it goes. */
-  everywhere: "All its answers go, also those about other cars or no car.",
+  conversation: "Delete this conversation?",
+  /** One conversation can be about two cars, or no car, and all of it goes. "Any", because we do not know if it is. */
+  everywhere: "All its answers go, also any about other cars or no car.",
   /** The same, in the window of the answers about no car. */
-  everywhereGeneral: "All its answers go, also those about cars.",
+  everywhereGeneral: "All its answers go, also any about a car.",
   carDone: (plate: string) => `${plate} is deleted.`,
   conversationDone: "The conversation is deleted.",
 } as const;

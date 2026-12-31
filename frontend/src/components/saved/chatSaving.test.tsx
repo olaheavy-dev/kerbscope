@@ -123,6 +123,10 @@ async function ask(text: string) {
 }
 const press = (name: string | RegExp) => act(async () => void fireEvent.click(button(name)));
 
+const isSavedSaid = () =>
+  within(screen.getByTestId("save-conversation")).queryByText("Saved") !== null &&
+  screen.queryByRole("button", { name: "Saved" }) === null;
+
 it("shows nothing about saving while sign-in is off", async () => {
   sessionStorage.setItem("kerbscope-come-back", "not ours to read");
   render(<ChatPage />);
@@ -170,6 +174,17 @@ it("opens My cars from the notice, and the notice goes after a time", async () =
     vi.useRealTimers();
     stop();
   }
+});
+
+it("takes the notice away when the next save fails", async () => {
+  await check();
+  await ask("Is it reliable?");
+  await press("Save car, YP17 KRI");
+  expect(screen.getByTestId("saved-notice")).toBeVisible();
+  saves = refuse(503, {});
+  await press("Save conversation");
+  expect(screen.queryByTestId("saved-notice")).toBeNull();
+  expect(screen.getByText("Could not save just now. Try again.")).toBeVisible();
 });
 
 it("says that the earlier result stays when the MOT history was not read", async () => {
@@ -251,7 +266,7 @@ describe("without a sign-in", () => {
 
   it("comes back to the conversation and saves that", async () => {
     await signInFrom("Save conversation");
-    await waitFor(() => expect(button("Saved")).toBeVisible());
+    await waitFor(() => expect(isSavedSaid()).toBe(true));
     expect(calls("save-conversation")).toHaveLength(1);
     expect(calls("save-car")).toEqual([]);
   });
@@ -283,7 +298,7 @@ it("says Saved about nothing once nobody is signed in", async () => {
   await check();
   await ask("Is it reliable?");
   await press("Save conversation");
-  expect(button("Saved")).toBeVisible();
+  expect(isSavedSaid()).toBe(true);
   saves = signedOut;
   await press("Save car, YP17 KRI");
   expect(button("Save conversation")).toBeVisible();
@@ -294,9 +309,11 @@ describe("a conversation", () => {
     await check();
     expect(screen.queryByRole("button", { name: "Save conversation" })).toBeNull();
     await ask("Is it reliable?");
+    act(() => button("Save conversation").focus());
     await press("Save conversation");
-    expect(button("Saved")).toBeVisible();
-    expect(button("View in My cars")).toBeVisible();
+    // It is words, because there is nothing more to press. The keyboard goes on at what there is.
+    expect(isSavedSaid()).toBe(true);
+    expect(button("View in My cars")).toHaveFocus();
     // Only a screen reader hears of it: the button shows it.
     expect(screen.queryByTestId("saved-notice")).toBeNull();
     expect(screen.getByText("Saved to My cars")).toBeInTheDocument();
@@ -347,6 +364,6 @@ describe("a conversation", () => {
     saves = () => new Response(null, { status: 204 });
     await press("Save conversation");
     expect(calls("save-conversation").map(({ answers }) => answers.length)).toEqual([10, 1, 1]);
-    expect(button("Saved")).toBeVisible();
+    expect(isSavedSaid()).toBe(true);
   });
 });

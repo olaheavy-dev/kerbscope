@@ -68,12 +68,14 @@ Nothing in `lib/saved/` draws anything, so the MCP server can offer the same fea
 | --- | --- |
 | A press on "Saved" | Shows the notice again. It never deletes |
 | A car that was deleted in My cars | Its button in the chat says "Save car" again, and its answers can be saved again |
-| Delete | Asks in the card itself, in the same space, so nothing moves. Then the focus goes to the next car |
+| Delete | Asks in the card itself, in the same space, so nothing moves. Escape cancels the question, and the window stays. Then the focus goes to the next car or conversation |
+| "Saved" for a conversation | Words and no button, because there is nothing more to press. "View in My cars" stands beside it |
+| More cars than the list shows | "My cars (50+)" |
 | Deleting one conversation | All its answers go, also those about other cars or no car, so the question says so |
-| An MOT that has ended since the save | "MOT ended on ...", in the colour of a warning |
+| An MOT that has ended since the save | "MOT ended on ...", in the colour of a warning, and "Ask for a new MOT before you buy" in place of the saved answer. Only three saved answers stay, because they are more serious: the mileage, the faults and a recall |
 | A car that only has a conversation | An outline and not a picture, because we did not save what it looks like |
 | "Check again" | Shows today's records in the chat. The saved record changes only when the person presses "Save car" there |
-| Room in the header | "My cars" has its words from 390 to 639 px and from 1024 px. Elsewhere it is its icon with a name, and "Check a car" beside an account shows from 1280 px |
+| Room in the header | "My cars" has its words from 390 to 639 px and from 768 px. Elsewhere it is its icon with a name, and "Check a car" beside an account shows from 1280 px |
 | Our server's own check at each save | It is part of the save, so it is free for a car in our memory. It counts as one car check when the car has to be looked up again |
 | What a person typed in a form in the chat | It is not kept over a sign-in, only the questions and answers are |
 | `delete-no-car` and `delete-all` | No page calls them, so our web server still refuses them |

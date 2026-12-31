@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { MyCars } from "@/components/saved/MyCars";
 import { takeChatRequest, watchChatRequests } from "@/lib/chat/handoff";
 import { onDeleted, openMyCars } from "@/lib/saved/myCars";
+import { forgetForTests as forgetAccount, showAccount, watchAccount } from "@/lib/saved/person";
 import { finishSteps } from "@/testing/finishSteps";
 
 // My cars (#586), with an API that this file answers. The browser tests have the pictures and the real focus.
@@ -100,7 +101,7 @@ it("says what each card holds", async () => {
   expect(first).toHaveTextContent("Checked 31 December 2026");
   expect(first).toHaveTextContent("2 saved answers");
   expect(ended).toHaveTextContent("MOT ended on 2 January 2026");
-  expect(within(ended!).getByTestId("saved-tone")).toHaveAttribute("data-tone", "attention");
+  expect(within(ended!).getByTestId("saved-tone")).toHaveAttribute("data-tone", "warning");
   expect(only).toHaveTextContent("Only answers are saved for this car.");
   expect(only).not.toHaveTextContent("Checked");
   expect(screen.getByText(/Only your newest cars are shown here\./)).toBeInTheDocument();
@@ -199,7 +200,7 @@ it("shows saved answers by conversation, and deletes one", async () => {
   await press("Open, YP17 KRI");
   const [newest, older] = screen.getAllByRole("region", { name: /^Conversation: / });
   expect(newest).toHaveAccessibleName("Conversation: Can I send it back?");
-  expect(within(newest!).getByText("Consumer Rights Act 2015 s.22:")).toBeInTheDocument();
+  expect(within(newest!).getByText("Consumer Rights Act 2015, section 22")).toBeInTheDocument();
   expect(newest).toHaveTextContent("Check this letter before you send it");
   expect(newest).toHaveTextContent("Asked 1 December 2026, 10:00am");
   // The recall card is made from today's records, so only a note was saved.
@@ -207,15 +208,16 @@ it("shows saved answers by conversation, and deletes one", async () => {
   expect(screen.getByText(/Only the newest answers are shown here\./)).toBeInTheDocument();
 
   await press("Delete the conversation: Can I send it back?");
-  expect(
-    screen.getByRole("group", { name: "Delete this conversation and its 2 saved answers?" }),
-  ).toHaveTextContent("All its answers go, also those about other cars or no car.");
+  expect(screen.getByRole("group", { name: "Delete this conversation?" })).toHaveTextContent(
+    "All its answers go, also any about other cars or no car.",
+  );
   await act(
     async () => void fireEvent.click(within(newest!).getByRole("button", { name: "Delete" })),
   );
   expect(calls("delete-conversation")).toEqual(['{"conversationId":"b"}']);
   expect(newest).not.toBeInTheDocument();
-  expect(older).toBeInTheDocument();
+  // The keyboard goes on at the next conversation.
+  expect(older).toHaveFocus();
   // The counts behind this window are old, so the list is read again once it closes.
   expect(calls("list")).toHaveLength(1);
   const inner = screen.getAllByRole("dialog").at(-1)!;
@@ -232,8 +234,8 @@ it("names what goes in the window of the answers about no car", async () => {
   await open();
   await press("General answers (1)");
   await press("Delete the conversation: What is MOT?");
-  expect(screen.getByRole("group", { name: "Delete this saved answer?" })).toHaveTextContent(
-    "All its answers go, also those about cars.",
+  expect(screen.getByRole("group", { name: "Delete this conversation?" })).toHaveTextContent(
+    "All its answers go, also any about a car.",
   );
 });
 
@@ -283,6 +285,50 @@ it("says why nothing shows, and tries again", async () => {
   replies.list = list([car("YP17KRI")]);
   await press("Try again");
   expect(screen.getByRole("listitem", { name: /^YP17 KRI/ })).toBeInTheDocument();
+});
+
+it("cancels a delete with Escape, and the window stays open", async () => {
+  replies.list = list([car("YP17KRI")]);
+  replies["open-car"] = () =>
+    Response.json({ hasMore: false, answers: [answer("a", "Any recalls?")] });
+  await open();
+  const escape = async (bin: string) => {
+    await press(bin);
+    const question = screen.getByRole("group", { name: /^Delete / });
+    // The browser closes a window for Escape, unless the page took the key.
+    let isLeft = true;
+    await act(async () => void (isLeft = fireEvent.keyDown(question, { key: "Escape" })));
+    expect(isLeft).toBe(false);
+    expect(question).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: bin })).toHaveFocus();
+  };
+  await escape("Delete YP17 KRI");
+  await press("Open, YP17 KRI");
+  await escape("Delete the conversation: Any recalls?");
+});
+
+it("says when there are more cars than it shows, and names pictures only when there are some", async () => {
+  const only = { make: null, model: null, checkedOn: null, motExpiryDate: null, shortAnswer: null };
+  replies.list = list([car("MK15CLI", only)], 0, true);
+  await open();
+  expect(screen.getByRole("dialog", { name: "My cars (1+)" })).toBeInTheDocument();
+  expect(screen.queryByText(/illustrations/)).toBeNull();
+  expect(screen.getByText("Only your newest cars are shown here.")).toBeInTheDocument();
+});
+
+it("draws the header again after the window that says signed out", async () => {
+  const refresh = vi.fn();
+  forgetAccount();
+  showAccount("a");
+  const stop = watchAccount(refresh);
+  replies.list = () => new Response(null, { status: 401 });
+  await open();
+  expect(screen.getByText("You are signed out")).toBeInTheDocument();
+  expect(refresh).not.toHaveBeenCalled();
+  await press("Close");
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  stop();
+  forgetAccount();
 });
 
 it("shows nothing of the person once they are signed out in another tab", async () => {

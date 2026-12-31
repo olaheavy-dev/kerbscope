@@ -164,7 +164,18 @@ test("after the sign-in the same chat is there, and the car is saved", async ({ 
 
   await check(page);
   await button(page, "Save car, YP17 KRI").click();
-  await page.getByTestId("saved-notice").getByRole("button", { name: "View" }).click();
+  const view = page.getByTestId("saved-notice").getByRole("button", { name: "View" });
+  // The ring has the colour of the words, which can be read on the notice.
+  await view.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(view).toBeFocused();
+  const [ring, words] = await view.evaluate((each) => {
+    const { outlineColor, outlineStyle, color } = getComputedStyle(each);
+    return [`${outlineStyle} ${outlineColor}`, `solid ${color}`];
+  });
+  expect(ring).toBe(words);
+  await view.click();
   await expect(cards(page)).toHaveCount(1);
   // What is deleted there is not "Saved" here.
   await button(page, "Delete YP17 KRI").click();
@@ -190,6 +201,33 @@ test("an email link that opens a new tab gets the chat of the first one", async 
   expect(site.callsTo("save-car")).toHaveLength(1);
   // The first tab gave it away.
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+});
+
+test("not signed in: the box is whole and clear of the question box, at 320 px with large text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(site.origin);
+  await check(page);
+  await ask(page, "What if it is faulty?");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  for (const [name, title] of [
+    ["Save car, YP17 KRI", "Sign in to save this car"],
+    ["Save conversation", "Sign in to save this conversation"],
+  ] as const) {
+    await button(page, name).click();
+    const box = page.getByRole("group", { name: title });
+    await expect(box).toBeFocused();
+    const at = (await box.boundingBox())!;
+    const bar = (await page.getByRole("region", { name: "Question box" }).boundingBox())!;
+    expect(at.x, name).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width, name).toBeLessThanOrEqual(320);
+    // The title can always be read, and nothing of the box lies over the question box.
+    const heading = (await box.getByText(title).boundingBox())!;
+    expect(heading.y, name).toBeGreaterThanOrEqual(0);
+    expect(heading.y + heading.height, name).toBeLessThanOrEqual(bar.y);
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("a conversation is saved, and what this page made itself is named", async ({ page }) => {
@@ -364,11 +402,19 @@ test("a car opens with its answers, and one conversation is deleted", async ({ p
   await expectFits(page);
   await opened.getByRole("button", { name: /^Delete the conversation: What should/ }).click();
   const question = opened.getByRole("group", {
-    name: "Delete this conversation and its 2 saved answers?",
+    name: "Delete this conversation?",
   });
   await expect(question).toBeFocused();
+  // Escape is for the question, and both windows stay.
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  const bin = opened.getByRole("button", { name: /^Delete the conversation: What should/ });
+  await expect(bin).toBeFocused();
+  await bin.click();
   await question.getByRole("button", { name: "Delete" }).click();
   await expect(opened.getByRole("region", { name: /^Conversation/ })).toHaveCount(1);
+  await expect(opened.getByRole("region", { name: /^Conversation/ })).toBeFocused();
+  await expect(opened.getByRole("region", { name: /^Conversation/ })).toBeInViewport();
   await expect(opened.getByRole("status")).toHaveText("The conversation is deleted.");
   expect(site.callsTo("delete-conversation").map(({ body }) => body)).toEqual([
     { conversationId: "a" },
@@ -390,6 +436,10 @@ test("delete asks first, in the place of the card, with the keyboard alone", asy
   // The card keeps its size, so nothing moves under the finger.
   expect((await card.boundingBox())!.height).toBeCloseTo(before.height, 0);
   await expectFits(page);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Delete YP17 KRI")).toBeFocused();
+  await expect(myCars(page)).toBeVisible();
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   await expect(button(page, "Delete")).toBeFocused();
   await page.keyboard.press("Enter");

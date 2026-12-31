@@ -362,6 +362,19 @@ test.describe("with sign-in on", () => {
     if (browserName === "webkit") return;
     await signIn(page, LONG_PERSON);
     for (const path of ["/", "/about"]) await oneRow(path);
+    // The words of My cars show wherever there is room for them.
+    const words = page.getByRole("button", { name: "My cars" }).getByText("My cars");
+    for (const [width, isShown] of [
+      [360, false],
+      [390, true],
+      [639, true],
+      [640, false],
+      [768, true],
+      [1920, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      expect((await words.boundingBox())!.width > 1, `${width} px`).toBe(isShown);
+    }
   });
 
   test("every page with the account in its header runs only its own scripts", async ({ page }) => {

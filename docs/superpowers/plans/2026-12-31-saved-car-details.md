@@ -52,7 +52,7 @@ Each car also has `colour`, `bodyArchetype` and `shortAnswer`, as above. For a c
 | Status | `code` | `error` |
 | --- | --- | --- |
 | 409 | `too-many-cars` | You can keep up to 50 cars. Delete one to save another. |
-| 409 | `too-many-conversations` | You can keep up to 200 conversations. Delete some to save another. |
+| 409 | `too-many-conversations` | You can keep up to 200 conversations. Delete one to save another. |
 | 409 | `conversation-full` | One conversation can keep up to 100 answers. Start a new one to save more. |
 | 409 | `answers-refused` | This conversation can no longer be saved. Ask your question again to save it. |
 | 400 | none | A short answer that is not in the list, or no conversation id. This is a fault in our page, not something to show |

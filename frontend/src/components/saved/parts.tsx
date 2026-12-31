@@ -38,7 +38,8 @@ export type LoadProblem = { kind: "signed-out" } | { kind: "refused"; words: str
 
 /** The saved car in its colour and body shape. It says nothing, because the plate and the name stand beside it. */
 export function SavedPicture({ card, className }: { card: SavedCard; className: string }) {
-  if (!card.picture) return <OutlinePicture className={className} />;
+  // As high as a picture, so that the plates of two cards stand in one line.
+  if (!card.picture) return <OutlinePicture className={`aspect-video ${className}`} />;
   const { make, model, archetype, colour } = card.picture;
   const visual = resolveVehicleVisual(make, model, archetype);
   return (
@@ -122,6 +123,12 @@ export function ConfirmDelete({
       tabIndex={-1}
       role="group"
       aria-label={question}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        // The key is for the question, and not for the window that it stands in.
+        event.preventDefault();
+        if (!isBusy) onCancel();
+      }}
       className={`flex flex-col justify-between gap-4 outline-none ${className}`}
     >
       <div className="flex flex-col gap-1.5">
@@ -204,7 +211,9 @@ export function CheckAgainButton({ plate, onPress }: { plate: string; onPress: (
       aria-label={`${MY_CARS.checkAgain}, ${plate}`}
       className={`${CHIP_CLASS} !px-3.5`}
     >
-      <RetryIcon />
+      <span className="contents max-[359.98px]:hidden">
+        <RetryIcon />
+      </span>
       {MY_CARS.checkAgain}
     </button>
   );

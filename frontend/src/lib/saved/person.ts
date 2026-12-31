@@ -12,6 +12,8 @@ const CHANNEL = "kerbscope-account";
 /** The account of this page, from the first time that somebody was signed in on it. It stays after a sign-out. */
 let account: string | null = null;
 let hasEnded = false;
+/** A call said that nobody is signed in any more, and the header still shows the account. */
+let isHeaderOld = false;
 /** Draws the header again, for who is signed in now. */
 let drawHeader = () => {};
 
@@ -36,6 +38,7 @@ function startAgain() {
 /** The header says for whom it was drawn: a code, or null for nobody. */
 export function showAccount(code: string | null) {
   if (code === null) return;
+  isHeaderOld = false;
   if (account === null) account = code;
   else if (account !== code) startAgain();
 }
@@ -45,6 +48,16 @@ export function onOtherAccount() {
   if (account !== null) startAgain();
   // Nobody was signed in when this page was drawn. The header shows the account before anything is saved in it.
   else drawHeader();
+}
+
+/** Our web server says that nobody is signed in. */
+export const noteSignedOut = () => void (isHeaderOld = account !== null);
+export const isSignedOut = () => isHeaderOld;
+/** Takes the name and My cars out of the header after that. Not while My cars is open: it says so itself. */
+export function drawOldHeader() {
+  if (!isHeaderOld) return;
+  isHeaderOld = false;
+  drawHeader();
 }
 
 async function signedInNow(): Promise<string | null> {
@@ -131,5 +144,6 @@ export function watchAccount(draw: () => void): () => void {
 export function forgetForTests() {
   account = null;
   hasEnded = false;
+  isHeaderOld = false;
   document.documentElement.style.visibility = "";
 }

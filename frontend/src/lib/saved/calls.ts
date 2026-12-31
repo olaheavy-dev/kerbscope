@@ -2,7 +2,7 @@ import { api } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { OTHER_ACCOUNT } from "@/lib/signIn/paths";
 
-import { accountHeaders, onOtherAccount } from "./person";
+import { accountHeaders, noteSignedOut, onOtherAccount } from "./person";
 import { FAILED } from "./words";
 
 type Schemas = components["schemas"];
@@ -39,7 +39,10 @@ async function outcome<Sent, Data>(
     const { data, error, response } = await call;
     const { status } = response;
     if (response.ok) return { kind: "done", data: read(data) };
-    if (status === 401) return { kind: "signed-out" };
+    if (status === 401) {
+      noteSignedOut();
+      return { kind: "signed-out" };
+    }
     if (status === OTHER_ACCOUNT) {
       onOtherAccount();
       return { kind: "refused", words: FAILED.otherAccount, status };

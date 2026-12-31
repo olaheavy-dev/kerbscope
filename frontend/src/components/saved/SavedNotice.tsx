@@ -63,7 +63,7 @@ function Shown({ notice, onDone }: { notice: Notice; onDone: () => void }) {
       </span>
       <ViewButton
         label={SAVE.view}
-        className="hover:bg-bg-primary/15 min-h-11 cursor-pointer rounded-full px-3 font-bold underline underline-offset-4"
+        className="hover:bg-bg-primary/15 min-h-11 cursor-pointer rounded-full px-3 font-bold underline underline-offset-4 focus-visible:!outline-current"
       />
     </div>
   );

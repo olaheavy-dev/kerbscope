@@ -1,3 +1,5 @@
+import { HEADLINES, RULES } from "@/lib/vehicles/buyerAnswer";
+
 import type { SavedAnswerItem, SavedCarItem } from "./calls";
 import { cardOf, conversationsOf, spacedPlate } from "./cards";
 
@@ -30,11 +32,21 @@ it("says what is saved, in today's words", () => {
   });
 });
 
-it("is not green once the MOT has ended, and does not say until a day that is past", () => {
+it("asks for a new MOT once it has ended, in place of every answer that comes after that one", () => {
   const old = { ...FIESTA, shortAnswer: { code: "clear" }, motExpiryDate: "2026-12-30" };
-  expect(cardOf(old, TODAY)).toMatchObject({
-    answer: { tone: "attention", headline: "No current problems on its official records" },
-    mot: { text: "MOT ended on 30 December 2026", hasEnded: true },
+  const said = (code: string) =>
+    cardOf({ ...old, shortAnswer: { code, count: code === "items" ? 2 : null } }, TODAY).answer;
+  const newMot = { tone: "warning", headline: "Ask for a new MOT before you buy" };
+  for (const code of ["clear", "mot", ...RULES.slice(RULES.indexOf("mot"))])
+    expect(said(code), code).toEqual(newMot);
+  // These are more serious, and time does not end them.
+  for (const code of ["mileage", "faults", "recall"] as const)
+    expect(said(code), code).toEqual(HEADLINES[code]);
+  // Nothing was kept, so nothing is made up.
+  expect(said("new")).toBeNull();
+  expect(cardOf(old, TODAY).mot).toEqual({
+    text: "MOT ended on 30 December 2026",
+    hasEnded: true,
   });
   // It lasts until the end of its last day.
   expect(cardOf({ ...old, motExpiryDate: TODAY }, TODAY)).toMatchObject({

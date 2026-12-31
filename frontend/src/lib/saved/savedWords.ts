@@ -13,8 +13,20 @@ export function savedParts(answer: string): AnswerPart[] {
     .flatMap((part) =>
       part.source || !/^DV[LS]A\b/m.test(part.text) ? [part] : linesOf(part.text),
     )
-    .map(({ source, text }) => ({ source, text: withPlainDates(text) }));
+    .map(({ source, text }) => ({
+      source: source && inWords(source),
+      text: withPlainDates(text),
+    }));
 }
+
+/** A source stands on a line of its own here, so it needs no colon, and "s.22" is written out. */
+const inWords = (source: string) =>
+  source
+    .replace(/:$/, "")
+    .replace(/ (s\.\d+(?:\(\d+\))*(?:(?:, | & )s\.\d+(?:\(\d+\))*)*)/, (_, short: string) => {
+      const words = short.replaceAll("s.", "").replace(" & ", " and ");
+      return `, ${/ /.test(words) ? "sections" : "section"} ${words}`;
+    });
 
 const linesOf = (text: string): AnswerPart[] =>
   text

@@ -1,4 +1,4 @@
-import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
+import { type AnswerTone, HEADLINES, type Rule, RULES } from "@/lib/vehicles/buyerAnswer";
 import { plainName } from "@/lib/vehicles/carName";
 import { todayInUk } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
@@ -28,6 +28,8 @@ export const spacedPlate = (plate: string) =>
 const known = (name: string | null) =>
   name && !/^unknown$/i.test(name.trim()) ? plainName(name.trim()) : null;
 
+const isBeforeMot = (code: string) => RULES.slice(0, RULES.indexOf("mot")).includes(code as Rule);
+
 /** What a card in My cars says. The words come from what is saved and from today's date, and no AI writes any. */
 export function cardOf(item: SavedCarItem, today = todayInUk()): SavedCard {
   const { checkedOn, motExpiryDate } = item;
@@ -38,8 +40,9 @@ export function cardOf(item: SavedCarItem, today = todayInUk()): SavedCard {
     plate: spacedPlate(item.registrationNumber),
     name: [known(item.make), known(item.model)].filter(Boolean).join(" ") || null,
     isSavedCar,
-    // "No current problems" was right on the day of the check. It must not stay green once the MOT has ended.
-    answer: words && hasEnded && words.tone === "clear" ? { ...words, tone: "attention" } : words,
+    // The answer was right on the day of the check. Once the MOT has ended, a new check would say so first, before
+    // everything that comes after it in the order of `RULES`.
+    answer: words && hasEnded && !isBeforeMot(item.shortAnswer!.code) ? HEADLINES.mot : words,
     mot: !isSavedCar
       ? null
       : {

@@ -50,6 +50,7 @@ export function SavedAnswers({
   const topRef = useRef<HTMLDivElement>(null);
   const [tries, setTries] = useState(0);
   const loadRef = useRef(load);
+  const focusNext = useFocusNext();
 
   useEffect(() => {
     let isShown = true;
@@ -61,7 +62,14 @@ export function SavedAnswers({
     };
   }, [tries]);
 
+  const conversationsNow = () => [
+    ...(topRef.current?.querySelectorAll<HTMLElement>("[data-conversation]") ?? []),
+  ];
+
   function gone(conversation: SavedConversation) {
+    const at = conversationsNow().findIndex(
+      (each) => each.dataset.conversation === conversation.id,
+    );
     setShown((now) =>
       now.kind === "done"
         ? {
@@ -74,7 +82,12 @@ export function SavedAnswers({
         : now,
     );
     setSaid(DELETE.conversationDone);
-    focusOn(topRef);
+    focusNext(() => {
+      const left = conversationsNow();
+      const next = left[Math.min(at, left.length - 1)];
+      if (next) next.focus();
+      else focusOn(topRef);
+    });
     tellDeleted({ conversationId: conversation.id! });
     onDeleted();
   }
@@ -178,6 +191,8 @@ function Conversation({
 
   return (
     <section
+      data-conversation={id ?? ""}
+      tabIndex={-1}
       aria-label={`Conversation: ${words(first)}`}
       className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-4 sm:p-5"
     >
@@ -197,7 +212,7 @@ function Conversation({
         </button>
       ) : (
         <ConfirmDelete
-          question={DELETE.conversation(answers.length)}
+          question={DELETE.conversation}
           note={note}
           isBusy={state === "busy"}
           problem={problem}
