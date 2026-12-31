@@ -567,12 +567,14 @@ public sealed partial class KerbscopeAgentHarness(
         // no room for leaves the answer as it is.
         async Task<EarlierFact?> FindEarlierFactAsync(EarlierQuestion earlier, bool comesFirst)
         {
-            var codes = CodesIn(earlier.Question);
-            var rule = QuestionSubject.MotRuleIn(earlier.Question);
+            // All of it. The AI got only its start, and the rest can say something else.
+            var asked = request.History![earlier.Number - 1].Question;
+            var codes = CodesIn(asked);
+            var rule = QuestionSubject.MotRuleIn(asked);
             var saysNoAnswer = comesFirst && (codes.Count > 0 || !QuestionSubject.AsksAboutDanger(request.Message));
             if (codes.Count > 0)
             {
-                if (!QuestionSubject.IsOnlyAboutItsCode(earlier.Question) || codesHere.Contains(codes[0]) || !CanInvokeTool("lookup_obd_code", out _))
+                if (!QuestionSubject.IsOnlyAboutItsCode(asked) || codesHere.Contains(codes[0]) || !CanInvokeTool("lookup_obd_code", out _))
                 {
                     return null;
                 }
@@ -594,9 +596,9 @@ public sealed partial class KerbscopeAgentHarness(
             }
 
             // The rule is known by its number, so where the search puts it in its list means nothing.
-            var found = await dataTools.SearchUkKnowledgeAsync(earlier.Question, topK: 5, ct);
+            var found = await dataTools.SearchUkKnowledgeAsync(asked, topK: 5, ct);
             var hit = found.Hits.FirstOrDefault(h => h.SectionRef == rule && h.ShortWords is not null);
-            var named = hit is null ? null : QuestionSubject.NamedIn(earlier.Question, hit.Parts ?? []);
+            var named = hit is null ? null : QuestionSubject.NamedIn(asked, hit.Parts ?? []);
             await AddReceiptAsync("search_uk_knowledge", named is not null, SourcesFound(named is null ? [] : [hit!]));
             if (named is null)
             {

@@ -135,9 +135,9 @@ public sealed class RagPipelineTests
         var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("Clean Air Zone ULEZ Euro 6 diesel", RagCollection.UkRules, TopK: 1))).Chunk;
 
         Assert.Equal("UK-CAZ-EURO", passage.SectionRef);
-        Assert.StartsWith("In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars. Petrol cars generally require Euro 4", passage.Content, StringComparison.Ordinal);
+        Assert.StartsWith("In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars. In central London, the Congestion Charge is separate from the ULEZ charge.\n\nPetrol cars generally require Euro 4", passage.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("Sheffield", passage.Content, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("(`https://vehicleemissionscheck.service.gov.scot/`)", passage.Content, StringComparison.Ordinal);
+        Assert.Contains("(https://vehicleemissionscheck.service.gov.scot/)", passage.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("lowemissionzones.scot", passage.Content, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -148,7 +148,7 @@ public sealed class RagPipelineTests
         var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("Category S structural insurance write-off", RagCollection.UkRules, TopK: 1))).Chunk;
 
         Assert.Equal("UK-WRITEOFF-CAT", passage.SectionRef);
-        Assert.EndsWith("must never return to UK roads. Category S can be repaired after structural damage, and Category N after damage that is not structural. Either can be used again if it is repaired to a roadworthy condition. DVLA records Category S in the log book (V5C).", passage.Content, StringComparison.Ordinal);
+        Assert.EndsWith("Category A and Category B cannot be repaired. Category S can be repaired after structural damage, and Category N after damage that is not structural. Either can be used again if it is repaired to a roadworthy condition. DVLA records Category S in the log book (V5C).", passage.SearchText, StringComparison.Ordinal);
         Assert.All(["market value", "permanently", "resale"], old => Assert.DoesNotContain(old, passage.Content, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -222,6 +222,15 @@ public sealed class RagPipelineTests
     [InlineData("is it a write off?", "UK-WRITEOFF-CAT")]
     [InlineData("crack in my tyre sidewall", "MOT 5.2.3")]
     [InlineData("bulge in the side wall", "MOT 5.2.3")]
+    [InlineData("complaint to dealership", "PLAYBOOK-01")]
+    [InlineData("dispute with the dealership", "PLAYBOOK-01")]
+    [InlineData("is this car a total loss", "UK-WRITEOFF-CAT")]
+    [InlineData("insurance total loss", "UK-WRITEOFF-CAT")]
+    [InlineData("euro6 dpf", "MOT 8.2.2")]
+    [InlineData("euro5 dpf", "MOT 8.2.2")]
+    [InlineData("my euro6 exhaust", "MOT 8.2.2")]
+    [InlineData("Cat A", "UK-WRITEOFF-CAT")]
+    [InlineData("is a cat a car safe", "UK-WRITEOFF-CAT")]
     public async Task EachSpellingFindsThePassage(string question, string expected)
     {
         var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
@@ -233,6 +242,64 @@ public sealed class RagPipelineTests
             Assert.Contains(ShortPart.For(question, hits.Single(h => h.Chunk.SectionRef == expected).Chunk.ShortParts), part => part.Title == "The subframe");
         }
     }
+
+    private static readonly string[] Apart = [" ", "-"];
+
+    // A name is written in many ways, so this makes them: the words with a space, a hyphen and nothing between them, in
+    // small and capital letters, with an "s", and in more than one question.
+    [Theory]
+    [InlineData("UK-CAZ-EURO", "clean air zone|low emission zone|low emissions zone|ultra low emission zone|ulez|lez|caz|congestion charge")]
+    [InlineData("UK-WRITEOFF-CAT", "write off|written off|cat n|cat b|cat c|category n")]
+    [InlineData("UK-VED-V149", "road tax|expensive car supplement")]
+    [InlineData("PLAYBOOK-01", "motor ombudsman|ombudsman|ombudsmen")]
+    public async Task EachWayToWriteANameFindsThePassage(string expected, string names)
+    {
+        var store = CreateSeedStore();
+        var missed = new List<string>();
+        foreach (var words in names.Split('|').Select(name => name.Split(' ')))
+        {
+            // "congestioncharge" and "categoryn" are not words that people write.
+            foreach (var joined in words.Any(word => word is "charge" or "supplement" or "low" or "category" or "motor") ? Apart : [.. Apart, ""])
+            {
+                var name = string.Join(joined, words);
+                foreach (var question in new[] { name, name.ToUpperInvariant(), $"What is the {name}?", $"tell me about {name}" })
+                {
+                    if ((await store.SearchAsync(new RagSearchRequest(question, TopK: 2))).All(h => h.Chunk.SectionRef != expected))
+                    {
+                        missed.Add(question);
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(missed);
+    }
+
+    // The whole way of a real question: search, then the parts. No part may be lost for a word that we do not know, for
+    // a "not", or for a second subject.
+    [Theory]
+    [InlineData("does my car meet ulez", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
+    [InlineData("euro6 diesel", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
+    [InlineData("Is there a congestion charge?", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
+    [InlineData("is my old petrol exempt from ulez and the congestion charge", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
+    [InlineData("is a £45,000 electric car exempt from the extra tax", "UK-VED-V149", "The usual rate|The extra for expensive cars")]
+    [InlineData("the garage did extra work without asking", "PLAYBOOK-02", "What a quote should show|What you have to pay")]
+    [InlineData("garage did a bad repair, do I have to pay", "PLAYBOOK-02", "What a quote should show|What you have to pay")]
+    [InlineData("complain about the dealer", "PLAYBOOK-01", "A dealer or a garage|Finance or a credit card")]
+    [InlineData("complain about the dealer, not on finance", "PLAYBOOK-01", "A dealer or a garage|Finance or a credit card")]
+    [InlineData("motor ombudsman or the financial ombudsman?", "PLAYBOOK-01", "A dealer or a garage|Finance or a credit card")]
+    public async Task ARealQuestionGetsEachPartThatCanApply(string question, string passage, string parts)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal(parts, string.Join('|', ShortPart.For(question, Assert.Single(hits, h => h.Chunk.SectionRef == passage).Chunk.ShortParts).Select(part => part.Title)));
+    }
+
+    [Theory]
+    [InlineData("is a cat a big repair")]
+    [InlineData("my cats scratched the car")]
+    public async Task ACatIsNotACategory(string question) =>
+        Assert.DoesNotContain(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef == "UK-WRITEOFF-CAT");
 
     // "any" and "good" say nothing about a subject.
     [Fact]

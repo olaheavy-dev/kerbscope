@@ -21,7 +21,14 @@ export const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
         const [, ref, title, body] = /^\[([^\]]+)\]\s+(.+)\n([^]+)$/.exec(section)!;
         const [full, ...parts] = body!.split(/^### In short: .+$/m);
         const names = [...body!.matchAll(/^### In short: (.+)$/gm)].map((name) => name[1]!);
-        const short = parts.map((part) => part.replace(/^\s*Use for: .+$/m, "").trim());
+        // As MarkdownRagChunker.cs reads them: without the labelled lines, and lines together are one paragraph.
+        const short = parts.map((part) =>
+          part
+            .replace(/^(Use for|Until [\d-]+|Link|Free advice): .+$/gm, "")
+            .trim()
+            .replace(/(?<=\S)\n(?=\S)/g, " ")
+            .replace(/\n+/g, "\n"),
+        );
         // What the page shows first: the short words, when somebody has approved them.
         const content = short[0] ?? full!.trim();
         const guide = {
@@ -45,7 +52,10 @@ export const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
           where,
           isLaw,
           licence,
-          guide: { ...guide, words: [{ title: null, words: content }] } satisfies GuidePassage,
+          guide: {
+            ...guide,
+            words: [{ title: null, words: content, links: [], freeAdvice: null }],
+          } satisfies GuidePassage,
           // As GuidePassage.cs writes it.
           line: `${ref} (${title})${licence === "OGL-3.0" ? ", Open Government Licence v3.0" : ""}: ${content}`,
         };

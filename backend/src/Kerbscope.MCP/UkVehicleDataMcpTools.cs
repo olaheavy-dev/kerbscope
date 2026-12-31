@@ -18,7 +18,8 @@ public sealed class UkVehicleDataMcpTools(
     IDvsaMotClient dvsaClient,
     DvlaVesOptions dvlaOptions,
     DvsaMotOptions dvsaOptions,
-    IRagKnowledgeStore knowledgeStore)
+    IRagKnowledgeStore knowledgeStore,
+    TimeProvider? timeProvider = null)
 {
     private const string OglAttribution = "Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)";
 
@@ -197,6 +198,7 @@ public sealed class UkVehicleDataMcpTools(
 
         var boundedTopK = Math.Clamp(topK, 1, 10);
         var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
+        var today = JevVerifiers.GetUkToday(timeProvider);
         // When only a word such as "missing" found a passage, those below it fit the question even less.
         var fitting = results.TakeWhile(r => query.Contains(r.Chunk.SectionRef, StringComparison.OrdinalIgnoreCase) || !ShortPart.IsOnlyAHappening(query, r.Chunk.ShortParts));
         var hits = fitting.Select(r => new KnowledgeHitDto(
@@ -206,7 +208,7 @@ public sealed class UkVehicleDataMcpTools(
             r.Chunk.Content,
             r.Score,
             r.Citation,
-            PassageWords.For(query, r.Chunk.ShortParts),
+            PassageWords.For(query, r.Chunk.ShortParts, today),
             r.Chunk.Where,
             r.Chunk.SearchText,
             r.Chunk.ShortParts)).ToList();

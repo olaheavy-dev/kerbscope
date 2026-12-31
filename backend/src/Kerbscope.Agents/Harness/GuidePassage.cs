@@ -14,7 +14,7 @@ public sealed record GuidePassage(string FactId, IReadOnlyList<PassageWords> Wor
 {
     internal static GuidePassage From(string factId, KnowledgeHitDto hit) => new(
         factId,
-        hit.ShortWords ?? [new PassageWords(null, hit.Content)],
+        hit.ShortWords ?? [new PassageWords(null, hit.Content, [], null)],
         hit.ShortWords is null ? null : hit.Content,
         hit.Where,
         hit.Citation);

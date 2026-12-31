@@ -49,11 +49,10 @@ export function shortQuote(question: string, names: string): string {
 }
 
 function Fact({ fact: { code, guide } }: { fact: EarlierFact }) {
-  const title = code?.title ?? (guide?.words.length === 1 ? guide.words[0]!.title : null);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {title ? (
-        <h3 className="text-text-primary text-base leading-snug font-bold break-words">{title}</h3>
+      {code ? (
+        <h3 className="text-text-primary text-base leading-snug font-bold break-words">{code.title}</h3>
       ) : null}
       {code ? (
         <>

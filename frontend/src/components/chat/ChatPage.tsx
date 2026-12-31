@@ -211,6 +211,8 @@ interface KeptChat {
   turns: Turn[];
   car: VehicleAuditResponse | null;
   saves: KeptSaves;
+  /** The number of the last turn. The smaller chat has only one turn, and the others leave a gap. */
+  lastId?: number;
   /** What they pressed Save for. Nothing after "Sign in" in the header. */
   wants?: { turn: number; place: SavePlace };
 }
@@ -247,7 +249,10 @@ function pageMade(turn: Turn): PageMade | null {
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
 
-/** What a later question can go on from: what the person asked, and what the reply was about. */
+/**
+ * What a later question can go on from: what the person asked, and what the reply was about. After a turn with none, a later
+ * question goes on from nothing before it.
+ */
 function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
   switch (reply.kind) {
     case "ask": {
@@ -464,7 +469,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   const resume = useEffectEvent((kept: KeptChat) => {
     if (turns.length > 0 || checking) return;
     const back = kept.turns.map(settledTurn);
-    countRef.current = Math.max(...back.map(({ id }) => id));
+    countRef.current = Math.max(kept.lastId ?? 0, ...back.map(({ id }) => id));
     // The page goes to the card with the Save button, and not to the newest one.
     shownRef.current = shownOf(back.at(-1)!);
     setTurns(back);
@@ -515,7 +520,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   /** The person goes to the sign-in page, so the chat waits for them. Gives back its attempt. */
   function keepForSignIn(wants?: KeptChat["wants"]) {
     if (turns.length === 0) return;
-    const chat = { car, saves: saving.kept(), wants };
+    const chat = { car, saves: saving.kept(), wants, lastId: countRef.current };
     const shown = wants?.turn ?? turns.at(-1)!.id;
     return keepChat<KeptChat>(
       { ...chat, turns },
@@ -747,7 +752,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     const asked = question.topic
       ? []
       : turns.filter((turn) => turn.id < id).flatMap((turn) => askedIn(turn) ?? []);
-    const earlier = earlierFor(asked, question.plate);
+    const earlier = earlierFor(asked, id, question.plate);
     let goesOnFrom: number | undefined;
     const update = (reply: Reply) =>
       setTurns((before) =>
@@ -774,8 +779,8 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
         },
         signal,
       );
-      goesOnFrom = turnOf(asked, question.plate, result.goesOnFrom);
-      const aboutTurn = turnOf(asked, question.plate, result.earlier?.number);
+      goesOnFrom = turnOf(asked, id, question.plate, result.goesOnFrom);
+      const aboutTurn = turnOf(asked, id, question.plate, result.earlier?.number);
       outcome = replyFor(question, result, asked.find(({ id }) => id === aboutTurn)?.question);
     } catch (error) {
       outcome = {
@@ -854,6 +859,8 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     }
     show();
     const { signal } = newRequest();
+    // A check that fails leaves no turn, but its question may be what "that" is about next.
+    countRef.current++;
     setClosedTour(null);
     setChecking(wanted);
     setProblem(null);
@@ -923,6 +930,8 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     if (read?.kind === "unclear") {
       setProblem(null);
       setUnclear(text);
+      // The person can go on without choosing, and then these words have no turn.
+      countRef.current++;
       return;
     }
     if (read) {

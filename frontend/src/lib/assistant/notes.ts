@@ -8,7 +8,12 @@ export const NOT_ADVICE = "General information, not legal advice.";
  */
 export const WHERE_IN_UK = [
   "These rules are for England, Scotland and Wales. [Northern Ireland has different MOT rules.](https://www.nidirect.gov.uk/articles/after-mot-vehicle-test)",
+  "In Northern Ireland, ask [Consumerline](https://www.economy-ni.gov.uk/articles/consumerline-know-your-rights).",
 ];
+
+/** The name of a source. "UK-VED-V149" and "PLAYBOOK-01" are our own numbers. "MOT 5.2.3" is on the official page too. */
+export const sourceName = (title: string, ref: string) =>
+  /^(UK|PLAYBOOK)-/.test(ref) ? title : `${title} (${ref})`;
 
 /** A Markdown link: its words, and its address. */
 export const MARKDOWN_LINK = /\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g;

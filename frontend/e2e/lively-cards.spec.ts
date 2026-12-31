@@ -26,16 +26,36 @@ function passage(file: string, ref: string, ...names: string[]) {
   const [content = "", ...short] = section.slice(heading.length).split(/^### In short: /m);
   const parts = short.map((part) => {
     const [title = "", ...lines] = part.split("\n");
-    const words = lines.filter((line) => !line.startsWith("Use for: "));
-    return { title, words: words.join("\n").trim() };
+    const LABEL = /^(Use for|Until [\d-]+|Link|Free advice): (.+)$/;
+    const valuesOf = (label: string) =>
+      lines.flatMap((line) => (line.startsWith(label) ? (LABEL.exec(line)?.[2] ?? []) : []));
+    // The amounts that end on a day are left out, so the picture does not change on that day.
+    const words = lines
+      .filter((line) => !LABEL.test(line))
+      .join("\n")
+      .trim()
+      .replace(/(?<=\S)\n(?=\S)/g, " ")
+      .replace(/\n+/g, "\n");
+    const links = valuesOf("Link").map((link) => {
+      const [, name = "", url = ""] = /^\[(.+)\]\((.+)\)$/.exec(link)!;
+      return { name, url };
+    });
+    return { title, words, links, freeAdvice: valuesOf("Free advice")[0] ?? null };
   });
   const isShort = names.length > 0;
   const words = isShort
     ? names.map((name) => {
-        const { title, words } = parts.find((part) => part.title === name)!;
-        return { title: names.length > 1 ? title : null, words };
+        const part = parts.find((part) => part.title === name)!;
+        return { ...part, title: names.length > 1 ? name : null };
       })
-    : [{ title: null, words: content.trim().replace(/\n+### More of the rule\n+/, "\n\n") }];
+    : [
+        {
+          title: null,
+          words: content.trim().replace(/\n+### More of the rule\n+/, "\n\n"),
+          links: [],
+          freeAdvice: null,
+        },
+      ];
   const title = heading.slice(ref.length + 3);
   return {
     summary: `${ref} (${title}), Open Government Licence v3.0: ${words.map((part) => part.words).join(" ")}`,
@@ -168,6 +188,11 @@ async function askSource(page: Page, { summary, guide }: ReturnType<typeof passa
 
 const MOT = "mot-manual/dvsa-mot-defects.md";
 const TYRES = "mot-manual/dvsa-mot-tyres.md";
+const ZONES = "uk-rules/clean-air-zones.md";
+const WRITE_OFFS = "uk-rules/insurance-writeoffs.md";
+const TAX = "uk-rules/vehicle-tax-ved.md";
+const QUOTES = "playbooks/garage-quotes.md";
+const DISPUTES = "playbooks/ombudsman-disputes.md";
 const LUMPS = "Lumps, bulges and tears";
 for (const { name, file, ref, parts, hasPicture } of [
   {
@@ -208,6 +233,40 @@ for (const { name, file, ref, parts, hasPicture } of [
     ref: "MOT 8.2.2",
     parts: ["Diesel smoke", "The diesel filter"],
   },
+  {
+    name: "words-zones",
+    file: ZONES,
+    ref: "UK-CAZ-EURO",
+    parts: ["Which zones", "Does my car meet the standard", "Central London"],
+    hasPicture: true,
+  },
+  {
+    name: "words-standard",
+    file: ZONES,
+    ref: "UK-CAZ-EURO",
+    parts: ["Does my car meet the standard"],
+  },
+  { name: "words-write-off", file: WRITE_OFFS, ref: "UK-WRITEOFF-CAT", parts: ["The categories"] },
+  {
+    name: "words-tax",
+    file: TAX,
+    ref: "UK-VED-V149",
+    parts: ["The usual rate", "The extra for expensive cars"],
+    hasPicture: true,
+  },
+  {
+    name: "words-bill",
+    file: QUOTES,
+    ref: "PLAYBOOK-02",
+    parts: ["What a quote should show", "What you have to pay"],
+  },
+  {
+    name: "words-complaint",
+    file: DISPUTES,
+    ref: "PLAYBOOK-01",
+    parts: ["A dealer or a garage", "Finance or a credit card"],
+    hasPicture: true,
+  },
 ])
   test(`short words come first, and the full rule is one tap away: ${name}`, async ({ page }) => {
     const source = passage(file, ref, ...parts);
@@ -225,8 +284,10 @@ for (const { name, file, ref, parts, hasPicture } of [
     if (hasPicture) await look(page, answer, `${name}-open`);
     await atEachSize(page, async (at) => {
       expect((await row.locator("..").boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
-      const nation = answer.getByRole("link", { name: /Northern Ireland/ });
-      expect((await nation.boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
+      // Each link is easy to press, also one inside a sentence.
+      for (const link of await answer.getByRole("link").all())
+        if (await link.isVisible())
+          expect(Math.round((await link.boundingBox())!.height), at).toBeGreaterThanOrEqual(44);
       await expectNoSidewaysScroll(page, at);
     });
   });

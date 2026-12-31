@@ -1,4 +1,4 @@
-import { MARKDOWN_LINK, NOT_ADVICE, WHERE_IN_UK } from "@/lib/assistant/notes";
+import { MARKDOWN_LINK, NOT_ADVICE, sourceName, WHERE_IN_UK } from "@/lib/assistant/notes";
 import { csharp, passages } from "@/lib/assistant/testing/passages";
 
 import { isAboutLaw, savedParts } from "./savedWords";
@@ -80,7 +80,7 @@ describe("a passage of our sources", () => {
       expect(savedParts(`Look at it first.\n${line}\n${line}`)).toEqual([
         { words: [{ title: null, words: "Look at it first." }] },
         ...Array(2).fill({
-          source: `${passage.title} (${passage.ref})`,
+          source: sourceName(passage.title, passage.ref),
           licence: passage.licence === "OGL-3.0" ? "Open Government Licence v3.0" : undefined,
           words: parts.map(({ title, words }) => ({ title, words: plain(onOneLine(words)) })),
           where: passage.where,
