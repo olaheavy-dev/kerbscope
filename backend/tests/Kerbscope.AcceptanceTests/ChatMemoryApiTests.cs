@@ -183,7 +183,7 @@ public sealed class ChatMemoryApiTests
             history = new[] { new { question = "zzearlier words", topic = "History" } }
         });
         var seal = JsonElement.Parse(await answer.Content.ReadAsStringAsync()).GetProperty("saveSeal");
-        using var save = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { answers = new[] { seal } });
+        using var save = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { conversationId = Guid.NewGuid(), answers = new[] { seal } });
         Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
         using var saved = await client.PostAsJsonAsync("/v1/cases/open-car", new { registrationNumber = "YP17 KRI" });
 

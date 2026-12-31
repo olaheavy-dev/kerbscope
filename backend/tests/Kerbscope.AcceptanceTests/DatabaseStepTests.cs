@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
@@ -21,7 +22,7 @@ public sealed partial class DatabaseStepTests
     private static string? Database => Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE");
 
     /// <summary>Needs a real database, with a user who can make schemas and roles.</summary>
-    private sealed class DatabaseFactAttribute : FactAttribute
+    internal sealed class DatabaseFactAttribute : FactAttribute
     {
         public DatabaseFactAttribute()
         {
@@ -265,7 +266,9 @@ public sealed partial class DatabaseStepTests
             (SELECT string_agg(t::text, ';') FROM (SELECT case_id, owner_id, registration_number, vehicle_source,
                 mot_source, latest_vehicle_json, latest_verification_json, created_at, updated_at
                 FROM vehicle_case_files) t),
-            (SELECT string_agg(t::text, ';') FROM vehicle_case_runs t));
+            (SELECT string_agg(t::text, ';') FROM (SELECT run_id, owner_id, registration_number, agent_id, agent_name,
+                intent, reason_code, status, user_message, summary, requires_human_approval, draft_letter, created_at
+                FROM vehicle_case_runs) t));
         """;
 
     [DatabaseFact]
@@ -282,6 +285,44 @@ public sealed partial class DatabaseStepTests
         Assert.Equal(before, await schema.ReadAsync(EveryRow));
         await using var server = Live(schema.Owner);
         using var client = server.CreateClient();
+    }
+
+    /// <summary>What the last release saved has no colour, no shape, no answer and no conversation (#584).</summary>
+    [DatabaseFact]
+    public async Task WhatTheLastReleaseSaved_StillOpens_AndTheLastReleaseCanStillSave()
+    {
+        await using var schema = await Schema.MakeAsync();
+        await using (var db = new KerbscopeDbContext(KerbscopeDb.Options(schema.Owner)))
+        {
+            await db.Database.MigrateAsync("20261230225153_AddSavedCarColumns");
+        }
+
+        // As the last release writes them: it knows none of the new columns.
+        static string Rows(string plate) => $"""
+            INSERT INTO vehicle_case_files (case_id, owner_id, registration_number, vehicle_source, mot_source,
+                make, model, mot_expiry_date, checked_on, created_at, updated_at)
+            VALUES (gen_random_uuid(), 'owner', '{plate}', 'mock', 'mock', 'FORD', 'FIESTA', '2027-03-13', '2026-12-30', now(), now());
+            INSERT INTO vehicle_case_runs VALUES (
+                gen_random_uuid(), 'owner', '{plate}', 'a', 'A', 'i', 'r', 's', 'm', 's', false, NULL, now());
+            """;
+        await schema.RunAsync(Rows("AA19AAA"));
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await schema.RunAsync(Rows("BB19BBI"));
+
+        await using var store = new PostgresVehicleCaseMemoryStore(schema.Owner);
+        Assert.Equal(2, (await store.ListSavedAsync("owner")).Cars.Count);
+        foreach (var plate in (string[])["AA19AAA", "BB19BBI"])
+        {
+            var car = (await store.GetCaseAsync("owner", plate))!;
+            Assert.Equal(("FORD", new DateOnly(2026, 12, 30), 1), (car.Make, car.CheckedOn, car.RunCount));
+            Assert.Equal((null, null, null), (car.Colour, car.BodyArchetype, car.ShortAnswer));
+        }
+
+        // An answer with no conversation is in none, so it takes no room from the new ones.
+        await using var full = new PostgresVehicleCaseMemoryStore(schema.Owner) { Limits = new SavedLimits { Conversations = 1 } };
+        var run = new VehicleCaseRunRecord(
+            Guid.NewGuid(), "owner", "", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
+        Assert.Equal(SaveConversationResult.Saved, await full.SaveConversationAsync(Guid.NewGuid(), [run]));
     }
 
     [DatabaseFact]
@@ -310,19 +351,19 @@ public sealed partial class DatabaseStepTests
         await ratings.DeleteUpToAsync(day);
         Assert.Empty(await ratings.ReadAllAsync());
 
-        var car = new SavedCar("AA19 AAA", "mock", "mock", "FORD", null, null, new DateOnly(2026, 12, 1));
+        var car = new SavedCar("AA19 AAA", "mock", "mock", "FORD", null, null, new DateOnly(2026, 12, 1), "BLUE", "hatchback", new ShortAnswer("items", 2));
         await cases.SaveCarAsync("owner", car);
         Assert.True((await cases.SaveCarAsync("owner", car, keepSavedCheck: true)).KeptEarlier);
         var run = new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "AA19 AAA", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
-        await cases.AppendAgentRunsAsync([run]);
-        await cases.AppendAgentRunsAsync([run]);
+        await cases.SaveConversationAsync(Guid.NewGuid(), [run]);
+        await cases.SaveConversationAsync(Guid.NewGuid(), [run]);
         Assert.Single((await cases.GetCaseAsync("owner", "AA19 AAA"))!.Runs);
         Assert.Single((await cases.ListSavedAsync("owner")).Cars);
         // The runs go with their car by the foreign key, which needs no right of the app's role on them.
         await cases.DeleteCarAsync("owner", "AA19 AAA");
         Assert.Equal("0", await schema.ReadAsync("SELECT (SELECT count(*) FROM vehicle_case_files) + (SELECT count(*) FROM vehicle_case_runs)"));
-        await cases.AppendAgentRunsAsync([run]);
+        await cases.SaveConversationAsync(Guid.NewGuid(), [run]);
         await cases.DeleteAllAsync("owner");
         Assert.Equal("0", await schema.ReadAsync("SELECT (SELECT count(*) FROM vehicle_case_files) + (SELECT count(*) FROM vehicle_case_runs)"));
 
@@ -367,7 +408,9 @@ public sealed partial class DatabaseStepTests
         await schema.RunAsync("""DELETE FROM "__EFMigrationsHistory" """);
         await schema.RunAsync(
             "ALTER TABLE vehicle_case_files DROP COLUMN make, DROP COLUMN model, DROP COLUMN short_answer, " +
-            "DROP COLUMN mot_expiry_date, DROP COLUMN checked_on");
+            "DROP COLUMN mot_expiry_date, DROP COLUMN checked_on, DROP COLUMN colour, DROP COLUMN body_archetype, " +
+            "DROP COLUMN short_answer_count");
+        await schema.RunAsync("ALTER TABLE vehicle_case_runs DROP COLUMN conversation_id");
         AssertStops(schema.Owner, "_InitialCreate is not applied");
         Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
 
@@ -567,9 +610,11 @@ public sealed partial class DatabaseStepTests
         Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
         await using var store = new PostgresVehicleCaseMemoryStore(schema.Owner);
         var start = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        // One conversation holds at most 100 answers.
+        Guid[] conversations = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         for (var i = 0; i < 205; i++)
         {
-            await store.AppendAgentRunsAsync([new VehicleCaseRunRecord(
+            await store.SaveConversationAsync(conversations[i / 100], [new VehicleCaseRunRecord(
                 Guid.NewGuid(), "owner", "AA19AAA", "a", "A", "i", "r", "s", $"{i}", "s", false, null, start.AddSeconds(i))]);
         }
 
@@ -591,7 +636,7 @@ public sealed partial class DatabaseStepTests
     }
 
     /// <summary>A schema and a role of a test's own, so a database in use is not touched.</summary>
-    private sealed class Schema : IAsyncDisposable
+    internal sealed class Schema : IAsyncDisposable
     {
         public string Name { get; } = $"database_step_{Guid.NewGuid():N}";
         public string Role => $"{Name}_app";

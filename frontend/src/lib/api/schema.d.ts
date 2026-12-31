@@ -770,6 +770,10 @@ export interface components {
         SampleCarsResponse: {
             plates: string[];
         };
+        SaveCarRequest: {
+            registrationNumber: string;
+            shortAnswer?: null | components["schemas"]["ShortAnswer"];
+        };
         SaveCarResponse: {
             registrationNumber: string;
             make: null | string;
@@ -778,9 +782,14 @@ export interface components {
             motExpiryDate: null | string;
             /** Format: date */
             checkedOn: string;
+            colour: null | string;
+            bodyArchetype: null | string;
+            shortAnswer: null | components["schemas"]["ShortAnswer"];
             keptEarlier: boolean;
         };
         SaveConversationRequest: {
+            /** Format: uuid */
+            conversationId: null | string;
             answers: components["schemas"]["SealedAnswer"][];
         };
         SavedAnswerItem: {
@@ -808,6 +817,9 @@ export interface components {
             motExpiryDate: null | string;
             /** Format: date */
             checkedOn: null | string;
+            colour: null | string;
+            bodyArchetype: null | string;
+            shortAnswer: null | components["schemas"]["ShortAnswer"];
             /** Format: int32 */
             savedAnswers: number | string;
         };
@@ -816,6 +828,10 @@ export interface components {
             hasMore: boolean;
             /** Format: int32 */
             answersWithNoCar: number | string;
+        };
+        SaveRefusal: {
+            error: string;
+            code: string;
         };
         SealedAnswer: {
             /** Format: date-time */
@@ -836,6 +852,11 @@ export interface components {
         };
         /** @enum {unknown} */
         SellerType: "Dealer" | "Private";
+        ShortAnswer: {
+            code: string;
+            /** Format: int32 */
+            count?: null | number | string;
+        };
         SimilarCarsResult: {
             status: components["schemas"]["SimilarCarsStatus"];
             model?: null | string;
@@ -1238,7 +1259,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VehicleAuditRequest"];
+                "application/json": components["schemas"]["SaveCarRequest"];
             };
         };
         responses: {
@@ -1249,6 +1270,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaveCarResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveRefusal"];
                 };
             };
         };
@@ -1272,6 +1302,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveRefusal"];
+                };
             };
         };
     };
