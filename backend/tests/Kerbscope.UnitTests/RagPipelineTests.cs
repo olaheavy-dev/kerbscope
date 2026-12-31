@@ -230,6 +230,12 @@ public sealed class RagPipelineTests
     [InlineData("euro5 dpf", "MOT 8.2.2")]
     [InlineData("my euro6 exhaust", "MOT 8.2.2")]
     [InlineData("Cat A", "UK-WRITEOFF-CAT")]
+    [InlineData("is cat a dangerous", "UK-WRITEOFF-CAT")]
+    [InlineData("what does cat a mean", "UK-WRITEOFF-CAT")]
+    [InlineData("is cat a repairable", "UK-WRITEOFF-CAT")]
+    [InlineData("cat a scrap", "UK-WRITEOFF-CAT")]
+    [InlineData("dealer sold me a total loss car", "UK-WRITEOFF-CAT")]
+    [InlineData("my car is a total loss who pays", "UK-WRITEOFF-CAT")]
     [InlineData("is a cat a car safe", "UK-WRITEOFF-CAT")]
     public async Task EachSpellingFindsThePassage(string question, string expected)
     {
@@ -297,6 +303,8 @@ public sealed class RagPipelineTests
 
     [Theory]
     [InlineData("is a cat a big repair")]
+    [InlineData("a cat a big repair")]
+    [InlineData("is my cat a problem for the seats")]
     [InlineData("my cats scratched the car")]
     public async Task ACatIsNotACategory(string question) =>
         Assert.DoesNotContain(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef == "UK-WRITEOFF-CAT");
