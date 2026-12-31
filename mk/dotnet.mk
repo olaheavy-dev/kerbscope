@@ -33,13 +33,13 @@ ratings: ## Print what people said about answers. Needs ConnectionStrings__kerbs
 EVAL_RESULTS := $(CURDIR)/.artifacts/evals
 
 evals-paid: ## PAID: score the AI that chooses a specialist, 225 questions (SETS=tuning: 125), each asked at most twice, stopping at 15p. Needs Llm__ApiKey and the owner's approval
-	KERBSCOPE_PAID_EVALS=1 KERBSCOPE_EVAL_SETS="$(SETS)" dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
+	KERBSCOPE_PAID_EVALS=$@ KERBSCOPE_EVAL_SETS="$(SETS)" dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
 
 evals-facts-paid: ## PAID: compare two models at choosing facts (#329), 120 calls, stopping at 45p. Needs Llm__ApiKey and the owner's approval
-	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidFactEvals" --logger "console;verbosity=detailed"
+	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidFactEvals" --logger "console;verbosity=detailed"
 
 evals-conversations-paid: ## PAID: score whole conversations (#283), 59 messages, each asked at most twice, stopping at 10p. Needs Llm__ApiKey and the owner's approval
-	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
+	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
 
 evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.html
 	dotnet tool restore

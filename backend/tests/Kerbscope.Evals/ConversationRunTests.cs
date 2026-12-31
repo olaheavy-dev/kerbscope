@@ -41,7 +41,8 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
                 Assert.Contains(message.Item.Topic, (string[])["history", "quote", "rights", "letter", "off-topic", "greeting"]);
                 Assert.Contains(message.Item.Car, (string?[])[null, "YP17 KRI", "LD21 VWI", "MK15 CLI"]);
                 Assert.InRange(message.Item.Follows ?? 1, 1, Math.Max(1, message.Index));
-                Assert.InRange(message.Item.OrFollows ?? 0, 0, message.Index);
+                Assert.All(message.Item.OrFollows ?? [], link => Assert.InRange(link, 0, message.Index));
+                Assert.Contains(message.Item.OrTopic, (string?[])[null, "history", "quote", "rights", "letter"]);
                 Assert.All(message.Item.Needs, need => Assert.True(AnswerFacts.AllIds.Contains(need) || guides.Contains(need), need));
             });
         });
@@ -91,8 +92,8 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal(score.Lost, score.LostByOurCode);
         Assert.Equal(0, score.Mistaken);
         Assert.Equal((28, 28, 21), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
-        Assert.Equal((17, 8), (score.FollowUpsWithFacts, score.Failed));
-        Assert.Equal((39, 9), (score.Needed, score.MissingFacts));
+        Assert.Equal((11, 9), (score.AtStake, score.Failed));
+        Assert.Equal((42, 10), (score.Needed, score.MissingFacts));
     }
 
     [Fact]
@@ -103,6 +104,8 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         var score = ConversationRun.Score(Set, (await ConversationRun.AskAsync(ai, new LlmOptions(), Set)).Replies);
 
         Assert.Equal(score.FollowUps, score.Lost);
+        // What the label calls "at stake" is what an answer can lose. The other needed facts show with no link at all.
+        Assert.Equal(score.AtStake, score.Failed);
         Assert.Equal((0, 0, 0), (score.RightFollowUpLinks, score.LostByOurCode, score.Mistaken));
     }
 
@@ -176,8 +179,53 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         var run = await ConversationRun.AskAsync(ai, new LlmOptions(), Set, timeout: TimeSpan.FromMilliseconds(100), retryWait: TimeSpan.Zero);
 
         Assert.Contains("timeout", Assert.Single(run.Failures), StringComparison.Ordinal);
-        Assert.Equal(2, ai.Calls);
+        // Three messages may fail so, each after two tries. The fourth stops the run.
+        Assert.Equal(ConversationRun.MostTimeouts, run.Replies.Count);
+        Assert.Equal(2 * (ConversationRun.MostTimeouts + 1), ai.Calls);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AMessageThatTimesOutTwice_CountsAsFailed_AndTheRunGoesOn(bool inTheFirstCall)
+    {
+        const string slow = "is it ok for the clean air zone in Birmingham";
+        using var ai = new StandInAi
+        {
+            Reply = (text, isSorting) => isSorting == inTheFirstCall && (text.Contains($"<question>{slow}", StringComparison.Ordinal)
+                || text.Contains($"Question: {slow}", StringComparison.Ordinal)) ? throw new TimeoutException("no") : null
+        };
+        using var fast = new StandInAi();
+
+        var run = await ConversationRun.AskAsync(ai, new LlmOptions(), Set, retryWait: TimeSpan.Zero);
+        var score = ConversationRun.Score(Set, run.Replies);
+        var without = ConversationRun.Score(Set, (await ConversationRun.AskAsync(fast, new LlmOptions(), Set)).Replies);
+
+        Assert.True(run.IsValid);
+        Assert.Equal(slow, Set.Single(c => c.Name == run.Replies.Single(r => r.TimedOut).Conversation).Messages[0].Says);
+        Assert.Equal((1, without.Failed + 1, without.RightTopics - 1), (score.TimedOut, score.Failed, score.RightTopics));
+    }
+
+    /// <summary>The list of sources also names a guide that the AI left out. The person does not read its text.</summary>
+    [Fact]
+    public async Task AGuideThatIsOnlyInTheSources_DoesNotCountAsShown()
+    {
+        DriverConversation[] chat = [new("one", [new("will a tampered DPF filter be a fail", "history", ["MOT 8.2.2"], Car: "YP17 KRI")])];
+        using var ai = new StandInAi(chat) { Reply = (_, isSorting) => isSorting ? null : """{"facts":["mot.latest"]}""" };
+
+        var run = await ConversationRun.AskAsync(ai, new LlmOptions(), chat);
+
+        Assert.Equal(["MOT 8.2.2"], run.Replies.Single().Missing);
+    }
+
+    /// <summary>With one value for all of them, `make evals` would start every paid set once the value and a key are in the shell.</summary>
+    [Theory]
+    [InlineData("evals-paid", "evals-paid", true)]
+    [InlineData("evals-paid", "evals-facts-paid", false)]
+    [InlineData("evals-paid", "1", false)]
+    [InlineData("evals-paid", null, false)]
+    public void OnlyItsOwnMakeTargetStartsAPaidRun(string target, string? asked, bool runs) =>
+        Assert.Equal(runs, PaidFactAttribute.Runs(target, asked));
 
     [Fact]
     public async Task TheRunStopsAtItsLimit_AndShowsWhatWasPaidFor()
@@ -239,11 +287,10 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
     [InlineData(0, "good enough")]
     [InlineData(1, "good enough")]
     [InlineData(2, "in between")]
-    [InlineData(3, "in between")]
-    [InlineData(4, "try rewriting")]
-    [InlineData(17, "try rewriting")]
+    [InlineData(3, "too many")]
+    [InlineData(11, "too many")]
     public void TheProposedRule(int failed, string says) =>
-        Assert.Contains(says, ConversationRun.Advice(new(59, 59, 59, 28, 0, 0, 0, 39, 0, 17, failed, 28)), StringComparison.Ordinal);
+        Assert.Contains(says, ConversationRun.Advice(new(59, 59, 59, 28, 0, 0, 0, 39, 0, 11, failed, 0, 28)), StringComparison.Ordinal);
 
     /// <summary>Makes the choices in the labels, one message after the other, unless a test says otherwise.</summary>
     private sealed class StandInAi(IReadOnlyList<DriverConversation>? set = null) : IChatClient

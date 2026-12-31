@@ -15,20 +15,33 @@ public sealed record DriverConversation(string Name, IReadOnlyList<DriverMessage
 /// <param name="Topic">history, quote, rights, letter, off-topic or greeting.</param>
 /// <param name="Needs">What a good answer needs: ids of facts, or sections of our guides. Empty when Kerbscope has no fact for it.</param>
 /// <param name="Follows">The message, counted from 1, that says what this one is about. None when it says so itself.</param>
-/// <param name="OrFollows">Another link that is as right. 0 means that no link is.</param>
+/// <param name="OrFollows">Other links that are as right. 0 means that no link is.</param>
+/// <param name="OrTopic">Another topic that is as right.</param>
 public sealed record DriverMessage(
-    string Says, string Topic, IReadOnlyList<string> Needs, string? Car = null, int? Follows = null, int? OrFollows = null)
+    string Says, string Topic, IReadOnlyList<string> Needs, string? Car = null, int? Follows = null, IReadOnlyList<int>? OrFollows = null,
+    string? OrTopic = null)
 {
     /// <summary>Without the earlier message, nobody can know what this one is about.</summary>
-    public bool NeedsLink => Follows is not null && OrFollows != 0;
+    public bool NeedsLink => Follows is not null && OrFollows?.Contains(0) != true;
+
+    /// <summary>
+    /// Whether a lost link can cost a fact. The records of the open car are looked up for every question, so only a fault
+    /// code or a guide can go missing with the link.
+    /// </summary>
+    public bool IsAtStake => NeedsLink && Needs.Any(need => Car is null || !IsAboutTheCar(need));
+
+    private static bool IsAboutTheCar(string id) =>
+        id.StartsWith("vehicle.", StringComparison.Ordinal) || id.StartsWith("mot.", StringComparison.Ordinal);
 }
 
 /// <param name="Linked">The message that the AI linked. 0 for none.</param>
 /// <param name="Used">The message that the app then used. 0 for none: the AI linked none, or our code did not use it.</param>
 /// <param name="Missing">What the answer needed and did not show.</param>
-public sealed record DriverReply(string Conversation, int Number, string Topic, int Linked, int Used, IReadOnlyList<string> Missing);
+/// <param name="TimedOut">Both tries took too long. The message counts as failed.</param>
+public sealed record DriverReply(
+    string Conversation, int Number, string Topic, int Linked, int Used, IReadOnlyList<string> Missing, bool TimedOut = false);
 
-/// <param name="Failures">Errors and timeouts, after a second try. One is enough to make the run useless.</param>
+/// <param name="Failures">Errors after a second try, or one timeout too many. One is enough to make the run useless.</param>
 public sealed record ConversationRunResult(IReadOnlyList<DriverReply> Replies, int Calls, IReadOnlyList<string> Failures, decimal SpentPounds)
 {
     public bool IsValid => Failures.Count == 0;
@@ -37,11 +50,11 @@ public sealed record ConversationRunResult(IReadOnlyList<DriverReply> Replies, i
 /// <param name="Lost">Follow-ups for which the app used no earlier message, or one that does not say what they are about.</param>
 /// <param name="LostByOurCode">Those of them that the AI linked right.</param>
 /// <param name="Mistaken">Messages for which the app used an earlier message about something else.</param>
-/// <param name="FollowUpsWithFacts">Follow-ups that need a fact. For the others Kerbscope has none, so a lost subject changes no fact.</param>
-/// <param name="Failed">Those of them whose answer does not show it, and every message with a mistaken link.</param>
+/// <param name="AtStake">Follow-ups that need a fault code or a guide. The others need nothing, or only the records of the open car.</param>
+/// <param name="Failed">Those of them whose answer does not show all that it needs, every message with a mistaken link, and every one that timed out.</param>
 public sealed record ConversationScore(
     int Messages, int RightTopics, int RightLinks, int FollowUps, int Lost, int LostByOurCode, int Mistaken, int Needed, int MissingFacts,
-    int FollowUpsWithFacts, int Failed, int RightFollowUpLinks);
+    int AtStake, int Failed, int TimedOut, int RightFollowUpLinks);
 
 /// <summary>Whole conversations through both AI steps, as the page has them (#283). It stops at its own limit.</summary>
 public static class ConversationRun
@@ -49,11 +62,14 @@ public static class ConversationRun
     /// <summary>The most that one run may cost, before VAT. The owner has not approved a run.</summary>
     public const decimal LimitPounds = 0.10m;
 
-    /// <summary>Proposed, not decided. Up to this share of the follow-ups that need a fact may fail.</summary>
+    /// <summary>Proposed, not decided. Up to this share of the follow-ups that depend on the link may fail.</summary>
     public const decimal GoodEnough = 0.10m;
 
     /// <summary>Proposed, not decided. From this share on, we try rewriting.</summary>
     public const decimal TryRewriting = 0.20m;
+
+    /// <summary>So many messages may take too long twice. One more, and the run is not valid.</summary>
+    public const int MostTimeouts = 3;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -105,6 +121,14 @@ public static class ConversationRun
                             continue;
                         }
 
+                        if (PaidRun.Kind(error) == "timeout" && replies.Count(reply => reply.TimedOut) < MostTimeouts)
+                        {
+                            replies.Add(new(conversation.Name, asked.Count + 1, "timed out", 0, 0, message.Needs, TimedOut: true));
+                            // The page got an answer all the same, without the AI, and goes on from it.
+                            asked.Add(new(message.Says, HelpTopicOf(result), result.FactIds, message.Car));
+                            break;
+                        }
+
                         failure = $"{conversation.Name}, {asked.Count + 1}: {PaidRun.Kind(error)}: {error.GetType().Name}: {error.Message}";
                         break;
                     }
@@ -116,7 +140,7 @@ public static class ConversationRun
                         TopicOf(result),
                         LinkIn(both.Calls.FirstOrDefault()?.Reply) is var link && link >= 1 && link <= numbers.Length ? numbers[link - 1] : 0,
                         used,
-                        [.. message.Needs.Where(need => !result.FactIds.Contains(need) && result.Citations.All(guide => guide.SectionRef != need))]));
+                        [.. message.Needs.Where(need => !IsShown(need, result))]));
                     asked.Add(new(message.Says, HelpTopicOf(result), result.FactIds, message.Car, used == 0 ? null : used));
                     break;
                 }
@@ -139,7 +163,7 @@ public static class ConversationRun
         var lost = followUps.Where(row => IsLost(row.Reply, row.Messages)).ToList();
         return new(
             rows.Count,
-            rows.Count(row => row.Reply.Topic == Label(row).Topic),
+            rows.Count(row => IsRightTopic(row.Reply, Label(row))),
             rows.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)),
             followUps.Count,
             lost.Count,
@@ -147,8 +171,9 @@ public static class ConversationRun
             rows.Count(row => IsMistaken(row.Reply, row.Messages)),
             rows.Sum(row => Label(row).Needs.Count),
             rows.Sum(row => row.Reply.Missing.Count),
-            followUps.Count(row => Label(row).Needs.Count > 0),
-            rows.Count(row => IsMistaken(row.Reply, row.Messages) || (Label(row).NeedsLink && row.Reply.Missing.Count > 0)),
+            followUps.Count(row => Label(row).IsAtStake),
+            rows.Count(row => row.Reply.TimedOut || IsMistaken(row.Reply, row.Messages) || (Label(row).IsAtStake && row.Reply.Missing.Count > 0)),
+            rows.Count(row => row.Reply.TimedOut),
             followUps.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)));
 
         static DriverMessage Label((DriverReply Reply, IReadOnlyList<DriverMessage> Messages) row) => row.Messages[row.Reply.Number - 1];
@@ -164,7 +189,7 @@ public static class ConversationRun
             var label = messages[reply.Number - 1];
             string?[] wrong =
             [
-                reply.Topic == label.Topic ? null : $"topic {reply.Topic}, not {label.Topic}",
+                IsRightTopic(reply, label) ? null : $"topic {reply.Topic}, not {label.Topic}",
                 IsRight(reply.Linked, reply.Number, messages) ? null : $"the AI linked {reply.Linked}, not {label.Follows ?? 0}",
                 label.NeedsLink && IsLost(reply, messages) ? "lost the subject" : null,
                 IsMistaken(reply, messages) ? $"used message {reply.Used}" : null,
@@ -183,16 +208,23 @@ public static class ConversationRun
         report.Add($"Lost subjects: {score.Lost} of {score.FollowUps} follow-ups. The AI linked {score.LostByOurCode} of them right, and our code did not use the link.");
         report.Add($"Mistaken links that reached an answer: {score.Mistaken}.");
         report.Add($"Needed facts that did not show: {score.MissingFacts} of {score.Needed}.");
-        report.Add($"Follow-ups that failed: {score.Failed}, where {score.FollowUpsWithFacts} need a fact.");
+        report.Add($"Messages that took too long twice: {score.TimedOut}.");
+        report.Add($"Failed: {score.Failed}. {score.AtStake} follow-ups depend on the link.");
         report.Add($"RESULT: {Advice(score)}");
         return new(report, null);
     }
 
     /// <summary>The proposed rule. The owner decides it before a run.</summary>
     public static string Advice(ConversationScore score) =>
-        score.Failed <= score.FollowUpsWithFacts * GoodEnough ? "today's link is good enough."
-        : score.Failed >= score.FollowUpsWithFacts * TryRewriting ? "try rewriting, on this same set."
+        score.Failed <= score.AtStake * GoodEnough ? "good enough. No rewriting."
+        : score.Failed >= score.AtStake * TryRewriting ? "too many fail. Try rewriting, on this same set."
         : "in between. Read the wrong ones and ask the owner.";
+
+    /// <summary>A guide counts only when its text shows. The list of sources also names guides that the AI left out.</summary>
+    private static bool IsShown(string need, AgentRunResult result) =>
+        result.FactIds.Contains(need) || result.Summary.Contains($"{need} [", StringComparison.Ordinal);
+
+    private static bool IsRightTopic(DriverReply reply, DriverMessage label) => reply.Topic == label.Topic || reply.Topic == label.OrTopic;
 
     private static bool IsLost(DriverReply reply, IReadOnlyList<DriverMessage> messages) =>
         !IsMistaken(reply, messages) && !Subjects(reply.Number, messages).Contains(reply.Used);
@@ -213,7 +245,7 @@ public static class ConversationRun
     private static HashSet<int> Subjects(int number, IReadOnlyList<DriverMessage> messages)
     {
         var label = messages[number - 1];
-        var named = new[] { label.Follows, label.OrFollows }.OfType<int>().Where(link => link != 0).ToArray();
+        int[] named = [.. (label.OrFollows ?? []).Append(label.Follows ?? 0).Where(link => link != 0)];
         return [.. named, .. named.Select(link => Start(link, messages))];
     }
 
