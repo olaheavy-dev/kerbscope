@@ -135,7 +135,7 @@ public sealed class RagPipelineTests
         var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("Clean Air Zone ULEZ Euro 6 diesel", RagCollection.UkRules, TopK: 1))).Chunk;
 
         Assert.Equal("UK-CAZ-EURO", passage.SectionRef);
-        Assert.StartsWith("In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars. Petrol cars generally require Euro 4", passage.Content, StringComparison.Ordinal);
+        Assert.StartsWith("In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars.\n\nPetrol cars generally require Euro 4", passage.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("Sheffield", passage.Content, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("(https://vehicleemissionscheck.service.gov.scot/)", passage.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("lowemissionzones.scot", passage.Content, StringComparison.OrdinalIgnoreCase);

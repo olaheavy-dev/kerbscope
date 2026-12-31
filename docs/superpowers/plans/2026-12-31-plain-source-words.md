@@ -60,7 +60,7 @@ The owner approved these words on 31 December 2026 ("Use them all (Recommended)"
 - **Official pages.** The two playbooks are now two files, so each has its own official link in place of a file of ours. Their number and our own licence name do not show, because they mean nothing to a visitor.
 - **One legal claim corrected.** The reasonable price comes from section 51 of the Consumer Rights Act 2015, and not from the Service and Repair Code.
 
-Search, against part 1: 37 of 49 in the first two, as before, and 35 first, from 34. Eleven of the 478 questions change:
+Search, against part 1: 38 of 49 in the first two, from 37, and 35 first, from 34. Ten of the 478 questions change:
 
 | Question | Before | Now |
 | --- | --- | --- |
@@ -70,7 +70,6 @@ Search, against part 1: 37 of 49 in the first two, as before, and 35 first, from
 | Add up this repair estimate for me, tax included. | quotes, complaints | complaints, quotes (a quote answer never shows the note on complaints) |
 | Which lines of this repair quote could I ask the garage to leave off? | quotes, complaints | complaints, quotes (as above) |
 | Before I hand over any money, can you see from its past tests whether the dealer's claim ... | quotes, 5.2.3 | 5.2.3, s.9 (none fits) |
-| My car broke down three weeks after I bought it | reg.29, s.22 | reg.29, tax (worse; #626 corrects it in part 3) |
 | What will I actually pay the garage once UK VAT is added to parts and labour? | quotes, write-offs | quotes, tax (the first is the same) |
 | Do they need to replace all four injectors ... | s.100, write-offs | s.100 (the first is the same) |
 | The seller swears it has only ever done low miles ... | zones, write-offs | zones (the first is the same) |

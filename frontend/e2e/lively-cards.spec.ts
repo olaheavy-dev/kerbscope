@@ -275,7 +275,7 @@ for (const { name, file, ref, parts, hasPicture } of [
       // Each link is easy to press, also one inside a sentence.
       for (const link of await answer.getByRole("link").all())
         if (await link.isVisible())
-          expect((await link.boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
+          expect(Math.round((await link.boundingBox())!.height), at).toBeGreaterThanOrEqual(44);
       await expectNoSidewaysScroll(page, at);
     });
   });

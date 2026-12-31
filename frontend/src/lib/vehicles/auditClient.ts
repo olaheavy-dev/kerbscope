@@ -152,6 +152,7 @@ export interface AgentRunEvent {
 
 /** A passage in short words, with its full text when there is more to read. */
 export type GuidePassage = components["schemas"]["GuidePassage"];
+export type PassageWords = components["schemas"]["PassageWords"];
 
 export interface AgentRunResult {
   runId: string;
