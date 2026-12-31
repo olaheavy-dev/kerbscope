@@ -148,7 +148,7 @@ public sealed partial class DatabaseAccessTests
             var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
             await using var cases = new PostgresVehicleCaseMemoryStore(database);
-            await cases.AppendAgentRunAsync(Run("YP17KRI"));
+            await cases.AppendAgentRunsAsync([Run("YP17KRI")]);
 
             // A row that the last release saved, with the full records of DVLA and DVSA.
             await using var old = admin.CreateCommand(
@@ -182,6 +182,70 @@ public sealed partial class DatabaseAccessTests
             await old.ExecuteNonQueryAsync();
             Assert.True((await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable" }, keepSavedCheck: true)).KeptEarlier);
             Assert.Equal(1L, await records.ExecuteScalarAsync());
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
+    /// <summary>The real store saves a whole list at once, or none of it, and a run only once.</summary>
+    [DatabaseFact]
+    public async Task AListOfRuns_IsSavedWholeOrNotAtAll_AndEachRunOnce()
+    {
+        var schema = $"runs_{Guid.NewGuid():N}";
+        await using var admin = NpgsqlDataSource.Create(Database!);
+        await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
+        {
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
+            await DatabaseSchema.MigrateAsync(database);
+            await using var cases = new PostgresVehicleCaseMemoryStore(database);
+            var noon = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
+            var first = Run("yp17 kri") with { CreatedAt = noon, DraftLetter = "Dear dealer" };
+            var later = Run("YP17KRI") with { CreatedAt = noon.AddHours(1) };
+            var general = Run("") with { CreatedAt = noon };
+
+            // PostgreSQL cannot keep the null letter, so the last run fails the statement.
+            await Assert.ThrowsAsync<PostgresException>(
+                () => cases.AppendAgentRunsAsync([first, general, Run("LD21VWI") with { Summary = "\0" }]));
+            Assert.Empty(await cases.ListRecentCasesAsync("owner"));
+
+            var before = DateTimeOffset.UtcNow.AddSeconds(-1);
+            await cases.AppendAgentRunsAsync([later, general, first]);
+            var saved = (await cases.GetCaseAsync("owner", "YP17 KRI"))!;
+            await cases.AppendAgentRunsAsync([first, first]);
+            var again = (await cases.GetCaseAsync("owner", "YP17 KRI"))!;
+
+            Assert.Equal([first.RunId, later.RunId], saved.Runs.Select(run => run.RunId));
+            Assert.Equal("Dear dealer", saved.Runs[0].DraftLetter);
+            Assert.Null(saved.Runs[1].DraftLetter);
+            // The car's row has the time of the first question, and of the save, so it is at the top of the list.
+            Assert.Equal(noon, saved.CreatedAt);
+            Assert.InRange(saved.UpdatedAt, before, DateTimeOffset.UtcNow.AddSeconds(1));
+            Assert.Equal((saved.CaseId, saved.UpdatedAt, 2), (again.CaseId, again.UpdatedAt, again.Runs.Count));
+            Assert.Single((await cases.GetCaseAsync("owner", "GENERAL"))!.Runs);
+
+            // A new run in a saved car moves it to the time of this save.
+            await cases.AppendAgentRunsAsync([first, Run("YP17KRI") with { CreatedAt = noon.AddDays(-1) }]);
+            Assert.True((await cases.GetCaseAsync("owner", "YP17 KRI"))!.UpdatedAt > again.UpdatedAt);
+
+            // The same answers can be saved from two tabs at once, in any order.
+            for (var i = 0; i < 25; i++)
+            {
+                VehicleCaseRunRecord[] runs = [.. Enumerable.Range(0, 200).Select(_ => Run("MK15CLI"))];
+                await Task.WhenAll(
+                    Task.Run(() => cases.AppendAgentRunsAsync(runs)),
+                    Task.Run(() => cases.AppendAgentRunsAsync([.. runs.Reverse()])));
+            }
+
+            Assert.Equal(200, (await cases.GetCaseAsync("owner", "MK15CLI"))!.Runs.Count);
+            Assert.Equal(5_000, (await cases.ListRecentCasesAsync("owner")).Single(c => c.RegistrationNumber == "MK15CLI").RunCount);
         }
         finally
         {
@@ -234,17 +298,17 @@ public sealed partial class DatabaseAccessTests
             foreach (var plate in (string[])["AA19AAA", "BB19BBI", "CC19CCI"])
             {
                 await cases.SaveCarAsync("owner", Car(plate));
-                await cases.AppendAgentRunAsync(Run(plate));
-                await cases.AppendAgentRunAsync(Run(plate));
+                await cases.AppendAgentRunsAsync([Run(plate), Run(plate)]);
             }
 
             // One statement saves. When an earlier save stays, a second one reads it.
             await Sends(1, () => cases.SaveCarAsync("owner", Car("AA19AAA")));
             await Sends(2, () => cases.SaveCarAsync("owner", Car("AA19AAA"), keepSavedCheck: true));
-            await Sends(2, () => cases.AppendAgentRunAsync(Run("AA19AAA")));
+            // One statement, however many runs and cars.
+            await Sends(1, () => cases.AppendAgentRunsAsync([Run("AA19AAA"), Run("BB19BBI"), Run("")]));
             await Sends(2, () => cases.GetCaseAsync("owner", "AA19AAA"));
             await Sends(1, () => cases.GetCaseAsync("owner", "ZZ19ZZI"));
-            await Sends(1, async () => Assert.Equal(3, (await cases.ListRecentCasesAsync("owner")).Count));
+            await Sends(1, async () => Assert.Equal(4, (await cases.ListRecentCasesAsync("owner")).Count));
         }
         finally
         {

@@ -327,6 +327,8 @@ public sealed partial class AiRecordingTests
             "\n== The records of the AI calls", .. calls.All,
             "\n== Our log", .. logs.All
         ]);
+        // The seal is new in every run. SavedConversationTests checks it, and that the AI never gets it.
+        text = SaveSeal().Replace(text, string.Empty);
         text = Id().Replace(text, id => ids.TryGetValue(id.Value, out var known) ? known : ids[id.Value] = $"id-{ids.Count + 1}");
         text = Milliseconds().Replace(Moment().Replace(text, "\"$1\":\"time\""), "# ms");
         return string.Join("\n", text.Split('\n').Select(line => line.TrimEnd())).Trim() + "\n";
@@ -402,6 +404,9 @@ public sealed partial class AiRecordingTests
 
     [GeneratedRegex("\"(occurredAt|executedAt)\":\"[^\"]+\"")]
     private static partial Regex Moment();
+
+    [GeneratedRegex(",\"saveSeal\":\\{.*?\"seal\":\"[^\"]*\"\\}")]
+    private static partial Regex SaveSeal();
 
     [GeneratedRegex("[0-9]+ ms")]
     private static partial Regex Milliseconds();

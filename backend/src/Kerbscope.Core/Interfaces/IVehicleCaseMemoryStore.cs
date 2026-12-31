@@ -82,8 +82,9 @@ public interface IVehicleCaseMemoryStore
         bool keepSavedCheck = false,
         CancellationToken cancellationToken = default);
 
-    Task AppendAgentRunAsync(
-        VehicleCaseRunRecord run,
+    /// <summary>Saves all the runs or none. A run whose id is already saved stays as it is.</summary>
+    Task AppendAgentRunsAsync(
+        IReadOnlyList<VehicleCaseRunRecord> runs,
         CancellationToken cancellationToken = default);
 
     Task<VehicleCaseFileRecord?> GetCaseAsync(

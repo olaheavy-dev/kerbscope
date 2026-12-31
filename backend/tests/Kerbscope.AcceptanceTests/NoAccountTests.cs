@@ -29,9 +29,9 @@ public sealed class NoAccountTests
             return Task.FromResult(new SaveCarResult(car, KeptEarlier: false));
         }
 
-        public Task AppendAgentRunAsync(VehicleCaseRunRecord run, CancellationToken cancellationToken = default)
+        public Task AppendAgentRunsAsync(IReadOnlyList<VehicleCaseRunRecord> runs, CancellationToken cancellationToken = default)
         {
-            Calls.Enqueue(nameof(AppendAgentRunAsync));
+            Calls.Enqueue(nameof(AppendAgentRunsAsync));
             return Task.CompletedTask;
         }
 
@@ -137,6 +137,9 @@ public sealed class NoAccountTests
         using var lookup = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = Plate });
         using var save = await client.PostAsJsonAsync("/v1/cases/save-car", new { registrationNumber = Plate });
 
+        using var conversation = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { answers = Array.Empty<object>() });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, conversation.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, save.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, status.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, lookup.StatusCode);

@@ -1,10 +1,13 @@
 using System.Data.Common;
+using System.Security.Cryptography;
+using System.Text;
+using Kerbscope.Agents.Harness;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Verifiers;
 
 namespace Kerbscope.Api;
 
-/// <summary>Saves a car when the person asks. A save that did not work never looks like one that did.</summary>
+/// <summary>Saves a car or a conversation when the person asks. A save that did not work never looks like one that did.</summary>
 public static class CaseSaving
 {
     /// <summary>The person waits for the save, so a database that does not answer gets only this long.</summary>
@@ -12,6 +15,46 @@ public static class CaseSaving
 
     /// <summary>The words of the approved design (docs/design-review/2026-review/sign-in/direction-a.html).</summary>
     public const string Failed = "Could not save just now. Try again.";
+
+    public const string TooOldOrChanged = "This conversation can no longer be saved. Ask your question again to save it.";
+
+    /// <summary>Saves answers whose seals are already checked. All of them are saved, or none.</summary>
+    public static async Task<IResult> SaveConversationAsync(
+        IVehicleCaseMemoryStore store,
+        string ownerId,
+        IReadOnlyList<SealedAnswer> answers,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        VehicleCaseRunRecord[] runs =
+        [
+            .. answers.Select(answer => new VehicleCaseRunRecord(
+                OwnRunId(ownerId, answer.RunId), ownerId, answer.RegistrationNumber, answer.AgentId, answer.AgentName,
+                answer.Intent, answer.ReasonCode, answer.Status, answer.Question, answer.Summary,
+                answer.RequiresHumanApproval, answer.DraftLetter, answer.MadeAt.ToUniversalTime()))
+        ];
+        var saved = await TrySaveAsync<object>(
+            async limit =>
+            {
+                await store.AppendAgentRunsAsync(runs, limit);
+                return runs;
+            },
+            logger,
+            ct);
+        return saved is null ? NotSaved() : Results.NoContent();
+    }
+
+    /// <summary>
+    /// The id of one person's copy of an answer. The same person who saves it again changes nothing. A seal names
+    /// no person, so another one, such as the next to use a shared computer, gets a copy of their own and learns
+    /// nothing about the first.
+    /// </summary>
+    private static Guid OwnRunId(string ownerId, Guid runId) =>
+        // The answer's id has a fixed length, so no two pairs give the same text.
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"{runId:N}{ownerId}")).AsSpan(0, 16));
+
+    private static IResult NotSaved() =>
+        Results.Json(new { error = Failed }, statusCode: StatusCodes.Status503ServiceUnavailable);
 
     /// <summary>Saves our short result of the car, and replies with what is saved now.</summary>
     public static async Task<IResult> SaveAsync(
@@ -29,7 +72,7 @@ public static class CaseSaving
             ct);
         if (result is null)
         {
-            return Results.Json(new { error = Failed }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            return NotSaved();
         }
 
         var saved = result.Car;
@@ -73,7 +116,7 @@ public static class CaseSaving
             ct.ThrowIfCancellationRequested();
             // "May", because the database can finish the write after we stop waiting.
             logger.LogError(
-                "A car may not have been saved ({ExceptionType} {SqlState}).",
+                "Something may not have been saved ({ExceptionType} {SqlState}).",
                 error.GetType().Name,
                 (error as DbException)?.SqlState);
             return null;

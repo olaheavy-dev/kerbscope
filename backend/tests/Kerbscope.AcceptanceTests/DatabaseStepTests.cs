@@ -315,8 +315,8 @@ public sealed partial class DatabaseStepTests
         Assert.True((await cases.SaveCarAsync("owner", car, keepSavedCheck: true)).KeptEarlier);
         var run = new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "AA19 AAA", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
-        await cases.AppendAgentRunAsync(run);
-        await cases.AppendAgentRunAsync(run);
+        await cases.AppendAgentRunsAsync([run]);
+        await cases.AppendAgentRunsAsync([run]);
         Assert.Single((await cases.GetCaseAsync("owner", "AA19 AAA"))!.Runs);
         Assert.Single(await cases.ListRecentCasesAsync("owner"));
 
@@ -560,8 +560,8 @@ public sealed partial class DatabaseStepTests
         var start = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
         for (var i = 0; i < 205; i++)
         {
-            await store.AppendAgentRunAsync(new VehicleCaseRunRecord(
-                Guid.NewGuid(), "owner", "AA19AAA", "a", "A", "i", "r", "s", $"{i}", "s", false, null, start.AddSeconds(i)));
+            await store.AppendAgentRunsAsync([new VehicleCaseRunRecord(
+                Guid.NewGuid(), "owner", "AA19AAA", "a", "A", "i", "r", "s", $"{i}", "s", false, null, start.AddSeconds(i))]);
         }
 
         var runs = (await store.GetCaseAsync("owner", "AA19AAA"))!.Runs;

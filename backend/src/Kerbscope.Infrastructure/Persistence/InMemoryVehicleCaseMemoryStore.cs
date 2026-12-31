@@ -26,6 +26,8 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
     private readonly ConcurrentDictionary<string, MutableCase> _cases = new(StringComparer.Ordinal);
 
+    private readonly ConcurrentDictionary<Guid, byte> _runIds = new();
+
     public string StorageMode => "in-memory";
 
     private static string MakeKey(string ownerId, string reg) => $"{ownerId}\u001f{reg}";
@@ -66,30 +68,42 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         }
     }
 
-    public Task AppendAgentRunAsync(
-        VehicleCaseRunRecord run,
+    public Task AppendAgentRunsAsync(
+        IReadOnlyList<VehicleCaseRunRecord> runs,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(run);
-        ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
-        var trimmedOwner = run.OwnerId.Trim();
-        var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
-        var keyReg = string.IsNullOrWhiteSpace(reg) ? "GENERAL" : reg;
-        var now = run.CreatedAt;
-
-        var entry = _cases.GetOrAdd(MakeKey(trimmedOwner, keyReg), _ => new MutableCase
+        ArgumentNullException.ThrowIfNull(runs);
+        foreach (var run in runs)
         {
-            CaseId = Guid.NewGuid(),
-            OwnerId = trimmedOwner,
-            RegistrationNumber = keyReg,
-            CreatedAt = now,
-            UpdatedAt = now
-        });
+            ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
+        }
 
-        lock (entry)
+        var now = DateTimeOffset.UtcNow;
+        foreach (var run in runs)
         {
-            entry.Runs.Add(run with { OwnerId = trimmedOwner, RegistrationNumber = keyReg });
-            entry.UpdatedAt = now;
+            // A run that is saved already stays.
+            if (!_runIds.TryAdd(run.RunId, 0))
+            {
+                continue;
+            }
+
+            var owner = run.OwnerId.Trim();
+            var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
+            var keyReg = string.IsNullOrWhiteSpace(reg) ? "GENERAL" : reg;
+            var entry = _cases.GetOrAdd(MakeKey(owner, keyReg), _ => new MutableCase
+            {
+                CaseId = Guid.NewGuid(),
+                OwnerId = owner,
+                RegistrationNumber = keyReg,
+                CreatedAt = run.CreatedAt,
+                UpdatedAt = now
+            });
+
+            lock (entry)
+            {
+                entry.Runs.Add(run with { OwnerId = owner, RegistrationNumber = keyReg });
+                entry.UpdatedAt = now;
+            }
         }
 
         return Task.CompletedTask;
