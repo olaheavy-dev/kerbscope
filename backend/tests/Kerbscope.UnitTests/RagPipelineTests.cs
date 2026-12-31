@@ -94,7 +94,6 @@ public sealed class RagPipelineTests
         // Section 22(3): "30 days beginning with the first day after these have all happened".
         Assert.Equal("CRA 2015 s.22", passage.SectionRef);
         Assert.Contains("a full refund within 30 days. The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).", passage.Content, StringComparison.Ordinal);
-        Assert.DoesNotContain("delivery or transfer of ownership", passage.Content, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("the waiting period pauses the 30-day clock", passage.Content, StringComparison.Ordinal);
 
         // The rights check counts the same way: day 1 is the day after, so day 30 is 30 days later.
@@ -111,7 +110,6 @@ public sealed class RagPipelineTests
         // names only the rights in 19(3)(b) and (c) and 19(4), so it leaves out the 30-day right.
         Assert.Equal("CRA 2015 s.19", passage.SectionRef);
         Assert.Contains("A fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
-        Assert.DoesNotContain("after 30 days", passage.Content, StringComparison.OrdinalIgnoreCase);
 
         // The rights check counts the same way: a fault on the first day has this help, and the day of delivery is day 1.
         var received = new DateOnly(2026, 3, 10);
@@ -119,6 +117,70 @@ public sealed class RagPipelineTests
         Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
         Assert.Equal(new DateOnly(2026, 9, 9), report.LastDayOfSixMonths);
     }
+
+    [Fact]
+    public async Task TheRepairPassageSaysOnlyWhatSection23Says()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 23", TopK: 1))).Chunk;
+
+        Assert.Equal("CRA 2015 s.23", passage.SectionRef);
+        Assert.Equal("Right to repair or replacement", passage.Title);
+        Assert.Equal("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge, within a reasonable time, and without significant inconvenience.", passage.Content);
+    }
+
+    [Fact]
+    public void NoPassageOfTheActCountsTheDaysInTheOldWay()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "data", "rag-seed", "statutes", "consumer-rights-act-2015.md");
+        var passages = MarkdownRagChunker.ParseDocument(File.ReadAllText(file));
+
+        Assert.Equal(["CRA 2015 s.9", "CRA 2015 s.19", "CRA 2015 s.22", "CRA 2015 s.23", "CRA 2015 s.24"], passages.Select(p => p.SectionRef));
+        Assert.All(passages, p =>
+        {
+            // The first six months count from the day of delivery (section 19(14)), and the 30 days from when both have happened (22(3)).
+            Assert.DoesNotContain("after 30 days", p.Content, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("delivery or transfer of ownership", p.Content, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    // The chat shows two passages, so a section that a question names must be the first (#483).
+    [Theory]
+    [InlineData("What does section 23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does s.23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does s 23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does CRA 23 say?", "CRA 2015 s.23")]
+    [InlineData("What does CRA s23 say?", "CRA 2015 s.23")]
+    [InlineData("What does s23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
+    [InlineData("What does section 19 of the Consumer Rights Act say?", "CRA 2015 s.19")]
+    [InlineData("What does section 19(14) of the Consumer Rights Act 2015 say?", "CRA 2015 s.19")]
+    [InlineData("What does section 100 of the Consumer Credit Act 1974 say?", "CCA 1974 s.100")]
+    [InlineData("What does regulation 29 of the Consumer Contracts Regulations say?", "CCR 2013 reg.29")]
+    public async Task ASectionThatTheQuestionNamesIsFirst(string question, string expected)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal(expected, hits[0].Chunk.SectionRef);
+    }
+
+    [Theory]
+    [InlineData("My car failed after 24 days. What does the Consumer Rights Act say?")]
+    [InlineData("Under the CRA 24 days have passed, can I return the car?")]
+    [InlineData("Under the Consumer Rights Act 2015 24-day old faults count?")]
+    [InlineData("Is my Galaxy S24 covered by the Consumer Rights Act?")]
+    public async Task ANumberThatIsNoSectionDoesNotPutThatSectionFirst(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.NotEqual("CRA 2015 s.24", hits[0].Chunk.SectionRef);
+    }
+
+    [Theory]
+    [InlineData("Failed after 24 days")]
+    [InlineData("What does s23 say?")]
+    public async Task ANumberAloneNamesNoSection(string question) =>
+        Assert.DoesNotContain(
+            await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)),
+            h => h.Chunk.SectionRef is "CRA 2015 s.23" or "CRA 2015 s.24");
 
     // Section 19 has a passage of its own, because a longer passage for section 23 hid both from these questions (#483).
     [Theory]

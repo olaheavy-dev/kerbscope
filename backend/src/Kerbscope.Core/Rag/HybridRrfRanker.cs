@@ -36,6 +36,14 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ActNameRegex();
 
+    // The number straight after an Act, such as "CRA 23" or "CCA 1974 s99". "Under the CRA 24 days" is a time, and "CRA 2015" a year.
+    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:s\.?\s*)?(\d{1,3})(?![\w.%])(?![\s-]*(?:(?:calendar|working)\s+)?(?:hours?|days?|weeks?|months?|years?|miles?)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumberAfterActRegex();
+
+    // "s23", read as a section only in a question that names an Act. "Galaxy S24" stays a phone.
+    [GeneratedRegex(@"(?<!\b(?:model|galaxy|class)\s+)\bs(\d{1,3})(?![\w.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ShortSectionRegex();
+
     [GeneratedRegex(@"\b(?:mot|advisor(?:y|ies)|fail(?:s|ed|ure)?|certificate|defects?|brakes?|discs?|drums?|wheels?|tyres?|tread|chassis|sills?|subframe|corrosion|corroded|rust(?:y|ed)?|dpf|exhaust|emissions?|smoke)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CarPartRegex();
 
@@ -83,7 +91,8 @@ public static partial class HybridRrfRanker
         // A lone "s" is the write-off category in "Cat S". Anywhere else it is left over from "dealer's" or "s 75".
         var namesCategoryS = CategorySRegex().IsMatch(query);
         var queryTokens = Tokenize(query).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
-        var matchableTokens = MatchableTokens(query, queryTokens);
+        var named = NamedReferences(query);
+        var matchableTokens = MatchableTokens(query, queryTokens, named);
         var queryTrigrams = BuildTrigramVector(query);
 
         var lexicalScored = corpus
@@ -146,7 +155,9 @@ public static partial class HybridRrfRanker
                         chunk.Licence));
             })
             .Where(h => h.Score > 0)
-            .OrderByDescending(h => h.Score)
+            // A section that the question names comes first, whatever the other words match.
+            .OrderByDescending(h => Tokenize(h.Chunk.SectionRef).Any(named.Contains))
+            .ThenByDescending(h => h.Score)
             .ThenBy(h => h.LexicalRank)
             .Take(topK)
             .ToList();
@@ -218,15 +229,14 @@ public static partial class HybridRrfRanker
     }
 
     /// <summary>The words of the question, plus its section references written as the corpus writes them, such as "s.75".</summary>
-    private static List<string> MatchableTokens(string query, IReadOnlyList<string> queryTokens)
+    private static List<string> MatchableTokens(string query, IReadOnlyList<string> queryTokens, IEnumerable<string> named)
     {
         var namesAct = ActNameRegex().IsMatch(query);
         var namesCarPart = CarPartRegex().IsMatch(query);
         var numbers = queryTokens.Where(t => char.IsAsciiDigit(t[0])).ToList();
         var tokens = queryTokens
             .Where(t => !char.IsAsciiDigit(t[0]) || (t.Count(c => c == '.') >= 2 ? namesCarPart : namesAct))
-            .Concat(ReferenceNumbers(SectionNumbersRegex(), query).Select(n => n.Contains('.') ? n : "s." + n))
-            .Concat(ReferenceNumbers(RegulationNumbersRegex(), query).Select(n => "reg." + n));
+            .Concat(named);
         if (namesAct)
         {
             tokens = tokens.Concat(numbers.SelectMany(n => new[] { "s." + n, "reg." + n }));
@@ -238,6 +248,20 @@ public static partial class HybridRrfRanker
         }
 
         return tokens.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>The sections that the question names, written as the corpus writes them, such as "s.23" or "reg.29".</summary>
+    private static HashSet<string> NamedReferences(string query)
+    {
+        var named = ReferenceNumbers(SectionNumbersRegex(), query).Select(n => n.Contains('.') ? n : "s." + n)
+            .Concat(ReferenceNumbers(RegulationNumbersRegex(), query).Select(n => "reg." + n))
+            .Concat(ReferenceNumbers(NumberAfterActRegex(), query).SelectMany(n => new[] { "s." + n, "reg." + n }));
+        if (ActNameRegex().IsMatch(query))
+        {
+            named = named.Concat(ReferenceNumbers(ShortSectionRegex(), query).Select(n => "s." + n));
+        }
+
+        return named.ToHashSet(StringComparer.Ordinal);
     }
 
     private static IEnumerable<string> ReferenceNumbers(Regex regex, string query) =>
