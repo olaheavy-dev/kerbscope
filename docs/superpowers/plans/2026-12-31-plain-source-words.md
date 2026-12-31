@@ -1,11 +1,11 @@
 # Short, plain words for our source passages (#539)
 
-**Goal.** An answer from the MOT manual or the law begins with short words that anybody understands. The full rule is one tap away, with its official link. The owner approved the words for the five MOT passages on 31 December 2026: "Use all eight (Recommended)", and "Keep it (Recommended)" for the advice to ask a tyre fitter. The other passages follow in changes of their own, and a passage without short words works as before.
+**Goal.** An answer from the MOT manual or the law begins with short words that anybody understands. The full rule is one tap away, with its official link. The owner approved the words for the five MOT passages on 31 December 2026: "Use all eight (Recommended)", and "Keep it (Recommended)" for the advice to ask a tyre fitter. The words for a subframe came the same day: "Use them (Recommended)". The other passages follow in changes of their own, and a passage without short words works as before.
 
 ## How it works
 
 1. **The file.** Under the full text of a passage, `### In short: Name` begins a part in short words. A passage can have several. With more than one part, each has a line `Use for: word, word` that names its subject, and the most dangerous one is first. A part without words is one that nobody has approved yet. A mistake in this form stops the API at its start, and fails a unit test, so it cannot reach a visitor. Then `### More of the rule` begins the part of the full text that search does not read.
-2. **The parts.** `ShortPart.For` shows some of the parts only when the question names them and has no other word that we do not know. A person who writes "the tread has a blister" gets every part, the most dangerous first, because the 1.6 mm of tread alone would tell them that the tyre is all right. A question about two parts gets both. With more than one part, each has its own small heading. When a part that applies has no approved words (the subframe), the answer shows the full text. No AI call.
+2. **The parts.** `ShortPart.For` shows some of the parts only when the question names them and has no other word that we do not know. A person who writes "the tread has a blister" gets every part, the most dangerous first, because the 1.6 mm of tread alone would tell them that the tyre is all right. A question about two parts gets both. With more than one part, each has its own small heading. When a part that applies has no approved words, the answer shows the full text. No AI call.
 3. **The AI** reads the same part of the full text as search, and only chooses which passage to show. So a call costs no more than before. It never sees or changes the short words, so what it chooses stays as we measured it.
 4. **The answer** has the short words, a closed row "Read the full rule", and the link with the licence by name. A passage without short words shows its full text and its link.
 5. **Law.** "General information, not legal advice." stands under each answer that names an Act or its regulations, also the one about a private sale.
@@ -61,7 +61,7 @@ Together: 38 of the 49 scored questions are right in the first two, from 37 on `
 
 - Unit: `ShortPartTests` (the form; the choice, with a generated test of each word with each mistake of one letter, of pairs and of unknown damage; that no figure or grade is only in the short words; and a mark for each approved text, so nobody changes one by accident), `AnswerFactsTests`, `FactAnswerHarnessTests`, `McpToolsTests`.
 - Page: `GuideText.test.tsx`, `lead.test.ts`; pictures in `e2e/lively-cards.spec.ts`, closed and open, for phone and laptop, light and dark.
-- Journey: `journeys/source-words.spec.ts` asks the real API about tyre tread, a bulge, a removed filter, a blister (which gets every part), a zone and a private sale. It needs no sample car. The journeys run with no AI, so the test adds the topic that the AI would choose. With no AI, an answer about a car shows only its records, so `FactAnswerHarnessTests` and the pictures cover a passage in that answer.
+- Journey: `journeys/source-words.spec.ts` asks the real API about tyre tread, a bulge, a removed filter, a rusty sub-frame, a blister (which gets every part), a zone and a private sale. It needs no sample car. The journeys run with no AI, so the test adds the topic that the AI would choose. With no AI, an answer about a car shows only its records, so `FactAnswerHarnessTests` and the pictures cover a passage in that answer.
 
 ## Part 2: zones, write-offs, tax, garage quotes and complaints
 
