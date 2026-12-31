@@ -16,7 +16,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230225153_AddSavedCarColumns";
+    public override string LastMigrationId => "20261231130810_AddSavedCarDetails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -110,6 +110,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("registration_number");
 
+                b.Property<string>("BodyArchetype")
+                    .HasColumnType("text")
+                    .HasColumnName("body_archetype");
+
                 b.Property<Guid>("CaseId")
                     .HasColumnType("uuid")
                     .HasColumnName("case_id");
@@ -117,6 +121,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("CheckedOn")
                     .HasColumnType("date")
                     .HasColumnName("checked_on");
+
+                b.Property<string>("Colour")
+                    .HasColumnType("text")
+                    .HasColumnName("colour");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -150,6 +158,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("short_answer");
 
+                b.Property<int?>("ShortAnswerCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("short_answer_count");
+
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
@@ -179,6 +191,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("agent_name");
+
+                b.Property<Guid?>("ConversationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("conversation_id");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -229,6 +245,9 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("RunId")
                     .HasName("vehicle_case_runs_pkey");
+
+                b.HasIndex("OwnerId", "ConversationId")
+                    .HasDatabaseName("ix_vehicle_case_runs_owner_conversation");
 
                 b.HasIndex("OwnerId", "RegistrationNumber", "CreatedAt")
                     .HasDatabaseName("ix_vehicle_case_runs_owner_reg_created");

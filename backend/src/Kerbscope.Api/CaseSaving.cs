@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
 using Kerbscope.Core.Verifiers;
 
 namespace Kerbscope.Api;
@@ -18,11 +19,19 @@ public static class CaseSaving
 
     public const string TooOldOrChanged = "This conversation can no longer be saved. Ask your question again to save it.";
 
+    // The codes that tell the page which of the refusals it is. They are part of the API, so they stay the same.
+    public const string AnswersRefused = "answers-refused";
+    public const string TooManyCars = "too-many-cars";
+    public const string TooManyConversations = "too-many-conversations";
+    public const string ConversationFull = "conversation-full";
+
     /// <summary>Saves answers whose seals are already checked. All of them are saved, or none.</summary>
     public static async Task<IResult> SaveConversationAsync(
         IVehicleCaseMemoryStore store,
         string ownerId,
+        Guid conversationId,
         IReadOnlyList<SealedAnswer> answers,
+        SavedLimits limits,
         ILogger logger,
         CancellationToken ct)
     {
@@ -34,14 +43,19 @@ public static class CaseSaving
                 answer.RequiresHumanApproval, answer.DraftLetter, answer.MadeAt.ToUniversalTime()))
         ];
         var saved = await TrySaveAsync<object>(
-            async limit =>
-            {
-                await store.AppendAgentRunsAsync(runs, limit);
-                return runs;
-            },
+            async limit => await store.SaveConversationAsync(conversationId, runs, limit),
             logger,
             ct);
-        return saved is null ? NotSaved() : Results.NoContent();
+        return saved switch
+        {
+            null => NotSaved(),
+            SaveConversationResult.TooManyConversations => Refused(
+                $"You can keep up to {limits.Conversations} conversations. Delete some to save another.", TooManyConversations),
+            SaveConversationResult.TooManyAnswers => Refused(
+                $"One conversation can keep up to {limits.AnswersInAConversation} answers. Start a new one to save more.",
+                ConversationFull),
+            _ => Results.NoContent()
+        };
     }
 
     /// <summary>
@@ -53,6 +67,17 @@ public static class CaseSaving
         // The answer's id has a fixed length, so no two pairs give the same text.
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"{runId:N}{ownerId}")).AsSpan(0, 16));
 
+    /// <summary>The seals of a conversation are old, or something in it was changed.</summary>
+    public static IResult AnswersNotOurs() => Refused(TooOldOrChanged, AnswersRefused);
+
+    public static IResult ConversationIsRequired() => Results.ValidationProblem(new Dictionary<string, string[]>
+    {
+        [nameof(SaveConversationRequest.ConversationId)] = ["Send the id of the conversation."]
+    });
+
+    private static IResult Refused(string words, string code) =>
+        Results.Json(new SaveRefusal(words, code), statusCode: StatusCodes.Status409Conflict);
+
     private static IResult NotSaved() =>
         Results.Json(new { error = Failed }, statusCode: StatusCodes.Status503ServiceUnavailable);
 
@@ -61,13 +86,15 @@ public static class CaseSaving
         IVehicleCaseMemoryStore store,
         string ownerId,
         CheckedCar car,
+        ShortAnswer? answer,
+        SavedLimits limits,
         TimeProvider clock,
         ILogger logger,
         CancellationToken ct)
     {
         var result = await TrySaveAsync(
             // An outage must not replace a fuller save that was made earlier.
-            limit => store.SaveCarAsync(ownerId, ShortResult(car, clock), keepSavedCheck: car.MotUnavailable, limit),
+            limit => store.SaveCarAsync(ownerId, ShortResult(car, answer, clock), keepSavedCheck: car.MotUnavailable, limit),
             logger,
             ct);
         if (result is null)
@@ -75,13 +102,18 @@ public static class CaseSaving
             return NotSaved();
         }
 
-        var saved = result.Car;
+        if (result.Car is not { } saved)
+        {
+            return Refused($"You can keep up to {limits.Cars} cars. Delete one to save another.", TooManyCars);
+        }
+
         return Results.Ok(new SaveCarResponse(
-            saved.RegistrationNumber, saved.Make, saved.Model, saved.MotExpiryDate, saved.CheckedOn, result.KeptEarlier));
+            saved.RegistrationNumber, saved.Make, saved.Model, saved.MotExpiryDate, saved.CheckedOn,
+            saved.Colour, saved.BodyArchetype, saved.ShortAnswer, result.KeptEarlier));
     }
 
     /// <summary>What a saved car keeps. The day is the day of the records, which can be from yesterday's check.</summary>
-    private static SavedCar ShortResult(CheckedCar car, TimeProvider clock)
+    private static SavedCar ShortResult(CheckedCar car, ShortAnswer? answer, TimeProvider clock)
     {
         var today = JevVerifiers.GetUkToday(clock);
         var vehicle = car.Vehicle;
@@ -92,7 +124,10 @@ public static class CaseSaving
             Recorded(vehicle.Make),
             Recorded(vehicle.Model),
             JevVerifiers.MotValidUntil(vehicle.MotStatus, vehicle.MotExpiryDate, car.MotProfile?.Tests ?? [], today),
-            car.Provenance.FetchedAtUtc is { } fetched ? JevVerifiers.ToUkDate(fetched) : today);
+            car.Provenance.FetchedAtUtc is { } fetched ? JevVerifiers.ToUkDate(fetched) : today,
+            Recorded(vehicle.Colour),
+            Recorded(vehicle.BodyArchetype),
+            answer);
     }
 
     private static string? Recorded(string value) =>

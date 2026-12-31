@@ -37,8 +37,8 @@ All are for the web service. With `SIGN_IN` on, the server does not start when o
 | `NEON_AUTH_COOKIE_SECRET` | 32 characters or more, from `openssl rand -base64 32`. A new value signs everybody out | Yes, as a file | No start |
 | `SIGN_IN_EMAILS_PER_ADDRESS_HOUR` | Emails to one address in an hour | No | 3 |
 | `SIGN_IN_EMAILS_PER_VISITOR_HOUR` | Emails for one visitor in an hour | No | 10 |
-| `SIGN_IN_EMAILS_PER_DAY` | Emails in all in 24 hours | No | 100 |
-| `SIGN_IN_EMAILS_PER_MONTH` | Emails in all in a calendar month (UTC) | No | 2900 |
+| `SIGN_IN_EMAILS_PER_DAY` | Emails in all in 24 hours. The email account is shared with other mail, which gets the other 20 of a day (#591) | No | 80 |
+| `SIGN_IN_EMAILS_PER_MONTH` | Emails in all in a calendar month (UTC). The other mail gets the other 600 of a month (#591) | No | 2400 |
 | `SIGN_IN_EMAILS_PER_VISITOR_DAY` | Emails for one visitor in 24 hours | No | 20 |
 | `SIGN_IN_CALLS_PER_VISITOR_HOUR` | Calls to Neon for one visitor in an hour: Google, links, the end of a sign-in, sign-out | No | 60 |
 | `SIGN_IN_TOKENS_PER_VISITOR_HOUR` | New tokens for one visitor in an hour. They count towards nothing else | No | 300 |
@@ -74,11 +74,11 @@ No test here talks to Neon, Google or an email service. Before accounts open, tr
 
 ## Known limits
 
-- The counts of emails are in the server's memory. A restart or a new release sets them to zero, also the count of the month, and a second web server would have its own. So more than 2,900 emails can go out in a month with a restart. Then Resend's own free limit of 3,000 is the last stop ([the accounts plan](2026-12-30-accounts.md#limits-62) says what that means).
+- The counts of emails are in the server's memory. A restart or a new release sets them to zero, also the count of the month, and a second web server would have its own. So more than 2,400 emails can go out in a month with a restart. Then Resend's own free limit of 3,000 is the last stop ([the accounts plan](2026-12-30-accounts.md#limits-62) says what that means).
 - A server clock that is put past the end of a month and back also sets the count of the month to zero.
 - Over the limit of the month, the page says "Email sign-in is not available until next month" and "Continue with Google. You can still check a car without an account." The owner chose these words on 31 December 2026: "Mention checking a car".
 - An email that we never asked Neon for counts for nothing: the visitor had too many tries, or too many calls were open. When Neon is slow or fails, the email stays counted, because it can still go out.
-- At 10 an hour, one visitor (one internet address) could use up the 100 emails of a day in 10 hours. With 20 a day for each visitor it takes five visitors. Then nobody can get a link until the next day, and Google still works.
+- At 10 an hour, one visitor (one internet address) could use up the 80 emails of a day in 8 hours. With 20 a day for each visitor it takes four visitors. Then nobody can get a link until the next day, and Google still works.
 - A stranger can ask for a person's 3 emails of an hour. The person then has to wait or use Google, because a link works only in the browser that asked for it.
 - A visitor who is over the limit of calls signs out here at once, but Neon does not hear of it. The session there goes on until it ends, and this browser no longer has its secret.
 - One session needs at most 5 new tokens in an hour, because we use each for 14 of its 15 minutes. So the 300 are enough for 60 people behind one internet address who all use saved cars for the whole hour. This holds only while Neon answers: a call that fails counts too, and the next call about saved cars asks again. Over it, a call about saved cars gets a 503 with "Sign-in is not available right now." The person stays signed in, a token that we still have goes on working, and there is room again within the hour.

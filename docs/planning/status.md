@@ -85,7 +85,7 @@ The register has the choices about chat memory, the finance button and the home 
 - **Answers:** a small AI chooses the specialist and the facts, and our code writes each sentence (decisions [0006](../decisions/0006-warnings-first-answers.md) and [0010](../decisions/0010-microsoft-agent-framework.md)). The chat uses the last 3 questions of the open chat ([plan](../superpowers/plans/2026-12-30-chat-memory.md)). It answers only questions about buying and owning a used car (#288).
 - **Guides (#297):** all five are on `main`, with links in the header and the footer. No lawyer has read the words of #295. The owner knew this when they answered the questions about them.
 - **Limits:** £1 a day for the AI, for everybody together (#280). Limits for each visitor (#62, #381). A shared limit for DVLA and DVSA (#277).
-- **Privacy:** no number plate in an address, a log or a trace. Records from DVLA and DVSA stay for 24 hours at most (#168). When a person saves a car, our short result stays until they delete it: plate, make and model, short answer, MOT end date and the day.
+- **Privacy:** no number plate in an address, a log or a trace. Records from DVLA and DVSA stay for 24 hours at most (#168). When a person saves a car, our short result stays until they delete it: plate, make and model, colour and body shape, short answer, MOT end date and the day.
 - **Safe to go online (#256):** the app runs in containers, the images are public, and the database tables change in a separate step. A live server with an AI key and no database does not start. Outside development and testing, a server without DVLA and DVSA keys does not start either (#314).
 - **Built and switched off:** paid checks (#233), Langfuse (#267), and `/mcp` on the live site (#62).
 - **Tests of the AI:** `make evals` scores search and is free. `make evals-paid` costs money, stops at 15p, and needs the owner's yes each time. The last paid run chose the right specialist for 99 of 100 unseen questions (28 December 2026).
@@ -104,7 +104,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
    - **#483:** two sentences in our law notes are less exact than the Act.
    - **#524:** the engine number on the viewing checklist. **#540:** a name in the credits.
 3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and the owner's choices. Steps 1 to 4 have merged, and step 5 is #584, #585 and #586. Every choice is answered except choice 10, the privacy words: check Neon's own sign-in token with NSec, stay with Neon's sign-in, keep our short result for a saved car, send emails with Resend, use Neon's web package, open My cars in a window over the chat, delete the Neon account with a small job every few minutes, keep `/mcp` off, and the choices for step 5 and the limits. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
-4. **Batch 5, conversation:** the memory (#63) and Microsoft Agent Framework (#487) have merged. Left: the paid part of #283 (how well the real AI understands a follow-up), #284, and the trial of two ways to write answers (#278, with the paid run of #282, and #285). That is about 100 questions for under £10. **The owner says yes before any paid call.**
+4. **Batch 5, conversation:** the memory (#63) and Microsoft Agent Framework (#487) have merged. #488 keeps the fault code in "is that dangerous?", and the free part of #283 is done ([plan](../superpowers/plans/2026-12-31-whole-conversations.md)). It showed that our own code loses the subject in 21 of 28 follow-ups, whatever the AI does. Left, in this order: a separate block "About your earlier question" (the owner chooses from pictures), then the paid run of #283 on that design, and query rewriting only if that still fails too often. Also left: #284, and the trial of two ways to write answers (#278, with the paid run of #282, and #285). That is about 100 questions for under £10. **The owner says yes before any paid call.**
 5. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, which needs a data supplier) and videos (#171, made before launch and posted after it).
 6. **Launch:** the security hunt (#423), the speed and accessibility check (#169), five people try it (#170), then open the site.
 7. **No place in the order yet:** our cards inside other AI apps (#516). It comes after #62, and the owner gives it a place.
@@ -148,7 +148,8 @@ Take an issue that nobody has claimed, and comment first.
 **Most useful now**
 
 - Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
-- Accounts: open a free [Resend](https://resend.com) account, and set up sign-in with Google in infra. Approve the privacy words later, after the test on Neon ([choice 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner)). They must name the colour and body shape of a saved car.
+- Accounts: set up sign-in with Google in infra. The email account exists already and is shared, so sign-in sends at most 80 emails a day and 2,400 a month (#591). Approve the privacy words later, after the test on Neon ([choice 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner)). They must name the colour and body shape of a saved car.
+- For infra: give the app's database role one more right before the release with #587, or the server does not start: `GRANT DELETE ON public.vehicle_case_runs TO <app_role>;` ([The app's role](../DATABASE.md#the-apps-role)).
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 
@@ -158,7 +159,7 @@ Take an issue that nobody has claimed, and comment first.
 - Look at the painted cars (#383): "You choose, I review (Recommended)".
 - The words of the rights check and the dealer letter (#525), the source passages in plain English (#539), and two sentences in our law notes (#483).
 - The name in the credits (#540), the engine number (#524), and the finance card (#551).
-- Say yes or no to a paid test of real follow-up questions (#283). #488 waits for it.
+- Choose how the block "About your earlier question" looks, from pictures. The paid test of whole conversations (#283) is ready and waits for that block. Then say yes or no to its price: likely 1.7p and at most 10p before VAT for today's requests, to be worked out again.
 - Choose if the Privacy page names each service in one short list, the AI provider included (#564). Other pages say "an AI provider".
 - Choose a new tool that writes the API's types, because ours is no longer maintained (#577). An agent compares the free ones first.
 - Make the build of the Docker images a required check on GitHub. It is a repository setting.

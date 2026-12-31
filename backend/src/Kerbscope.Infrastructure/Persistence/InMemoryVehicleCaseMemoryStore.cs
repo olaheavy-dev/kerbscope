@@ -1,4 +1,5 @@
 using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
 using Kerbscope.Core.Verifiers;
 
 namespace Kerbscope.Infrastructure.Persistence;
@@ -27,9 +28,13 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
     // This store is for a computer with no database, where nothing waits long for it.
     private readonly Lock _gate = new();
     private readonly Dictionary<string, MutableCase> _cases = new(StringComparer.Ordinal);
-    private readonly HashSet<Guid> _runIds = [];
+    /// <summary>The conversation of each saved run, by the run's id.</summary>
+    private readonly Dictionary<Guid, (string Owner, Guid Conversation)> _conversations = [];
 
     public string StorageMode => "in-memory";
+
+    /// <summary>Can change, because what this store holds cannot be opened again under other limits.</summary>
+    public SavedLimits Limits { get; set; } = new();
 
     private static string MakeKey(string ownerId, string reg) => $"{ownerId}\u001f{reg}";
 
@@ -47,12 +52,19 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
         lock (_gate)
         {
-            var entry = GetOrAdd(trimmedOwner, reg, createdAt: now, updatedAt: now);
-            if (keepSavedCheck && entry.Car is { MotSource: not "unavailable" } kept)
+            var saved = _cases.GetValueOrDefault(MakeKey(trimmedOwner, reg))?.Car;
+            if (keepSavedCheck && saved is { MotSource: not "unavailable" })
             {
-                return Task.FromResult(new SaveCarResult(kept, KeptEarlier: true));
+                return Task.FromResult(new SaveCarResult(saved, KeptEarlier: true));
             }
 
+            // A car that is saved already can always be saved again.
+            if (saved is null && _cases.Values.Count(other => other.OwnerId == trimmedOwner && other.Car is not null) >= Limits.Cars)
+            {
+                return Task.FromResult(new SaveCarResult(null, KeptEarlier: false));
+            }
+
+            var entry = GetOrAdd(trimmedOwner, reg, createdAt: now, updatedAt: now);
             entry.Car = car with { RegistrationNumber = reg };
             entry.VehicleSource = car.VehicleSource;
             entry.MotSource = car.MotSource;
@@ -61,37 +73,51 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         }
     }
 
-    public Task AppendAgentRunsAsync(
+    public Task<SaveConversationResult> SaveConversationAsync(
+        Guid conversationId,
         IReadOnlyList<VehicleCaseRunRecord> runs,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(runs);
-        foreach (var run in runs)
+        if (SavedCases.OwnerOf(conversationId, runs) is not { } owner)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
+            return Task.FromResult(SaveConversationResult.Saved);
         }
 
         var now = DateTimeOffset.UtcNow;
         lock (_gate)
         {
-            foreach (var run in runs)
+            // A run that is saved already stays.
+            var fresh = runs.Where(run => !_conversations.ContainsKey(run.RunId)).DistinctBy(run => run.RunId).ToArray();
+            if (fresh.Length > 0)
             {
-                // A run that is saved already stays.
-                if (!_runIds.Add(run.RunId))
+                var kept = _conversations.Values
+                    .Where(saved => saved.Owner == owner)
+                    .CountBy(saved => saved.Conversation)
+                    .ToDictionary();
+                var answers = kept.GetValueOrDefault(conversationId);
+                if (answers == 0 && kept.Count >= Limits.Conversations)
                 {
-                    continue;
+                    return Task.FromResult(SaveConversationResult.TooManyConversations);
                 }
 
-                var owner = run.OwnerId.Trim();
+                if (answers + fresh.Length > Limits.AnswersInAConversation)
+                {
+                    return Task.FromResult(SaveConversationResult.TooManyAnswers);
+                }
+            }
+
+            foreach (var run in fresh)
+            {
+                _conversations[run.RunId] = (owner, conversationId);
                 var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
                 var keyReg = string.IsNullOrWhiteSpace(reg) ? SavedCases.NoCar : reg;
                 var entry = GetOrAdd(owner, keyReg, run.CreatedAt, now);
-                entry.Runs.Add(run with { OwnerId = owner, RegistrationNumber = keyReg });
+                entry.Runs.Add(run with { OwnerId = owner, RegistrationNumber = keyReg, ConversationId = conversationId });
                 entry.UpdatedAt = now;
             }
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(SaveConversationResult.Saved);
     }
 
     public Task<VehicleCaseFileRecord?> GetCaseAsync(
@@ -146,14 +172,14 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
                     entry.Car?.Make,
                     entry.Car?.Model,
                     entry.Car?.MotExpiryDate,
-                    entry.Car?.CheckedOn));
+                    entry.Car?.CheckedOn,
+                    entry.Car?.Colour,
+                    entry.Car?.BodyArchetype,
+                    entry.Car?.ShortAnswer));
             }
         }
 
-        return Task.FromResult(new SavedCases(
-            [.. summaries.OrderByDescending(c => c.UpdatedAt).Take(SavedCases.MostCars)],
-            summaries.Count > SavedCases.MostCars,
-            withNoCar));
+        return Task.FromResult(SavedCases.Of(summaries, Limits, withNoCar));
     }
 
     public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
@@ -163,6 +189,32 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         lock (_gate)
         {
             Remove(key);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        var owner = ownerId.Trim();
+        lock (_gate)
+        {
+            foreach (var (key, entry) in _cases.Where(pair => pair.Value.OwnerId == owner).ToArray())
+            {
+                var deleted = entry.Runs.Where(run => run.ConversationId == conversationId).ToArray();
+                foreach (var run in deleted)
+                {
+                    entry.Runs.Remove(run);
+                    _conversations.Remove(run.RunId);
+                }
+
+                // Only a row that this conversation was in, as in the database.
+                if (deleted.Length > 0 && entry.Car is null && entry.Runs.Count == 0)
+                {
+                    Remove(key);
+                }
+            }
         }
 
         return Task.CompletedTask;
@@ -207,7 +259,10 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
     {
         if (_cases.Remove(key, out var entry))
         {
-            _runIds.ExceptWith(entry.Runs.Select(run => run.RunId));
+            foreach (var run in entry.Runs)
+            {
+                _conversations.Remove(run.RunId);
+            }
         }
     }
 
@@ -222,6 +277,9 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
             entry.Car?.Model,
             entry.Car?.MotExpiryDate,
             entry.Car?.CheckedOn,
+            entry.Car?.Colour,
+            entry.Car?.BodyArchetype,
+            entry.Car?.ShortAnswer,
             entry.CreatedAt,
             entry.UpdatedAt,
             // The newest ones, and then the oldest first, as the database gives them.

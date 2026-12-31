@@ -129,7 +129,7 @@ public sealed class SavedConversationTests
     private static JsonNode Seal(JsonElement reply) => JsonNode.Parse(reply.GetProperty("saveSeal").GetRawText())!;
 
     private static Task<HttpResponseMessage> SaveAsync(HttpClient client, params JsonNode?[] answers) =>
-        client.PostAsJsonAsync(Save, new { answers });
+        client.PostAsJsonAsync(Save, new { conversationId = Guid.NewGuid(), answers });
 
     private static async Task<VehicleCaseFileRecord?> SavedAsync(
         WebApplicationFactory<Program> server, string plate = Plate, string driver = Driver) =>
@@ -432,6 +432,7 @@ public sealed class SavedConversationTests
         Assert.Equal(
             "This conversation can no longer be saved. Ask your question again to save it.",
             body.GetProperty("error").GetString());
+        Assert.Equal("answers-refused", body.GetProperty("code").GetString());
     }
 
     /// <summary>Every field that is sealed, so none can be changed, and one wrong answer saves none.</summary>
@@ -593,8 +594,8 @@ public sealed class SavedConversationTests
         // As the page writes it: JSON.stringify leaves letters such as "£" as they are.
         var options = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-        using var most = await client.PostAsJsonAsync(Save, new { answers = answers.Take(10) }, options);
-        using var more = await client.PostAsJsonAsync(Save, new { answers }, options);
+        using var most = await client.PostAsJsonAsync(Save, new { conversationId = Guid.NewGuid(), answers = answers.Take(10) }, options);
+        using var more = await client.PostAsJsonAsync(Save, new { conversationId = Guid.NewGuid(), answers }, options);
 
         Assert.True(
             JsonSerializer.SerializeToUtf8Bytes(new { answers = answers.Take(10) }, options).Length < 64 * 1024,

@@ -54,6 +54,7 @@ The chat memory (#63) changed after the first recordings, so we recorded again o
 - In `follow-up-linked`, `follow-up-finds-a-guide-alone`, `follow-up-finds-nothing-alone` and `follow-up-no-car-open`, `goesOnFrom` is 1. In the last two and in `follow-up-in-a-row`, the search of our guides now also comes before the fault code.
 - In `follow-up-in-a-row`, the request that chooses the facts changed. The page did not say where the chain started, so the AI gets the question before, and not the first one. `follow-up-in-a-row-with-its-start` is new, and says it.
 - No request that chooses the specialist changed.
+- On 31 December 2026, `follow-up-finds-a-guide-alone` was recorded again for #488. The fault code is now looked up there too, so the request that chooses the facts and the answer have it.
 
 | What must stay true | Test |
 | --- | --- |

@@ -28,8 +28,17 @@ internal static partial class QuestionSubject
         why will with without wont worried worry worse would wrong yes yet you your
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
-    public static bool IsIn(string? question) => Word().Matches(question ?? string.Empty)
-        .Any(word => !OpenWords.Contains(word.Value.Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal)));
+    /// <summary>The words that point to something said before, or to the open car.</summary>
+    private static readonly HashSet<string> PointingWords = new(
+        ["it", "its", "that", "thats", "this", "these", "those", "they", "them"], StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsIn(string? question) => Words(question).Any(word => !OpenWords.Contains(word));
+
+    /// <summary>"Is that dangerous?" does. "Anything dangerous?" does not.</summary>
+    public static bool PointsBack(string? question) => Words(question).Any(PointingWords.Contains);
+
+    private static IEnumerable<string> Words(string? question) => Word().Matches(question ?? string.Empty)
+        .Select(word => word.Value.Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal));
 
     [GeneratedRegex(@"[\p{L}\p{N}'\u2019]+")]
     private static partial Regex Word();

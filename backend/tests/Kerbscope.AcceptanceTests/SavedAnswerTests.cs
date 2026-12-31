@@ -112,14 +112,17 @@ public sealed class SavedAnswerTests
         var looked = (await PostOkAsync(client, Lookup, new { registrationNumber = Plate })).GetProperty("car");
 
         Assert.False(saved.GetProperty("keptEarlier").GetBoolean());
-        // No short answer yet, so the reply leaves it out.
-        Assert.Equal(["checkedOn", "keptEarlier", "make", "model", "motExpiryDate", "registrationNumber"], Names(saved));
-        Assert.Equal(["checkedOn", "make", "model", "motExpiryDate", "registrationNumber", "savedAnswers"], Names(looked));
+        Assert.Equal(["bodyArchetype", "checkedOn", "colour", "keptEarlier", "make", "model", "motExpiryDate", "registrationNumber", "shortAnswer"], Names(saved));
+        Assert.Equal(["bodyArchetype", "checkedOn", "colour", "make", "model", "motExpiryDate", "registrationNumber", "savedAnswers", "shortAnswer"], Names(looked));
         foreach (var kept in (JsonElement[])[saved, looked])
         {
             Assert.Equal(Plate, kept.GetProperty("registrationNumber").GetString());
             Assert.Equal(sample.GetProperty("vehicle").GetProperty("make").GetString(), kept.GetProperty("make").GetString());
             Assert.Equal(sample.GetProperty("vehicle").GetProperty("model").GetString(), kept.GetProperty("model").GetString());
+            Assert.Equal(sample.GetProperty("vehicle").GetProperty("colour").GetString(), kept.GetProperty("colour").GetString());
+            Assert.Equal(sample.GetProperty("vehicle").GetProperty("bodyArchetype").GetString(), kept.GetProperty("bodyArchetype").GetString());
+            // It is optional, so a save without one works.
+            Assert.Equal(JsonValueKind.Null, kept.GetProperty("shortAnswer").ValueKind);
             Assert.Equal(sample.GetProperty("vehicle").GetProperty("motExpiryDate").GetString(), kept.GetProperty("motExpiryDate").GetString());
             var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
             Assert.Equal(
@@ -135,10 +138,12 @@ public sealed class SavedAnswerTests
         await using var server = Server();
         using var client = SignedIn(server);
 
-        var saved = await PostOkAsync(client, Save, new { registrationNumber = Plate, make = "ROCKET", motExpiryDate = "2099-01-01" });
+        var saved = await PostOkAsync(client, Save, new { registrationNumber = Plate, make = "ROCKET", motExpiryDate = "2099-01-01", colour = "GOLD", bodyArchetype = "rocket" });
 
         Assert.Equal("FORD", saved.GetProperty("make").GetString());
         Assert.NotEqual("2099-01-01", saved.GetProperty("motExpiryDate").GetString());
+        Assert.NotEqual("GOLD", saved.GetProperty("colour").GetString());
+        Assert.NotEqual("rocket", saved.GetProperty("bodyArchetype").GetString());
     }
 
     [Theory]
@@ -198,15 +203,96 @@ public sealed class SavedAnswerTests
         records.IsDvsaDown = true;
         var first = await PostOkAsync(client, Save, new { registrationNumber = "LD21VWI" });
         records.IsDvsaDown = false;
-        var full = await PostOkAsync(client, Save, new { registrationNumber = Plate });
+        var full = await PostOkAsync(client, Save, new { registrationNumber = Plate, shortAnswer = new { code = "items", count = 2 } });
         records.IsDvsaDown = true;
-        var again = await PostOkAsync(client, Save, new { registrationNumber = Plate });
+        var again = await PostOkAsync(client, Save, new { registrationNumber = Plate, shortAnswer = new { code = "unread" } });
         var looked = await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().GetCaseAsync(Driver, Plate);
 
         Assert.False(first.GetProperty("keptEarlier").GetBoolean());
         Assert.False(full.GetProperty("keptEarlier").GetBoolean());
         Assert.True(again.GetProperty("keptEarlier").GetBoolean());
         Assert.NotEqual("unavailable", looked!.MotSource);
+        // The earlier answer belongs to the earlier check, so they stay together.
+        Assert.Equal(new ShortAnswer("items", 2), looked.ShortAnswer);
+        Assert.Equal("""{"code":"items","count":2}""", again.GetProperty("shortAnswer").GetRawText());
         Assert.Equal(full.GetProperty("motExpiryDate").GetString(), again.GetProperty("motExpiryDate").GetString());
+    }
+
+    public static TheoryData<string, int?> Answers()
+    {
+        var answers = new TheoryData<string, int?>();
+        foreach (var code in ShortAnswer.Codes.Where(code => code != ShortAnswer.Items))
+        {
+            answers.Add(code, null);
+        }
+
+        answers.Add(ShortAnswer.Items, 1);
+        answers.Add(ShortAnswer.Items, 999);
+        return answers;
+    }
+
+    [Theory]
+    [MemberData(nameof(Answers))]
+    public async Task OurShortAnswer_IsKeptAsItsCode(string code, int? count)
+    {
+        await using var server = Server();
+        using var client = SignedIn(server);
+
+        var saved = await PostOkAsync(client, Save, new { registrationNumber = Plate, shortAnswer = new { code, count } });
+        var opened = (await PostOkAsync(client, Lookup, new { registrationNumber = Plate })).GetProperty("car");
+        using var list = await client.GetAsync("/v1/cases/list");
+        var listed = JsonElement.Parse(await list.Content.ReadAsStringAsync()).GetProperty("cars")[0];
+
+        foreach (var kept in (JsonElement[])[saved, opened, listed])
+        {
+            var answer = kept.GetProperty("shortAnswer");
+            Assert.Equal(code, answer.GetProperty("code").GetString());
+            Assert.Equal(count, answer.GetProperty("count").Deserialize<int?>());
+        }
+    }
+
+    /// <summary>Only our own answers can be kept, so nobody can write words of their own into a saved car.</summary>
+    [Theory]
+    [InlineData("""{"code":"This car is safe."}""")]
+    [InlineData("""{"code":"Clear"}""")]
+    [InlineData("""{"code":""}""")]
+    [InlineData("""{"code":null}""")]
+    [InlineData("""{}""")]
+    [InlineData("""{"count":3}""")]
+    [InlineData("""{"code":"items"}""")]
+    [InlineData("""{"code":"items","count":0}""")]
+    [InlineData("""{"code":"items","count":-1}""")]
+    [InlineData("""{"code":"items","count":1000}""")]
+    [InlineData("""{"code":"items","count":1.5}""")]
+    [InlineData("""{"code":"items","count":99999999999}""")]
+    [InlineData("""{"code":"clear","count":3}""")]
+    [InlineData("""{"code":"mileage","count":1}""")]
+    [InlineData("""{"code":3}""")]
+    [InlineData("\"clear\"")]
+    public async Task AnyOtherShortAnswer_IsRefused_AndNoCarIsLookedUp(string answer)
+    {
+        var records = new Records(new MockVehicleDataProvider());
+        await using var server = Server(records);
+        using var client = SignedIn(server);
+        var body = $$"""{"registrationNumber":"{{Plate}}","shortAnswer":{{answer}}}""";
+
+        using var response = await client.PostAsync(Save, new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, records.Lookups);
+        Assert.Empty((await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().ListSavedAsync(Driver)).Cars);
+    }
+
+    /// <summary>The answer is about one check, so a newer save without one does not keep the old one.</summary>
+    [Fact]
+    public async Task ANewSaveWithNoAnswer_DoesNotKeepTheOldOne()
+    {
+        await using var server = Server();
+        using var client = SignedIn(server);
+        await PostOkAsync(client, Save, new { registrationNumber = Plate, shortAnswer = new { code = "clear" } });
+
+        var again = await PostOkAsync(client, Save, new { registrationNumber = Plate });
+
+        Assert.Equal(JsonValueKind.Null, again.GetProperty("shortAnswer").ValueKind);
     }
 }

@@ -29,10 +29,11 @@ public sealed class NoAccountTests
             return Task.FromResult(new SaveCarResult(car, KeptEarlier: false));
         }
 
-        public Task AppendAgentRunsAsync(IReadOnlyList<VehicleCaseRunRecord> runs, CancellationToken cancellationToken = default)
+        public Task<SaveConversationResult> SaveConversationAsync(
+            Guid conversationId, IReadOnlyList<VehicleCaseRunRecord> runs, CancellationToken cancellationToken = default)
         {
-            Calls.Enqueue(nameof(AppendAgentRunsAsync));
-            return Task.CompletedTask;
+            Calls.Enqueue(nameof(SaveConversationAsync));
+            return Task.FromResult(SaveConversationResult.Saved);
         }
 
         public Task<VehicleCaseFileRecord?> GetCaseAsync(
@@ -51,6 +52,12 @@ public sealed class NoAccountTests
         public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
         {
             Calls.Enqueue(nameof(DeleteCarAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(DeleteConversationAsync));
             return Task.CompletedTask;
         }
 
@@ -151,6 +158,9 @@ public sealed class NoAccountTests
 
         using var conversation = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { answers = Array.Empty<object>() });
 
+        using var deleteOne = await client.PostAsJsonAsync("/v1/cases/delete-conversation", new { conversationId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, deleteOne.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, conversation.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, save.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);

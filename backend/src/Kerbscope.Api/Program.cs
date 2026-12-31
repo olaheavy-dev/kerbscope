@@ -202,15 +202,18 @@ builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
 var postgresConnectionString = DatabaseStep.ConnectionString(builder.Configuration);
+var savedLimits = builder.Configuration.GetSection(SavedLimits.SectionName).Get<SavedLimits>() ?? new SavedLimits();
+savedLimits.Validate();
+builder.Services.AddSingleton(savedLimits);
 
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
     builder.Services.AddSingleton<IVehicleCaseMemoryStore>(_ =>
-        new PostgresVehicleCaseMemoryStore(postgresConnectionString));
+        new PostgresVehicleCaseMemoryStore(postgresConnectionString) { Limits = savedLimits });
 }
 else
 {
-    builder.Services.AddSingleton<IVehicleCaseMemoryStore, InMemoryVehicleCaseMemoryStore>();
+    builder.Services.AddSingleton<IVehicleCaseMemoryStore>(_ => new InMemoryVehicleCaseMemoryStore { Limits = savedLimits });
 }
 
 builder.AddAnswerRatings(postgresConnectionString, IsOurTesting(builder.Environment));
@@ -610,15 +613,17 @@ app.MapPost("/v1/assistant/stream", async (
 
 app.MapAnswerRatings();
 
-// The only call that saves a car (#559). The browser names the car, and the server works out the result itself.
+// The only call that saves a car (#559). The caller names the car, and the server works out the result itself. Only our
+// short answer comes with the call, as a code, because its rules are in our web server (#584).
 app.MapPost("/v1/cases/save-car", async (
     HttpContext httpContext,
-    VehicleAuditRequest req,
+    SaveCarRequest req,
     IDvlaVesClient dvla,
     IDvsaMotClient dvsa,
     DvlaVesOptions dvlaOpts,
     DvsaMotOptions dvsaOpts,
     IVehicleCaseMemoryStore caseStore,
+    SavedLimits limits,
     TimeProvider clock,
     SignIn signIn,
     CancellationToken ct) =>
@@ -630,13 +635,23 @@ app.MapPost("/v1/cases/save-car", async (
         return Results.Unauthorized();
     }
 
-    var (car, refusal) = await CarLookup.CheckAsync(httpContext, req, dvla, dvsa, dvlaOpts, dvsaOpts, ct);
+    if (req.ShortAnswer is { } answer && !answer.IsKnown())
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.ShortAnswer)] = ["Send a code from the list, with a count only for \"items\"."]
+        });
+    }
+
+    var (car, refusal) = await CarLookup.CheckAsync(
+        httpContext, new VehicleAuditRequest(req.RegistrationNumber), dvla, dvsa, dvlaOpts, dvsaOpts, ct);
     return car is null
         ? refusal!
-        : await CaseSaving.SaveAsync(caseStore, ownerId, car, clock, app.Logger, ct);
+        : await CaseSaving.SaveAsync(caseStore, ownerId, car, req.ShortAnswer, limits, clock, app.Logger, ct);
 }).WithName("SaveCar")
     .WithMetadata(new VisitorLimit(VisitorAction.Save))
-    .Produces<SaveCarResponse>();
+    .Produces<SaveCarResponse>()
+    .Produces<SaveRefusal>(StatusCodes.Status409Conflict);
 
 // The only call that saves a conversation (#563). It takes only answers that carry this server's own seal.
 app.MapPost("/v1/cases/save-conversation", async (
@@ -644,6 +659,7 @@ app.MapPost("/v1/cases/save-conversation", async (
     SaveConversationRequest req,
     SaveSeals seals,
     IVehicleCaseMemoryStore caseStore,
+    SavedLimits limits,
     SignIn signIn,
     CancellationToken ct) =>
 {
@@ -662,13 +678,19 @@ app.MapPost("/v1/cases/save-conversation", async (
         });
     }
 
+    if (req.ConversationId is not { } conversationId || conversationId == Guid.Empty)
+    {
+        return CaseSaving.ConversationIsRequired();
+    }
+
     // Every seal first, so one wrong answer saves none.
     return answers.All(seals.IsGood)
-        ? await CaseSaving.SaveConversationAsync(caseStore, ownerId, answers, app.Logger, ct)
-        : Results.Json(new { error = CaseSaving.TooOldOrChanged }, statusCode: StatusCodes.Status409Conflict);
+        ? await CaseSaving.SaveConversationAsync(caseStore, ownerId, conversationId, answers, limits, app.Logger, ct)
+        : CaseSaving.AnswersNotOurs();
 }).WithName("SaveConversation")
     .WithMetadata(new VisitorLimit(VisitorAction.Save), BodyLimits.Conversation)
-    .Produces(StatusCodes.Status204NoContent);
+    .Produces(StatusCodes.Status204NoContent)
+    .Produces<SaveRefusal>(StatusCodes.Status409Conflict);
 
 // What a person saved (#565). A number plate comes only in a body, and never in an address.
 app.MapGet("/v1/cases/list", async (
@@ -723,6 +745,17 @@ app.MapPost("/v1/cases/delete-no-car", async (
         ? await SavedRecords.DeleteNoCarAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("DeleteSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
+
+app.MapPost("/v1/cases/delete-conversation", async (
+    HttpContext httpContext,
+    DeleteConversationRequest req,
+    IVehicleCaseMemoryStore caseStore,
+    SignIn signIn,
+    CancellationToken ct) =>
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
+        ? await SavedRecords.DeleteConversationAsync(caseStore, ownerId, req.ConversationId, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("DeleteSavedConversation").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
 
 app.MapPost("/v1/cases/delete-all", async (
     HttpContext httpContext,

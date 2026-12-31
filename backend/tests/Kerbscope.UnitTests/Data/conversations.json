@@ -53,5 +53,16 @@
       { "says": "what about ULEZ?", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["source.1"], "source": "UK-CAZ-EURO" },
       { "says": "is that bad?", "specialist": "mot-history-analyst", "follows": 3, "facts": ["source.1"], "source": "UK-CAZ-EURO" }
     ]
+  },
+  {
+    "name": "a fault code that is dangerous, two cars, and back to the first",
+    "messages": [
+      { "says": "What does P0420 mean?", "specialist": "mot-history-analyst", "facts": ["obd.code"], "needs": ["obd.code"] },
+      { "says": "is that dangerous?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["obd.code", "source.1"], "needs": ["obd.code", "source.1"] },
+      { "says": "is this any good?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "facts": ["mot.latest"], "needs": ["mot.latest", "mot.defects"], "never": ["obd.code"] },
+      { "says": "what about this one?", "car": "MK15 CLI", "specialist": "mot-history-analyst", "facts": ["mot.latest"], "needs": ["vehicle.mileage", "mot.defects"], "never": ["obd.code"] },
+      { "says": "so is it dangerous?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 1, "facts": ["obd.code"], "needs": ["obd.code", "mot.defects"] },
+      { "says": "and the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"], "never": ["obd.code"] }
+    ]
   }
 ]
