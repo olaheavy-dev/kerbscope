@@ -24,7 +24,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
  */
 const THEME_HASH = `'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'`;
 
-/** The pages that get the nonce policy, each by its whole address. */
+/** The pages that get the nonce policy, each by its whole address. src/proxy.ts gives it to each page with an account too. */
 export const NONCE_PATHS: readonly string[] = ["/sign-in"];
 
 export function usesNonce(pathname: string, paths: readonly string[] = NONCE_PATHS): boolean {

@@ -10,7 +10,7 @@
 2. The link goes to Neon, and Neon sends the browser to `/sign-in/finish` with a word that is good once. It works only together with a cookie that this browser got in step 1. So a link works only in the browser that asked for it.
 3. Our server swaps the word for a session, keeps it in cookies that no script can read, and sends the browser to the page where the person was. That page can only be one from `src/lib/pages.ts`.
 4. The header reads our own signed cookie. No page waits for Neon.
-   Each page has a twin in `src/app/with-account`: the same page with the account in its header. `src/proxy.ts` shows the twin only while sign-in is on. With sign-in off, the ordinary page is made once and kept, as before. The pages for a wrong address and for an error have no account in their header.
+   Each page has a twin in `src/app/with-account`: the same page with the account in its header. `src/proxy.ts` shows the twin only while sign-in is on. With sign-in off, the ordinary page is made once and kept, as before. The pages for a wrong address and for an error have no account in their header. A page with an account can show an email address, so it gets the strict script policy: only scripts with the nonce of that response run (`src/lib/csp.ts`).
 5. A call about saved cars or the account gets a token from Neon. We keep it until one minute before it ends, under a code of that session. No other call gets one.
 
 Google works the same way from step 2.

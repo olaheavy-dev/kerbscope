@@ -93,6 +93,32 @@ describe("the proxy", () => {
       }
     });
 
+    it("runs only the scripts of this response on each page that can show an account", () => {
+      const nonceIn = (response: Response) => policyOf(response).match(/'nonce-([^']+)'/)?.[1];
+      for (const path of ["/", "/about", "/chat"]) expect(nonceIn(sent(path))).toBeUndefined();
+      vi.stubEnv("SIGN_IN", "on");
+      for (const path of ["/", "/about", "/chat", "/with-account", "/with-account/guides"]) {
+        const [first, second] = [sent(path), sent(path)];
+        expect(nonceIn(first)).toBeTruthy();
+        expect(nonceIn(second)).not.toBe(nonceIn(first));
+        expect(policyOf(first)).not.toMatch(/script-src[^;]*unsafe-inline/);
+        // Next.js reads it from the request.
+        expect(first.headers.get("x-middleware-request-content-security-policy")).toBe(
+          policyOf(first),
+        );
+      }
+      for (const path of ["/no-page", "/icon.svg"]) expect(nonceIn(sent(path))).toBeUndefined();
+    });
+
+    it("keeps the nonce when the server sends the rewrite to itself, and only then", () => {
+      vi.stubEnv("SIGN_IN", "on");
+      const headers = { "content-security-policy": policyOf(sent("/about")) };
+      const again = (path: string) =>
+        policyOf(proxy(new NextRequest(`http://app.test${path}`, { headers })));
+      expect(again("/with-account/about")).toBe(headers["content-security-policy"]);
+      expect(again("/about")).not.toBe(headers["content-security-policy"]);
+    });
+
     it("names the page's real address, also when its twin is asked for", () => {
       vi.stubEnv("SIGN_IN", "on");
       const real = (path: string) => sent(path).headers.get("link");

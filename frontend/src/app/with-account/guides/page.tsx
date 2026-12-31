@@ -4,4 +4,6 @@ import { HeaderAccount } from "@/components/account/HeaderAccount";
 
 export { metadata } from "@/app/guides/page";
 
+export const instant = false;
+
 export default withAccount(Page, <HeaderAccount />);

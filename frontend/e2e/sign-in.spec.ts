@@ -321,6 +321,32 @@ test.describe("with sign-in on", () => {
     await expect.poll(neon.hanging).toBe(0);
   });
 
+  test("every page with the account in its header runs only its own scripts", async ({ page }) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (/content security policy/i.test(message.text())) refused.push(message.text());
+    });
+    const scriptsOf = (path: string) =>
+      page.goto(site + path).then((reply) => {
+        const policy = reply!.headers()["content-security-policy"]!;
+        return policy.match(/script-src[^;]*/)![0];
+      });
+    for (const path of ["/", "/about", "/privacy", "/guides", "/with-account/about", "/sign-in"]) {
+      const scripts = await scriptsOf(path);
+      expect(scripts).toContain("'strict-dynamic'");
+      expect(scripts).not.toContain("unsafe-inline");
+      // The page works: its scripts ran, also after a press on a link inside the website.
+      await page
+        .getByRole("button", { name: /Use (dark|light) theme|theme/i })
+        .first()
+        .click();
+    }
+    await page.goto(`${site}/about`);
+    await page.getByRole("contentinfo").getByRole("link", { name: "Guides", exact: true }).click();
+    await expect(page).toHaveURL(`${site}/guides`);
+    expect(refused).toEqual([]);
+  });
+
   test("a page says what its real address is, also at the address of its twin", async ({
     request,
   }) => {
