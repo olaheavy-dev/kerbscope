@@ -1,6 +1,6 @@
 import type { CallWatch } from "@/lib/api/proxy";
 
-import { record } from "./log";
+import { record, recordReason } from "./log";
 
 /** Longer than this and a person thinks that it is broken. Our own choice. */
 const SLOW_MS = 10_000;
@@ -64,6 +64,7 @@ export function watchCall(place: string, visitor: string | undefined): CallWatch
     },
     onHeaders: answer.start,
     onPart: answer.add,
+    onNoAnswer: (error) => recordReason(error, visitor),
     onEnd(status, how) {
       if (hasEnded) return;
       hasEnded = true;

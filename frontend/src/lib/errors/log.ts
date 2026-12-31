@@ -1,4 +1,5 @@
 // Writes the lines about errors to our own log, a few each minute (#266). Nothing goes anywhere else.
+import { safe } from "@/lib/console-lines";
 import { writeQuietly } from "@/lib/write-quietly";
 
 import { type Entry, lineOf } from "./entry";
@@ -38,33 +39,39 @@ export function forgetForTests() {
 }
 
 /**
- * Writes one line, or none when it is over a limit or has a value that is not ours. It never throws.
- * Only a line that is written takes memory, so the counts stay small however many reports arrive.
+ * Whether this may be written now, and if so it is counted. Only a line that is written takes memory, so the counts
+ * stay small however many reports arrive.
  */
+function admit(same: string, source: Source, visitor: string): boolean {
+  const now = Date.now();
+  let minute = shared.kerbscopeErrors;
+  // Also when the server's clock was put back.
+  if (!minute || now < minute.start || now - minute.start >= MINUTE_MS)
+    shared.kerbscopeErrors = minute = newMinute(now);
+
+  // Apart for each source, so a browser's reports leave room for the faults that the server sees for that person.
+  const counted = `${source} ${visitor}`;
+  const byVisitor = minute.visitors.get(counted) ?? 0;
+  if (
+    minute.seen.has(same) ||
+    minute.written[source] >= MOST_PER_SOURCE ||
+    byVisitor >= MOST_PER_VISITOR
+  )
+    return false;
+  minute.seen.add(same);
+  minute.written[source] += 1;
+  minute.visitors.set(counted, byVisitor + 1);
+  return true;
+}
+
+/** Writes one line, or none when it is over a limit or has a value that is not ours. It never throws. */
 export function record(entry: Entry, source: Source, visitor = "shared") {
   try {
     const line = lineOf(entry);
     if (!line) return;
-    const now = Date.now();
-    let minute = shared.kerbscopeErrors;
-    // Also when the server's clock was put back.
-    if (!minute || now < minute.start || now - minute.start >= MINUTE_MS)
-      shared.kerbscopeErrors = minute = newMinute(now);
-
     // The same error again, whoever has it. The time taken differs each time, so it does not count.
     const same = JSON.stringify([entry.kind, entry.place, entry.status, entry.reference]);
-    // Apart for each source, so a browser's reports leave room for the faults that the server sees for that person.
-    const counted = `${source} ${visitor}`;
-    const byVisitor = minute.visitors.get(counted) ?? 0;
-    if (
-      minute.seen.has(same) ||
-      minute.written[source] >= MOST_PER_SOURCE ||
-      byVisitor >= MOST_PER_VISITOR
-    )
-      return;
-    minute.seen.add(same);
-    minute.written[source] += 1;
-    minute.visitors.set(counted, byVisitor + 1);
+    if (!admit(same, source, visitor)) return;
     const { stdout } = process;
     writeQuietly(
       stdout,
@@ -73,5 +80,17 @@ export function record(entry: Entry, source: Source, visitor = "shared") {
     );
   } catch {
     // A fault here must not reach the person, or make another report.
+  }
+}
+
+/**
+ * Why the API gave no answer (#503), with the same limits as the lines above, and counted with the server's own.
+ * The same reason again is what the guard on the console would print again (console-lines.ts). It never throws.
+ */
+export function recordReason(error: unknown, visitor = "shared") {
+  try {
+    if (admit(safe([error]), "server", visitor)) console.error(error);
+  } catch {
+    // As above.
   }
 }

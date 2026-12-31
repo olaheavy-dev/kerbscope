@@ -2,7 +2,7 @@
 import { Writable } from "node:stream";
 
 import { safe } from "../console-lines";
-import { type Entry, forgetForTests, lineOf, record } from "./log";
+import { type Entry, forgetForTests, lineOf, record, recordReason } from "./log";
 
 const PLATE = "MK15CLI";
 const REFERENCE = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -150,5 +150,44 @@ describe("the limits in one minute", () => {
     vi.advanceTimersByTime(60_000);
     fill("browser", 100);
     expect(lines).toHaveLength(90);
+  });
+});
+
+describe("the reason for an error", () => {
+  // With no places, which would be the lines of this file and differ from call to call.
+  const coded = (code: string) => Object.assign(new TypeError(PLATE), { code, stack: undefined });
+  let printed: unknown[];
+  beforeEach(() => {
+    printed = [];
+    vi.spyOn(console, "error").mockImplementation((error) => printed.push(error));
+  });
+
+  it("is printed once a minute for each kind, and not for each message", () => {
+    recordReason(coded("ECONNREFUSED"), "a");
+    recordReason(coded("ECONNREFUSED"), "b");
+    recordReason(coded("ENOTFOUND"), "a");
+    expect(printed).toHaveLength(2);
+    vi.advanceTimersByTime(60_000);
+    recordReason(coded("ECONNREFUSED"), "a");
+    expect(printed).toHaveLength(3);
+  });
+
+  it("counts with the server's own lines: 5 for one visitor and 30 in all", () => {
+    /** A new code each time: EAA, EAB and so on. */
+    const code = (at: number) =>
+      `E${String.fromCharCode(65 + Math.floor(at / 26))}${String.fromCharCode(65 + (at % 26))}`;
+    for (let at = 0; at < 40; at++) recordReason(coded(code(at)), "one");
+    expect(printed).toHaveLength(5);
+    for (let at = 40; at < 80; at++) recordReason(coded(code(at)), `visitor-${at}`);
+    expect(printed).toHaveLength(30);
+    record(entry(), "server", "another");
+    expect(lines).toEqual([]);
+  });
+
+  it("never throws", () => {
+    vi.mocked(console.error).mockImplementation(() => {
+      throw new Error(PLATE);
+    });
+    expect(() => recordReason(coded("ECONNREFUSED"), "a")).not.toThrow();
   });
 });

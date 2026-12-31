@@ -52,6 +52,8 @@ export type CallWatch = {
   onSent: () => void;
   onHeaders: (headers: Headers) => void;
   onPart: (part: Uint8Array) => void;
+  /** Why there was no answer. It prints it, with a limit, because an outage gives one for every call. */
+  onNoAnswer: (error: unknown) => void;
   /**
    * The status is what the browser got, or null when the person left before there was an answer.
    * "cut": the answer stopped halfway. "left": the person did not wait for the end.
@@ -169,7 +171,7 @@ export async function forward(
     stopTimer();
     if (sent > MOST_BODY_BYTES) return tooLarge();
     // The answer below hides the reason. A person who left is no fault. console-lines.ts decides what is printed.
-    if (!request.signal.aborted) console.error(error);
+    if (!request.signal.aborted) (watch?.onNoAnswer ?? console.error)(error);
     const isTooSlow = error instanceof DOMException && error.name === "TimeoutError";
     if (request.signal.aborted) watch?.onEnd(null, "left");
     else watch?.onEnd(isTooSlow ? 504 : 502, "answered");

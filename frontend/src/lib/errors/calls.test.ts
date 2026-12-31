@@ -310,3 +310,23 @@ describe("an error on the server", () => {
     expect(lines).toEqual([]);
   });
 });
+
+describe("the reason why the API gave no answer", () => {
+  const reasons = () => vi.mocked(console.error).mock.calls.length;
+
+  beforeEach(() => {
+    // Nothing answers there.
+    server.close();
+  });
+
+  it("is printed once a minute, however often one visitor calls, and again in the next", async () => {
+    for (let time = 0; time < 20; time++) expect((await call()).status).toBe(502);
+    expect(reasons()).toBe(1);
+    expect(lines).toHaveLength(1);
+    const later = Date.now() + 60_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    await call();
+    expect(reasons()).toBe(2);
+    expect(lines).toHaveLength(2);
+  });
+});
