@@ -47,13 +47,13 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
     ];
 
     /// <summary>
-    /// The older exemption (#63), written out for the same reason: 16 questions of all our sets match no guide and have no
+    /// The older exemption (#63), written out for the same reason: 18 questions of all our sets match no guide and have no
     /// code, so a link may change their whole answer but for the facts of the open car. All name no subject.
     /// </summary>
     private static readonly string[] MatchNoGuide =
     [
         "What needs fixing before it can pass?", "can I still drive with it?", "hi", "how long do I have?", "how much is it?",
-        "is it an easy fix?", "is it legal?", "is it safe to drive?", "is that bad?", "is that code serious?", "is that serious?",
+        "is it an easy fix?", "is it any good?", "is it legal?", "is it safe to drive?", "is that bad?", "is that code serious?", "is that serious?", "is this any good?",
         "should i go for it??", "thanks", "what causes that?", "what do you mean by that other thing", "why?"
     ];
 

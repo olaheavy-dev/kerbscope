@@ -95,6 +95,8 @@
   --color-scene-sky: #23479e;
   --color-scene-road: #172f6b;
   --color-scene-sign: #2f63d8;
+  /* The parts of the finance card's road that are still to pay. */
+  --color-scene-stretch: #5b8af0;
   --color-scene-red: #b42318;
   --color-plate-bg: #f5b800;
   /* The band is the blue of the main button in both themes, on purpose. */

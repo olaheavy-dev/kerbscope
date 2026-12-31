@@ -48,10 +48,17 @@ export function besideCashPrice({ aboveCashPriceGbp: above, cashPriceGbp }: Fina
   return `The total is ${size(above)} ${isAbove(above) ? "above" : "below"} the car's cash price of ${formatGbp(cashPriceGbp)}.`;
 }
 
+/** What is paid by now. The window always says it, and the card when payments are made. */
+export const paidSoFar = ({ earlyEnd }: FinanceReport) =>
+  `${isAbove(earlyEnd.paymentsMade) ? "Paid so far" : "After the deposit"}: ${formatGbp(earlyEnd.paidSoFarGbp)}`;
+
+const allPayments = (count: number | string) =>
+  Number(count) === 1 ? "the monthly payment" : `all ${count} monthly payments`;
+
 export function whenHalfway({ halfway, numberOfPayments }: FinanceReport): string {
   const { reachedWithPayment: payment, shortAfterAllPaymentsGbp } = halfway;
   if (payment === null)
-    return `${formatGbp(shortAfterAllPaymentsGbp)} more than the deposit and all ${numberOfPayments} monthly payments`;
+    return `${formatGbp(shortAfterAllPaymentsGbp)} more than the deposit and ${allPayments(numberOfPayments)}`;
   return Number(payment) === 0
     ? "Reached with the deposit"
     : `Reached with payment ${payment} of ${numberOfPayments}`;
@@ -60,7 +67,7 @@ export function whenHalfway({ halfway, numberOfPayments }: FinanceReport): strin
 export function halfwayRule({ halfway, numberOfPayments }: FinanceReport): string {
   const { reachedWithPayment: payment, shortAfterAllPaymentsGbp } = halfway;
   if (payment === null)
-    return `The deposit and all ${numberOfPayments} monthly payments stop ${formatGbp(shortAfterAllPaymentsGbp)} before it. If you end early, you may owe the rest up to half.`;
+    return `The deposit and ${allPayments(numberOfPayments)} stop ${formatGbp(shortAfterAllPaymentsGbp)} before it. If you end early, you may owe the rest up to half.`;
   return Number(payment) === 0
     ? "The deposit already reaches the halfway point."
     : `You reach it with payment ${payment} of ${numberOfPayments}. If you end before that, you may owe the rest up to half.`;

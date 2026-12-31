@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantAnswer } from "@/components/chat/ChatCards";
+import { FinanceCard } from "@/components/chat/FinanceCard";
 import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { api } from "@/lib/api/browser";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
@@ -46,7 +47,8 @@ describe("the card before a check", () => {
   it.each([
     ["quote", QuoteCard, "Type in the quote"],
     ["rights", RightsCard, "Answer four questions"],
-  ] as const)("shows the tour's drawing, which a screen reader skips: %s", (_, Card, button) => {
+    ["finance", FinanceCard, "Type in the figures"],
+  ] as const)("shows its drawing, which a screen reader skips: %s", (_, Card, button) => {
     render(<Card number={1} />);
     expect(drawing()).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("button", { name: button })).toBeEnabled();
