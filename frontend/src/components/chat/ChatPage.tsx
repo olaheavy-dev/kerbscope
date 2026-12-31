@@ -944,7 +944,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
               openTool(topic, carPlate);
             }}
             aria-label={label}
-            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[70rem]:gap-1.5 sm:max-[70rem]:px-2.5 @max-[16rem]:[&_svg]:hidden`}
+            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[70rem]:gap-1.5 sm:max-[70rem]:px-2.5 @max-[17.6rem]:min-h-[max(2rem,44px)] @max-[17.6rem]:[&_svg]:hidden`}
           >
             <Icon />
             <span className="sm:hidden">{short}</span>
@@ -1317,7 +1317,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className="relative flex flex-1 flex-col [--bar-room:10rem] max-sm:[--bar-room:13rem] [&_a]:scroll-mt-16 [&_a]:scroll-mb-(--bar-room) [&_button]:scroll-mt-16 [&_button]:scroll-mb-(--bar-room) [&_input]:scroll-mt-32 [&_input]:scroll-mb-(--bar-room) [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-(--bar-room)"
+        className="relative flex flex-1 flex-col [--bar-room:10rem] max-sm:[--bar-room:calc(13rem_+_clamp(0px,_(1rem_-_16px)_*_50,_20px))] [&_a]:scroll-mt-16 [&_a]:scroll-mb-(--bar-room) [&_button]:scroll-mt-16 [&_button]:scroll-mb-(--bar-room) [&_input]:scroll-mt-32 [&_input]:scroll-mb-(--bar-room) [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-(--bar-room)"
       >
         <div
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_CARDS_CLASS}` : PAGE_COLUMN_CLASS}`}
