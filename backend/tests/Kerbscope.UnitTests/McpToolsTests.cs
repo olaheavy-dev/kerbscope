@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Reflection;
 using System.Text.Json;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Models;
@@ -334,5 +336,17 @@ public sealed class McpToolsTests
         var result = await tools.VerifyCraEligibilityAsync(purchase, fault, SellerType.Dealer, PaymentMethod.Cash);
         Assert.Null(result.Report);
         Assert.Contains(field, result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRightsCheckTellsOtherAssistantsThatARepairIsNotOnlyForDay31()
+    {
+        var method = typeof(CarVerifierMcpTools).GetMethod(nameof(CarVerifierMcpTools.VerifyCraEligibilityAsync))!;
+        var description = method.GetCustomAttribute<DescriptionAttribute>()!.Description;
+
+        // Section 23 has no first day, and section 19(14) counts from the day of delivery (#593).
+        Assert.Contains("repair or replacement s.23", description, StringComparison.Ordinal);
+        Assert.Contains("a fault within six months of the day of delivery is presumed present on that day s.19(14)", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("31 days", description, StringComparison.Ordinal);
     }
 }

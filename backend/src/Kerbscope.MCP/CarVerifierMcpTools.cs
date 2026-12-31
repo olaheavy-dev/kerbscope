@@ -129,7 +129,7 @@ public sealed class CarVerifierMcpTools(
         Idempotent = true,
         OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Deterministically calculate UK Consumer Rights Act 2015 buyer remedy tier (0 to 30-day short-term right to reject s.22, 31 days to 6 calendar months repair or replace s.23, private-sale exclusion s.2) and whether Consumer Credit Act 1974 s.75 can make a credit card provider jointly liable, which depends on the cash price.")]
+    [Description("Deterministically calculate UK Consumer Rights Act 2015 buyer remedy tier (0 to 30-day short-term right to reject s.22, repair or replacement s.23, where a fault within six months of the day of delivery is presumed present on that day s.19(14), private-sale exclusion s.2) and whether Consumer Credit Act 1974 s.75 can make a credit card provider jointly liable, which depends on the cash price.")]
     public Task<CraEligibilityToolResult> VerifyCraEligibilityAsync(
         [Description("Vehicle purchase date in ISO yyyy-MM-dd format.")] string purchaseDate,
         [Description("Date the fault was reported in ISO yyyy-MM-dd format.")] string faultReportedDate,
