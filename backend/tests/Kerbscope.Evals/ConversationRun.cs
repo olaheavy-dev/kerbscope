@@ -36,10 +36,19 @@ public sealed record DriverMessage(
 
 /// <param name="Linked">The message that the AI linked. 0 for none.</param>
 /// <param name="Used">The message that the app then used. 0 for none: the AI linked none, or our code did not use it.</param>
+/// <param name="Place">Where the earlier fact stands (#590): first, or closed under an answer.</param>
 /// <param name="Missing">What the answer needed and did not show.</param>
 /// <param name="TimedOut">Both tries took too long. The message counts as failed.</param>
 public sealed record DriverReply(
-    string Conversation, int Number, string Topic, int Linked, int Used, IReadOnlyList<string> Missing, bool TimedOut = false);
+    string Conversation, int Number, string Topic, int Linked, int Used, IReadOnlyList<string> Missing, bool TimedOut = false,
+    EarlierPlace Place = EarlierPlace.None);
+
+public enum EarlierPlace
+{
+    None,
+    First,
+    Under
+}
 
 /// <param name="Failures">Errors after a second try, or one timeout too many. One is enough to make the run useless.</param>
 public sealed record ConversationRunResult(IReadOnlyList<DriverReply> Replies, int Calls, IReadOnlyList<string> Failures, decimal SpentPounds)
@@ -50,13 +59,15 @@ public sealed record ConversationRunResult(IReadOnlyList<DriverReply> Replies, i
 /// <param name="Lost">Follow-ups for which the app used no earlier message, or one that does not say what they are about.</param>
 /// <param name="LostByOurCode">Those of them that the AI linked right.</param>
 /// <param name="Mistaken">Messages for which the app used an earlier message about something else.</param>
+/// <param name="WrongFirst">Those of them where the fact of that message is all that the person gets. The worst kind.</param>
+/// <param name="WrongUnder">Those of them where it is only a closed row under the answer. The answer itself is the one with no link.</param>
 /// <param name="AtStake">Follow-ups that need a fault code or a guide. The others need nothing, or only the records of the open car.</param>
-/// <param name="Failed">Those of them whose answer does not show all that it needs, and every message with a mistaken link.</param>
+/// <param name="Failed">Those of them whose answer does not show all that it needs, and every message with a mistaken link, but for a closed row.</param>
 /// <param name="TimedOut">Messages that took too long twice. They count as wrong, never as a right or a lost link.</param>
 /// <param name="TimedOutAtStake">Those of them that depend on the link, so they are in <paramref name="Failed"/> too.</param>
 public sealed record ConversationScore(
     int Messages, int RightTopics, int RightLinks, int FollowUps, int Lost, int LostByOurCode, int Mistaken, int Needed, int MissingFacts,
-    int AtStake, int Failed, int TimedOut, int TimedOutAtStake, int RightFollowUpLinks);
+    int AtStake, int Failed, int TimedOut, int TimedOutAtStake, int RightFollowUpLinks, int WrongFirst = 0, int WrongUnder = 0);
 
 /// <summary>Whole conversations through both AI steps, as the page has them (#283). It stops at its own limit.</summary>
 public static class ConversationRun
@@ -100,11 +111,13 @@ public static class ConversationRun
         foreach (var conversation in conversations)
         {
             var asked = new List<EarlierQuestion>();
+            var notSent = new HashSet<int>();
             foreach (var message in conversation.Messages)
             {
-                // As the page does: the last three questions about this car or about none, each with the mark of its answer.
-                var sent = asked.Index().Where(q => q.Item.RegistrationNumber is null || q.Item.RegistrationNumber == message.Car)
-                    .TakeLast(EarlierQuestions.Most).ToArray();
+                // As the page does (lib/chat/earlier.ts): the last three questions, each with the mark of its answer. They stop at
+                // a turn that the page cannot send: the card of another car, a hello, or a reply that asks which car it is.
+                var sent = asked.Index().Reverse().TakeWhile(q => q.Item.RegistrationNumber == message.Car && !notSent.Contains(q.Index))
+                    .Take(EarlierQuestions.Most).Reverse().ToArray();
                 int[] numbers = [.. sent.Select(q => q.Index + 1)];
                 var request = new AgentRunRequest(message.Says, message.Car, History:
                     [.. sent.Select(q => q.Item with { GoesOnFrom = Array.IndexOf(numbers, q.Item.GoesOnFrom ?? 0) is >= 0 and var at ? at + 1 : null })]);
@@ -135,15 +148,23 @@ public static class ConversationRun
                         break;
                     }
 
-                    var used = result.GoesOnFrom is { } from ? numbers[from - 1] : 0;
+                    var goesOnFrom = result.GoesOnFrom is { } from ? numbers[from - 1] : 0;
+                    var used = result.Earlier is { } earlier ? numbers[earlier.Number - 1] : goesOnFrom;
                     replies.Add(new(
                         conversation.Name,
                         asked.Count + 1,
                         TopicOf(result),
                         LinkIn(both.Calls.FirstOrDefault()?.Reply) is var link && link >= 1 && link <= numbers.Length ? numbers[link - 1] : 0,
                         used,
-                        [.. message.Needs.Where(need => !IsShown(need, result))]));
-                    asked.Add(new(message.Says, HelpTopicOf(result), result.FactIds, message.Car, used == 0 ? null : used));
+                        [.. message.Needs.Where(need => !IsShown(need, result))],
+                        Place: result.Earlier is null ? EarlierPlace.None : result.Earlier.ComesFirst ? EarlierPlace.First : EarlierPlace.Under));
+                    if (result.Status == AgentRunStatuses.Greeting
+                        || (message.Car is null && result.Status == AgentRunStatuses.EvidenceUnavailable && result.Handoff.ToAgentId == KerbscopeAgentCatalog.MotHistoryAnalystId))
+                    {
+                        notSent.Add(asked.Count);
+                    }
+
+                    asked.Add(new(message.Says, HelpTopicOf(result), result.FactIds, message.Car, goesOnFrom == 0 ? null : goesOnFrom));
                     break;
                 }
 
@@ -174,10 +195,12 @@ public static class ConversationRun
             rows.Sum(row => Label(row).Needs.Count),
             rows.Sum(row => row.Reply.Missing.Count),
             followUps.Count(row => Label(row).IsAtStake),
-            rows.Count(row => IsMistaken(row.Reply, row.Messages) || (Label(row).IsAtStake && row.Reply.Missing.Count > 0)),
+            rows.Count(row => (row.Reply.Place != EarlierPlace.Under && IsMistaken(row.Reply, row.Messages)) || (Label(row).IsAtStake && row.Reply.Missing.Count > 0)),
             rows.Count(row => row.Reply.TimedOut),
             rows.Count(row => row.Reply.TimedOut && Label(row).IsAtStake),
-            followUps.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)));
+            followUps.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)),
+            rows.Count(row => row.Reply.Place == EarlierPlace.First && IsMistaken(row.Reply, row.Messages)),
+            rows.Count(row => row.Reply.Place == EarlierPlace.Under && IsMistaken(row.Reply, row.Messages)));
 
         static DriverMessage Label((DriverReply Reply, IReadOnlyList<DriverMessage> Messages) row) => row.Messages[row.Reply.Number - 1];
     }
@@ -195,7 +218,7 @@ public static class ConversationRun
                 IsRightTopic(reply, label) ? null : $"topic {reply.Topic}, not {label.Topic}",
                 reply.TimedOut || IsRight(reply.Linked, reply.Number, messages) ? null : $"the AI linked {reply.Linked}, not {label.Follows ?? 0}",
                 !reply.TimedOut && label.NeedsLink && IsLost(reply, messages) ? "lost the subject" : null,
-                IsMistaken(reply, messages) ? $"used message {reply.Used}" : null,
+                IsMistaken(reply, messages) ? $"used message {reply.Used}{(reply.Place switch { EarlierPlace.First => ", first", EarlierPlace.Under => ", in a closed row", _ => "" })}" : null,
                 reply.Missing.Count == 0 ? null : $"does not show {string.Join(", ", reply.Missing)}"
             ];
             return $"{reply.Conversation}, {reply.Number}: \"{label.Says}\" {(wrong.All(w => w is null) ? "right" : string.Join("; ", wrong.OfType<string>()))}.";
@@ -209,7 +232,7 @@ public static class ConversationRun
         report.Add($"Right topics: {score.RightTopics} of {score.Messages}.");
         report.Add($"Right links by the AI: {score.RightLinks} of {score.Messages}, and {score.RightFollowUpLinks} of the {score.FollowUps} follow-ups.");
         report.Add($"Lost subjects: {score.Lost} of {score.FollowUps} follow-ups. The AI linked {score.LostByOurCode} of them right, and our code did not use the link.");
-        report.Add($"Mistaken links that reached an answer: {score.Mistaken}.");
+        report.Add($"Mistaken links that reached an answer: {score.Mistaken}. The wrong fact came first in {score.WrongFirst}, and stood in a closed row in {score.WrongUnder}.");
         report.Add($"Needed facts that did not show: {score.MissingFacts} of {score.Needed}.");
         report.Add($"Messages that took too long twice: {score.TimedOut}, and {score.TimedOutAtStake} of them depend on the link.");
         report.Add($"Failed: {score.Failed}. {score.AtStake} follow-ups depend on the link.");
@@ -231,8 +254,12 @@ public static class ConversationRun
             : "in between. Read the wrong ones and ask the owner.";
     }
 
-    /// <summary>A guide counts only when its text shows. The list of sources also names guides that the AI left out.</summary>
+    /// <summary>
+    /// A guide counts only when its text shows. The list of sources also names guides that the AI left out. The fact of the
+    /// earlier question counts too, open or in its row.
+    /// </summary>
     private static bool IsShown(string need, AgentRunResult result) =>
+        result.Earlier?.Guide?.Citation.SectionRef == need || result.Earlier?.FactId == need ||
         result.FactIds.Contains(need) || result.Guides.Any(guide => guide.Citation.SectionRef == need);
 
     private static bool IsRightTopic(DriverReply reply, DriverMessage label) => reply.Topic == label.Topic || reply.Topic == label.OrTopic;

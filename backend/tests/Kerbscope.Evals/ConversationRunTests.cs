@@ -88,12 +88,13 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
 
         Assert.Null(verdict.Failure);
         Assert.Equal(score.Messages, score.RightTopics);
-        Assert.Equal(score.Messages, score.RightLinks);
-        Assert.Equal(score.Lost, score.LostByOurCode);
+        // The page does not send what stands before the card of a car or a question that it cannot send, so 3 have nothing to link.
+        Assert.Equal(score.Messages - 3, score.RightLinks);
+        Assert.Equal(score.Lost - 3, score.LostByOurCode);
         Assert.Equal(0, score.Mistaken);
-        Assert.Equal((28, 28, 21), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
-        Assert.Equal((11, 9), (score.AtStake, score.Failed));
-        Assert.Equal((42, 9), (score.Needed, score.MissingFacts));
+        Assert.Equal((28, 25, 24), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
+        Assert.Equal((11, 7), (score.AtStake, score.Failed));
+        Assert.Equal((42, 7), (score.Needed, score.MissingFacts));
     }
 
     [Fact]
@@ -116,20 +117,25 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         [
             new("one", [
                 new("What does P0420 mean?", "history", ["obd.code"]),
+                // The link goes to the first one that is sent. This one is about the advert, but names nothing, so the app takes it.
+                new("is it serious", "history", ["MOT 1.1.14"]),
+                // This names a subject and points back, so the wrong fact is only a closed row under the right answer.
+                new("is that bulge in my tyre bad", "history", ["MOT 5.2.3"]),
+                // This names one and does not point back, so the app does not take it.
                 new("is a worn brake disc a fail", "history", ["MOT 1.1.14"]),
-                // The link goes to the first one. This names no subject, so the app takes it.
-                new("is that serious", "history", ["MOT 1.1.14"], Follows: 2),
-                // This names one, so the app does not.
-                new("what about the mileage", "history", [])])
+                // A question in between has a subject of its own, so the app does not take it.
+                new("is that dangerous", "history", ["MOT 1.1.14"], Follows: 4)])
         ];
         using var ai = new StandInAi(chat) { Link = _ => "1" };
 
         var run = await ConversationRun.AskAsync(ai, new LlmOptions(), chat);
         var score = ConversationRun.Score(chat, run.Replies);
 
-        Assert.Equal([0, 0, 1, 0], run.Replies.Select(r => r.Used));
-        Assert.Equal((1, 0, 1), (score.RightLinks, score.Lost, score.Mistaken));
-        Assert.Equal((4, 3, 1), (score.RightTopics, score.Needed, score.MissingFacts));
+        Assert.Equal([0, 1, 1, 0, 0], run.Replies.Select(r => r.Used));
+        Assert.Equal((1, 1, 1), (score.WrongFirst, score.WrongUnder, score.Failed));
+        Assert.Contains(ConversationRun.Judge(chat, run).Report, line => line.Contains("came first in 1, and stood in a closed row in 1", StringComparison.Ordinal));
+        Assert.Equal((1, 1, 2), (score.RightLinks, score.Lost, score.Mistaken));
+        Assert.Equal((5, 5, 1), (score.RightTopics, score.Needed, score.MissingFacts));
     }
 
     /// <summary>Text that is no JSON, every kind of JSON that is no object, and an object without a specialist.</summary>
@@ -179,8 +185,9 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         var verdict = ConversationRun.Judge(Set, run);
 
         Assert.Equal(mayPass && times == 1, run.IsValid);
-        // The first message has one fact, so nothing is left to choose and its second call is not made.
-        Assert.Equal(run.IsValid ? 59 : call - 1, run.Replies.Count);
+        // The first four messages have one fact, only the earlier one, or a form. So nothing is left to choose, and the fifth
+        // is the first one with a second call.
+        Assert.Equal(run.IsValid ? 59 : call == 1 ? 0 : 4, run.Replies.Count);
         Assert.Equal(run.IsValid, verdict.Failure is null);
         Assert.Equal(!run.IsValid, !verdict.Report.Any(line => line.StartsWith("RESULT", StringComparison.Ordinal)));
     }

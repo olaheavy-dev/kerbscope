@@ -17,6 +17,8 @@ The GOV.UK page about MOT results says that a car with a dangerous problem must 
 
 ### In short: Brake discs and drums
 
+Use for: brake disc, brake discs, brake drum, brake drums, worn, wear, cracked, crack, broken
+
 A brake disc or drum fails the MOT for wear only when it is significantly and obviously worn. Wear below the maker's recommended limit is not a reason to fail in itself. If it is cracked, broken, likely to break, not secure or missing, that is Dangerous: do not drive until it is repaired.
 
 ## [MOT 6.1.1] Chassis and structure corrosion outside prescribed areas

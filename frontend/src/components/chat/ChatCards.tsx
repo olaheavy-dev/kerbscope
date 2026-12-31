@@ -10,6 +10,7 @@ import {
 } from "@/components/chat/cardClasses";
 import { againName, ErrorBox, LimitBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
+import { EarlierFirst, EarlierRow } from "@/components/chat/EarlierQuestion";
 import { GuideText, LeadWords, WORDS_CLASS } from "@/components/chat/GuideText";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
@@ -86,6 +87,7 @@ export function AssistantAnswer({
   question,
   plate,
   result,
+  earlierQuestion,
   busy,
   onChoose,
   onRetry,
@@ -93,6 +95,8 @@ export function AssistantAnswer({
   question: string;
   plate?: string;
   result: AgentRunResult;
+  /** The words of the question that `result.earlier` is about. */
+  earlierQuestion?: string;
   busy: boolean;
   onChoose: (topic: HelpTopic) => void;
   onRetry: () => void;
@@ -100,7 +104,7 @@ export function AssistantAnswer({
   if (isTopicNeeded(result)) {
     return <TopicChoices question={question} disabled={busy} onChoose={onChoose} />;
   }
-  const { card } = result;
+  const { card, earlier } = result;
   // The visitor has no car check left, so nothing was looked at, and the reply says only that.
   const limit = result.status === "LimitReached" ? limitOf(result.summary) : null;
   if (limit)
@@ -113,7 +117,9 @@ export function AssistantAnswer({
   const isInWords = !card && result.status === "Completed";
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
-      {isInWords ? (
+      {earlier?.comesFirst ? <EarlierFirst fact={earlier} question={earlierQuestion} /> : null}
+      {/* After an earlier fact, all that is left to say is what the records of an open car warn of. */}
+      {earlier?.comesFirst && !card ? null : isInWords ? (
         <WordsPanel result={result} plate={plate} />
       ) : (
         <>
@@ -147,6 +153,9 @@ export function AssistantAnswer({
             {result.draftLetter}
           </p>
         </div>
+      ) : null}
+      {earlier && !earlier.comesFirst ? (
+        <EarlierRow fact={earlier} question={earlierQuestion} />
       ) : null}
       {isFromLaw(result) ? <p className="text-text-secondary text-sm">{NOT_ADVICE}</p> : null}
       <AnswerDetails result={result} />

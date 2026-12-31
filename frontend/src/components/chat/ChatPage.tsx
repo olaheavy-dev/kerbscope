@@ -188,6 +188,8 @@ type Reply =
       /** The checked text, which can arrive before the sources. */
       early: string;
       result?: AgentRunResult;
+      /** The person's words that `result.earlier` is about. */
+      earlierQuestion?: string;
       error?: Problem;
       /** The API's reference for the error, when it sent one. */
       reference?: string;
@@ -209,6 +211,8 @@ interface KeptChat {
   turns: Turn[];
   car: VehicleAuditResponse | null;
   saves: KeptSaves;
+  /** The number of the last turn. The smaller chat has only one turn, and the others leave a gap. */
+  lastId?: number;
   /** What they pressed Save for. Nothing after "Sign in" in the header. */
   wants?: { turn: number; place: SavePlace };
 }
@@ -245,7 +249,10 @@ function pageMade(turn: Turn): PageMade | null {
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
 
-/** What a later question can go on from: what the person asked, and what the reply was about. */
+/**
+ * What a later question can go on from: what the person asked, and what the reply was about. After a turn with none, a later
+ * question goes on from nothing before it.
+ */
 function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
   switch (reply.kind) {
     case "ask": {
@@ -462,7 +469,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   const resume = useEffectEvent((kept: KeptChat) => {
     if (turns.length > 0 || checking) return;
     const back = kept.turns.map(settledTurn);
-    countRef.current = Math.max(...back.map(({ id }) => id));
+    countRef.current = Math.max(kept.lastId ?? 0, ...back.map(({ id }) => id));
     // The page goes to the card with the Save button, and not to the newest one.
     shownRef.current = shownOf(back.at(-1)!);
     setTurns(back);
@@ -513,7 +520,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   /** The person goes to the sign-in page, so the chat waits for them. Gives back its attempt. */
   function keepForSignIn(wants?: KeptChat["wants"]) {
     if (turns.length === 0) return;
-    const chat = { car, saves: saving.kept(), wants };
+    const chat = { car, saves: saving.kept(), wants, lastId: countRef.current };
     const shown = wants?.turn ?? turns.at(-1)!.id;
     return keepChat<KeptChat>(
       { ...chat, turns },
@@ -745,7 +752,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     const asked = question.topic
       ? []
       : turns.filter((turn) => turn.id < id).flatMap((turn) => askedIn(turn) ?? []);
-    const earlier = earlierFor(asked, question.plate);
+    const earlier = earlierFor(asked, id, question.plate);
     let goesOnFrom: number | undefined;
     const update = (reply: Reply) =>
       setTurns((before) =>
@@ -772,8 +779,9 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
         },
         signal,
       );
-      goesOnFrom = turnOf(asked, question.plate, result.goesOnFrom);
-      outcome = replyFor(question, result);
+      goesOnFrom = turnOf(asked, id, question.plate, result.goesOnFrom);
+      const aboutTurn = turnOf(asked, id, question.plate, result.earlier?.number);
+      outcome = replyFor(question, result, asked.find(({ id }) => id === aboutTurn)?.question);
     } catch (error) {
       outcome = {
         kind: "ask",
@@ -851,6 +859,8 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     }
     show();
     const { signal } = newRequest();
+    // A check that fails leaves no turn, but its question may be what "that" is about next.
+    countRef.current++;
     setClosedTour(null);
     setChecking(wanted);
     setProblem(null);
@@ -920,6 +930,8 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     if (read?.kind === "unclear") {
       setProblem(null);
       setUnclear(text);
+      // The person can go on without choosing, and then these words have no turn.
+      countRef.current++;
       return;
     }
     if (read) {
@@ -1429,6 +1441,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
             question={reply.question.text}
             plate={reply.question.plate}
             result={reply.result}
+            earlierQuestion={reply.earlierQuestion}
             busy={busy}
             onChoose={(topic) => askAgain(turn, topic)}
             onRetry={() => askAgain(turn)}
@@ -1681,7 +1694,11 @@ const BAR_BUTTON_CLASS =
  * What to show for a result. Some results only say that details are missing, in words for the API. The API gives
  * those no seal to save them with: keep AsksForMore in backend/src/Kerbscope.Api/SaveSeals.cs the same as this.
  */
-function replyFor(question: Question, result: AgentRunResult): Reply {
+function replyFor(
+  question: Question,
+  result: AgentRunResult,
+  earlierQuestion: string | undefined,
+): Reply {
   if (result.verificationReasonCode === "missing-quote-items")
     return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
@@ -1696,5 +1713,7 @@ function replyFor(question: Question, result: AgentRunResult): Reply {
     !question.plate &&
     result.status === "EvidenceUnavailable" &&
     result.handoff.toAgentId === "mot-history-analyst";
-  return needsCar ? { kind: "which-car" } : { kind: "ask", question, early: "", result };
+  return needsCar
+    ? { kind: "which-car" }
+    : { kind: "ask", question, early: "", result, earlierQuestion };
 }

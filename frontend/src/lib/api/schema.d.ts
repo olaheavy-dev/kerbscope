@@ -426,6 +426,7 @@ export interface components {
             verificationReasonCode: string;
             factIds?: string[];
             guides?: components["schemas"]["GuidePassage"][];
+            earlier?: null | components["schemas"]["EarlierFact"];
             /** Format: int32 */
             goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
@@ -546,6 +547,21 @@ export interface components {
             typeApproval?: null | string;
             /** Format: date-time */
             fetchedAtUtc?: null | string;
+        };
+        EarlierCode: {
+            title: string;
+            text: string;
+            source: string;
+        };
+        EarlierFact: {
+            /** Format: int32 */
+            number: number | string;
+            factId: string;
+            names: string;
+            comesFirst: boolean;
+            saysNoAnswer: boolean;
+            code?: null | components["schemas"]["EarlierCode"];
+            guide?: null | components["schemas"]["GuidePassage"];
         };
         EarlierQuestion: {
             question: string;

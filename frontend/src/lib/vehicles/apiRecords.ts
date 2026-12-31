@@ -96,10 +96,11 @@ export function auditRecord(data: Schemas["VehicleAuditResponse"]): VehicleAudit
 }
 
 export function assistantRecord(data: Schemas["AgentRunResult"]): AgentRunResult {
-  const { card } = data;
+  const { card, earlier } = data;
   return {
     ...data,
     draftLetter: data.draftLetter ?? null,
+    earlier: earlier ? { ...earlier, number: integer(earlier.number) } : undefined,
     goesOnFrom: optional(data.goesOnFrom) ?? undefined,
     card: card
       ? {

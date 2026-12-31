@@ -7,6 +7,8 @@ import { withPlainDates } from "@/lib/vehicles/dates";
 export interface SavedPart {
   source?: string;
   licence?: string;
+  /** The words are the label of the earlier fact under it, or say that the new question has no answer. */
+  isBold?: true;
   /** More than one when the passage has several parts, each with a small heading. */
   words: Pick<PassageWords, "title" | "words">[];
   /** Where in the UK it applies, with a Markdown link. */
@@ -29,6 +31,15 @@ const HEADING = /(?:^|(?<=[.!?)] ))([A-Z][^.:!?\n]{1,60}): (?=[A-Z])/g;
 /** An Act or a regulation in full, or as our sources name it: "CRA 2015 s.22". */
 const LAW = /\b(?:Act|Regulations) (?:19|20)\d\d\b|\b[A-Z]{2,} (?:19|20)\d\d (?:s|reg)\.\d/;
 
+/**
+ * What EarlierFact.cs puts around the fact of an earlier question. A line of its own, so that nobody reads that fact as the
+ * answer to the new question.
+ */
+const OF_EARLIER_FACT = [
+  "About your earlier question",
+  "Kerbscope could not find a checked answer to your new question.",
+];
+
 /** A saved answer keeps no list of sources, so its words say if it is about the law. */
 export const isAboutLaw = (answer: string) => LAW.test(answer);
 
@@ -44,7 +55,9 @@ export function savedParts(answer: string): SavedPart[] {
     others = [];
   };
   for (const line of answer.split("\n")) {
-    const passage = passageOf(line);
+    const passage = OF_EARLIER_FACT.includes(line)
+      ? { isBold: true as const, words: [{ title: null, words: line }] }
+      : passageOf(line);
     if (!passage) others.push(line);
     else {
       endOthers();

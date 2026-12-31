@@ -41,6 +41,7 @@ public sealed record ObdLookupToolResult(
 /// </param>
 /// <param name="SearchText">The part of the content that search reads. Only for our own AI, so other apps do not get it twice.</param>
 /// <param name="Where">Where in the UK the passage applies, when that is not all of it.</param>
+/// <param name="Parts">Every short part, with the words that name it. Only for our own code.</param>
 public sealed record KnowledgeHitDto(
     string SectionRef,
     string Collection,
@@ -50,7 +51,8 @@ public sealed record KnowledgeHitDto(
     RagCitation Citation,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<PassageWords>? ShortWords,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Where = null,
-    [property: JsonIgnore] string? SearchText = null);
+    [property: JsonIgnore] string? SearchText = null,
+    [property: JsonIgnore] IReadOnlyList<ShortPart>? Parts = null);
 
 public sealed record KnowledgeSearchToolResult(
     string Query,

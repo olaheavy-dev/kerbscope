@@ -549,6 +549,21 @@ test("a saved passage has its source, its parts and where it applies", async ({ 
   await expectFits(page);
 });
 
+test("a saved earlier fact does not look like the answer to the new question", async ({ page }) => {
+  await openMyCars(page);
+  site.state.answers = [
+    answer("a", "is that dangerous?", {
+      answer:
+        "About your earlier question\nOBD P0420 (SAE J2012 / ISO 15031-6 generic OBD-II DTC): Catalyst System Efficiency Below Threshold (Bank 1).\nKerbscope could not find a checked answer to your new question.",
+    }),
+  ];
+  await button(page, "Open, YP17 KRI").click();
+  const opened = page.getByRole("dialog", { name: /YP17 KRI/ });
+  await expect(opened).toContainText("Kerbscope could not find a checked answer");
+  await look(page, "opened-earlier-fact");
+  await expectFits(page);
+});
+
 test("check again asks for today's records in the chat, from any page", async ({ page }) => {
   await openMyCars(page);
   await button(page, "Check again, YP17 KRI").click();
