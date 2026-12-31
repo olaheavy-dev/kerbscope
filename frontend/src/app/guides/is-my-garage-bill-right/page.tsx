@@ -155,7 +155,7 @@ export default function GarageBillGuidePage() {
         <Source>
           <OfficialLink href="https://www.gov.uk/vat-rates">GOV.UK, VAT rates</OfficialLink>
         </Source>
-        <div className={GUIDE_CARD_CLASS}>
+        <div className={`${GUIDE_CARD_CLASS} @container`}>
           <h3 id="example-title" className="text-lg leading-snug font-semibold text-balance">
             An example
           </h3>
@@ -170,10 +170,15 @@ export default function GarageBillGuidePage() {
                       : "font-normal"
                   }
                 >
-                  <th scope="row" className="py-1.5 pr-4 text-left [font-weight:inherit]">
+                  <th
+                    scope="row"
+                    className="py-1.5 pr-4 text-left [font-weight:inherit] @max-[12rem]:block @max-[12rem]:pr-0 @max-[12rem]:pb-0"
+                  >
                     {name}
                   </th>
-                  <td className="py-1.5 text-right font-mono tabular-nums">{price}</td>
+                  <td className="py-1.5 text-right font-mono tabular-nums @max-[12rem]:block @max-[12rem]:pt-0">
+                    {price}
+                  </td>
                 </tr>
               ))}
             </tbody>

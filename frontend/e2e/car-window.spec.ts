@@ -315,10 +315,14 @@ test("a device that cannot draw 3D keeps the picture and says why", async ({ pag
     HTMLCanvasElement.prototype.getContext = () => null;
   });
   await openWindow(page);
-  await page.getByRole("button", { name: "View in 3D" }).click();
+  const toggle = page.getByRole("button", { name: "View in 3D" });
+  await toggle.focus();
+  await toggle.press("Enter");
   await expect(page.getByText("The 3D view could not open")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show the picture" })).toHaveCount(0);
   await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
   await expect(page.getByRole("button", { name: /Inspect MOT defect 1/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "The car", exact: true })).toBeFocused();
 });
 
 test("a 3D car that does not download shows the picture, and can be tried again", async ({
@@ -330,6 +334,7 @@ test("a 3D car that does not download shows the picture, and can be tried again"
   await page.getByRole("button", { name: "View in 3D" }).click();
   await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
   await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show the picture" })).toHaveCount(0);
 
   // Only the hatchback file is unavailable.
   await page.getByText("Wrong body shape? Change it").click();
@@ -353,17 +358,22 @@ test("3D code that does not download shows the picture, and trying again loads i
     refused.push(route.request().url());
     return route.abort();
   });
-  await page.getByRole("button", { name: "View in 3D" }).click();
+  const toggle = page.getByRole("button", { name: "View in 3D" });
+  await toggle.focus();
+  await toggle.press("Enter");
   const again = page.getByRole("button", { name: "Try 3D again" });
   await expect3d(again).toBeVisible();
   await expect(page.getByText("The 3D view could not open")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show the picture" })).toHaveCount(0);
   await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+  await expect(page.getByRole("region", { name: "The car", exact: true })).toBeFocused();
   expect(refused.length).toBeGreaterThan(0);
 
   await page.unroute("**/_next/static/chunks/**");
   await again.click();
   await expect3d(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
   await expect(again).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show the picture" })).toBeVisible();
 });
 
 test("tapping a 3D pin shows that item, and an offside item is on the offside", async ({
