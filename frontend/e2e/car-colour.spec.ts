@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { bonnetOnPage } from "../journeys/paint-pixels";
+import { wholeWindow } from "./whole-window";
 
 // A checked car has the colour that DVLA records (#383).
 
@@ -95,9 +96,7 @@ for (const colour of ["WHITE", "BLACK", "SILVER", "YELLOW", "RED", "GREEN", "UNK
     await expect(car).toContainText(known ? `${WORDS} ${PAINT_WORDS}` : WORDS);
     if (!known) await expect(car).not.toContainText("The paint is");
     await page.waitForLoadState("networkidle");
-    await expect(car).toHaveScreenshot(`car-${colour.toLowerCase()}.png`, {
-      maxDiffPixelRatio: 0.005,
-    });
+    await expect(car).toHaveScreenshot(`car-${colour.toLowerCase()}.png`);
   });
 }
 
@@ -124,7 +123,7 @@ test("the car stays whole and grey when the file with its paint does not load", 
   expect(Math.max(...grey) - Math.min(...grey)).toBeLessThan(20);
   await expect(car).toContainText(WORDS);
   await expect(car).not.toContainText("The paint is");
-  await expect(car).toHaveScreenshot("no-paint-file.png", { maxDiffPixelRatio: 0.005 });
+  await expect(car).toHaveScreenshot("no-paint-file.png");
 });
 
 test("a card still saves, with a grey car, when the file with its paint does not load", async ({
@@ -150,9 +149,7 @@ test("a card still saves, with a grey car, when the file with its paint does not
   const path = test.info().outputPath("card.png");
   await download.saveAs(path);
   expect(blocked).toBeGreaterThan(0);
-  expect(await readFile(path)).toMatchSnapshot("saved-card-no-paint.png", {
-    maxDiffPixelRatio: 0.01,
-  });
+  expect(await readFile(path)).toMatchSnapshot("saved-card-no-paint.png");
 });
 
 test("no colour shows without the picture", async ({ page }) => {
@@ -186,8 +183,9 @@ test("the saved picture has the same paint as the card on the page", async ({ pa
   const path = test.info().outputPath("card.png");
   await download.saveAs(path);
   const file = await readFile(path);
-  await expect(card).toHaveScreenshot("report-card-red.png", { maxDiffPixelRatio: 0.01 });
-  expect(file).toMatchSnapshot("saved-card-red.png", { maxDiffPixelRatio: 0.01 });
+  await wholeWindow(page);
+  await expect(card).toHaveScreenshot("report-card-red.png");
+  expect(file).toMatchSnapshot("saved-card-red.png");
 });
 
 for (const colour of ["WHITE", "BLACK"]) {
@@ -196,9 +194,8 @@ for (const colour of ["WHITE", "BLACK"]) {
     await result.getByRole("button", { name: "Report card" }).click();
     const card = page.getByRole("article", { name: "Report card for YP17 KRI" });
     await expect(card.getByTestId("car-paint")).toBeVisible();
-    await expect(card).toHaveScreenshot(`report-card-${colour.toLowerCase()}.png`, {
-      maxDiffPixelRatio: 0.01,
-    });
+    await wholeWindow(page);
+    await expect(card).toHaveScreenshot(`report-card-${colour.toLowerCase()}.png`);
   });
 }
 

@@ -110,7 +110,7 @@ Take an issue that nobody has claimed, and comment first.
 - The full test run happens on GitHub, not on the owner's Mac before each push. What to run before a push is in `AGENTS.md`, under "Checks".
 - Advice, not a rule: on the owner's Mac, run one heavy job at a time (browser tests, Docker or a build), and commit often. The Mac crashed on 30 December 2026 while several ran at once, and we do not know the exact cause.
 - Merge with `tools/queue-pr.sh`. Each worktree that runs browser tests uses its own port, for example `E2E_PORT=7100` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
-- After a change to a page, make its pictures again with `--update-snapshots=all`: the 1% allowance hides small changes (#447).
+- After a change to a page, make its pictures again with `make screenshots-frontend`: it writes every picture that differs at all, also by less than a picture test allows.
 - Show the owner pictures of the options before you build a new look.
 - Made-up cars are for development and tests only. The one exception is the example on the home page. A sample plate has an I among its last three letters (#137).
 - No page links to About and Privacy yet. When the marked boxes on Privacy are filled, add the links in the footer and take away `robots`, so that search engines can find them.

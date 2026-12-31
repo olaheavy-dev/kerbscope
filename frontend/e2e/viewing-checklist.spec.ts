@@ -119,12 +119,10 @@ test("the car drives on with each check, and the posts fill from the left", asyn
       await page.mouse.move(0, 0);
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(violations).toEqual([]);
-      await expect(road.locator("..")).toHaveScreenshot("two-done.png", {
-        maxDiffPixelRatio: 0.01,
-      });
+      await expect(road.locator("..")).toHaveScreenshot("two-done.png");
     }
   }
-  await expect(road.locator("..")).toHaveScreenshot("all-done.png", { maxDiffPixelRatio: 0.01 });
+  await expect(road.locator("..")).toHaveScreenshot("all-done.png");
 });
 
 for (const { faults, name } of [
@@ -150,9 +148,7 @@ for (const { faults, name } of [
     await page.setViewportSize({ width: 390, height: 800 });
     await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
     if (faults === 40) {
-      await expect(list.locator("[data-road]").locator("..")).toHaveScreenshot("long-list.png", {
-        maxDiffPixelRatio: 0.01,
-      });
+      await expect(list.locator("[data-road]").locator("..")).toHaveScreenshot("long-list.png");
       return;
     }
     // Usual text on a usual phone has its posts.
@@ -161,9 +157,7 @@ for (const { faults, name } of [
     await expect(list.getByRole("status")).toBeVisible();
     // The posts and the car have our colours, so they need our sky behind them and not the person's background.
     await expect(list.locator("[data-road]")).toHaveCSS("background-color", SKY);
-    await expect(list.locator("[data-road]").locator("..")).toHaveScreenshot("forced-colours.png", {
-      maxDiffPixelRatio: 0.01,
-    });
+    await expect(list.locator("[data-road]").locator("..")).toHaveScreenshot("forced-colours.png");
   });
 
 test("the car moves smoothly for a person who did not ask for less motion", async ({ page }) => {

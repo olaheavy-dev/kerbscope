@@ -101,7 +101,7 @@ test("the card, its window and the viewing checklist look as approved", async ({
   // Tall enough for all of it: a short screen cuts it, or puts the Ask bar over it.
   await page.setViewportSize({ ...page.viewportSize()!, height: 1800 });
   const card = await openCard(page);
-  await expect(card).toHaveScreenshot("similar-cars.png", { maxDiffPixelRatio: 0.01 });
+  await expect(card).toHaveScreenshot("similar-cars.png");
   for (const [name, picture] of [
     ["View details", "similar-cars-window.png"],
     ["Viewing checklist", "viewing-checklist.png"],
@@ -112,7 +112,7 @@ test("the card, its window and the viewing checklist look as approved", async ({
       await page.getByRole("dialog").getByRole("checkbox").first().check();
       await page.mouse.move(0, 0);
     }
-    await expect(page).toHaveScreenshot(picture, { maxDiffPixelRatio: 0.01 });
+    await expect(page).toHaveScreenshot(picture);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
   }

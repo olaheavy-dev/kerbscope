@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { wholeWindow } from "./whole-window";
 
 const audit = (plate: string, make: string, model: string, year: number, defects: object[]) => ({
   vehicle: {
@@ -138,7 +139,8 @@ test("from one car's result to two cars in the chat, with no plate in the addres
 
 test("the card of two cars looks as approved", async ({ page }) => {
   await compareTyped(page);
-  await expect(card(page)).toHaveScreenshot("compare-card.png", { maxDiffPixelRatio: 0.01 });
+  await wholeWindow(page);
+  await expect(card(page)).toHaveScreenshot("compare-card.png");
 });
 
 test("the details open over the chat, and every way to close them leads back", async ({ page }) => {
@@ -147,7 +149,7 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(details(page).getByRole("button", { name: "Close" })).toBeFocused();
   await expect(details(page)).toContainText("Ask both sellers");
   await expectNoAccessProblems(page);
-  await expect(page).toHaveScreenshot("compare-details.png", { maxDiffPixelRatio: 0.01 });
+  await expect(page).toHaveScreenshot("compare-details.png");
 
   await page.keyboard.press("Escape");
   await expect(details(page)).toBeHidden();

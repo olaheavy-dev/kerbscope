@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing } from "./drawings";
+import { wholeWindow } from "./whole-window";
 
 // No backend runs here, so the refusals are prepared. The words are the server's, and it has its own tests
 // for them (backend VisitorLimitTests). `journeys/limits.spec.ts` reaches a limit on the real server.
@@ -24,7 +25,7 @@ async function check(page: Page, message: Locator, picture: string, around: Loca
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
-  await expect(around).toHaveScreenshot(picture, { maxDiffPixelRatio: 0.01 });
+  await expect(around).toHaveScreenshot(picture);
 }
 
 /** How many parts each drawing has. */
@@ -160,6 +161,9 @@ test("a rating over the limit says so under the answer", async ({ page }) => {
   const answer = page.getByRole("article", { name: "Answer" });
   await answer.getByRole("button", { name: "Yes" }).click();
 
+  // The alert makes the page taller, so it must be there before the window takes the page's height.
+  await expect(answer.getByRole("alert")).toBeVisible();
+  await wholeWindow(page);
   await check(page, answer.getByRole("alert"), "rating.png", answer);
 });
 

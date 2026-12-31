@@ -2,7 +2,7 @@
 # The end-to-end tests against Chromium in Playwright's Linux image, so every machine renders the
 # same pixels and the screenshots in e2e/screenshots/ are compared. The tests and the standalone
 # server run here; the browser reaches the server through Playwright's connection. Arguments go to
-# `playwright test`, e.g. --update-snapshots=changed (make screenshots-frontend).
+# `playwright test`, e.g. --update-snapshots=all (make screenshots-frontend).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

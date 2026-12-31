@@ -261,15 +261,15 @@ test("a car that loads looks as approved", async ({ page }) => {
   await page.getByLabel(/number plate$/).fill("YP17 KRI");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByTestId("car-waiting")).toBeVisible();
-  await expect(page).toHaveScreenshot("loading.png", { maxDiffPixelRatio: 0.01 });
+  await expect(page).toHaveScreenshot("loading.png");
 });
 
 test("a page that breaks says so, and looks as approved", async ({ page }) => {
   await breakThePage(page);
-  await expect(page).toHaveScreenshot("could-not-show.png", { maxDiffPixelRatio: 0.01 });
+  await expect(page).toHaveScreenshot("could-not-show.png");
 });
 
 test("a site that breaks says so, and looks as approved", async ({ page }) => {
   await breakEveryPage(page);
-  await expect(page).toHaveScreenshot("could-not-show-last.png", { maxDiffPixelRatio: 0.01 });
+  await expect(page).toHaveScreenshot("could-not-show-last.png");
 });

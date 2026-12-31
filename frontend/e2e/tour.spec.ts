@@ -331,8 +331,6 @@ test("each step looks as chosen", async ({ page }) => {
   for (const [index, { id, title }] of TOUR_STEPS.entries()) {
     if (index > 0) await inTour(page, "Next").click();
     await expect(tour(page).getByRole("heading")).toHaveText(title);
-    await expect(tour(page)).toHaveScreenshot(`tour-${id}.png`, {
-      maxDiffPixelRatio: 0.01,
-    });
+    await expect(tour(page)).toHaveScreenshot(`tour-${id}.png`);
   }
 });

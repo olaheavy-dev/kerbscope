@@ -452,7 +452,6 @@ for (const width of [360, 768, 1440]) {
     await loadPicturesBelow(page);
     await expect(page).toHaveScreenshot(`page-${width}.png`, {
       fullPage: true,
-      maxDiffPixelRatio: 0.01,
     });
   });
 }
@@ -466,6 +465,5 @@ test("the page with very large text on a phone", async ({ page }, testInfo) => {
   await settle(page);
   await expect(page).toHaveScreenshot("page-large-text.png", {
     fullPage: true,
-    maxDiffPixelRatio: 0.01,
   });
 });
