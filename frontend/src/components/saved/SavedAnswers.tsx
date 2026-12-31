@@ -247,7 +247,7 @@ function Answer({ answer }: { answer: SavedAnswerItem }) {
             {OPENED.recalls}
           </p>
         ) : (
-          savedParts(answer.answer).map(({ source, licence, words, where }, at) => (
+          savedParts(answer.answer).map(({ source, licence, isBold, words, where }, at) => (
             <div key={at}>
               {source ? <p className="text-text-secondary max-w-[68ch] text-sm">{source}</p> : null}
               {licence ? <p className="text-text-secondary text-xs">{licence}</p> : null}
@@ -256,7 +256,7 @@ function Answer({ answer }: { answer: SavedAnswerItem }) {
                   <HeadedWords words={words} />
                 </div>
               ) : (
-                <p className={WORDS_CLASS}>{words[0]!.words}</p>
+                <p className={`${WORDS_CLASS} ${isBold ? "font-bold" : ""}`}>{words[0]!.words}</p>
               )}
               {where ? <WhereInUk where={where} /> : null}
             </div>

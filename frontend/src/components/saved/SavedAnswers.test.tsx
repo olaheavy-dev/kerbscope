@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
+import { csharp } from "@/lib/assistant/testing/passages";
 import type { SavedAnswerItem } from "@/lib/saved/calls";
 
 import { SavedAnswers } from "./SavedAnswers";
@@ -65,4 +66,21 @@ it("makes no link from what a tester wrote, as in the chat", async () => {
   const shown = await open(`DVSA MOT record: ${note}`);
   expect(shown).toHaveTextContent(note);
   expect(within(shown).queryByRole("link")).toBeNull();
+});
+
+// A save keeps the words of EarlierFact.cs, in its order: the label, the fact, and that the new question has no answer.
+it("never shows the fact of an earlier question as the answer to the new one", async () => {
+  const sentence = (name: string) =>
+    new RegExp(`string ${name} = "(.+)";`).exec(
+      csharp("Kerbscope.Agents/Harness/EarlierFact.cs"),
+    )![1]!;
+  const lines = [sentence("Label"), "OBD P0420: Catalyst low.", sentence("NoAnswer")];
+  const shown = await open([...lines, "DVLA: Taxed."].join("\n"), {
+    question: "is that dangerous?",
+  });
+
+  expect(shown).toHaveTextContent(`is that dangerous?${lines.join("")}DVLATaxed.`);
+  for (const line of [lines[0]!, lines[2]!]) {
+    expect(within(shown).getByText(line)).toHaveClass("font-bold");
+  }
 });

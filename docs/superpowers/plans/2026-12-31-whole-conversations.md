@@ -4,6 +4,8 @@ Three parts. The first two are done and free. The third is built and has **not**
 
 ## 1. "Is that dangerous?" keeps the fault code (#488)
 
+**Replaced on the same day by [the earlier fact first](2026-12-31-earlier-fact-first.md) (#590).** The code still shows. The guide that matched only an everyday word does not. The price and the scores of that plan are the ones to use.
+
 The word "dangerous" matches our guide about brake discs, so the chat dropped the code of the question before. Now it looks the code up too, when all of these are true:
 
 - the AI linked the new question to an earlier one, and that one has a fault code;
@@ -66,6 +68,8 @@ A stand-in that makes every choice right shows the best score that today's code 
 - One more needed fact does not show, in a message that names its own subject: "back to the cat s thing, does that show on the MOT". Our search finds no guide for those words.
 
 A better AI cannot repair any of this. It is the price of the rule that a wrong link never changes an answer.
+
+These are the numbers before #590. Since then 24 of 28 lose their subject and 7 of the 11 fail, for the reasons in [its plan](2026-12-31-earlier-fact-first.md).
 
 ### What the run does not test
 

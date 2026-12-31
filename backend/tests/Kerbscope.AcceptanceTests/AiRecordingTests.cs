@@ -138,8 +138,8 @@ public sealed partial class AiRecordingTests
         ["follow-up-no-car-open"] = new(
             Asks("is that serious?", history: [new { question = "What does P0420 mean?", topic = "History", factIds = (string[])["obd.code"] }]),
             [Follows("1", Mot)]),
-        ["follow-up-finds-nothing-alone"] = new(Asks("is it an easy fix?", Car, history: AboutACode), [Follows("1", Mot), Facts("obd.code")]),
-        ["follow-up-finds-a-guide-alone"] = new(Asks("is that dangerous?", Car, history: AboutACode), [Follows("1", Mot), Facts("mot.latest")]),
+        ["follow-up-finds-nothing-alone"] = new(Asks("is it an easy fix?", Car, history: AboutACode), [Follows("1", Mot), Facts("mot.defects")]),
+        ["follow-up-finds-a-guide-alone"] = new(Asks("is that dangerous?", Car, history: AboutACode), [Follows("1", Mot)]),
         ["follow-up-linked-by-mistake"] = new(Asks("what about the mileage?", Car, history: AboutACode), [Follows("1", Mot), Facts("vehicle.mileage")]),
         ["follow-up-in-a-row"] = new(
             Asks("is it an easy fix?", Car, history: [.. AboutACode, new { question = "is that serious?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car }]),
@@ -150,7 +150,7 @@ public sealed partial class AiRecordingTests
                 .. AboutACode,
                 new { question = "is that serious?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car, goesOnFrom = 1 }
             ]),
-            [Follows("2", Mot), Facts("obd.code")]),
+            [Follows("2", Mot), Facts("mot.defects")]),
         ["follow-up-unclear"] = new(Asks("and the other thing?", Car, history: AboutBrakes), [Follows("none", "unclear")]),
         ["follow-up-off-topic"] = new(Asks("and in York?", history: [new { question = "Best pizza in Leeds?" }]), [Follows("1", "off-topic")]),
         ["unclear-is-not-for-a-first-question"] = new(Asks("and the other thing?", Car), [Chooses("unclear")]),

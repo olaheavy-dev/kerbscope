@@ -230,9 +230,7 @@ public sealed class SpecialistChooser(
             var id = json.RootElement.GetProperty("specialist").GetString();
             if (ChoiceIds.Contains(id, StringComparer.Ordinal) || (isFollowUp && id == UnclearId))
             {
-                return (id, isFollowUp && !QuestionSubject.IsIn(request.Message)
-                    ? FollowedIn(json.RootElement, earlier)
-                    : null);
+                return (id, isFollowUp ? FollowedIn(json.RootElement, earlier) : null);
             }
 
             logger?.LogWarning("The AI chose an unknown specialist; asking the person.");

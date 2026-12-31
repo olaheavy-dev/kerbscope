@@ -59,6 +59,25 @@ export function CardIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+/** A speech bubble with an arrow back. */
+export function EarlierIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+      <path d="M10.2 6.8 7.5 9.5l2.7 2.7M7.5 9.5h6a2.6 2.6 0 0 1 2.6 2.6v1" />
+    </svg>
+  );
+}
+
 export function NotKnownIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg

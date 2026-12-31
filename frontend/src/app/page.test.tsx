@@ -2801,7 +2801,7 @@ describe("a chat that goes on (#63)", () => {
     return fetchMock;
   }
 
-  it("sends the last questions about this car, and none of another car's", async () => {
+  it("sends the last questions about this car, and none from before another car", async () => {
     const fetchMock = mockCars([
       () => history("First answer.", ["mot.defects"]),
       () => history("Second answer.", ["vehicle.identity"]),
@@ -2826,19 +2826,114 @@ describe("a chat that goes on (#63)", () => {
 
     const about = { registrationNumber: "YP17KRI" };
     const first = { question: "Any faults?", topic: "History", factIds: ["mot.defects"], ...about };
-    const second = {
-      question: "is that dangerous?",
-      topic: "History",
-      factIds: ["vehicle.identity"],
-      ...about,
-    };
     expect(sent(fetchMock, "/stream")).toEqual([
       { message: "Any faults?", ...about },
       { message: "is that dangerous?", ...about, history: [first] },
       { message: "is this one taxed?", registrationNumber: "MK15CLI" },
-      { message: "is that expensive to fix?", ...about, history: [first, second] },
+      { message: "is that expensive to fix?", ...about },
     ]);
   });
+
+  // "That" can be about any of these, so the page must not send what stands before one (#590).
+  const lost = () => history("An answer.", []);
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  const newTurn = async (act: () => void) => {
+    const before = screen.queryAllByTestId("chat-turn").length;
+    act();
+    await waitFor(() => expect(screen.getAllByTestId("chat-turn").length).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.queryByText("Working on your answer.")).toBeNull());
+  };
+  it.each<[string, (() => Response)[], () => Promise<void>]>([
+    [
+      "a question that needs a car",
+      [() => answer("mot-history-analyst", { status: "EvidenceUnavailable" })],
+      async () => {
+        say("my pedal goes to the floor");
+        await waitFor(() => expect(lastTurn()).toHaveTextContent("Which car is it?"));
+      },
+    ],
+    [
+      "a hello that says more",
+      [() => Response.json({ ...RUN, status: "Greeting", summary: "Hello to you." })],
+      async () => {
+        say("hi, my pedal goes to the floor");
+        await waitFor(() => expect(lastTurn()).toHaveTextContent("Hello to you."));
+      },
+    ],
+    ["a question about finance", [], () => newTurn(() => say("Is my PCP deal any good?"))],
+    ["a finance card", [], () => newTurn(() => press("Finance offer"))],
+    ["a comparison", [], () => newTurn(() => say("Compare two cars"))],
+    ["the credits", [], () => newTurn(() => say("Who made the pictures?"))],
+    [
+      "a card that asks which car",
+      [],
+      () => newTurn(() => say("Does it have any safety recalls?")),
+    ],
+    ["the card of a car", [], () => openCar("YP17KRI")],
+    [
+      "a tour that the person closed",
+      [],
+      async () => {
+        await newTurn(() => say("Show me around"));
+        press(/^Close/);
+      },
+    ],
+    [
+      "a car whose check failed, with its question",
+      [],
+      async () => {
+        say("my pedal goes to the floor on AB12 CDE");
+        await screen.findByText(/Then we answer/);
+      },
+    ],
+  ])("sends nothing from before %s", async (_, replies, between) => {
+    const fetchMock = mockCars([() => history("About the discs.", []), ...replies, lost]);
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(init?.body).includes('"AB12CDE"')
+        ? new Response("", { status: 503 })
+        : respond(input, init),
+    );
+    render(<Home />);
+    say("how worn can brake discs get");
+    await screen.findByText("About the discs.");
+    await between();
+    // A card can have a box for a number plate of its own.
+    fireEvent.change(screen.getByRole("textbox", { name: /^Ask (?:a question|about this car)/ }), {
+      target: { value: "is that dangerous?" },
+    });
+    fireEvent.click(goButton());
+    await waitFor(() =>
+      expect(sent(fetchMock, "/stream").at(-1)!.message).toBe("is that dangerous?"),
+    );
+    expect(sent(fetchMock, "/stream").at(-1)).not.toHaveProperty("history");
+  });
+
+  it.each([
+    ["an error", () => new Response("", { status: 503 })],
+    ["a refusal", () => answer("mot-history-analyst", { status: "PolicyBlocked" })],
+    ["no topic", () => Response.json({ ...RUN, status: "TopicNeeded" })],
+    ["an off-topic reply", () => Response.json({ ...RUN, status: "OffTopic" })],
+    ["the daily limit", () => Response.json({ ...RUN, status: "LimitReached" })],
+    ["no source", () => answer("consumer-rights-specialist", { status: "EvidenceUnavailable" })],
+  ])(
+    "still sends a question that got %s, so the server knows that it came between",
+    async (_, reply) => {
+      const fetchMock = mockCars([() => history("About the discs.", []), reply, lost]);
+      render(<Home />);
+      say("how worn can brake discs get");
+      await screen.findByText("About the discs.");
+      say("my pedal goes to the floor");
+      await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(2));
+      await waitFor(() => expect(box()).toBeEnabled());
+      await pause();
+      say("is that dangerous?");
+      await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(3));
+      expect(
+        (sent(fetchMock, "/stream")[2]!.history as { question: string }[]).map((q) => q.question),
+      ).toEqual(["how worn can brake discs get", "my pedal goes to the floor"]);
+    },
+  );
 
   it("knows a fault that the person pressed, and a card that took an answer's place", async () => {
     const fetchMock = mockCars([

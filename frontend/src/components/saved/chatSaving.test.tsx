@@ -263,6 +263,7 @@ describe("without a sign-in", () => {
     // A new turn gets a new number.
     await ask("Is it cheap to run?");
     expect(screen.getAllByTestId("chat-turn")).toHaveLength(3);
+    expect(calls("stream")[0].history).toMatchObject([{ question: "Is it reliable?" }]);
   });
 
   it("comes back to the conversation and saves that", async () => {
@@ -295,6 +296,26 @@ it("keeps an open chat for a person who presses Sign in in the header, and saves
   expect(screen.getAllByTestId("chat-turn").at(-1)).toHaveFocus();
   expect(calls("save-car")).toEqual([]);
   expect(sessionStorage).toHaveLength(0);
+});
+
+it("does not go on from the one turn of a smaller chat, because the others came between", async () => {
+  const shown = await check();
+  await ask("Is it reliable?");
+  await ask("my pedal goes to the floor");
+  const link = Object.assign(document.createElement("a"), { href: "/sign-in" });
+  const noKeys = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+  act(() => leaveToSignIn({ ...noKeys, currentTarget: link }));
+  shown.unmount();
+  await finishSteps();
+  const kept = JSON.parse(sessionStorage.getItem("kerbscope-come-back")!);
+  kept.chat.turns = kept.chat.turns.slice(1, 2);
+  sessionStorage.setItem("kerbscope-come-back", JSON.stringify(kept));
+  finishSignIn();
+  page();
+  await screen.findByText("Answer number 1.");
+  fetched.mockClear();
+  await ask("is that dangerous?");
+  expect(calls("stream")[0]).not.toHaveProperty("history");
 });
 
 it("says Saved about nothing once nobody is signed in", async () => {

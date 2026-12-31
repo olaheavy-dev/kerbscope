@@ -84,7 +84,8 @@ public sealed class ChatMemoryApiTests
 
         Assert.Equal("Completed", followUp.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, first.GetProperty("goesOnFrom").ValueKind);
-        Assert.Equal(1, followUp.GetProperty("goesOnFrom").GetInt32());
+        // "Any faults" names no fault code and no rule, so the next question starts again.
+        Assert.Equal(JsonValueKind.Null, followUp.GetProperty("goesOnFrom").ValueKind);
         Assert.Contains("front brake disc worn", followUp.GetProperty("summary").GetString(), StringComparison.Ordinal);
         Assert.Equal(2, ai.Sent.Count);
         Assert.Contains("1. Any faults on [registration]? (topic: history; showed: mot.defects)", ai.Sent[0], StringComparison.Ordinal);
@@ -97,6 +98,43 @@ public sealed class ChatMemoryApiTests
         Assert.Contains("sill corroded", second.GetProperty("summary").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("front brake disc", second.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("YP17", second.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>What the page gets for a code and then "is that dangerous?" (#590), and what a save of it keeps.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("YP17 KRI")]
+    public async Task TheEarlierFactIsInAPartOfItsOwn_AndIsSavedWithoutThePersonsWords(string? car)
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(ai);
+        using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", $"driver-earlier-{car is null}");
+
+        var answer = await AskAsync(client, new
+        {
+            message = "is that dangerous?",
+            registrationNumber = car,
+            history = new[] { new { question = "my reader says P0420", topic = "History" } }
+        });
+
+        Assert.Equal("Completed", answer.GetProperty("status").GetString());
+        var earlier = answer.GetProperty("earlier");
+        Assert.Equal(1, earlier.GetProperty("number").GetInt32());
+        Assert.True(earlier.GetProperty("comesFirst").GetBoolean());
+        Assert.True(earlier.GetProperty("saysNoAnswer").GetBoolean());
+        Assert.Equal("Fault code P0420", earlier.GetProperty("code").GetProperty("title").GetString());
+        Assert.Equal("Catalyst System Efficiency Below Threshold (Bank 1).", earlier.GetProperty("code").GetProperty("text").GetString());
+        Assert.Equal(JsonValueKind.Null, earlier.GetProperty("guide").ValueKind);
+        Assert.Empty(answer.GetProperty("citations").EnumerateArray());
+        Assert.DoesNotContain("my reader", answer.GetRawText(), StringComparison.Ordinal);
+
+        var seal = answer.GetProperty("saveSeal");
+        var kept = seal.GetProperty("summary").GetString()!;
+        Assert.Contains("About your earlier question\nOBD P0420", kept, StringComparison.Ordinal);
+        Assert.Contains("\nKerbscope could not find a checked answer to your new question.", kept, StringComparison.Ordinal);
+        using var save = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { conversationId = Guid.NewGuid(), answers = new[] { seal } });
+        Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
     }
 
     /// <summary>The stand-in links question 1 of the list. Its mark is missing or forged, and that changes no more than the subject.</summary>
@@ -117,7 +155,8 @@ public sealed class ChatMemoryApiTests
             history = new object[] { new { question = "is it ok?", goesOnFrom = JsonElement.Parse(mark) }, new { question = "What does P0420 mean?" } }
         });
 
-        Assert.Equal(1, answer.GetProperty("goesOnFrom").GetInt32());
+        // Question 1 names nothing, so the answer goes on from nothing.
+        Assert.Equal(JsonValueKind.Null, answer.GetProperty("goesOnFrom").ValueKind);
         Assert.DoesNotContain("P0420", answer.GetProperty("summary").GetString(), StringComparison.Ordinal);
     }
 
