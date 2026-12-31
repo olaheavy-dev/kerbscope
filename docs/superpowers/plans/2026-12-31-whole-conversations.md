@@ -69,6 +69,8 @@ A stand-in that makes every choice right shows the best score that today's code 
 
 A better AI cannot repair any of this. It is the price of the rule that a wrong link never changes an answer.
 
+These are the numbers before #590. Since then 24 of 28 lose their subject and 7 of the 11 fail, for the reasons in [its plan](2026-12-31-earlier-fact-first.md).
+
 ### What the run does not test
 
 - **Rights and letters.** The run sends no purchase details, so a rights question gets "Kerbscope needs the purchase date" and a letter is the neutral draft. Only their topics and links are scored, never their facts. Adding the details needs new labels for who sold the car, so it is not part of this change.

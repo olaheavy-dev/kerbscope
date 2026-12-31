@@ -115,7 +115,7 @@ public sealed class ChatMemoryApiTests
         {
             message = "is that dangerous?",
             registrationNumber = car,
-            history = new[] { new { question = "zzreader says P0420", topic = "History" } }
+            history = new[] { new { question = "my reader says P0420", topic = "History" } }
         });
 
         Assert.Equal("Completed", answer.GetProperty("status").GetString());
@@ -127,7 +127,7 @@ public sealed class ChatMemoryApiTests
         Assert.Equal("Catalyst System Efficiency Below Threshold (Bank 1).", earlier.GetProperty("code").GetProperty("text").GetString());
         Assert.Equal(JsonValueKind.Null, earlier.GetProperty("guide").ValueKind);
         Assert.Empty(answer.GetProperty("citations").EnumerateArray());
-        Assert.DoesNotContain("zzreader", answer.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("my reader", answer.GetRawText(), StringComparison.Ordinal);
 
         var seal = answer.GetProperty("saveSeal");
         var kept = seal.GetProperty("summary").GetString()!;

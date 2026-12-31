@@ -118,8 +118,8 @@ const EXAMPLES: Record<string, Example> = {
     card: car,
   },
   row: {
-    first: "I have had it checked by two garages who do not agree, and now my reader says P0420",
-    quote: "“…now my reader says P0420”",
+    first: "the engine light came on again today on my dash and my reader says P0420",
+    quote: "“…and my reader says P0420”",
     then: "would that disc be worn too much?",
     earlier: { ...code, comesFirst: false },
   },

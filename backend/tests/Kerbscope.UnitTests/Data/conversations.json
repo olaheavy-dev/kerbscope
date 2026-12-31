@@ -61,7 +61,7 @@
       { "says": "is that dangerous?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["obd.code"], "needs": ["obd.code"], "never": ["source.1"] },
       { "says": "is this any good?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "facts": ["mot.latest"], "needs": ["mot.latest", "mot.defects"], "never": ["obd.code"] },
       { "says": "what about this one?", "car": "MK15 CLI", "specialist": "mot-history-analyst", "facts": ["mot.latest"], "needs": ["vehicle.mileage", "mot.defects"], "never": ["obd.code"] },
-      { "says": "so is it dangerous?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 1, "facts": ["obd.code"], "needs": ["obd.code", "mot.defects"] },
+      { "says": "so is it dangerous?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 1, "subject": 0, "facts": ["mot.defects"], "needs": ["mot.defects"], "never": ["obd.code"] },
       { "says": "and the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"], "never": ["obd.code"] }
     ]
   }

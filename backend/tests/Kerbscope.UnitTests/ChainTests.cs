@@ -15,7 +15,8 @@ namespace Kerbscope.UnitTests;
 /// <summary>
 /// Every chat of up to 4 questions, where each one starts something new or goes on from an earlier one. The subject of an
 /// answer is always the one that its own chain started with, never one from beside it. A chain goes on only from a fault code
-/// or a named rule of the MOT manual (#590). After anything else, the follow-up starts again.
+/// or a named rule of the MOT manual, and only over questions that name nothing (#590). After anything else, the follow-up
+/// starts again.
 /// </summary>
 public sealed class ChainTests
 {
@@ -66,7 +67,9 @@ public sealed class ChainTests
             async Task AskAsync(string says, int? link)
             {
                 count++;
-                var start = link is { } from && before[from].Start is var its && its < at && (Codes.Any(before[its].Says.Contains) || before[its].Says is not "Do I have to pay ULEZ?" && Guides.Contains(before[its].Says)) ? its : at;
+                var start = link is { } from && before[from].Start is var its && its < at && (Codes.Any(before[its].Says.Contains) || before[its].Says is not "Do I have to pay ULEZ?" && Guides.Contains(before[its].Says))
+                    // Only questions that name nothing may stand between them.
+                    && before[(its + 1)..].All(turn => Follow.Contains(turn.Says) || turn.Says is "is it ok?") ? its : at;
                 var asked = before.Append(new Turn(says, car, start, null)).ToArray();
                 var result = await chat.AskAsync(says, car, before, link + 1);
 

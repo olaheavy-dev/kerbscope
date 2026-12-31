@@ -147,6 +147,26 @@ public sealed class McpToolsTests
         Assert.All(result.Hits, hit => Assert.False(string.IsNullOrWhiteSpace(hit.Citation.Title)));
     }
 
+    /// <summary>"Missing" is also how people say that an engine runs badly. The rule on the filter needs the filter.</summary>
+    [Theory]
+    [InlineData("my diesel is missing", false)]
+    [InlineData("diesel with a missing exhaust", false)]
+    [InlineData("is a missing exhaust an MOT fail", false)]
+    [InlineData("the dpf is missing", true)]
+    [InlineData("someone removed the particulate filter", true)]
+    [InlineData("smoke from my diesel, and something is missing", true)]
+    [InlineData("diesel failed on emissions", true)]
+    [InlineData("What does MOT 8.2.2 say about a missing one?", true)]
+    public async Task SearchUkKnowledge_GivesTheRuleOnTheDieselFilterOnlyWhenTheQuestionNamesIt(string question, bool isFound)
+    {
+        var (dataTools, _) = CreateMockTools();
+        var hits = (await dataTools.SearchUkKnowledgeAsync(question)).Hits;
+
+        Assert.Equal(isFound, hits.Any(hit => hit.SectionRef == "MOT 8.2.2"));
+        // Nothing worse takes its place.
+        Assert.True(isFound || hits.Count == 0);
+    }
+
     [Fact]
     public async Task SearchForOtherAgents_HasNoMarkdown()
     {

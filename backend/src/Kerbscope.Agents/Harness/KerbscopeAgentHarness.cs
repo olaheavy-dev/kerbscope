@@ -543,8 +543,10 @@ public sealed partial class KerbscopeAgentHarness(
         // The one place that decides what the earlier question may do (#590). The AI can link the wrong one, so the default is
         // that the new question is answered alone. Only a question that names nothing at all gets the earlier fact as its answer.
         EarlierFact? earlierFact = null;
-        var mayShowEarlier = request.Follows is not null && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId && !request.RecallQuestion;
-        var namesNothing = mayShowEarlier && QuestionSubject.OnlyAsksAboutThat(request.Message, CodesIn(request.Follows!.Question).Count > 0);
+        var afterAFaultCode = CodesIn(request.Follows?.Question).Count > 0;
+        var mayShowEarlier = request.Follows is not null && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId && !request.RecallQuestion
+            && !ASubjectCameBetween(request);
+        var namesNothing = mayShowEarlier && QuestionSubject.OnlyAsksAboutThat(request.Message, afterAFaultCode);
         if (namesNothing)
         {
             earlierFact = await FindEarlierFactAsync(request.Follows!, comesFirst: true);
@@ -570,8 +572,7 @@ public sealed partial class KerbscopeAgentHarness(
             var saysNoAnswer = comesFirst && (codes.Count > 0 || !QuestionSubject.AsksAboutDanger(request.Message));
             if (codes.Count > 0)
             {
-                // With a part beside the code, nobody knows which of the two "that" is.
-                if (rule is not null || codesHere.Contains(codes[0]) || !CanInvokeTool("lookup_obd_code", out _))
+                if (!QuestionSubject.IsOnlyAboutItsCode(earlier.Question) || codesHere.Contains(codes[0]) || !CanInvokeTool("lookup_obd_code", out _))
                 {
                     return null;
                 }
@@ -611,8 +612,6 @@ public sealed partial class KerbscopeAgentHarness(
             };
         }
 
-        static List<string> CodesIn(string? question) =>
-            [.. ObdCodeRegex().Matches(question ?? string.Empty).Select(m => m.Value.ToUpperInvariant()).Distinct(StringComparer.Ordinal)];
 
         // Only the first code is looked up. The answer says which others were not.
         async Task LookUpFirstCodeAsync(List<string> codes)
@@ -864,6 +863,14 @@ public sealed partial class KerbscopeAgentHarness(
         return AnswerFacts.JoinRecorded("\n", letterReady, shown);
     }
 
+    private static List<string> CodesIn(string? question) =>
+        [.. ObdCodeRegex().Matches(question ?? string.Empty).Select(m => m.Value.ToUpperInvariant()).Distinct(StringComparer.Ordinal)];
+
+    /// <summary>A question after the linked one that has a subject may be what "that" is about, whatever the AI linked (#590).</summary>
+    private static bool ASubjectCameBetween(AgentRunRequest request) => request.Follows is { } linked
+        && (request.History ?? []).Skip(linked.Number)
+            .Any(later => !QuestionSubject.HasNoSubject(later.Question, CodesIn(linked.Question).Count > 0));
+
     private async Task<(IReadOnlyList<AnswerFact>? Chosen, string ReasonCode, string Mode, string? ModelId, string? Unusable)> TrySelectFactsAsync(
         Guid runId,
         AgentDefinition agent,
@@ -874,8 +881,10 @@ public sealed partial class KerbscopeAgentHarness(
         CancellationToken ct)
     {
         var prompt = new StringBuilder();
-        // A question that says what it is about needs no help from the earlier one.
-        var follows = QuestionSubject.IsIn(request.Message) ? null : request.Follows;
+        // A question that says what it is about needs no help from the earlier one, and one that may be about another is no help.
+        var follows = QuestionSubject.IsIn(request.Message) || (agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId && ASubjectCameBetween(request))
+            ? null
+            : request.Follows;
         if (follows is not null)
         {
             prompt.AppendLine(CultureInfo.InvariantCulture, $"Earlier question: {EarlierQuestions.Describe(follows, facts.Select(f => f.Id))}");

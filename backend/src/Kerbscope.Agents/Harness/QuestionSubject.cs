@@ -38,7 +38,7 @@ internal static partial class QuestionSubject
     /// </summary>
     private static readonly HashSet<string> DangerWords = new(
         """
-        bad danger dangerous drive driving ignore important keep safe safely serious seriously urgent worried worry worrying
+        bad danger dangerous drive driving ignore important safe safely serious seriously urgent worried worry worrying
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> OtherAskingWords = new(
@@ -48,7 +48,18 @@ internal static partial class QuestionSubject
     private static readonly HashSet<string> SmallWords = new(
         """
         a an and are be but can could did do does for happen happens how i if im in is isnt just leave like me now ok okay on
-        or please really should so still tell the then to very what whats will with would you
+        or please really should so still tell the then to very what whats why will with would you
+        """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What people say about the reader and the light of a fault code. "Not", "wrong" and "brake" are not here: "it was not
+    /// P0420, the brakes fail" is not about the code.
+    /// </summary>
+    private static readonly HashSet<string> CodeWords = new(
+        """
+        about again came code codes dash dashboard engine error fault get gets getting got had has have he here hi just light
+        management my obd on one reader reads said say saying says scanner she show showed showing shows there theres today up
+        warning
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -70,17 +81,31 @@ internal static partial class QuestionSubject
         Words(question).Any(word => word.ToLowerInvariant() is "that" or "thats" or "those" or "them" or "they");
 
     /// <summary>
-    /// True for "is that dangerous?" and "can I still drive it?". Every word has to be in one of the small lists, and one of
-    /// them has to ask something. "Is it stolen?" has a word that is not. "That code" is only a fault code.
+    /// True for "is that dangerous?", "can I still drive it?" and "dangerous?". Every word has to be in one of the small
+    /// lists, one has to ask something, and one has to point back. "Is it stolen?" has a word that is not in them, and "how do
+    /// I drive safely?" points at nothing. "That code" is only a fault code.
     /// </summary>
     public static bool OnlyAsksAboutThat(string? question, bool afterAFaultCode)
     {
-        // "Could I drive it home 60 miles?" A distance alone can be about the mileage.
-        string[] words = [.. Words(DrivingDistance().Replace(question ?? string.Empty, "$1"))];
-        return words.Any(word => DangerWords.Contains(word) || OtherAskingWords.Contains(word))
-            && words.All(word => DangerWords.Contains(word) || OtherAskingWords.Contains(word) || SmallWords.Contains(word) || PointingWords.Contains(word)
-                || (afterAFaultCode && word.Equals("code", StringComparison.OrdinalIgnoreCase)));
+        string[] words = [.. Words(question)];
+        return HasNoSubject(question, afterAFaultCode)
+            && words.Any(word => DangerWords.Contains(word) || OtherAskingWords.Contains(word))
+            && (words.Length == 1 || words.Any(PointingWords.Contains));
     }
+
+    /// <summary>
+    /// True when every word is in the small lists. A question between the earlier one and this one that has any other word may
+    /// have started something new, so then nobody knows what "that" is.
+    /// </summary>
+    public static bool HasNoSubject(string? question, bool afterAFaultCode) =>
+        Words(question).All(word => IsAskingWord(word) || (afterAFaultCode && word.Equals("code", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>"Reader says P0420. What is it?" With one word that we do not know, "that" can be something else.</summary>
+    public static bool IsOnlyAboutItsCode(string question) =>
+        Words(question).All(word => (IsAskingWord(word) && !Denials.Contains(word)) || CodeWords.Contains(word) || FaultCode().IsMatch(word));
+
+    private static bool IsAskingWord(string word) =>
+        DangerWords.Contains(word) || OtherAskingWords.Contains(word) || SmallWords.Contains(word) || PointingWords.Contains(word);
 
     /// <summary>A rule of the MOT manual can answer these. It says nothing about a cost.</summary>
     public static bool AsksAboutDanger(string? question) => Words(question).Any(DangerWords.Contains);
@@ -99,14 +124,18 @@ internal static partial class QuestionSubject
                 ?? MotRules.Select(rule => rule.Names.Match(question)).First(match => match.Success).Value
             : null;
 
+    /// <summary>"There is no lump", "ignore the lump", and a lump that somebody has repaired.</summary>
+    private static readonly HashSet<string> Denials = new(
+        ["ignore", "no", "not", "without", "isnt", "dont", "doesnt", "didnt", "cant", "wont", "never", "fixed", "repaired", "replaced"], StringComparer.OrdinalIgnoreCase);
+
     /// <summary>"Is it a fail?" names no other part.</summary>
-    private static readonly HashSet<string> KnownWords = [.. OpenWords, "fail", "failed", "failing", "fails", "failure"];
+    private static readonly HashSet<string> KnownWords = [.. OpenWords.Except(Denials), "fail", "failed", "failing", "fails", "failure"];
 
     private static IEnumerable<string> Words(string? question) => Word().Matches(question ?? string.Empty)
         .Select(word => word.Value.Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal));
 
-    [GeneratedRegex(@"\b(driv(?:e|ing)(?: it| this| that)?)(?: home)?(?: \d{1,3} miles)?\b", RegexOptions.IgnoreCase)]
-    private static partial Regex DrivingDistance();
+    [GeneratedRegex(@"^[PBCU]\d{4}$", RegexOptions.IgnoreCase)]
+    private static partial Regex FaultCode();
 
     [GeneratedRegex(@"\btyres?\b", RegexOptions.IgnoreCase)]
     private static partial Regex TyreWord();

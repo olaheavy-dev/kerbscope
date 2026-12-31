@@ -66,7 +66,8 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
         "it failed the MOT as dangerous, can I drive it?", "if it has a dangerous fault can I still drive it?", "can I drive it if it failed its MOT?",
         "my pedal goes to the floor, is that dangerous?", "that bald tyre, is it a fail?", "is it stolen?", "how many owners has it had?",
         "what engine is it?", "is this insured?", "can I get my money back for it?", "how old is it?", "is it taxed?", "when is its MOT due?",
-        "is that legal?", "is it any good?", "is that a lot of miles?", "is it cheap to run?", "how long will it last?"
+        "is that legal?", "is it any good?", "is that a lot of miles?", "is it cheap to run?", "how long will it last?",
+        "what does dangerous mean?", "how do I drive safely?", "what are the costs?", "can I keep it?", "is driving safe?"
     ];
 
     private static readonly string[] Codes = ["P0420", "P0171", "P2002"];
@@ -173,6 +174,72 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
         Assert.True(worse.IsEmpty, $"{worse.Count} of {asked.Length * links.Length} worse\n{string.Join('\n', worse.Order().Take(40))}");
     }
 
+    /// <summary>
+    /// The AI links the right words and the earlier question is still not enough: it has a word that we do not know beside the
+    /// code or the part, it denies the part, or a later question started something else (the second review of #590).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public async Task AnEarlierQuestionThatCanMeanSomethingElseGivesNothing(string? car)
+    {
+        string[] codes = ["P0420", "P0299", "P0171"];
+        string[] parts = ["a lump in my tyre", "a cut in my tyre", "worn brake discs", "a rusty sill", "a rusty subframe", "black smoke from my diesel", "the dpf removed"];
+        string[] unknown =
+        [
+            "my brake pedal goes to the floor", "my seat belt is torn", "the brakes fail", "the airbag light is on", "the steering is loose",
+            "a wheel nut is missing", "it pulls to the left", "it stinks of petrol", "the bonnet flew open", "a headlight is cracked"
+        ];
+        string[] alone =
+        [
+            "P0420 and my brake pedal goes to the floor", "ignore P0420, my seat belt is torn", "it was not P0420, the brakes fail",
+            "it isn't P0420", "no P0420 now", "it said P0420 but that was wrong", "ignore P0420", "ignore the lump in my tyre", "diesel with a missing exhaust", "my diesel is missing", "can I remove the exhaust on my diesel",
+            "there is no lump in my tyre", "my tyre has no cut", "my dpf is not removed", "the lump in my tyre was repaired", "my tyre isn\u2019t bulging"
+        ];
+        string[] earlier =
+        [
+            .. alone,
+            .. codes.Concat(parts).SelectMany(thing => unknown.SelectMany(other => new[] { $"it has {thing} and {other}", $"{other}, it has {thing}" })),
+            .. codes.Concat(parts).SelectMany(thing => new[] { $"there is no {thing}", $"it is not {thing}", $"it doesn't have {thing}", $"it never had {thing}" })
+        ];
+        string[] starts = [.. codes.Concat(parts).Select(thing => $"it has {thing}")];
+        string[] asked = ["is that dangerous?", "can I still drive it?", "is that expensive to fix?", "would it fail on that?", "dangerous?"];
+        var guides = new RememberedGuides();
+        var worse = new ConcurrentBag<string>();
+        var helped = 0;
+        await Parallel.ForEachAsync(asked, async (says, ct) =>
+        {
+            using var chat = new Chat(guides);
+            var answer = await chat.AskAsync(says, car, History, null, ct);
+            foreach (var before in earlier)
+            {
+                await CompareAsync(before);
+            }
+
+            foreach (var start in starts)
+            {
+                // Without the words between them, it does help, so this compares something.
+                Interlocked.Add(ref helped, (await chat.AskAsync(says, car, History, start, ct, "is that bad?")).Earlier is null ? 0 : 1);
+                foreach (var later in unknown.Append("what about the zzgrommet").Append("pizza"))
+                {
+                    await CompareAsync(start, later);
+                    await CompareAsync(start, later, "is that bad?");
+                }
+            }
+
+            async Task CompareAsync(string before, params string[] later)
+            {
+                var linked = await chat.AskAsync(says, car, History, before, ct, later);
+                if (linked.Earlier is not null || linked.GoesOnFrom is not null || linked.Own != answer.Own)
+                {
+                    worse.Add($"\"{says}\" after \"{string.Join("\", \"", later.Prepend(before))}\"");
+                }
+            }
+        });
+
+        Assert.True(worse.IsEmpty, $"{worse.Count} worse\n{string.Join('\n', worse.Order().Take(40))}");
+        Assert.True(helped >= 40, $"{helped} helped");
+    }
+
     private static Question[] Questions()
     {
         var data = Path.Combine(AppContext.BaseDirectory, "Data");
@@ -228,12 +295,12 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
 
         public void Dispose() => _ai.Dispose();
 
-        public async Task<Answer> AskAsync(string says, string? car, string specialist, string? earlier, CancellationToken ct)
+        public async Task<Answer> AskAsync(string says, string? car, string specialist, string? earlier, CancellationToken ct, params string[] later)
         {
             _ai.Start(specialist);
             // Unlinked, the earlier question is not sent at all.
             var result = await _orchestrator.RunAsync(
-                new AgentRunRequest(says, car, History: earlier is null ? null : [new(earlier)]), cancellationToken: ct);
+                new AgentRunRequest(says, car, History: earlier is null ? null : [new(earlier), .. later.Select(words => new EarlierQuestion(words))]), cancellationToken: ct);
             var own = JsonSerializer.Serialize(new
             {
                 result.Status,

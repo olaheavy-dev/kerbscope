@@ -141,7 +141,8 @@ public sealed partial class ConversationTests
         {
             // A change of car, then a return to a car that the chat had before.
             Assert.Equal(await AllOfAsync(says, "1"), await AllOfAsync(says, "1", about));
-            Assert.Equal(await AllOfAsync(says, "1", own), await AllOfAsync(says, "1", own, about));
+            // "That" may be about the other car then, so the return gets what it gets with no link (#590). Nothing else changes.
+            Assert.Equal(await AllOfAsync(says, "none", own), await AllOfAsync(says, "1", own, about));
         }
 
         async Task<string> AllOfAsync(string says, string link, params EarlierQuestion[] earlier)

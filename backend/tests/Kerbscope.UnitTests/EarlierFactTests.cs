@@ -29,16 +29,16 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
     private const string Turbo = "sorry I read it wrong, its P0299";
 
     /// <summary>
-    /// The 11 messages of our 59 whose answer needs the link: Kerbscope.Evals/Data/conversations/whole.json. Five get nothing
+    /// The 11 messages of our 59 whose answer needs the link: Kerbscope.Evals/Data/conversations/whole.json. Seven get nothing
     /// from it, because a wrong fact costs more than a missing one.
     /// </summary>
     [Theory]
     [InlineData("is that dangerous", null, Code, "P0420", true)]
-    [InlineData("could I drive it home 60 miles like that", null, Code, "P0420", true)]
+    [InlineData("could I drive it home 60 miles like that", null, Code, null, false)]
     [InlineData("is that dangerous", null, Tyre, "MOT 5.2.3", true)]
     [InlineData("would it fail on that", null, Tyre, "MOT 5.2.3", false)]
     [InlineData("would that get an MOT", null, "and the dpf has been taken off", "MOT 8.2.2", false)]
-    [InlineData("is that the turbo", Corsa, Turbo, "P0299", false)]
+    [InlineData("is that the turbo", Corsa, Turbo, null, false)]
     [InlineData("will it wreck the engine if I leave it", Corsa, Turbo, null, false)]
     [InlineData("mine have a lip on the edge, is that the same thing", null, "how worn can brake discs get before they fail", null, false)]
     [InlineData("haha ok. so would I pay anything to drive it there", Fiesta, "is it ok for the clean air zone in Birmingham", null, false)]

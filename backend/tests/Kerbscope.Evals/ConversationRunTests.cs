@@ -91,9 +91,9 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal(score.Messages, score.RightLinks);
         Assert.Equal(score.Lost, score.LostByOurCode);
         Assert.Equal(0, score.Mistaken);
-        Assert.Equal((28, 28, 22), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
-        Assert.Equal((11, 5), (score.AtStake, score.Failed));
-        Assert.Equal((42, 6), (score.Needed, score.MissingFacts));
+        Assert.Equal((28, 28, 24), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
+        Assert.Equal((11, 7), (score.AtStake, score.Failed));
+        Assert.Equal((42, 8), (score.Needed, score.MissingFacts));
     }
 
     [Fact]
@@ -116,24 +116,25 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         [
             new("one", [
                 new("What does P0420 mean?", "history", ["obd.code"]),
-                new("is a worn brake disc a fail", "history", ["MOT 1.1.14"]),
-                // The link goes to the first one. This names no subject, so the app takes it.
-                new("is that serious", "history", ["MOT 1.1.14"], Follows: 2),
-                // This names one and points back, so the wrong fact is only a closed row under the right answer.
+                // The link goes to the first one that is sent. This one is about the advert, but names nothing, so the app takes it.
+                new("is it serious", "history", ["MOT 1.1.14"]),
+                // This names a subject and points back, so the wrong fact is only a closed row under the right answer.
                 new("is that bulge in my tyre bad", "history", ["MOT 5.2.3"]),
                 // This names one and does not point back, so the app does not take it.
-                new("what about the mileage", "history", [])])
+                new("is a worn brake disc a fail", "history", ["MOT 1.1.14"]),
+                // A question in between has a subject of its own, so the app does not take it.
+                new("is that dangerous", "history", ["MOT 1.1.14"], Follows: 4)])
         ];
         using var ai = new StandInAi(chat) { Link = _ => "1" };
 
         var run = await ConversationRun.AskAsync(ai, new LlmOptions(), chat);
         var score = ConversationRun.Score(chat, run.Replies);
 
-        Assert.Equal([0, 0, 1, 1, 0], run.Replies.Select(r => r.Used));
+        Assert.Equal([0, 1, 1, 0, 0], run.Replies.Select(r => r.Used));
         Assert.Equal((1, 1, 1), (score.WrongFirst, score.WrongUnder, score.Failed));
         Assert.Contains(ConversationRun.Judge(chat, run).Report, line => line.Contains("came first in 1, and stood in a closed row in 1", StringComparison.Ordinal));
-        Assert.Equal((1, 0, 2), (score.RightLinks, score.Lost, score.Mistaken));
-        Assert.Equal((5, 4, 1), (score.RightTopics, score.Needed, score.MissingFacts));
+        Assert.Equal((1, 1, 2), (score.RightLinks, score.Lost, score.Mistaken));
+        Assert.Equal((5, 5, 1), (score.RightTopics, score.Needed, score.MissingFacts));
     }
 
     /// <summary>Text that is no JSON, every kind of JSON that is no object, and an object without a specialist.</summary>

@@ -197,7 +197,9 @@ public sealed class UkVehicleDataMcpTools(
 
         var boundedTopK = Math.Clamp(topK, 1, 10);
         var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
-        var hits = results.Select(r => new KnowledgeHitDto(
+        // When only a word such as "missing" found a passage, those below it fit the question even less.
+        var fitting = results.TakeWhile(r => query.Contains(r.Chunk.SectionRef, StringComparison.OrdinalIgnoreCase) || !ShortPart.IsOnlyAHappening(query, r.Chunk.ShortParts));
+        var hits = fitting.Select(r => new KnowledgeHitDto(
             r.Chunk.SectionRef,
             r.Chunk.Collection.ToString(),
             r.Chunk.Title,

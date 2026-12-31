@@ -29,6 +29,13 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
     ];
 
     /// <summary>
+    /// What can happen to any part of a car. Each names a part of ours only beside its thing: "diesel with a missing exhaust"
+    /// is not about the filter.
+    /// </summary>
+    private static readonly HashSet<string> Happenings =
+        ["removed", "remove", "removing", "deleted", "delete", "missing", "gutted", "tampered", "taken off", "cut open"];
+
+    /// <summary>
     /// The parts to show, in the order of the file, which has the most dangerous one first. Some of the parts only when
     /// the question names them and nothing that we do not know. Every part otherwise, because too few words can tell a
     /// person that a dangerous car is all right.
@@ -43,13 +50,33 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
         ArgumentNullException.ThrowIfNull(parts);
 
         var asked = Spaced(question);
-        var named = parts.Where(part => part.UseFor.Any(word => asked.Contains(Spaced(word), StringComparison.Ordinal))).ToArray();
+        var named = parts.Where(part => part.UseFor.Any(Says)).ToArray();
+        if (named.Any(part => !part.UseFor.Any(word => Says(word) && !Happenings.Contains(word))))
+        {
+            return [];
+        }
+
         // The longest first, so "cut open" goes before "cut".
         var rest = parts.SelectMany(part => part.UseFor).Select(Spaced).OrderByDescending(word => word.Length)
             .Aggregate(asked, (text, word) => text.Replace(word, " ", StringComparison.Ordinal).Replace(word, " ", StringComparison.Ordinal));
         var knowsAll = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .All(word => Everyday.Contains(word) || alsoKnown?.Contains(word) == true || word.All(char.IsAsciiDigit) || (word.EndsWith("mm", StringComparison.Ordinal) && word[..^2].All(char.IsAsciiDigit)));
         return knowsAll ? named : [];
+
+        bool Says(string word) => asked.Contains(Spaced(word), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// True when only something like "missing" ties the question to the passage, as in "my diesel is missing", which is an
+    /// engine that runs badly.
+    /// </summary>
+    public static bool IsOnlyAHappening(string question, IReadOnlyList<ShortPart> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+
+        var asked = Spaced(question);
+        string[] said = [.. parts.SelectMany(part => part.UseFor).Where(word => asked.Contains(Spaced(word), StringComparison.Ordinal))];
+        return said.Length > 0 && said.All(Happenings.Contains);
     }
 
     /// <summary>Whole words only, with a space at each side: "cut" is not in "cute".</summary>
