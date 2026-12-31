@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
@@ -24,7 +25,7 @@ public sealed class McpToolsTests
         var dvsaOpts = new DvsaMotOptions();
         var knowledgeStore = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
 
-        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, knowledgeStore);
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, knowledgeStore, timeProvider);
         var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, timeProvider);
         return (dataTools, verifierTools);
     }
@@ -158,6 +159,44 @@ public sealed class McpToolsTests
         Assert.StartsWith("A lump, bulge or tear is Dangerous", tyre.ShortWords, StringComparison.Ordinal);
         Assert.StartsWith("DVSA MOT Inspection Manual Section 5.2.3", tyre.Content, StringComparison.Ordinal);
         Assert.Null(law.ShortWords);
+    }
+
+    // The rates of vehicle tax change each April. Then the amounts stop by themselves, and the other words stay (#539).
+    // To renew them, read https://www.gov.uk/vehicle-tax-rate-tables and change uk-rules/vehicle-tax-ved.md and this test.
+    [Theory]
+    [InlineData("2027-03-31T22:59:59Z", true)]
+    [InlineData("2027-03-31T23:00:00Z", false)] // Midnight in the UK, on summer time.
+    [InlineData("2028-01-01T12:00:00Z", false)]
+    public async Task SearchUkKnowledge_StopsTheTaxAmountsAfterTheirLastDay(string now, bool shows)
+    {
+        var clock = new FixedClock(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture));
+        var (dataTools, _) = CreateMockTools(clock);
+
+        foreach (var question in new[] { "How much is the road tax?", "What is the Expensive Car Supplement?" })
+        {
+            var tax = (await dataTools.SearchUkKnowledgeAsync(question, topK: 1)).Hits.Single();
+
+            Assert.Equal("UK-VED-V149", tax.SectionRef);
+            Assert.Equal(shows, tax.ShortWords!.EndsWith(" Until 31 March 2027, the standard rate is £200 a year, and the extra is £440 a year.", StringComparison.Ordinal));
+            Assert.Equal(shows, tax.ShortWords.Contains("£440", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task SearchUkKnowledge_GivesTheOfficialPagesOfThePart()
+    {
+        var (dataTools, _) = CreateMockTools();
+
+        var garage = (await dataTools.SearchUkKnowledgeAsync("The garage ignores my complaint, can the Motor Ombudsman help?", topK: 1)).Hits.Single();
+        Assert.Equal("https://www.themotorombudsman.org/consumers/make-a-complaint/", garage.Citation.CanonicalUrl);
+        Assert.Equal("The business has not signed up? Get free advice.", garage.FreeAdvice);
+
+        var finance = (await dataTools.SearchUkKnowledgeAsync("Can the Financial Ombudsman look at my PCP complaint?", topK: 1)).Hits.Single();
+        Assert.Equal("https://www.financial-ombudsman.org.uk/consumers/how-to-complain", finance.Citation.CanonicalUrl);
+        Assert.Null(finance.FreeAdvice);
+
+        var zone = (await dataTools.SearchUkKnowledgeAsync("Does my petrol car meet the ULEZ standard?", topK: 1)).Hits.Single();
+        Assert.Equal(["www.gov.uk", "tfl.gov.uk", "vehicleemissionscheck.service.gov.scot"], zone.Links!.Select(link => new Uri(link.Url).Host));
     }
 
     [Fact]
@@ -361,5 +400,10 @@ public sealed class McpToolsTests
         Assert.Contains("repair or replacement s.23", description, StringComparison.Ordinal);
         Assert.Contains("a fault within six months of the day of delivery is presumed present on that day s.19(14)", description, StringComparison.Ordinal);
         Assert.DoesNotContain("31 days", description, StringComparison.Ordinal);
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

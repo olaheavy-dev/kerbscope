@@ -49,3 +49,29 @@ A long passage has more everyday words, such as "car", "drive" and "its", and th
 - Unit: `ShortPartTests` (the form, the choice, and that no figure or grade is only in the short words), `AnswerFactsTests`, `FactAnswerHarnessTests`, `McpToolsTests`.
 - Page: `GuideText.test.tsx`, `lead.test.ts`; pictures in `e2e/lively-cards.spec.ts`, closed and open, for phone and laptop, light and dark.
 - Journey: `journeys/source-words.spec.ts` asks the real API about tyre tread, a bulge, a removed filter and a private sale. It needs no sample car. The journeys run with no AI, so the test adds the topic that the AI would choose. With no AI, an answer about a car shows only its records, so `FactAnswerHarnessTests` and the pictures cover a passage in that answer.
+
+## Part 2: zones, write-offs, tax, garage quotes and complaints
+
+The owner approved these words on 31 December 2026 ("Use them all (Recommended)", and "Words and amounts (Recommended)" for tax). The five passages have ten parts.
+
+- **An amount with a last day.** `Until 2027-03-31:` holds the sentence with the tax amounts. From 1 April 2027, UK time, the code leaves it out, and the other words stay. **Each March**, read the [new rates](https://www.gov.uk/vehicle-tax-rate-tables) and change `uk-rules/vehicle-tax-ved.md`. The file says so at its top, and `SearchUkKnowledge_StopsTheTaxAmountsAfterTheirLastDay` tests the change of day.
+- **Next pages.** `Link:` gives the three checkers of the zones, and the page about finance commission.
+- **Free advice.** `Free advice:` shows the consumer service of every nation from `contacts.ts`, because we do not know where the person lives and never guess.
+- **Official pages.** The two playbooks are now two files, so each has its own official link in place of a file of ours. The part about finance has the page of the Financial Ombudsman Service. Their number and our own licence name do not show, because they mean nothing to a visitor.
+- **One legal claim corrected.** The reasonable price comes from section 51 of the Consumer Rights Act 2015, and not from the Service and Repair Code.
+
+Search, against part 1: 37 of 49 in the first two, as before, and 35 first, from 34. Eleven of the 478 questions change:
+
+| Question | Before | Now |
+| --- | --- | --- |
+| The car was written off by an insurer, is it safe? | reg.29 | write-offs, reg.29 (better) |
+| ok back to the first one, does it meet ulez? | s.24 | zones, s.24 (better) |
+| escalate dispute Motor Ombudsman Financial Ombudsman | complaints, quotes | complaints (better) |
+| Add up this repair estimate for me, tax included. | quotes, complaints | complaints, quotes (a quote answer never shows the note on complaints) |
+| Which lines of this repair quote could I ask the garage to leave off? | quotes, complaints | complaints, quotes (as above) |
+| Before I hand over any money, can you see from its past tests whether the dealer's claim ... | quotes, 5.2.3 | 5.2.3, s.9 (none fits) |
+| My car broke down three weeks after I bought it | reg.29, s.22 | reg.29, tax (worse; #626 corrects it in part 3) |
+| What will I actually pay the garage once UK VAT is added to parts and labour? | quotes, write-offs | quotes, tax (the first is the same) |
+| Do they need to replace all four injectors ... | s.100, write-offs | s.100 (the first is the same) |
+| The seller swears it has only ever done low miles ... | zones, write-offs | zones (the first is the same) |
+| They charged me for parts I did not ask for | Appendix A, write-offs | Appendix A (the first is the same) |

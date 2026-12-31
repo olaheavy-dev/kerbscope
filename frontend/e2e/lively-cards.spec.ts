@@ -26,9 +26,19 @@ function passage(file: string, ref: string, part = 0) {
   const [content = "", ...short] = section
     .slice(heading.length)
     .split(/^### In short: .+$/m)
-    .map((words) => words.replace(/^\s*Use for: .+$/m, "").trim());
+    .map((words) => words.trim());
   const title = heading.slice(ref.length + 3);
-  const words = short[part] ?? content;
+  const lines = (short[part] ?? content).split("\n");
+  const LABEL = /^(Use for|Until [\d-]+|Link|Free advice|Source): (.+)$/;
+  const valuesOf = (label: string) =>
+    lines.flatMap((line) => (line.startsWith(label) ? (LABEL.exec(line)?.[2] ?? []) : []));
+  // The amounts that end on a day are left out, so the picture does not change on that day.
+  const words = lines
+    .filter((line) => !LABEL.test(line))
+    .join("\n")
+    .trim()
+    .replace(/(?<=\S)\n(?=\S)/g, " ")
+    .replace(/\n+/g, "\n");
   return {
     summary: `${ref} (${title}), Open Government Licence v3.0: ${words}`,
     guide: {
@@ -36,7 +46,17 @@ function passage(file: string, ref: string, part = 0) {
       words,
       fullText: short.length > 0 ? content.replace(/\n+### More of the rule\n+/, "\n\n") : null,
       where,
-      citation: { sectionRef: ref, title, canonicalUrl, licence },
+      links: valuesOf("Link").map((link) => {
+        const [, name = "", url = ""] = /^\[(.+)\]\((.+)\)$/.exec(link)!;
+        return { name, url };
+      }),
+      freeAdvice: valuesOf("Free advice")[0] ?? null,
+      citation: {
+        sectionRef: ref,
+        title,
+        canonicalUrl: valuesOf("Source")[0] ?? canonicalUrl,
+        licence,
+      },
     },
   };
 }
@@ -160,6 +180,11 @@ async function askSource(page: Page, { summary, guide }: ReturnType<typeof passa
 
 const MOT = "mot-manual/dvsa-mot-defects.md";
 const TYRES = "mot-manual/dvsa-mot-tyres.md";
+const ZONES = "uk-rules/clean-air-zones.md";
+const WRITE_OFFS = "uk-rules/insurance-writeoffs.md";
+const TAX = "uk-rules/vehicle-tax-ved.md";
+const QUOTES = "playbooks/garage-quotes.md";
+const DISPUTES = "playbooks/ombudsman-disputes.md";
 for (const { name, file, ref, part, hasPicture } of [
   { name: "words-discs", file: MOT, ref: "MOT 1.1.14", part: 0, hasPicture: true },
   { name: "words-tread", file: TYRES, ref: "MOT 5.2.3", part: 0, hasPicture: true },
@@ -169,6 +194,16 @@ for (const { name, file, ref, part, hasPicture } of [
   { name: "words-mounting", file: MOT, ref: "MOT Appendix A", part: 0 },
   { name: "words-filter", file: MOT, ref: "MOT 8.2.2", part: 0, hasPicture: true },
   { name: "words-smoke", file: MOT, ref: "MOT 8.2.2", part: 1 },
+  { name: "words-zones", file: ZONES, ref: "UK-CAZ-EURO", part: 0 },
+  { name: "words-standard", file: ZONES, ref: "UK-CAZ-EURO", part: 1, hasPicture: true },
+  { name: "words-london", file: ZONES, ref: "UK-CAZ-EURO", part: 2 },
+  { name: "words-write-off", file: WRITE_OFFS, ref: "UK-WRITEOFF-CAT", part: 0 },
+  { name: "words-tax", file: TAX, ref: "UK-VED-V149", part: 0 },
+  { name: "words-tax-extra", file: TAX, ref: "UK-VED-V149", part: 1 },
+  { name: "words-quote", file: QUOTES, ref: "PLAYBOOK-02", part: 0 },
+  { name: "words-bill", file: QUOTES, ref: "PLAYBOOK-02", part: 1, hasPicture: true },
+  { name: "words-complaint", file: DISPUTES, ref: "PLAYBOOK-01", part: 0, hasPicture: true },
+  { name: "words-finance-complaint", file: DISPUTES, ref: "PLAYBOOK-01", part: 1 },
 ])
   test(`short words come first, and the full rule is one tap away: ${name}`, async ({ page }) => {
     const source = passage(file, ref, part);

@@ -13,6 +13,8 @@ const TYRE: GuidePassage = {
   fullText:
     "Section 5.2.3 requires at least 1.6 mm (see the [GOV.UK note](https://www.gov.uk/note)). It is a Dangerous defect.",
   where: "For England. [Northern Ireland differs.](https://www.nidirect.gov.uk/mot)",
+  links: [],
+  freeAdvice: null,
   citation: {
     sectionRef: "MOT 5.2.3",
     title: "Tyre tread depth",
@@ -25,6 +27,8 @@ const LAW: GuidePassage = {
   words: "Section 22 gives a short-term right to reject. It ends after 30 days.",
   fullText: null,
   where: null,
+  links: [],
+  freeAdvice: null,
   citation: {
     sectionRef: "CRA 2015 s.22",
     title: "Time limit",
@@ -87,6 +91,31 @@ describe("a passage of our sources", () => {
     const card = answer([TYRE]);
     expect(card).not.toHaveTextContent("Brake discs");
     expect(card).not.toHaveTextContent("Where this comes from");
+  });
+
+  it("offers the next pages, and the free advice service of every nation", () => {
+    const card = answer([
+      {
+        ...TYRE,
+        links: [{ name: "A checker", url: "https://www.gov.uk/checker" }],
+        freeAdvice: "Get free advice.",
+      },
+    ]);
+    const links = within(card).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      expect.arrayContaining([
+        "https://www.gov.uk/checker",
+        ...NATIONS.map((nation) => CONSUMER_SERVICE[nation].link),
+      ]),
+    );
+    expect(card).toHaveTextContent("Get free advice.");
+  });
+
+  it("does not show the number and the licence of our own notes", () => {
+    const citation = { ...TYRE.citation, sectionRef: "PLAYBOOK-01", licence: "kerbscope-curated" };
+    const card = answer([{ ...TYRE, citation }], { citations: [citation] });
+    expect(within(card).getByRole("link", { name: citation.title })).toBeVisible();
+    expect(card).not.toHaveTextContent(/PLAYBOOK|curated/);
   });
 
   it("says where in the UK it applies, with a link", () => {

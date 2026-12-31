@@ -1,6 +1,8 @@
-import { ChevronDownIcon, RecordIcon } from "@/components/Icons";
-import { SourceLink } from "@/components/SourceLink";
+import { CHIP_CLASS } from "@/components/chat/cardClasses";
+import { ChevronDownIcon, LinkOutIcon, RecordIcon } from "@/components/Icons";
+import { OfficialLink, SourceLink } from "@/components/SourceLink";
 import { splitLead } from "@/lib/assistant/lead";
+import { CONSUMER_SERVICE, NATIONS } from "@/lib/help/contacts";
 import type { GuidePassage } from "@/lib/vehicles/auditClient";
 
 // A passage of our sources in an answer (#539): short words that a person approved, the full rule in a closed row, and
@@ -36,7 +38,7 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
 }
 
 export function GuideText({
-  guide: { words, fullText, where, citation },
+  guide: { words, fullText, where, citation, links, freeAdvice },
   isFirst = false,
 }: {
   guide: GuidePassage;
@@ -47,6 +49,36 @@ export function GuideText({
   return (
     <div className="flex min-w-0 flex-col gap-2 break-words">
       {lead ? <LeadWords>{lead}</LeadWords> : null} {rest ? <Words text={rest} /> : null}
+      {links.length > 0 ? (
+        <ul>
+          {links.map(({ name, url }) => (
+            <li key={url}>
+              <OfficialLink href={url}>{name}</OfficialLink>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {freeAdvice ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-text-primary text-base font-semibold">{freeAdvice}</p>
+          {/* We never guess where a person lives, so the service of each nation is here. */}
+          <ul className="flex flex-wrap gap-2">
+            {NATIONS.map((nation) => (
+              <li key={nation}>
+                <a
+                  href={CONSUMER_SERVICE[nation].link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${CHIP_CLASS} py-2`}
+                >
+                  {CONSUMER_SERVICE[nation].name}
+                  <LinkOutIcon />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {fullText ? (
         <details className="border-border-primary bg-bg-primary group mt-2 min-w-0 rounded-md border">
           <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold [&::-webkit-details-marker]:hidden">

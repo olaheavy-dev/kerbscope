@@ -111,6 +111,8 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
           factId: "source.1",
           fullText: null,
           where: null,
+          links: [],
+          freeAdvice: null,
           citation: {
             sectionRef: ref!,
             title: title!,

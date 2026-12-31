@@ -11,7 +11,8 @@ namespace Kerbscope.Core.Rag;
 /// inspection items remain intact rather than being severed at fixed token counts.
 /// "### More of the rule" begins the end of the full text, which people and the AI read and search does not.
 /// "### In short: Name" begins a part in short words. Every part after the first has a line "Use for: word, word",
-/// which says when to show it.
+/// which says when to show it. A part can also have these lines, each of them after its words: "Until 2027-03-31: words"
+/// for a sentence that stops after that day, "Link: [name](https://...)", "Free advice: words" and "Source: https://...".
 /// </summary>
 public static partial class MarkdownRagChunker
 {
@@ -23,6 +24,12 @@ public static partial class MarkdownRagChunker
 
     private const string MoreHeading = "### More of the rule";
     private const string UseForLabel = "Use for:";
+
+    [GeneratedRegex(@"^(?<label>Use for|Until (?<day>\d{4}-\d{2}-\d{2})|Link|Free advice|Source): *(?<value>.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex LabelledLineRegex();
+
+    [GeneratedRegex(@"^\[(?<name>[^\]]+)\]\((?<url>https://[^\s)]+)\)$", RegexOptions.CultureInvariant)]
+    private static partial Regex LinkRegex();
 
     public static IReadOnlyList<RagDocumentChunk> ParseDocument(string markdown)
     {
@@ -69,7 +76,7 @@ public static partial class MarkdownRagChunker
             var content = $"{searchText}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
 
             var parts = shortParts.Select((part, i) => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isFirst: i == 0)).ToArray();
-            var shortText = string.Concat(parts.Select(p => $"|{p.Title}|{string.Join(',', p.UseFor)}|{p.Words}"));
+            var shortText = string.Concat(shortParts.Select(p => $"|{p.Title}|{p.Body}"));
             var hash = ComputeSha256($"{sourceId}|{currentRef}|{currentTitle}|{content}{shortText}");
             chunks.Add(new RagDocumentChunk(
                 SourceId: sourceId,
@@ -127,13 +134,15 @@ public static partial class MarkdownRagChunker
     private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isFirst)
     {
         var lines = body.Split('\n').Select(line => line.Trim()).ToArray();
+        var labelled = lines.Select(line => LabelledLineRegex().Match(line)).Where(match => match.Success).ToArray();
+        IEnumerable<string> Values(string label) =>
+            labelled.Where(match => match.Groups["label"].Value == label).Select(match => match.Groups["value"].Value);
+
         string[] useFor =
         [
-            .. lines
-                .Where(line => line.StartsWith(UseForLabel, StringComparison.Ordinal))
-                .SelectMany(line => line[UseForLabel.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .. Values("Use for").SelectMany(words => words.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         ];
-        var words = string.Join('\n', lines.Where(line => !line.StartsWith(UseForLabel, StringComparison.Ordinal))).Trim();
+        var words = Paragraphs(lines.Where(line => !LabelledLineRegex().IsMatch(line)));
         if (words.Length == 0)
         {
             throw new FormatException($"The short words '{title}' of '{sectionRef}' are empty.");
@@ -144,8 +153,26 @@ public static partial class MarkdownRagChunker
             throw new FormatException($"The short words '{title}' of '{sectionRef}' need a line '{UseForLabel}', or nothing ever shows them.");
         }
 
-        return new ShortPart(title, useFor, words);
+        return new ShortPart(title, useFor, words)
+        {
+            Dated = labelled.SingleOrDefault(match => match.Groups["day"].Success) is { } dated
+                ? (DateOnly.ParseExact(dated.Groups["day"].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture), dated.Groups["value"].Value)
+                : null,
+            Links = [.. Values("Link").Select(link => ParseLink(sectionRef, link))],
+            FreeAdvice = Values("Free advice").SingleOrDefault(),
+            SourceUrl = Values("Source").SingleOrDefault()
+        };
     }
+
+    /// <summary>As in Markdown: lines together are one paragraph, and an empty line begins the next.</summary>
+    private static string Paragraphs(IEnumerable<string> lines) => string.Join('\n', string.Join('\n', lines)
+        .Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(paragraph => paragraph.Replace('\n', ' ')));
+
+    private static PassageLink ParseLink(string sectionRef, string link) =>
+        LinkRegex().Match(link) is { Success: true } match
+            ? new PassageLink(match.Groups["name"].Value, match.Groups["url"].Value)
+            : throw new FormatException($"The link '{link}' of '{sectionRef}' is not '[name](https://...)'.");
 
     private static (Dictionary<string, string> Metadata, int BodyStartIndex) ParseFrontmatter(string[] lines)
     {

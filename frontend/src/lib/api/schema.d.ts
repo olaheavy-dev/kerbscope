@@ -646,6 +646,8 @@ export interface components {
             fullText: null | string;
             where: null | string;
             citation: components["schemas"]["RagCitation"];
+            links: components["schemas"]["PassageLink"][];
+            freeAdvice: null | string;
         };
         HalfwayPoint: {
             /** Format: double */
@@ -726,6 +728,10 @@ export interface components {
             car: components["schemas"]["SavedCarItem"];
             answers: components["schemas"]["SavedAnswerItem"][];
             hasMore: boolean;
+        };
+        PassageLink: {
+            name: string;
+            url: string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";

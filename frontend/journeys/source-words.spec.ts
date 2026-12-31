@@ -44,6 +44,13 @@ test("a person reads the short words of the right part, and opens the full rule"
     await expect(answer).not.toContainText("not legal advice");
   }
 
+  const zone = await ask(page, "Does my petrol car meet the ULEZ standard?", "History");
+  await expect(zone).toContainText("The standard is Euro 4 for a petrol car");
+  await expect(zone.getByRole("link", { name: "checker for London ULEZ" })).toHaveAttribute(
+    "href",
+    "https://tfl.gov.uk/modes/driving/check-your-vehicle/",
+  );
+
   // Law for a buyer comes after four questions. An answer about a private sale needs none of them.
   const law = await ask(page, "I bought it from a private seller. My rights?", "Rights");
   await expect(law).toContainText("Consumer Rights Act 2015");

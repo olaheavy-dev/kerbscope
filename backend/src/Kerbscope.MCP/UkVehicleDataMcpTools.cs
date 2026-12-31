@@ -18,7 +18,8 @@ public sealed class UkVehicleDataMcpTools(
     IDvsaMotClient dvsaClient,
     DvlaVesOptions dvlaOptions,
     DvsaMotOptions dvsaOptions,
-    IRagKnowledgeStore knowledgeStore)
+    IRagKnowledgeStore knowledgeStore,
+    TimeProvider? timeProvider = null)
 {
     private const string OglAttribution = "Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)";
 
@@ -178,16 +179,20 @@ public sealed class UkVehicleDataMcpTools(
 
         var boundedTopK = Math.Clamp(topK, 1, 10);
         var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
-        var hits = results.Select(r => new KnowledgeHitDto(
-            r.Chunk.SectionRef,
-            r.Chunk.Collection.ToString(),
-            r.Chunk.Title,
-            r.Chunk.Content,
-            r.Score,
-            r.Citation,
-            ShortPart.For(query, r.Chunk.ShortParts)?.Words,
-            r.Chunk.Where)).ToList();
+        var today = JevVerifiers.GetUkToday(timeProvider);
+        var hits = results.Select(r => ToHit(r, ShortPart.For(query, r.Chunk.ShortParts), today)).ToList();
 
         return new KnowledgeSearchToolResult(query.Trim(), hits, null);
     }
+    private static KnowledgeHitDto ToHit(RagSearchHit hit, ShortPart? part, DateOnly today) => new(
+        hit.Chunk.SectionRef,
+        hit.Chunk.Collection.ToString(),
+        hit.Chunk.Title,
+        hit.Chunk.Content,
+        hit.Score,
+        part?.SourceUrl is { } page ? hit.Citation with { CanonicalUrl = page } : hit.Citation,
+        part?.WordsOn(today),
+        hit.Chunk.Where,
+        part?.Links,
+        part?.FreeAdvice);
 }

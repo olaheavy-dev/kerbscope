@@ -417,8 +417,8 @@ public sealed class AnswerFactsTests
             FactSelection.Join(facts));
         Assert.Equal(
             [
-                new GuidePassage("source.1", "First passage.", null, null, Citation("CRA 2015 s.22", "Time limit", "OGL-3.0")),
-                new GuidePassage("source.2", "Second, in short.", "Second passage.", "Not in [Wales](https://example.test/w).", Citation("PLAYBOOK-02", "Repair quotes", "kerbscope-curated"))
+                new GuidePassage("source.1", "First passage.", null, null, Citation("CRA 2015 s.22", "Time limit", "OGL-3.0"), [], null),
+                new GuidePassage("source.2", "Second, in short.", "Second passage.", "Not in [Wales](https://example.test/w).", Citation("PLAYBOOK-02", "Repair quotes", "kerbscope-curated"), [], null)
             ],
             facts.Select(f => f.Guide));
     }

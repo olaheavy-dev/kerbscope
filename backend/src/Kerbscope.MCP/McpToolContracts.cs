@@ -39,6 +39,8 @@ public sealed record ObdLookupToolResult(
 /// The part of the passage that the question is about, in short words that a person approved. Null when it has none.
 /// </param>
 /// <param name="Where">Where in the UK the passage applies, when that is not all of it.</param>
+/// <param name="Links">Official pages to open next, such as a checker.</param>
+/// <param name="FreeAdvice">Words that stand before the free advice service of each nation.</param>
 public sealed record KnowledgeHitDto(
     string SectionRef,
     string Collection,
@@ -47,7 +49,9 @@ public sealed record KnowledgeHitDto(
     double Score,
     RagCitation Citation,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ShortWords,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Where = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Where = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<PassageLink>? Links = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? FreeAdvice = null);
 
 public sealed record KnowledgeSearchToolResult(
     string Query,
