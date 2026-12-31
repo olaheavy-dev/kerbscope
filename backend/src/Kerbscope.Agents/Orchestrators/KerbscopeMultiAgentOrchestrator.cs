@@ -16,7 +16,7 @@ public sealed class KerbscopeMultiAgentOrchestrator(
 
     /// <summary>The owner approved these words on 28 December 2026 (#288).</summary>
     public const string OffTopicReply =
-        "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
+        "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter.";
 
     /// <summary>The owner approved these words on 28 December 2026 (#288), and left out "Happy to help." a day later (#392).</summary>
     public const string GreetingReply = "Enter a number plate, or ask a question about a used car.";

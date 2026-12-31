@@ -91,7 +91,7 @@ public sealed class AgentOrchestratorTests
 
     [Theory]
     [InlineData("off-topic", "OffTopic",
-        "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.")]
+        "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter.")]
     [InlineData("greeting", "Greeting",
         "Enter a number plate, or ask a question about a used car.")]
     public async Task Orchestrator_RepliesInOurOwnWords_AndChecksNothing(string id, string status, string words)

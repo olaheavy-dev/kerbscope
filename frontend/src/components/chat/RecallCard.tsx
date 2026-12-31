@@ -83,22 +83,29 @@ export function RecallCard({
           <span>{aboutThisCar(vehicle)}</span>
         </p>
       ) : null}
-      <div className={`flex flex-col gap-4 rounded-md p-4 sm:p-6 ${PANEL_CLASS[tone]}`}>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
-          <span className="bg-bg-secondary row-span-3 grid h-12 w-12 place-items-center rounded-full">
+      <div
+        className={`@container flex flex-col gap-4 rounded-md p-[min(1rem,5vw)] sm:p-6 ${PANEL_CLASS[tone]}`}
+      >
+        {/* The words go under the icon when their longest one does not fit beside it (#572). */}
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-1.5">
+          <span className="bg-bg-secondary grid h-12 w-12 shrink-0 place-items-center rounded-full">
             <Icon className={`h-6 w-6 ${ANSWER_ICON_CLASS[tone]}`} />
           </span>
-          <p className="text-text-secondary text-sm">
-            {carName(vehicle)}, {vehicle.registrationNumber}. {sourceNote(audit)}
-          </p>
-          <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">
-            {RECALL_HEADLINES[state]}
-          </h2>
-          {isToFix ? (
-            <p className="text-text-primary mt-1 text-base">
-              DVSA&apos;s record for this number plate says so.
+          <div
+            className={`flex min-w-0 grow basis-[min-content] flex-col gap-1.5 ${isToFix ? "" : "pb-1.5"}`}
+          >
+            <p className="text-text-secondary text-sm">
+              {carName(vehicle)}, {vehicle.registrationNumber}. {sourceNote(audit)}
             </p>
-          ) : null}
+            <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">
+              {RECALL_HEADLINES[state]}
+            </h2>
+            {isToFix ? (
+              <p className="text-text-primary mt-1 text-base">
+                DVSA&apos;s record for this number plate says so.
+              </p>
+            ) : null}
+          </div>
         </div>
         {isToFix && dangers.length > 0 ? (
           <p className="text-status-danger grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-base leading-snug font-bold">
@@ -112,7 +119,7 @@ export function RecallCard({
             href={RECALL_CHECK_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className={MAIN_CHIP_CLASS}
+            className={`${MAIN_CHIP_CLASS} @max-[12rem]:rounded-2xl @max-[12rem]:py-2`}
           >
             {isToFix ? "See which recall, on GOV.UK" : "Check this car on GOV.UK"}
             <LinkOutIcon />

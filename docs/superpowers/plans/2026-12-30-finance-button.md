@@ -8,7 +8,7 @@
 2. On a phone the four buttons stand two by two, at every text size. With very large letters the icons go and "Your rights" takes two lines, so the bar of a running chat stays low.
 3. That bar is one row higher on a phone, so what gets the focus stops higher above it there. A window has no bar over it, so its fields keep still.
 
-The words of the tour and of the replies stay. The topics under an off-topic reply stay four: they are the topics of the assistant, and the finance check has no assistant behind it.
+The words of the tour and of the replies stay. The topics under an off-topic reply stay four: they are the topics of the assistant, and the finance check has no assistant behind it. Changed by #551 on 31 December 2026: the replies have the button too ([plan](2026-12-31-finance-road-card.md)).
 
 ## Tests
 
