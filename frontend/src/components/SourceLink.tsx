@@ -18,9 +18,11 @@ export function OfficialLink({ href, children }: { href: string; children: strin
 
 /** A link to an official source, with its licence by name. */
 export function SourceLink({ citation }: { citation: KnowledgeCitation }) {
-  // Our own notes have a number and a licence that mean nothing to a visitor. Their link is the official page.
+  // Our own notes have a licence that means nothing to a visitor. Their link is the official page.
   const isOurs = citation.licence === "kerbscope-curated";
-  const name = isOurs ? citation.title : `${citation.title} (${citation.sectionRef})`;
+  // "UK-VED-V149" and "PLAYBOOK-01" are our own numbers. "MOT 5.2.3" is on the official page too.
+  const hasOurNumber = /^(UK|PLAYBOOK)-/.test(citation.sectionRef);
+  const name = hasOurNumber ? citation.title : `${citation.title} (${citation.sectionRef})`;
   return (
     <>
       {citation.canonicalUrl ? (
