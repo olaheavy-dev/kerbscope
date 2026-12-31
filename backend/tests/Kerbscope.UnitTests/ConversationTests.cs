@@ -269,6 +269,26 @@ public sealed partial class ConversationTests
         }
     }
 
+    /// <summary>
+    /// Without the link, the guide is the whole answer. A link can be wrong, so the guide stays whatever the AI then picks,
+    /// and also when its reply cannot be used.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "obd.code")]
+    [InlineData(null, "PWNED")]
+    [InlineData(Fiesta, "obd.code")]
+    [InlineData(Fiesta, "PWNED")]
+    public async Task TheGuideThatWasFoundAloneStaysBesideTheCode(string? car, string picks)
+    {
+        var result = await new Chat(new ScriptedAi(History, "1", [picks])).AskAsync(
+            new AgentRunRequest("is that dangerous?", car, History: [new("What does P0420 mean?", HelpTopic.History)]));
+
+        Assert.Contains("obd.code", result.FactIds);
+        Assert.Equal("source.1", result.FactIds[^1]);
+        Assert.Contains("P0420", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("MOT 1.1.14 [", result.Summary, StringComparison.Ordinal);
+    }
+
     /// <summary>No word points back, or the guide is about buyer rights, or the specialist has no list of codes.</summary>
     [Theory]
     [InlineData("dangerous?", History)]

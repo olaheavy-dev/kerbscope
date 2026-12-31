@@ -537,6 +537,7 @@ public sealed partial class KerbscopeAgentHarness(
         var knowledgeSearchedWithoutHits = false;
         var onlyBuyerRightsSourcesMatched = false;
         var matchedBuyerRights = false;
+        var linkedCodeJoinsAGuide = false;
         var codesHere = CodesIn(request.Message);
         await LookUpFirstCodeAsync(codesHere);
         var foundAlone = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message)
@@ -561,7 +562,9 @@ public sealed partial class KerbscopeAgentHarness(
                 && effectiveSet.Contains("lookup_obd_code"))
             {
                 // "Is that dangerous?" names no subject, so an everyday word matched the guide. The code is added to it (#488).
-                await LookUpFirstCodeAsync(CodesIn(meantBy.Question));
+                var linkedCodes = CodesIn(meantBy.Question);
+                linkedCodeJoinsAGuide = linkedCodes.Count > 0;
+                await LookUpFirstCodeAsync(linkedCodes);
             }
         }
 
@@ -695,6 +698,12 @@ public sealed partial class KerbscopeAgentHarness(
         IReadOnlyList<AnswerFact> shown = sellerStatus == SellerStatus.Unclear ? []
             : checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts)
             : [.. sources.Take(1)];
+        if (linkedCodeJoinsAGuide)
+        {
+            shown = WithTheGuide(shown);
+            finalSummary = FactSelection.Join(shown);
+        }
+
         var synthesisMode = "deterministic-fallback";
         string? modelId = null;
         var verification = new AnswerVerificationResult(true, "deterministic-tool-summary");
@@ -713,12 +722,16 @@ public sealed partial class KerbscopeAgentHarness(
             unusableReply = selection.Unusable;
             if (selection.Chosen is not null)
             {
-                finalSummary = FactSelection.Join(selection.Chosen);
-                shown = selection.Chosen;
+                shown = linkedCodeJoinsAGuide ? WithTheGuide(selection.Chosen) : selection.Chosen;
+                finalSummary = FactSelection.Join(shown);
                 synthesisMode = selection.Mode;
                 modelId = selection.ModelId;
             }
         }
+
+        // The link can be wrong, so the code never takes the place of the guide that the question found alone.
+        IReadOnlyList<AnswerFact> WithTheGuide(IReadOnlyList<AnswerFact> chosen) =>
+            sources.Count == 0 || chosen.Contains(sources[0]) ? chosen : [.. chosen, sources[0]];
 
         await EmitAsync(AgentRunEventTypes.VerificationCompleted, new Dictionary<string, object?>
         {
