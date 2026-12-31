@@ -67,7 +67,7 @@ A token that names an unknown key makes the API read the list again, at most onc
 
 Only a token with the role `authenticated` counts. Neon also signs tokens for visitors who did not sign in, with the role `anonymous`.
 
-When there is no list to use, only saved cars are refused. Checking a car and asking a question never look at a token. In the API's log, look for `Neon's key list could not be read`, which is written once until it works again, and `A sign-in token was refused (SecurityTokenExpiredException)`, which gives only the kind of fault, at most once a minute for each kind. Neither line holds a token, an email address or a user id. ASP.NET Core's own lines about a refused token are never made, whatever the log settings say.
+When there is no list to use, only saved cars are refused. Checking a car and asking a question never look at a token. In the API's log, look for `Neon's key list could not be read` and `Neon's key list has no key that can be used`, each written once until that changes, and `A sign-in token was refused (SecurityTokenExpiredException)`, which gives only the kind of fault, at most once a minute for each kind. No line holds a token, an email address or a user id. ASP.NET Core's own lines about a refused token are never made, whatever the log settings say.
 
 With sign-in on, the API also writes three warnings from `Microsoft.AspNetCore.DataProtection` when it starts. They are about keys that a library makes and we do not use.
 

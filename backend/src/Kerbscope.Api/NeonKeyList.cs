@@ -38,7 +38,7 @@ internal sealed class NeonKeyList(string address, IHttpClientFactory clients, Ti
     private long? _failedAt;
     private long? _unknownKeyAt;
     private Task? _reading;
-    private bool _hasWarned;
+    private State _logged;
 
     /// <summary>The keys that may be used now. Waits for Neon only when there is no list that is young enough.</summary>
     public async Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
@@ -105,20 +105,20 @@ internal sealed class NeonKeyList(string address, IHttpClientFactory clients, Ti
         // The age counts from the question: Neon can remove a key while its answer is on the way.
         var askedAt = clock.GetTimestamp();
         OpenIdConnectConfiguration? found = null;
-        string? problem;
+        string? reason = null;
         try
         {
             found = ReadKeys(await FetchAsync());
-            problem = found.SigningKeys.Count == 0 ? "no key that can be used" : null;
         }
 #pragma warning disable CA1031 // Every failure means the same here: there is no new list.
         catch (Exception error)
 #pragma warning restore CA1031
         {
             // Only the status or the kind of error, and not its text.
-            problem = error is HttpRequestException { StatusCode: { } status } ? $"status {(int)status}" : error.GetType().Name;
+            reason = error is HttpRequestException { StatusCode: { } status } ? $"status {(int)status}" : error.GetType().Name;
         }
 
+        var state = found is null ? State.Failed : found.SigningKeys.Count == 0 ? State.Empty : State.Good;
         lock (_door)
         {
             _reading = null;
@@ -129,24 +129,35 @@ internal sealed class NeonKeyList(string address, IHttpClientFactory clients, Ti
                 (_list, _readAt) = (found, askedAt);
             }
 
-            // Once, until it works again.
-            if (_hasWarned == problem is not null)
+            // Once for each state, until it changes.
+            if (_logged == state)
             {
                 return;
             }
 
-            _hasWarned = problem is not null;
+            _logged = state;
         }
 
-        if (problem is null)
+        switch (state)
         {
-            logger.LogInformation("Neon's key list can be read again.");
+            case State.Good:
+                logger.LogInformation("Neon's key list can be read again.");
+                break;
+            case State.Empty:
+                logger.LogWarning("Neon's key list has no key that can be used, so nobody is signed in until it has one.");
+                break;
+            default:
+                logger.LogWarning("Neon's key list could not be read ({Reason}). An earlier list works for 2 hours after it was read.", reason);
+                break;
         }
-        else
-        {
-            logger.LogWarning(
-                "Neon's key list could not be read or used ({Reason}). An earlier list works for 2 hours after it was read.", problem);
-        }
+    }
+
+    /// <summary>What the newest answer was. The first is where a server starts, so a first good list is not logged.</summary>
+    private enum State
+    {
+        Good,
+        Empty,
+        Failed
     }
 
     private static OpenIdConnectConfiguration ReadKeys(string text)

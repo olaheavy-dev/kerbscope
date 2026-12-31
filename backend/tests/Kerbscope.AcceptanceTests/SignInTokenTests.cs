@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using NSec.Cryptography;
 
@@ -170,6 +172,73 @@ public sealed class SignInTokenTests : IAsyncLifetime
         _clock.Move(TimeSpan.FromSeconds(61));
         await UntilAsync(client, _neon.Token(), HttpStatusCode.OK);
         Assert.Equal(3, _neon.Fetches);
+    }
+
+    [Fact]
+    public async Task TheLogSaysOnce_WhatIsWrongWithTheKeyList_AlsoWhenThatChanges()
+    {
+        var log = new KeyListLog();
+        await using var server = Server(configure: builder => builder
+            .ConfigureLogging(logging => logging.AddFilter<KeyListLog>(null, LogLevel.Information))
+            .ConfigureServices(services => services
+                .AddSingleton<TimeProvider>(_clock)
+                .AddSingleton<ILoggerProvider>(log)));
+        using var client = server.CreateClient();
+        await AskAsync(client, _neon.Token());
+
+        KeyListAnswer[] given =
+        [
+            KeyListAnswer.Error, KeyListAnswer.Error, KeyListAnswer.NoUsableKey, KeyListAnswer.NoUsableKey, KeyListAnswer.Keys
+        ];
+        foreach (var answer in given)
+        {
+            _neon.Gives = answer;
+            _clock.Move(TimeSpan.FromSeconds(61));
+            var before = _neon.Fetches;
+            await AskAsync(client, BadTokens["unknown key id"](_neon));
+            await WaitAsync(() => _neon.Fetches > before);
+        }
+
+        await WaitAsync(() => log.Lines.Count >= 3);
+        Assert.Collection(
+            log.Lines,
+            line => Assert.Contains("could not be read (status 503)", line, StringComparison.Ordinal),
+            line => Assert.Contains("nobody is signed in until it has one", line, StringComparison.Ordinal),
+            line => Assert.Contains("can be read again", line, StringComparison.Ordinal));
+    }
+
+    private static async Task WaitAsync(Func<bool> isTrue)
+    {
+        var waited = Stopwatch.StartNew();
+        while (!isTrue())
+        {
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5), "It never happened.");
+            await Task.Delay(20);
+        }
+    }
+
+    /// <summary>Only the lines about the key list.</summary>
+    private sealed class KeyListLog : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Lines { get; } = [];
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            var line = formatter(state, exception);
+            if (line.StartsWith("Neon's key list", StringComparison.Ordinal))
+            {
+                Lines.Enqueue(line);
+            }
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     [Fact]
