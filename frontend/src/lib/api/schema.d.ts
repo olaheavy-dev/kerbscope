@@ -425,8 +425,8 @@ export interface components {
             /** @default deterministic-tool-summary */
             verificationReasonCode: string;
             factIds?: string[];
-            earlier?: null | components["schemas"]["EarlierFact"];
             guides?: components["schemas"]["GuidePassage"][];
+            earlier?: null | components["schemas"]["EarlierFact"];
             /** Format: int32 */
             goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
