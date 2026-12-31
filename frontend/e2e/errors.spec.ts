@@ -303,10 +303,12 @@ test("a log that cannot be written stops no page", async ({}, info) => {
 });
 
 /** Writes how much processor time the server has used, in microseconds, to CPU_FILE, ten times a second. */
-const METER = `import { writeFileSync } from "node:fs";
+const METER = `import { renameSync, writeFileSync } from "node:fs";
 setInterval(() => {
   const { user, system } = process.cpuUsage();
-  writeFileSync(process.env.CPU_FILE, String(user + system));
+  // A write empties the file first, so the figure goes to another file, which then takes the name.
+  writeFileSync(process.env.CPU_FILE + ".new", String(user + system));
+  renameSync(process.env.CPU_FILE + ".new", process.env.CPU_FILE);
 }, 100).unref();`;
 
 test("a log that nobody reads costs no processor time", async ({}, info) => {
@@ -328,6 +330,8 @@ test("a log that nobody reads costs no processor time", async ({}, info) => {
     const before = await used();
     await new Promise((done) => setTimeout(done, 10_000));
     expect((await used()) - before).toBeLessThan(1);
+    // A server that has stopped uses no processor time either.
+    expect(await send(web.port, "/privacy")).toBe(200);
   } finally {
     web.stop();
   }
