@@ -165,15 +165,32 @@ public sealed partial class ShortPartTests
         }
     }
 
-    // A passage of which one part has no approved words shows its full text (#539): the test for a subframe is not the
-    // test for the rest of the structure.
+    // For example, the test for a subframe is not the test for the rest of the structure.
     [Fact]
     public void APartWithoutApprovedWordsGivesTheFullText()
     {
-        Assert.Null(PassageWords.For("subframe is corroded, will it fail the MOT?", PartsOf("MOT 6.1.1")));
-        Assert.Null(Assert.Single(PassageWords.For("My chassis is corroded", PartsOf("MOT 6.1.1"))!).Title);
-        Assert.Equal([Tread, Cuts], PassageWords.For("1 mm of tread and a cut", PartsOf("MOT 5.2.3"))!.Select(words => words.Title));
+        var parts = Parse("Full.\n\n### In short: Sill\n\nUse for: sill\n\nShort sill.\n\n### In short: Floor\n\nUse for: floor").ShortParts;
+
+        Assert.Null(PassageWords.For("a sill and the floor", parts));
+        Assert.Null(PassageWords.For("a hole", parts));
+        Assert.Equal(new PassageWords(null, "Short sill."), Assert.Single(PassageWords.For("a sill", parts)!));
     }
+
+    [Theory]
+    [InlineData("subframe corroded")]
+    [InlineData("rear sub-frame corroded")]
+    [InlineData("rear sub frame rust mot")]
+    [InlineData("sub-frame rusted through")]
+    [InlineData("rusty subframes")]
+    [InlineData("Is a subframe legal?")]
+    public void AQuestionAboutASubframeGetsItsOwnWords(string question) =>
+        Assert.Contains(
+            "The subframe is a strong frame under the car that holds parts such as the suspension. The car fails its MOT if a subframe is badly rusted. If it is cracked, broken or likely to fail, that is Dangerous: do not drive until it is repaired.",
+            PassageWords.For(question, PartsOf("MOT 6.1.1"))!.Select(words => words.Words));
+
+    [Fact]
+    public void AQuestionOnTwoPartsGetsAHeadingForEach() =>
+        Assert.Equal([Tread, Cuts], PassageWords.For("1 mm of tread and a cut", PartsOf("MOT 5.2.3"))!.Select(words => words.Title));
 
     /// <summary>
     /// The owner approved each of these words. After a change that the owner has approved too, copy the new mark from the
@@ -186,6 +203,7 @@ public sealed partial class ShortPartTests
         ["MOT 5.2.3, Lumps, bulges and tears"] = "292fee566ba52173",
         ["MOT 5.2.3, Tyre tread"] = "6bdec683d3a56119",
         ["MOT 6.1.1, Rust on the car's structure"] = "c40beb76b3ebbfcd",
+        ["MOT 6.1.1, The subframe"] = "d363bd5deaae92d7",
         ["MOT 8.2.2, Diesel smoke"] = "5adcf45b30a1b7c7",
         ["MOT 8.2.2, The diesel filter"] = "07025f628f5bfb9c",
         ["MOT Appendix A, Rust near a mounting"] = "3096889a1687b26f"

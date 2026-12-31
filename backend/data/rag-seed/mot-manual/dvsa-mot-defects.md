@@ -43,6 +43,8 @@ Rust on the structure, such as the chassis or a sill, fails the MOT when it make
 
 Use for: subframe, subframes
 
+The subframe is a strong frame under the car that holds parts such as the suspension. The car fails its MOT if a subframe is badly rusted. If it is cracked, broken or likely to fail, that is Dangerous: do not drive until it is repaired.
+
 ## [MOT Appendix A] Corrosion in prescribed areas near mountings
 
 Appendix A of the DVSA MOT Inspection Manual defines prescribed areas: load-bearing parts to which testable items in sections 1, 2, 5, and 7 are mounted, and any load-bearing or supporting structure or panelling within 30 cm of the mounting.

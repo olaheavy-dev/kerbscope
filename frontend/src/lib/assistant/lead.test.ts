@@ -164,9 +164,8 @@ describe("an answer from our sources", () => {
   });
 
   it("has short words with a large first sentence", () => {
-    // One part has no words yet, because nobody has approved any.
-    const short = passages.flatMap((passage) => passage.short).filter(Boolean);
-    expect(short).toHaveLength(8);
+    const short = passages.flatMap((passage) => passage.short);
+    expect(short).toHaveLength(9);
     for (const text of short) {
       const { lead, rest } = splitLead(text, true);
       expect(lead).toMatch(/^[A-Z].*\.$/);
