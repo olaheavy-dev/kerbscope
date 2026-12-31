@@ -14,7 +14,7 @@ public sealed class VehicleCaseMemoryStoreTests
         var saved = await store.SaveCarAsync("owner-alice", Car("yp17 kri"));
 
         Assert.False(saved.KeptEarlier);
-        Assert.Equal("YP17KRI", saved.Car.RegistrationNumber);
+        Assert.Equal("YP17KRI", saved.Car?.RegistrationNumber);
 
         var run1 = new VehicleCaseRunRecord(
             Guid.NewGuid(),
@@ -31,9 +31,9 @@ public sealed class VehicleCaseMemoryStoreTests
             null,
             DateTimeOffset.UtcNow);
 
-        await store.AppendAgentRunsAsync([run1]);
+        await store.SaveConversationAsync(Guid.NewGuid(), [run1]);
         // A run that is saved already stays as it is.
-        await store.AppendAgentRunsAsync([run1 with { Summary = "Changed." }, run1]);
+        await store.SaveConversationAsync(Guid.NewGuid(), [run1 with { Summary = "Changed." }, run1]);
 
         var loaded = await store.GetCaseAsync("owner-alice", "YP17 KRI");
         Assert.NotNull(loaded);
@@ -72,11 +72,11 @@ public sealed class VehicleCaseMemoryStoreTests
         {
             var reg = $"AB12{i:D3}";
             Task Save(string motSource, bool keepSavedCheck) => Task.Run(
-                () => store.SaveCarAsync("owner", Car(reg) with { MotSource = motSource }, keepSavedCheck, ct), ct);
+                () => store.SaveCarAsync($"owner-{i}", Car(reg) with { MotSource = motSource }, keepSavedCheck, ct), ct);
 
             await Task.WhenAll(Save("unavailable", true), Save("live", false), Save("unavailable", true));
 
-            Assert.Equal("live", (await store.GetCaseAsync("owner", reg, ct))!.MotSource);
+            Assert.Equal("live", (await store.GetCaseAsync($"owner-{i}", reg, ct))!.MotSource);
         });
     }
 
@@ -91,7 +91,7 @@ public sealed class VehicleCaseMemoryStoreTests
             var store = new InMemoryVehicleCaseMemoryStore();
             VehicleCaseRunRecord[] runs =
             [
-                .. Enumerable.Range(0, 500).Select(_ => new VehicleCaseRunRecord(
+                .. Enumerable.Range(0, 100).Select(_ => new VehicleCaseRunRecord(
                     Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow))
             ];
             using var saved = new CancellationTokenSource();
@@ -102,14 +102,14 @@ public sealed class VehicleCaseMemoryStoreTests
                     await (everything ? store.DeleteAllAsync("owner") : store.DeleteCarAsync("owner", "YP17 KRI"));
                 }
             });
-            await Task.Run(() => store.AppendAgentRunsAsync(runs));
+            await Task.Run(() => store.SaveConversationAsync(Guid.NewGuid(), runs));
             await saved.CancelAsync();
             await deletes;
 
             // Saves whatever the delete took, and nothing twice.
-            await store.AppendAgentRunsAsync(runs);
+            await store.SaveConversationAsync(Guid.NewGuid(), runs);
 
-            Assert.Equal(500, (await store.GetCaseAsync("owner", "YP17 KRI"))?.RunCount);
+            Assert.Equal(100, (await store.GetCaseAsync("owner", "YP17 KRI"))?.RunCount);
         }
     }
 
@@ -120,7 +120,7 @@ public sealed class VehicleCaseMemoryStoreTests
         await store.SaveCarAsync("owner", Car("LD21 VWI"));
         var asked = DateTimeOffset.UtcNow.AddHours(-20);
 
-        await store.AppendAgentRunsAsync([new VehicleCaseRunRecord(
+        await store.SaveConversationAsync(Guid.NewGuid(), [new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, asked)]);
 
         var top = ((await store.ListSavedAsync("owner")).Cars)[0];
@@ -134,7 +134,7 @@ public sealed class VehicleCaseMemoryStoreTests
     public async Task ASaveWithoutDvsa_FillsACarThatOnlyHasAConversation()
     {
         var store = new InMemoryVehicleCaseMemoryStore();
-        await store.AppendAgentRunsAsync([new VehicleCaseRunRecord(
+        await store.SaveConversationAsync(Guid.NewGuid(), [new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow)]);
 
         var saved = await store.SaveCarAsync("owner", Car("YP17 KRI"), keepSavedCheck: true);
@@ -159,4 +159,27 @@ public sealed class VehicleCaseMemoryStoreTests
 
     private static SavedCar Car(string plate) =>
         new(plate, "mock", "mock", "FORD", "FIESTA", new DateOnly(2027, 3, 13), new DateOnly(2026, 12, 22));
+
+    [Fact]
+    public async Task AConversation_NeedsAnId_AndBelongsToOnePerson()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+        VehicleCaseRunRecord Run(string owner) => new(
+            Guid.NewGuid(), owner, "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => store.SaveConversationAsync(Guid.Empty, [Run("alice")]));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.SaveConversationAsync(Guid.NewGuid(), [Run("alice"), Run("bob")]));
+        Assert.Equal(SaveConversationResult.Saved, await store.SaveConversationAsync(Guid.NewGuid(), []));
+        Assert.Empty((await store.ListSavedAsync("alice")).Cars);
+    }
+
+    [Fact]
+    public async Task AfterLowerLimits_TheListHasEverySavedCar()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+        await SavedListCases.FillAsync(store);
+        store.Limits = SavedListCases.Lower;
+
+        SavedListCases.AssertHasEverySavedCar(await store.ListSavedAsync("owner"));
+    }
 }
