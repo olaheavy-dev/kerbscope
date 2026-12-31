@@ -1,4 +1,5 @@
-// Stands in for DVLA, DVSA, DVSA's recall file and Langfuse, for tools/measure-memory.sh. Every car is made up.
+// Stands in for DVLA, DVSA, DVSA's recall file, Langfuse and Neon's list of keys, for tools/measure-memory.sh. Every car is made up.
+import { createPublicKey } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
@@ -89,8 +90,9 @@ async function answer(request, response) {
 
 let isSent = false;
 
-/** The recall file, or Langfuse taking records. It says once that records arrive, and the script looks for that. */
+/** The recall file, Neon's list of keys, or Langfuse taking records. It says once that records arrive, and the script looks for that. */
 function secure(request, response) {
+  if (request.url === "/neondb/auth/.well-known/jwks.json") return response.end(keyList);
   if (request.url !== "/api/public/otel/v1/traces") return response.end(recalls);
   request.resume();
   request.on("end", () => {
@@ -102,6 +104,8 @@ function secure(request, response) {
 
 const recalls = recallFile();
 const files = new URL(".", import.meta.url).pathname;
+const { x } = createPublicKey(readFileSync(`${files}/signer.key`)).export({ format: "jwk" });
+const keyList = JSON.stringify({ keys: [{ kty: "OKP", crv: "Ed25519", alg: "EdDSA", kid: "one", x }] });
 console.log(`recall file: ${(recalls.length / 1e6).toFixed(1)} MB`);
 createSecureServer(
   { key: readFileSync(`${files}/standin.key`), cert: readFileSync(`${files}/standin.crt`) },

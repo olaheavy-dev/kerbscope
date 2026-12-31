@@ -53,6 +53,18 @@ A call that was not made is recorded once in a UK day for each reason, also when
 
 Langfuse cannot slow an answer. At most 256 records wait to be sent. When Langfuse is slow, down or refuses the key, records are lost. The API's log then says so once, with only the status code or the kind of error (`401` is a wrong key), and says when sending works again. Look for that line, and in Langfuse, after you turn it on. Our own daily total of the cost stays the one that stops the paid AI.
 
+## Sign-in
+
+The API can check the sign-in tokens of [Neon's auth service](https://neon.com/docs/auth/guides/plugins/jwt) itself (#568). It is off: nobody is signed in, and every call about saved cars answers 401. `compose.production.yaml` does not pass the setting yet, so it cannot be turned on by mistake. The step that opens accounts adds it, after the conditions in [the plan](../superpowers/plans/2026-12-30-accounts.md).
+
+| Setting | What it holds |
+| --- | --- |
+| `NeonAuth__BaseUrl` | The whole address of Neon's auth service, with its path, such as `https://<host>/<database>/auth`. It is not a secret. Empty turns sign-in off |
+
+The API stops at the start, and says so without printing the value, when the address is not https, has no path, or has a user name, a query or a fragment. It works out the rest: the issuer and the audience are the address without its path, and the list of public keys is at `<address>/.well-known/jwks.json`. So the API must be able to reach that host over https. It keeps the list, reads it again each hour, and at most once a minute when a token names a key that it does not know.
+
+When the list cannot be read, only saved cars are refused. Checking a car and asking a question never look at a token. In the API's log, look for `Neon's key list could not be read`, which is written once until it works again, and `A sign-in token was refused (SecurityTokenExpiredException)`, which gives only the kind of fault, at most once a minute for each kind. Neither line holds a token, an email address or a user id.
+
 ## A release
 
 1. **Choose only a commit with both images.** Check the summary of the [Containers run](https://github.com/olaheavy-dev/kerbscope/actions/workflows/containers.yml) for that commit on `main`. If either image is missing, wait for the run to finish or choose another commit with both images. The workflow tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.

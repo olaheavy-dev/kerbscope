@@ -1,6 +1,5 @@
 using Kerbscope.Api;
 using System.Globalization;
-using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kerbscope.Agents.Harness;
@@ -299,10 +298,18 @@ if (mcpOptions.Enabled)
 var mcpNeedsSignIn = !IsOurTesting(builder.Environment);
 var mcpEndpointOn = mcpOptions.Enabled &&
     (bool.TryParse(builder.Configuration["Mcp:EndpointEnabled"], out var askedFor) ? askedFor : !mcpNeedsSignIn);
-if (mcpEndpointOn && mcpNeedsSignIn)
+var mcpAsksForSignIn = mcpEndpointOn && mcpNeedsSignIn;
+var signInIsOn = SignIn.AddTo(builder, IsOurTesting(builder.Environment));
+if (signInIsOn || mcpAsksForSignIn)
 {
+    // The default scheme runs on every call, so it is the one that does nothing (#568). A sign-in token is read only
+    // where SignIn is asked. /mcp uses the default, so a token does not open it.
     builder.Services.AddAuthentication(nameof(NoSignInYet))
         .AddScheme<AuthenticationSchemeOptions, NoSignInYet>(nameof(NoSignInYet), configureOptions: null);
+}
+
+if (mcpAsksForSignIn)
+{
     builder.Services.AddAuthorization();
 }
 
@@ -613,11 +620,11 @@ app.MapPost("/v1/cases/save-car", async (
     DvsaMotOptions dvsaOpts,
     IVehicleCaseMemoryStore caseStore,
     TimeProvider clock,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
 {
     // Before the lookup, so a caller who is not signed in makes none.
-    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    var ownerId = await signIn.OwnerIdAsync(httpContext);
     if (ownerId is null)
     {
         return Results.Unauthorized();
@@ -637,10 +644,10 @@ app.MapPost("/v1/cases/save-conversation", async (
     SaveConversationRequest req,
     SaveSeals seals,
     IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
 {
-    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    var ownerId = await signIn.OwnerIdAsync(httpContext);
     if (ownerId is null)
     {
         return Results.Unauthorized();
@@ -667,9 +674,9 @@ app.MapPost("/v1/cases/save-conversation", async (
 app.MapGet("/v1/cases/list", async (
     HttpContext httpContext,
     IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
-    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
         ? await SavedRecords.ListAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("ListSavedCars").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<SavedCarsResponse>();
@@ -678,9 +685,9 @@ app.MapPost("/v1/cases/open-car", async (
     HttpContext httpContext,
     VehicleAuditRequest req,
     IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
-    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
         ? await SavedRecords.OpenCarAsync(caseStore, ownerId, req.RegistrationNumber, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("OpenSavedCar").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<OpenCarResponse>();
@@ -688,9 +695,9 @@ app.MapPost("/v1/cases/open-car", async (
 app.MapGet("/v1/cases/no-car", async (
     HttpContext httpContext,
     IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
-    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
         ? await SavedRecords.OpenNoCarAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("OpenSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<SavedAnswersResponse>();
@@ -699,9 +706,9 @@ app.MapPost("/v1/cases/delete-car", async (
     HttpContext httpContext,
     VehicleAuditRequest req,
     IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
-    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
         ? await SavedRecords.DeleteCarAsync(caseStore, ownerId, req.RegistrationNumber, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("DeleteSavedCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
@@ -710,9 +717,9 @@ app.MapPost("/v1/cases/delete-no-car", async (
     HttpContext httpContext,
     NoFields _,
     IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
-    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
         ? await SavedRecords.DeleteNoCarAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("DeleteSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
@@ -721,9 +728,9 @@ app.MapPost("/v1/cases/delete-all", async (
     HttpContext httpContext,
     NoFields _,
     IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
+    SignIn signIn,
     CancellationToken ct) =>
-    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
         ? await SavedRecords.DeleteAllAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("DeleteAllSaved").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
@@ -794,32 +801,5 @@ static IResult? ValidateHistory(IReadOnlyList<EarlierQuestion>? history)
 
 // Every other environment is treated as the live website.
 static bool IsOurTesting(IHostEnvironment env) => env.IsDevelopment() || env.IsEnvironment("Testing");
-
-// Fails closed outside our own testing unless an authenticated ClaimsPrincipal is present.
-// In Development/Testing, accepts X-Dev-User set server-side by frontend/src/lib/auth.ts.
-static string? ResolveAuthenticatedOwnerId(HttpContext httpContext, IHostEnvironment env)
-{
-    if (httpContext.User.Identity?.IsAuthenticated == true)
-    {
-        var claim = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? httpContext.User.FindFirstValue("sub");
-        if (!string.IsNullOrWhiteSpace(claim))
-        {
-            return claim.Trim();
-        }
-    }
-
-    if (IsOurTesting(env) &&
-        httpContext.Request.Headers.TryGetValue("X-Dev-User", out var devUsers))
-    {
-        var devUser = devUsers.FirstOrDefault()?.Trim();
-        if (!string.IsNullOrWhiteSpace(devUser))
-        {
-            return devUser;
-        }
-    }
-
-    return null;
-}
 
 public partial class Program;
