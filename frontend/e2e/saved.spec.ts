@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { atEachSize, expectNoSidewaysScroll } from "./drawings";
 import {
+  answer,
   CLIO,
   FIESTA,
   GOLF,
@@ -529,6 +530,23 @@ test("delete asks first, in the place of the card, with the keyboard alone", asy
   await expect(cards(page)).toHaveCount(2);
   await expect(cards(page).first()).toBeFocused();
   await expect(cards(page).first()).toContainText("Volkswagen Golf");
+});
+
+test("a saved passage has its source, its parts and where it applies", async ({ page }) => {
+  await openMyCars(page);
+  const place =
+    "These rules are for England, Scotland and Wales. Northern Ireland has different MOT rules.";
+  site.state.answers = [
+    answer("a", "Are the tyres safe?", {
+      answer: `DVLA: 2017 FORD FIESTA, tax status Taxed.\nMOT 5.2.3 (Tyre tread depth, cuts, bulges, and cord exposure), Open Government Licence v3.0: Lumps, bulges and tears: A tyre with a lump, a bulge or a tear fails the MOT. Tyre tread: A car's tyres need at least 1.6 mm of tread. ${place}`,
+    }),
+  ];
+  await button(page, "Open, YP17 KRI").click();
+  const opened = page.getByRole("dialog", { name: /YP17 KRI/ });
+  await expect(opened.getByRole("heading", { name: "Tyre tread", exact: true })).toBeVisible();
+  await opened.getByRole("link", { name: "Northern Ireland" }).scrollIntoViewIfNeeded();
+  await look(page, "opened-passage");
+  await expectFits(page);
 });
 
 test("check again asks for today's records in the chat, from any page", async ({ page }) => {

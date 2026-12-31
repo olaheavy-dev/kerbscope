@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CHIP_CLASS, RIGHT_PANEL_CLASS } from "@/components/chat/cardClasses";
+import { HeadedWords, WhereInUk, Words } from "@/components/chat/GuideText";
 import { BinIcon } from "@/components/Icons";
 import {
   CheckAgainButton,
@@ -15,6 +16,7 @@ import {
   SavedPicture,
   useFocusNext,
 } from "@/components/saved/parts";
+import { NOT_ADVICE } from "@/lib/assistant/notes";
 import {
   deleteConversation,
   type Outcome,
@@ -23,7 +25,7 @@ import {
 } from "@/lib/saved/calls";
 import { conversationsOf, type SavedCard, type SavedConversation } from "@/lib/saved/cards";
 import { tellDeleted } from "@/lib/saved/myCars";
-import { savedParts } from "@/lib/saved/savedWords";
+import { isAboutLaw, savedParts } from "@/lib/saved/savedWords";
 import { DELETE, OPENED } from "@/lib/saved/words";
 import { formatWhen } from "@/lib/vehicles/dates";
 
@@ -245,12 +247,18 @@ function Answer({ answer }: { answer: SavedAnswerItem }) {
             {OPENED.recalls}
           </p>
         ) : (
-          savedParts(answer.answer).map(({ source, text }, at) => (
+          savedParts(answer.answer).map(({ source, licence, words, where }, at) => (
             <div key={at}>
               {source ? <p className="text-text-secondary max-w-[68ch] text-sm">{source}</p> : null}
-              <p className="text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line">
-                {text}
-              </p>
+              {licence ? <p className="text-text-secondary text-xs">{licence}</p> : null}
+              {words.length > 1 ? (
+                <div className="mt-2 flex flex-col gap-2">
+                  <HeadedWords words={words} />
+                </div>
+              ) : (
+                <Words text={words[0]!.words} />
+              )}
+              {where ? <WhereInUk where={where} /> : null}
             </div>
           ))
         )}
@@ -262,6 +270,9 @@ function Answer({ answer }: { answer: SavedAnswerItem }) {
             {answer.draftLetter}
           </p>
         </div>
+      ) : null}
+      {answer.status === "Completed" && isAboutLaw(answer.answer) ? (
+        <p className="text-text-secondary text-sm">{NOT_ADVICE}</p>
       ) : null}
       {when ? <p className="text-text-secondary text-sm">Asked {when}</p> : null}
     </div>
