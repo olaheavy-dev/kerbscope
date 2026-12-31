@@ -12,7 +12,7 @@ import { forgetForTests as forgetErrors } from "@/lib/errors/log";
 
 import { forgetForTests as forgetEmails } from "./emailLimits";
 import { signedInEmail } from "./neon";
-import { forgetForTests as forgetTries, MOST_OPEN, openCalls } from "./neonCalls";
+import { forgetForTests as forgetTries, MOST_OPEN, MOST_OPEN_EACH, openCalls } from "./neonCalls";
 import { forgetForTests as forgetTokens } from "./tokens";
 
 // The real package and our own routes, against the stand-in for Neon. Each `Browser` has its own cookies, as Next.js
@@ -424,6 +424,29 @@ describe("when Neon does not answer", () => {
     expect(neon.calls).toHaveLength(MOST_OPEN);
     neon.stop();
     for (const reply of await Promise.all(waiting)) expect(reply.status).toBe(503);
+    expect(openCalls()).toBe(0);
+  });
+
+  it("lets one visitor keep only some of them open", async () => {
+    const from = (at: number) => ({ origin: SITE, "x-forwarded-for": `198.51.100.${at}` });
+    const ask = (at: number) => new Browser().post(askGoogle, {}, from(at));
+    // Calls that have ended do not count, also those that failed.
+    for (const mode of ["up", 500] as const) {
+      neon.state.mode = mode;
+      for (let at = 0; at <= MOST_OPEN_EACH; at++) await ask(1);
+    }
+    const before = neon.calls.length;
+    expect(before).toBe(2 * (MOST_OPEN_EACH + 1));
+    neon.state.mode = "hang";
+    const waiting = Array.from({ length: MOST_OPEN_EACH }, () => ask(1));
+    await expect.poll(neon.hanging).toBe(MOST_OPEN_EACH);
+    expect(await stateOf(await ask(1))).toEqual([503, "unavailable"]);
+    expect(neon.calls).toHaveLength(before + MOST_OPEN_EACH);
+    // Another visitor still gets through.
+    waiting.push(ask(2));
+    await expect.poll(neon.hanging).toBe(MOST_OPEN_EACH + 1);
+    neon.stop();
+    await Promise.all(waiting);
     expect(openCalls()).toBe(0);
   });
 

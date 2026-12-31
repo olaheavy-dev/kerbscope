@@ -3,9 +3,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { connectOrigins, contentSecurityPolicy, usesNonce } from "@/lib/csp";
-import { isTwin, twinOf } from "@/lib/pages";
+import { isTwin, twinOf, withoutTwin } from "@/lib/pages";
 import { FINISH_PATH, SIGN_IN_PAGE } from "@/lib/signIn/paths";
-import { isSignInOn } from "@/lib/signIn/settings";
+import { isSignInOn, signInSettings } from "@/lib/signIn/settings";
 
 const CSP = "content-security-policy";
 
@@ -32,9 +32,15 @@ export function proxy(request: NextRequest) {
       ? NextResponse.rewrite(new URL(other, request.url))
       : NextResponse.next();
     response.headers.set(CSP, contentSecurityPolicy(options));
+    // A twin also answers at its own address. This names the page's real one, so a search engine lists it once.
+    const page = twin ?? (isOn && isTwin(pathname) ? pathname : undefined);
+    if (page) {
+      const real = new URL(withoutTwin(page), signInSettings().siteOrigin);
+      response.headers.set("link", `<${real.href}>; rel="canonical"`);
+    }
     // Next.js marks a page that is made for each request "no-store". A browser may then not bring it back with Back,
     // and a chat would be lost. Only a person with our cookies needs that mark.
-    if ((twin || (isOn && isTwin(pathname))) && request.cookies.size === 0)
+    if (page && request.cookies.size === 0)
       response.headers.set("cache-control", "private, no-cache");
     return response;
   }

@@ -8,6 +8,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export const PATIENCE_MS = 8_000;
 /** Calls to Neon that are open at once. More are refused at once, so a slow Neon cannot fill our server. */
 export const MOST_OPEN = 20;
+/** The same for one visitor, so nobody can take all of them. People in one office can count as one visitor. */
+export const MOST_OPEN_EACH = 8;
 const HOUR_MS = 3_600_000;
 /** Over this, the visitor who came first is forgotten. */
 const MOST_VISITORS = 10_000;
@@ -19,6 +21,7 @@ export class TooManyTries extends Error {}
 
 type Shared = {
   open: number;
+  openFor: Map<string, number>;
   tries: Map<string, number[]>;
   signal: AsyncLocalStorage<AbortSignal>;
 };
@@ -37,7 +40,12 @@ function shared(): Shared {
     const both = init?.signal ? AbortSignal.any([ours, init.signal]) : ours;
     return plain(input, { ...init, signal: both });
   }, plain);
-  return (everywhere.kerbscopeNeonCalls = { open: 0, tries: new Map(), signal });
+  return (everywhere.kerbscopeNeonCalls = {
+    open: 0,
+    openFor: new Map(),
+    tries: new Map(),
+    signal,
+  });
 }
 
 export function forgetForTests() {
@@ -58,13 +66,15 @@ function countTry(visitor: string, most: number) {
 
 /** Makes a call for this visitor, or throws one of the two errors above. It never waits longer than PATIENCE_MS. */
 export async function callNeon<Value>(
-  visitor: string | undefined,
+  from: string | undefined,
   mostInHour: number,
   call: () => Promise<Value>,
 ): Promise<Value> {
   const calls = shared();
-  if (calls.open >= MOST_OPEN) throw new SignInUnavailable();
-  countTry(visitor ?? "shared", mostInHour);
+  const visitor = from ?? "shared";
+  const theirs = calls.openFor.get(visitor) ?? 0;
+  if (calls.open >= MOST_OPEN || theirs >= MOST_OPEN_EACH) throw new SignInUnavailable();
+  countTry(visitor, mostInHour);
   const end = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, refuse) => {
@@ -74,6 +84,7 @@ export async function callNeon<Value>(
     }, PATIENCE_MS);
   });
   calls.open += 1;
+  calls.openFor.set(visitor, theirs + 1);
   try {
     return await Promise.race([calls.signal.run(end.signal, call), late]);
   } catch {
@@ -82,5 +93,8 @@ export async function callNeon<Value>(
   } finally {
     clearTimeout(timer);
     calls.open -= 1;
+    const left = calls.openFor.get(visitor)! - 1;
+    if (left > 0) calls.openFor.set(visitor, left);
+    else calls.openFor.delete(visitor);
   }
 }

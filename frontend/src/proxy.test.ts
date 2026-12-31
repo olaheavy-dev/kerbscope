@@ -46,6 +46,7 @@ describe("the proxy", () => {
   });
 
   describe("the account in the header", () => {
+    beforeEach(() => vi.stubEnv("SITE_ORIGIN", "https://www.example.com"));
     const sent = (path: string, cookie = "") =>
       proxy(new NextRequest(`http://app.test${path}`, { headers: cookie ? { cookie } : {} }));
     const shownFor = (path: string) => {
@@ -90,6 +91,16 @@ describe("the proxy", () => {
         expect(shownFor(path)).toBe(path);
         expect(sent(path).headers.get("cache-control")).toBe("private, no-cache");
       }
+    });
+
+    it("names the page's real address, also when its twin is asked for", () => {
+      vi.stubEnv("SIGN_IN", "on");
+      const real = (path: string) => sent(path).headers.get("link");
+      const about = '<https://www.example.com/about>; rel="canonical"';
+      expect([real("/about?from=a"), real("/with-account/about")]).toEqual([about, about]);
+      for (const path of ["/", "/chat", "/with-account"])
+        expect(real(path)).toBe('<https://www.example.com/>; rel="canonical"');
+      expect(real("/icon.svg")).toBeNull();
     });
 
     it.each(["/sign-in", "/sign-in?to=%2Fguides", "/sign-in/finish?way=email"])(

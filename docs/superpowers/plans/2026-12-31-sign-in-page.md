@@ -41,7 +41,7 @@ All are for the web service. With `SIGN_IN` on, the server does not start when o
 | `SIGN_IN_EMAILS_PER_VISITOR_DAY` | Emails for one visitor in 24 hours. **Not approved by the owner** | No | 20 |
 | `SIGN_IN_CALLS_PER_VISITOR_HOUR` | Calls to Neon for one visitor in an hour: Google, links, the end of a sign-in, tokens, sign-out. **Not approved by the owner** | No | 60 |
 
-Two more limits are in the code: 20 calls to Neon open at once, and 8 seconds for each call. After that we close the connection.
+More limits are in the code: 20 calls to Neon open at once, at most 8 of them for one visitor, and 8 seconds for each call. After that we close the connection.
 
 `compose.production.yaml` does not have them yet. They come with step 7.
 
@@ -76,6 +76,7 @@ No test here talks to Neon, Google or an email service. Before accounts open, tr
 - At 10 an hour, one visitor (one internet address) could use up the 100 emails of a day in 10 hours. With 20 a day for each visitor it takes five visitors. Then nobody can get a link until the next day, and Google still works.
 - A stranger can ask for a person's 3 emails of an hour. The person then has to wait or use Google, because a link works only in the browser that asked for it.
 - A visitor who is over the limit of calls signs out here at once, but Neon does not hear of it. The session there goes on until it ends, and this browser no longer has its secret.
+- A call for a token counts towards the 60 an hour too. About 15 signed-in people behind one internet address could use them up, and saved cars then do not open. Step 5 decides this, when saved cars use tokens.
 - While sign-in is on, each page is made for each request, and is larger.
 - After sign-out on one device, a token that the API already has works until it ends, at most 15 minutes.
 
