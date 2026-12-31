@@ -78,7 +78,7 @@ The owner approved these words on 31 December 2026 ("Use them all (Recommended)"
 - **More spellings.** `OneSpelling.cs` now also reads "ULEZ", "LEZ", "CAZ" and the full names of the zones as one name, "euro6" as "euro 6", "cat-n" as "category n", "road-tax", "ombudsmen", and "complain" as "complaint". `EachWayToWriteANameFindsThePassage` makes the questions.
 - **Two texts for search.** The sentence about the Congestion Charge is now in the part that search reads, and a question about a "dealership", "dealers" or a "total loss" reads as "dealer" and "write-off", so a question with these words finds its passage.
 
-Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 35. A list of 5,386 short questions, made from the words of the passages, that find something on `main` was run too: 19 now find nothing, and all are chance pairs, such as "cat never". These of the 478 questions change:
+Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 35. A list of 5,386 short questions, made from the words of the passages, that find something on `main` was run too, and a reviewer ran one of 5,481. The reviewer counted 23 that found nothing: 19 by chance or harmless, such as "cat never", 3 about a total loss, which are corrected, and "dealership 2016 car". These of the 478 questions change:
 
 | Question | Before | Now |
 | --- | --- | --- |
