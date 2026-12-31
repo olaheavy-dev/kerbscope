@@ -27,9 +27,12 @@ test.beforeEach(async ({ page, browserName }) => {
 });
 test.afterEach(() => {
   // Whatever a test did: nothing about the person or the car in the server's log or in its traces.
-  expect(site?.stop() ?? "").not.toMatch(
-    /@example|%40|eyJ|session_token|00000000-0000|YP17|LD21|MK15|made-up/i,
+  const said = site?.stop() ?? "";
+  expect(said).not.toMatch(
+    /(@|%40)example|session_token|00000000-0000|YP17|LD21|MK15|made-up|#chat|#signed-in/i,
   );
+  // How a token starts, with these capitals. The traces have times in bytes, and those can spell "eYj".
+  expect(said).not.toMatch(/eyJ[\w-]/);
 });
 
 const button = (page: Page, name: string | RegExp) =>
@@ -38,9 +41,9 @@ const myCars = (page: Page) => page.getByRole("dialog", { name: /^My cars/ });
 const cards = (page: Page) => page.locator("[data-saved-car]");
 
 /** Leaves the sign-in page, and opens the link from the email in this tab. */
-async function finishSignIn(page: Page, person = PERSON) {
+async function finishSignIn(page: Page, person = PERSON, send = "Send sign-in link") {
   await page.getByLabel("Email address").fill(person);
-  await button(page, "Send sign-in link").click();
+  await button(page, send).click();
   await expect(page.getByText("Check your email")).toBeVisible();
   await page.goto(site.neon.emails.at(-1)!.link);
 }
@@ -68,6 +71,14 @@ async function openMyCars(page: Page, cars: object[] = [FIESTA, GOLF, CLIO]) {
   await signIn(page);
   await button(page, "My cars").click();
   await expect(myCars(page)).toBeVisible();
+}
+
+const waiting = (page: Page) => page.evaluate(() => sessionStorage.length);
+/** To the sign-in page from the box of "Save car", so the chat waits. */
+async function leaveFromBox(page: Page) {
+  await button(page, "Save car, YP17 KRI").click();
+  await page.getByRole("group", { name: "Sign in to save this car" }).getByRole("link").click();
+  await expect(page.getByLabel("Email address")).toBeVisible();
 }
 
 /** Accessible, big enough to press, nothing sideways, and the picture. */
@@ -133,8 +144,8 @@ test("a person who is not signed in gets a small box, and the way to sign in", a
   await save.click();
   await box.getByRole("link", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to save cars");
-  // No number plate in an address.
-  expect(page.url()).toBe(`${site.origin}/sign-in`);
+  // No number plate in an address, only the id of the chat that waits, in the part that no server gets.
+  expect(page.url().replace(/[0-9a-f-]{36}$/, "")).toBe(`${site.origin}/sign-in#chat=`);
   // Only a finished sign-in brings the chat back. Anybody can open this address.
   await page.goto(site.origin);
   await expect(page.getByLabel(/number plate$/)).toBeVisible();
@@ -148,9 +159,7 @@ test("after the sign-in the same chat is there, and the car is saved", async ({ 
   await page.goto(site.origin);
   await check(page);
   await ask(page, "What if it is faulty?");
-  await button(page, "Save car, YP17 KRI").click();
-  await page.getByRole("group", { name: "Sign in to save this car" }).getByRole("link").click();
-  await page.waitForURL(`${site.origin}/sign-in`);
+  await leaveFromBox(page);
   await finishSignIn(page);
   await expect(button(page, "Saved, YP17 KRI")).toBeVisible();
   await expect(page.getByTestId("saved-notice")).toContainText("Saved to My cars");
@@ -246,6 +255,78 @@ test("a conversation is saved, and what this page made itself is named", async (
   await look(page, "saved-conversation");
   await expectFits(page);
   expect(site.callsTo("save-conversation")[0]!.body.answers).toHaveLength(1);
+});
+
+test("a chat waits only on the sign-in page that it was left for", async ({ page }) => {
+  const leave = async () => {
+    await page.goto(site.origin);
+    await check(page);
+    await leaveFromBox(page);
+    expect(await waiting(page)).toBe(1);
+  };
+  // The same page, loaded again.
+  await leave();
+  await page.reload();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(await waiting(page)).toBe(1);
+  // Opened by hand.
+  await page.goto("about:blank");
+  await page.goto(`${site.origin}/sign-in`);
+  await expect.poll(() => waiting(page)).toBe(0);
+  // From the header of another page.
+  await leave();
+  await page.goto(`${site.origin}/guides`);
+  await page.locator("[data-account]").getByRole("link", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect.poll(() => waiting(page)).toBe(0);
+  // Back to the chat, and Forward.
+  await leave();
+  await page.goBack();
+  await page.waitForURL(`${site.origin}/`);
+  await expect.poll(() => waiting(page)).toBe(0);
+  // Two steps, because Back goes over the chat's own step too (src/lib/chat/useChatStep.ts).
+  await page.evaluate(() => history.go(2));
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  expect(await waiting(page)).toBe(0);
+  // A sign-in that did not work, and another try.
+  await leave();
+  await finishSignIn(page);
+  await page.waitForURL(`${site.origin}/`);
+  await expect(button(page, "Saved, YP17 KRI")).toBeVisible();
+  await page.context().clearCookies();
+  await leave();
+  await page.getByLabel("Email address").fill(PERSON);
+  await button(page, "Send sign-in link").click();
+  await expect(page.getByText("Check your email")).toBeVisible();
+  const link = new URL(site.neon.emails.at(-1)!.link);
+  await page.context().clearCookies();
+  await page.goto(link.href);
+  await page.waitForURL(/\/sign-in\?state=/);
+  await page.reload();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  expect(await waiting(page)).toBe(1);
+  await finishSignIn(page, PERSON, "Send a new link");
+  await expect(button(page, "Saved, YP17 KRI")).toBeVisible();
+});
+
+test("a sign-in page in a new tab takes no chat, and the chat stays open", async ({ page }) => {
+  await page.goto(site.origin);
+  await check(page);
+  await button(page, "Save car, YP17 KRI").click();
+  const link = page.getByRole("group", { name: "Sign in to save this car" }).getByRole("link");
+  for (const press of [
+    () => link.click({ button: "middle" }),
+    () => link.click({ modifiers: ["ControlOrMeta"] }),
+  ]) {
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), press()]);
+    await expect(tab.getByLabel("Email address")).toBeVisible();
+    expect(tab.url()).toBe(`${site.origin}/sign-in`);
+    expect(await waiting(tab)).toBe(0);
+    expect(await waiting(page)).toBe(0);
+    await tab.close();
+  }
+  await expect(page.getByTestId("chat-turn")).toHaveCount(1);
 });
 
 test("a short answer that a browser sends is dropped", async ({ page }) => {
@@ -537,9 +618,7 @@ test.describe("one browser, two people", () => {
     const leave = async () => {
       await page.goto(site.origin);
       await check(page);
-      await button(page, "Save car, YP17 KRI").click();
-      await page.getByRole("group", { name: "Sign in to save this car" }).getByRole("link").click();
-      await expect(page.getByLabel("Email address")).toBeVisible();
+      await leaveFromBox(page);
     };
     // The first person asked for a link and left. The next one asks for their own in the same tab.
     await leave();
@@ -560,6 +639,25 @@ test.describe("one browser, two people", () => {
     const other = await page.context().newPage();
     await signIn(other, NEXT);
     await expectNextPersonsPage(other);
+    expect(site.callsTo("save-car")).toEqual([]);
+  });
+
+  test("a chat that a page had no time to remove never comes to somebody else", async ({
+    page,
+  }) => {
+    await page.goto(site.origin);
+    await check(page);
+    await leaveFromBox(page);
+    // The first person goes on to a page whose own code never starts, so nothing there can remove the chat.
+    const scripts = /\/_next\/static\/.*\.js/;
+    await page.route(scripts, () => {});
+    await page.goto(`${site.origin}/guides`, { waitUntil: "commit" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await waiting(page)).toBe(1);
+    await page.unroute(scripts);
+    await signIn(page, NEXT);
+    await expectNextPersonsPage(page);
+    expect(await waiting(page)).toBe(0);
     expect(site.callsTo("save-car")).toEqual([]);
   });
 
@@ -623,6 +721,8 @@ test.describe("one browser, two people", () => {
       await expect(tab.locator("body")).not.toContainText(LEFT);
     }
     await page.goBack();
+    // The home page first takes the chat's own step back (useChatStep.ts), which would undo the next address.
+    await page.waitForURL(`${site.origin}/`);
     await expect(
       page.locator("[data-account]").getByRole("link", { name: "Sign in" }),
     ).toBeVisible();

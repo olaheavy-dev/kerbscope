@@ -17,13 +17,16 @@
 
 Before the person leaves, the chat goes into this tab's own storage (`sessionStorage`), with what they wanted to save. No address holds a number plate.
 
-**The chat belongs to one attempt to sign in.** It gets an id. The id goes with the request for a link or for Google, and comes back only at the end of that sign-in, after a `#` in the address, which a browser never sends to a server. The page takes it out of the address at once. Only then does the chat come back, once:
+**The chat belongs to one attempt to sign in.** It gets an id. The id goes with the request for a link or for Google, and comes back only at the end of that sign-in, after a `#` in the address, which a browser never sends to a server. The page takes it out of the address at once. The sign-in page has the id after a `#` too: the link in the chat puts it there. That page uses a chat only when its own address names it, so storage alone is never enough. A new load, Back and Forward keep the address. Only at the end of the sign-in does the chat come back, once:
 
 | The person | The chat |
 | --- | --- |
 | Finishes the sign-in in this tab | Is there, and what they pressed Save for is saved |
 | Opens the link in a new tab | Comes from the tab that waits, over a `BroadcastChannel`, which only pages of our own website can hear. Only the tab with the same id answers, so a second tab that waits keeps its own chat |
 | Comes to any page of ours in another way | Is removed |
+| Leaves before that page's code has started, and the sign-in page opens later | Is not used, and is removed there |
+| Presses "Sign in" in the header of the sign-in page itself | Is removed: it can be the next person |
+| Opens the sign-in page in a new tab (middle click, or with Ctrl or Command) | Does not wait. It stays open where it is |
 | Asks for a second link, to another address, or for Google after a link | Is removed: it can be another person on a shared computer. A correction before the first link went out changes nothing |
 | Was signed in when the chat was made, and another account signs in | Is removed |
 | Asks for no link and does not press Google for 5 minutes | Is removed by a timer |

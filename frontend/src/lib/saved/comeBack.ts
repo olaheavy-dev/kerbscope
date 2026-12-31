@@ -1,10 +1,11 @@
 // The chat that waits while a person signs in (#586). It is in this tab's own storage, never in an address, because it
 // holds a number plate. It belongs to one attempt to sign in: an id that goes with the request for a link or for Google,
 // and comes back only at the end of that sign-in (/sign-in/finish). No other way to a page of ours brings the chat back,
-// and any other page removes it. It is removed too after 5 minutes, or after 30 when the person asked for a link or for
+// and any other page removes it. A person can leave a page before its code starts, so that removal is not certain. The
+// sign-in page therefore takes a chat only when its own address names it, and removes any other. It is removed too after 5 minutes, or after 30 when the person asked for a link or for
 // Google in that time.
 import { pageAccount } from "@/lib/saved/person";
-import { ATTEMPT_HASH, attemptIn, SIGN_IN_PAGE } from "@/lib/signIn/paths";
+import { ATTEMPT_HASH, attemptIn, CHAT_HASH, SIGN_IN_PAGE } from "@/lib/signIn/paths";
 
 const KEY = "kerbscope-come-back";
 /** Raise it when the shape of a kept chat changes, so that a new page never reads an old one. */
@@ -29,10 +30,19 @@ type Kept<Chat> = {
 
 const endOf = ({ at, isAsked }: Kept<unknown>) => at + (isAsked ? GOOD_ASKED_MS : GOOD_UNASKED_MS);
 
+const isSignInPage = () => window.location.pathname === SIGN_IN_PAGE;
+const idAfter = (start: string) => {
+  const { hash } = window.location;
+  return hash.startsWith(start) ? attemptIn(hash.slice(start.length)) : undefined;
+};
+/** On the sign-in page: the chat that it was opened for. A new load, Back and Forward keep the address. */
+const namedChat = () => idAfter(CHAT_HASH) ?? idAfter(ATTEMPT_HASH);
+
 function read(): Kept<unknown> | null {
   try {
     const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Kept<unknown> | null;
     if (kept?.version !== VERSION || !kept.attempt || !kept.chat) return null;
+    if (isSignInPage() && kept.attempt !== namedChat()) return null;
     const now = Date.now();
     return kept.at <= now && now < endOf(kept) ? kept : null;
   } catch {
@@ -68,8 +78,8 @@ function endInTime() {
   else timer = setTimeout(endInTime, endOf(kept) - Date.now());
 }
 
-/** Keeps the chat, or the smaller one when there is no room for it. */
-export function keepChat<Chat>(chat: Chat, smaller: Chat) {
+/** Keeps the chat, or the smaller one when there is no room for it. Gives back its attempt, when it is kept. */
+export function keepChat<Chat>(chat: Chat, smaller: Chat): string | undefined {
   // An older one has no use any more, and must not stay when this one does not fit.
   forgetChat();
   const kept = {
@@ -78,38 +88,54 @@ export function keepChat<Chat>(chat: Chat, smaller: Chat) {
     attempt: crypto.randomUUID(),
     account: pageAccount(),
   };
-  if (write({ ...kept, chat }) || write({ ...kept, chat: smaller })) endInTime();
+  if (!write({ ...kept, chat }) && !write({ ...kept, chat: smaller })) return;
+  endInTime();
+  return kept.attempt;
 }
 
-let keepOpenChat: (() => void) | null = null;
+type Keep = () => string | undefined;
+let keepOpenChat: Keep | null = null;
 
 /** The chat says how it is kept when a person leaves for the sign-in page from the header. Gives back what stops it. */
-export function whenLeaving(keep: () => void): () => void {
+export function whenLeaving(keep: Keep): () => void {
   keepOpenChat = keep;
   return () => {
     if (keepOpenChat === keep) keepOpenChat = null;
   };
 }
 
-export const leaveToSignIn = () => keepOpenChat?.();
+const keepOpen: Keep = () => keepOpenChat?.();
+
+type Press = Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> & {
+  currentTarget: HTMLAnchorElement;
+};
+
+/** For a press on a link to the sign-in page: keeps the chat, and names it in the address that the browser goes to. */
+export function leaveToSignIn(press: Press, keep: Keep = keepOpen) {
+  // The person stays here when the page opens in a new tab or window, so nothing has to wait.
+  const staysHere = press.ctrlKey || press.metaKey || press.shiftKey || press.altKey;
+  const attempt = staysHere ? undefined : keep();
+  press.currentTarget.hash = attempt ? `${CHAT_HASH}${attempt}` : "";
+}
 
 /** The attempt whose end brought the browser here. */
 let arrived: string | null = null;
 
-/** Reads it from the address, and takes it out of there. */
+/** Reads it from the address, and takes it out of there. On the sign-in page the chat goes on waiting for it. */
 function readArrival(): string | null {
-  const { hash, pathname, search } = window.location;
-  const attempt = hash.startsWith(ATTEMPT_HASH) && attemptIn(hash.slice(ATTEMPT_HASH.length));
+  const { pathname, search } = window.location;
+  const attempt = idAfter(ATTEMPT_HASH);
   if (attempt) {
     arrived = attempt;
-    window.history.replaceState(window.history.state, "", `${pathname}${search}`);
+    const rest = isSignInPage() ? `${CHAT_HASH}${attempt}` : "";
+    window.history.replaceState(window.history.state, "", `${pathname}${search}${rest}`);
   }
   return arrived;
 }
 
 /** On each load of a page, and when the browser shows one again as it was left. Gives back what stops it. */
 export function endOldChat(): () => void {
-  const isSignIn = window.location.pathname === SIGN_IN_PAGE;
+  const isSignIn = isSignInPage();
   const attempt = readArrival();
   if (!isSignIn && read()?.attempt !== attempt) forgetChat();
   endInTime();

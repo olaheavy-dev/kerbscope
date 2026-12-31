@@ -3,9 +3,11 @@ import {
   endOldChat,
   forgetForTests,
   keepChat,
+  leaveToSignIn,
   noteAsked,
   offerChat,
   takeChat,
+  whenLeaving,
 } from "./comeBack";
 import { forgetForTests as forgetAccount, showAccount } from "./person";
 
@@ -18,6 +20,13 @@ const kept = () => JSON.parse(sessionStorage.getItem(KEY) ?? "null");
 /** The browser comes from the end of a sign-in, or by any other way. */
 const arrive = (path: string, attempt?: string) =>
   window.history.replaceState(null, "", attempt ? `${path}#signed-in=${attempt}` : path);
+/** As a press on our link: the chat is kept, and the sign-in page opens for it. */
+function leave() {
+  arrive("/");
+  keepChat(PLATE, PLATE);
+  window.history.replaceState(null, "", `/sign-in#chat=${kept().attempt}`);
+  return kept().attempt as string;
+}
 /** Every chat that comes, in this tab or from another. */
 function took() {
   const chats: unknown[] = [];
@@ -67,9 +76,64 @@ it.each([
   expect(sessionStorage).toHaveLength(0);
 });
 
-it("goes away with the next page of ours, and stays on the sign-in page", () => {
+it.each([
+  ["by hand or from another page", "/sign-in"],
+  ["for another chat", `/sign-in#chat=${OTHER}`],
+  ["with something that is no attempt", "/sign-in#chat=x"],
+])("does not wait on a sign-in page that somebody opened %s", (_, address) => {
   keepChat(PLATE, PLATE);
-  arrive("/sign-in");
+  arrive(address);
+  // Not even before the page has removed it.
+  expect(attemptFor("sam@example.com")).toBeUndefined();
+  until(endOldChat());
+  expect(sessionStorage).toHaveLength(0);
+});
+
+it("goes on waiting when its sign-in page is loaded again, also after a sign-in that did not work", () => {
+  const attempt = leave();
+  for (const state of ["", "?state=expired"]) {
+    if (state) arrive(`/sign-in${state}`, attempt);
+    for (let load = 0; load < 2; load++) {
+      forgetForTests();
+      until(endOldChat());
+      expect(window.location.href).toMatch(
+        new RegExp(`/sign-in${state.replace("?", "\\?")}#chat=${attempt}$`),
+      );
+      expect(attemptFor("alex@example.com")).toBe(attempt);
+    }
+  }
+});
+
+describe("a press on the link to the sign-in page", () => {
+  const link = document.createElement("a");
+  const plain = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+  const press = (keys: object = {}, keep?: () => string | undefined) => {
+    leaveToSignIn({ ...plain, ...keys, currentTarget: link }, keep);
+    return link.getAttribute("href");
+  };
+  beforeEach(() => void (link.href = "/sign-in?to=%2Fguides"));
+
+  it("names the chat that the page keeps, and never an older one", () => {
+    const stop = whenLeaving(() => keepChat(PLATE, PLATE));
+    until(stop);
+    expect(press()).toMatch(new RegExp(`/sign-in\\?to=%2Fguides#chat=${kept().attempt}$`));
+    const first = kept().attempt;
+    expect(press()).toMatch(new RegExp(`#chat=${kept().attempt}$`));
+    expect(kept().attempt).not.toBe(first);
+    stop();
+    expect(press()).toMatch(/\/sign-in\?to=%2Fguides$/);
+  });
+
+  it.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])("keeps nothing with %s", (key) => {
+    const keep = vi.fn(() => keepChat(PLATE, PLATE));
+    expect(press({ [key]: true }, keep)).not.toContain("#");
+    expect(keep).not.toHaveBeenCalled();
+    expect(sessionStorage).toHaveLength(0);
+  });
+});
+
+it("goes away with the next page of ours, and stays on the sign-in page", () => {
+  leave();
   until(endOldChat());
   expect(sessionStorage).toHaveLength(1);
   window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
@@ -81,14 +145,13 @@ it("goes away with the next page of ours, and stays on the sign-in page", () => 
 
 it("is removed after 5 minutes when nobody asked for a link or for Google", () => {
   vi.useFakeTimers();
-  arrive("/sign-in");
-  keepChat(PLATE, PLATE);
+  leave();
   vi.advanceTimersByTime(5 * 60_000 - 1);
   expect(sessionStorage).toHaveLength(1);
   vi.advanceTimersByTime(1);
   expect(sessionStorage).toHaveLength(0);
   // Also when the timer did not run, because the browser had stopped the tab.
-  keepChat(PLATE, PLATE);
+  leave();
   sleep(5 * 60_000);
   expect(sessionStorage).toHaveLength(1);
   until(endOldChat());
@@ -97,8 +160,7 @@ it("is removed after 5 minutes when nobody asked for a link or for Google", () =
 
 it("is removed 30 minutes after it was kept, once somebody asked, also after a new load", () => {
   vi.useFakeTimers();
-  arrive("/sign-in");
-  keepChat(PLATE, PLATE);
+  leave();
   vi.advanceTimersByTime(4 * 60_000);
   noteAsked("alex@example.com");
   vi.advanceTimersByTime(26 * 60_000 - 1);
@@ -106,7 +168,7 @@ it("is removed 30 minutes after it was kept, once somebody asked, also after a n
   vi.advanceTimersByTime(1);
   expect(sessionStorage).toHaveLength(0);
 
-  keepChat(PLATE, PLATE);
+  leave();
   noteAsked("alex@example.com");
   // Another load: its own timer, for what is left of the time.
   sleep(20 * 60_000);

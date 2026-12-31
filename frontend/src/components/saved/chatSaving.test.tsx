@@ -238,6 +238,7 @@ describe("without a sign-in", () => {
     link.addEventListener("click", (event) => event.preventDefault());
     fireEvent.click(link);
     expect(sessionStorage).toHaveLength(1);
+    expect(link.getAttribute("href")).toMatch(/\/sign-in#chat=[0-9a-f-]{36}$/);
     shown.unmount();
     await finishSteps();
     saves = thenSaves;
@@ -282,9 +283,11 @@ describe("without a sign-in", () => {
 it("keeps an open chat for a person who presses Sign in in the header, and saves nothing", async () => {
   const shown = await check();
   await ask("Is it reliable?");
-  act(() => leaveToSignIn());
+  const link = Object.assign(document.createElement("a"), { href: "/sign-in" });
+  const noKeys = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+  act(() => leaveToSignIn({ ...noKeys, currentTarget: link }));
+  expect(link.hash).toMatch(/^#chat=[0-9a-f-]{36}$/);
   shown.unmount();
-  leaveToSignIn();
   await finishSteps();
   finishSignIn();
   page();

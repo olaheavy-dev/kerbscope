@@ -510,12 +510,12 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     turn?.focus({ preventScroll: true });
   }, [backAt]);
 
-  /** The person goes to the sign-in page, so the chat waits for them. */
+  /** The person goes to the sign-in page, so the chat waits for them. Gives back its attempt. */
   function keepForSignIn(wants?: KeptChat["wants"]) {
     if (turns.length === 0) return;
     const chat = { car, saves: saving.kept(), wants };
     const shown = wants?.turn ?? turns.at(-1)!.id;
-    keepChat<KeptChat>(
+    return keepChat<KeptChat>(
       { ...chat, turns },
       { ...chat, turns: turns.filter(({ id }) => id === shown) },
     );

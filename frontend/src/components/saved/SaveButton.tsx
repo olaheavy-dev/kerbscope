@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useEffectEvent, useId, useLayoutEffect, useR
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/cardClasses";
 import { BookmarkIcon } from "@/components/Icons";
 import type { SaveWork } from "@/components/saved/useSaving";
+import { leaveToSignIn } from "@/lib/saved/comeBack";
 import { openMyCars } from "@/lib/saved/myCars";
 import { SAVE } from "@/lib/saved/words";
 import { SIGN_IN_PAGE } from "@/lib/signIn/paths";
@@ -39,8 +40,8 @@ type SaveProps = {
   isSaved: boolean;
   work?: SaveWork;
   onSave: () => void;
-  /** The person goes to the sign-in page now. */
-  onSignIn: () => void;
+  /** The person goes to the sign-in page now. Gives back the attempt of the chat that waits. */
+  onSignIn: () => string | undefined;
   /** Closes the box about signing in. */
   onClose: () => void;
 };
@@ -140,7 +141,11 @@ function SaveButton({
           </span>
           {/* The browser loads this page itself (SignInLink.tsx). It has no address to return to, because "/" is where
               the chat is, and a number plate must not be in one. */}
-          <a href={SIGN_IN_PAGE} onClick={onSignIn} className={`${MAIN_CHIP_CLASS} justify-center`}>
+          <a
+            href={SIGN_IN_PAGE}
+            onClick={(event) => leaveToSignIn(event, onSignIn)}
+            className={`${MAIN_CHIP_CLASS} justify-center`}
+          >
             {SAVE.signIn.button}
           </a>
         </span>

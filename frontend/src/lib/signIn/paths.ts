@@ -21,6 +21,11 @@ export const OTHER_ACCOUNT = 412;
  * part of an address, so no server and no log has it.
  */
 export const ATTEMPT_HASH = "#signed-in=";
+/**
+ * Before the same id in the address of the sign-in page, while a chat waits there. The page that kept the chat puts it
+ * in, so the address says that this page was opened for that chat.
+ */
+export const CHAT_HASH = "#chat=";
 /** The id, when it is one. It ends up in an address, so nothing else may pass. */
 export const attemptIn = (sent: unknown): string | undefined =>
   typeof sent === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sent)
