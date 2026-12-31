@@ -11,7 +11,7 @@ export const WORDS_CLASS =
   "text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line";
 
 /** Words of a passage, which can name an official page as a Markdown link. */
-export function Words({ text, className = WORDS_CLASS }: { text: string; className?: string }) {
+function Words({ text, className = WORDS_CLASS }: { text: string; className?: string }) {
   // Each link gives two parts more, its words and its address: text, words, address, text.
   const parts = text.split(MARKDOWN_LINK);
   return (

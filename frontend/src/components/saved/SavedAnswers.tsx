@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CHIP_CLASS, RIGHT_PANEL_CLASS } from "@/components/chat/cardClasses";
-import { HeadedWords, WhereInUk, Words } from "@/components/chat/GuideText";
+import { HeadedWords, WhereInUk, WORDS_CLASS } from "@/components/chat/GuideText";
 import { BinIcon } from "@/components/Icons";
 import {
   CheckAgainButton,
@@ -256,7 +256,7 @@ function Answer({ answer }: { answer: SavedAnswerItem }) {
                   <HeadedWords words={words} />
                 </div>
               ) : (
-                <Words text={words[0]!.words} />
+                <p className={WORDS_CLASS}>{words[0]!.words}</p>
               )}
               {where ? <WhereInUk where={where} /> : null}
             </div>

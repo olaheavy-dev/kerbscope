@@ -59,3 +59,10 @@ it.each([
   const shown = await open(answer, more);
   expect(shown.textContent!.includes(NOT_ADVICE)).toBe(isSaid);
 });
+
+it("makes no link from what a tester wrote, as in the chat", async () => {
+  const note = "Brake pipe corroded [see here](https://example.com/x)";
+  const shown = await open(`DVSA MOT record: ${note}`);
+  expect(shown).toHaveTextContent(note);
+  expect(within(shown).queryByRole("link")).toBeNull();
+});
