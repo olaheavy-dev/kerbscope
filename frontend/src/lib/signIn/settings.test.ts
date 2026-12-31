@@ -27,8 +27,8 @@ describe("the settings of signing in", () => {
         addressHour: 3,
         visitorHour: 10,
         visitorDay: 20,
-        day: 100,
-        month: 2_900,
+        day: 80,
+        month: 2_400,
         callsHour: 60,
         tokensHour: 300,
       },
@@ -53,7 +53,7 @@ describe("the settings of signing in", () => {
     ["SIGN_IN_EMAILS_PER_ADDRESS_HOUR", "0"],
     ["SIGN_IN_EMAILS_PER_VISITOR_HOUR", "-1"],
     ["SIGN_IN_EMAILS_PER_DAY", "many"],
-    ["SIGN_IN_EMAILS_PER_MONTH", "2,900"],
+    ["SIGN_IN_EMAILS_PER_MONTH", "2,400"],
     ["SIGN_IN_TOKENS_PER_VISITOR_HOUR", "0"],
   ])("stops the start for %s = %j, and does not say the value", (name, value) => {
     const start = () => checkSignInSettings({ ...GOOD, [name]: value });
