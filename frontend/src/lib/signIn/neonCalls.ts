@@ -1,7 +1,8 @@
 import "server-only";
 
-// Limits on our calls to Neon (#567). Each visitor has a number of calls in an hour, few calls are open at once, and
-// a call that takes too long really ends. All of it is in this server's memory.
+// Limits on our calls to Neon (#567). Each visitor has a number of calls in an hour, and another number for new
+// tokens (#585), so signing in cannot use up what keeps people signed in. All kinds together: few calls are open at
+// once, and a call that takes too long really ends. All of it is in this server's memory.
 import { AsyncLocalStorage } from "node:async_hooks";
 
 /** The package has no time limit of its own. A person waits for this one. */
@@ -19,10 +20,13 @@ export class SignInUnavailable extends Error {}
 /** This visitor asked too often. */
 export class TooManyTries extends Error {}
 
+/** "token" is a new token for a person who is signed in. "sign-in" is every other call. */
+export type CallKind = "sign-in" | "token";
+
 type Shared = {
   open: number;
   openFor: Map<string, number>;
-  tries: Map<string, number[]>;
+  tries: Record<CallKind, Map<string, number[]>>;
   signal: AsyncLocalStorage<AbortSignal>;
 };
 // Next.js builds each route apart, each with its own copy of this file. All of them count together.
@@ -43,19 +47,19 @@ function shared(): Shared {
   return (everywhere.kerbscopeNeonCalls = {
     open: 0,
     openFor: new Map(),
-    tries: new Map(),
+    tries: { "sign-in": new Map(), token: new Map() },
     signal,
   });
 }
 
 export function forgetForTests() {
-  everywhere.kerbscopeNeonCalls?.tries.clear();
+  for (const tries of Object.values(everywhere.kerbscopeNeonCalls?.tries ?? {})) tries.clear();
 }
 
 export const openCalls = () => shared().open;
 
-function countTry(visitor: string, most: number) {
-  const { tries } = shared();
+function countTry(kind: CallKind, visitor: string, most: number) {
+  const tries = shared().tries[kind];
   const now = Date.now();
   const lately = (tries.get(visitor) ?? []).filter((at) => at <= now && now - at < HOUR_MS);
   if (lately.length >= most) throw new TooManyTries();
@@ -66,6 +70,7 @@ function countTry(visitor: string, most: number) {
 
 /** Makes a call for this visitor, or throws one of the two errors above. It never waits longer than PATIENCE_MS. */
 export async function callNeon<Value>(
+  kind: CallKind,
   from: string | undefined,
   mostInHour: number,
   call: () => Promise<Value>,
@@ -74,7 +79,7 @@ export async function callNeon<Value>(
   const visitor = from ?? "shared";
   const theirs = calls.openFor.get(visitor) ?? 0;
   if (calls.open >= MOST_OPEN || theirs >= MOST_OPEN_EACH) throw new SignInUnavailable();
-  countTry(visitor, mostInHour);
+  countTry(kind, visitor, mostInHour);
   const end = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, refuse) => {

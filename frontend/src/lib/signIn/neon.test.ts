@@ -12,7 +12,14 @@ import { forgetForTests as forgetErrors } from "@/lib/errors/log";
 
 import { forgetForTests as forgetEmails } from "./emailLimits";
 import { signedInEmail } from "./neon";
-import { forgetForTests as forgetTries, MOST_OPEN, MOST_OPEN_EACH, openCalls } from "./neonCalls";
+import {
+  forgetForTests as forgetTries,
+  MOST_OPEN,
+  MOST_OPEN_EACH,
+  openCalls,
+  SignInUnavailable,
+  TooManyTries,
+} from "./neonCalls";
 import { forgetForTests as forgetTokens } from "./tokens";
 
 // The real package and our own routes, against the stand-in for Neon. Each `Browser` has its own cookies, as Next.js
@@ -240,6 +247,20 @@ describe("an email link", () => {
       "limit-day",
     ]);
     expect(neon.calls).toHaveLength(3);
+  });
+});
+
+describe("when the emails of the month are used up", () => {
+  it("refuses a link without a call to Neon, and Google still works", async () => {
+    vi.stubEnv("SIGN_IN_EMAILS_PER_MONTH", "1");
+    const browser = new Browser();
+    await browser.post(askEmail, { email: "alex@example.com" });
+    expect(await stateOf(await browser.post(askEmail, { email: "sam@example.com" }))).toEqual([
+      429,
+      "limit-day",
+    ]);
+    expect(neon.calls).toHaveLength(1);
+    expect((await browser.post(askGoogle)).status).toBe(200);
   });
 });
 
@@ -498,12 +519,63 @@ describe("a visitor with too many tries", () => {
     browser.cookies.set("__Secure-neon-auth.session_challenge", "x");
     const end = `${SITE}/sign-in/finish?way=email&neon_auth_session_verifier=x`;
     expect(await browser.finish(end)).toBe(`${SITE}/sign-in?state=limit-tries`);
-    await expect(browser.credentials()).rejects.toThrow();
+    // A new token has a limit of its own, so saved cars still open.
+    expect(claims(await browser.credentials()).email).toBe("alex@example.com");
     expect((await browser.post(askSignOut)).status).toBe(204);
     expect(browser.cookies.size).toBe(0);
-    expect(neon.calls).toHaveLength(before);
+    expect(neon.calls.slice(before)).toEqual(["GET /token"]);
     const other = { origin: SITE, "x-forwarded-for": "198.51.100.7" };
     expect((await new Browser().post(askGoogle, {}, other)).status).toBe(200);
+  });
+});
+
+describe("a visitor who asked for too many tokens", () => {
+  const newToken = (browser: Browser) => {
+    forgetTokens();
+    return browser.credentials();
+  };
+
+  it("gets 300 in an hour, hears of the next one, and stays signed in", async () => {
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    const browser = new Browser();
+    await browser.signIn("alex@example.com");
+    for (let at = 0; at < 300; at++) await newToken(browser);
+    const before = neon.calls.length;
+    const cookies = new Map(browser.cookies);
+    // An error, and never the empty answer that means "signed out".
+    await expect(newToken(browser)).rejects.toThrow(TooManyTries);
+    expect(neon.calls).toHaveLength(before);
+    expect(browser.cookies).toEqual(cookies);
+    expect(await browser.email()).toBe("alex@example.com");
+
+    // The other calls have their own 60, and one hour after the first token there is room again.
+    expect((await browser.post(askGoogle)).status).toBe(200);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(claims(await newToken(browser)).email).toBe("alex@example.com");
+  });
+
+  it("can go on with a token that we still have, and stops nobody else", async () => {
+    vi.stubEnv("SIGN_IN_TOKENS_PER_VISITOR_HOUR", "1");
+    const [first, second] = [new Browser(), new Browser()];
+    await first.signIn("alex@example.com");
+    await second.signIn("sam@example.com");
+    const token = await first.credentials();
+    await expect(second.credentials()).rejects.toThrow(TooManyTries);
+    expect(await first.credentials()).toEqual(token);
+    const elsewhere = { "x-forwarded-for": "198.51.100.7" };
+    const other = await second.run(() => backendCredentials("/api/v1/cases/status"), elsewhere);
+    expect(claims(other).email).toBe("sam@example.com");
+  });
+
+  it("shares the limit of open calls with everything else", async () => {
+    const browser = new Browser();
+    await browser.signIn("alex@example.com");
+    neon.state.mode = "hang";
+    const waiting = Array.from({ length: MOST_OPEN_EACH }, () => new Browser().post(askGoogle));
+    await expect.poll(neon.hanging).toBe(MOST_OPEN_EACH);
+    await expect(browser.credentials()).rejects.toThrow(SignInUnavailable);
+    neon.stop();
+    await Promise.all(waiting);
   });
 });
 
