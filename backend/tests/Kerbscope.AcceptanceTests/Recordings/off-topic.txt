@@ -13,7 +13,7 @@ Content-Length: 2455
 == What the page gets
 200
 event: final-result
-data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Orchestrator","toAgentId":"","intent":"off-topic","reasonCode":"ai-chosen"},"status":"OffTopic","summary":"We can only help with used cars. You can ask about a car\u0027s MOT, a garage quote, your rights or a letter.","effectiveTools":[],"toolReceipts":[],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":false,"verificationReasonCode":"ai-chosen","factIds":[],"guides":[],"goesOnFrom":null,"card":null,"showsRecallCard":false}
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Orchestrator","toAgentId":"","intent":"off-topic","reasonCode":"ai-chosen"},"status":"OffTopic","summary":"We can only help with used cars. You can ask about a car\u0027s MOT, a garage quote, a finance offer, your rights or a letter.","effectiveTools":[],"toolReceipts":[],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":false,"verificationReasonCode":"ai-chosen","factIds":[],"guides":[],"goesOnFrom":null,"card":null,"showsRecallCard":false}
 
 == The records of the AI calls
 choose-specialist, type=generation, model.name=claude-haiku-5-5, usage_details={"input":900,"output":20}, cost_details={"total":0.0001}, metadata.instructions_version=1, metadata.cost_pounds=0.000076, metadata.result=answered

@@ -81,6 +81,9 @@ const THEME_PAIRS: Pair[] = [
   ["logo-beam", "scene-sky", SHAPE],
   ["logo-beam", "scene-road", SHAPE],
   ["logo-beam", "scene-red", SHAPE],
+  // The road of the finance card: what is still to pay on the road, and what is paid beside it.
+  ["scene-stretch", "scene-road", SHAPE],
+  ["cta-ink", "scene-stretch", SHAPE],
   // The light of the car on the button: its edge, between the light and the white car.
   ["logo-beam", "cta-bg", SHAPE],
 ];
@@ -162,6 +165,7 @@ describe.each([
       "scene-sky",
       "scene-road",
       "scene-sign",
+      "scene-stretch",
     ]),
   )("keeps %s blue", (name) => {
     expect(hue(colours[name]!)).toBeGreaterThan(200);

@@ -95,7 +95,7 @@ Stop after three failed attempts and report. The other tasks do not depend on th
 - The words "Also any question that fits no other specialist" become "Also any other question about a used car".
 
 **What people read:** the owner approved these words on 28 December 2026.
-- Off-topic: "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter."
+- Off-topic: "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter." Since 31 December 2026 it also names a finance offer (#551, [plan](2026-12-31-finance-road-card.md)).
 - Greeting: "Happy to help. Enter a number plate, or ask a question about a used car." It fits after "hi", "thanks" and "bye".
 
 The off-topic reply shows the four topic buttons under it. A press on a button must not send the off-topic question again, because "best pizza in Leeds" with the topic "History" would get facts about the car. So each button opens its tool. "Car history and MOT" asks for a number plate, or shows the open car's result. The greeting has no buttons.

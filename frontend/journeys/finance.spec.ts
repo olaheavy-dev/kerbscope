@@ -73,3 +73,44 @@ test("from the button on the home page, a driver checks a PCP offer, and then wh
   expect(asked).toEqual([]);
   expect(page.url()).not.toMatch(/2,?000|295/);
 });
+
+// With the AI off nothing can tell that this is a hello, so the page shows the four topics (#288). The same button in
+// the reply to a hello is tested in e2e/scope.spec.ts.
+test("after a hello, a driver opens the finance check and sees the agreement as a road", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel(/number plate$/).fill("hello");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("group", { name: "What do you need help with?" })).toBeVisible();
+  await page.getByRole("button", { name: "Finance offer" }).click();
+  const card = page.getByRole("article", { name: "Finance check" });
+  await expect(card.locator("[data-drawing]")).toBeVisible();
+  await card.getByRole("button", { name: "Type in the figures" }).click();
+
+  await type(page, {
+    Deposit: "1,500",
+    "Monthly payment": "315",
+    "Number of monthly payments": "48",
+    "Final balloon payment": "0",
+    "Fee at the end (optional)": "10",
+    "Monthly payments made": "48",
+  });
+  await inWindow(page).getByRole("button", { name: "Check these figures" }).click();
+  await expect(
+    inWindow(page).locator('[data-part="result"]').getByRole("row", { name: "Total £16,630" }),
+  ).toBeVisible();
+  await inWindow(page).getByRole("button", { name: "Close" }).click();
+
+  await expect(card).toContainText("£16,630 total amount payable");
+  await expect(card.locator("[data-drawing]")).toHaveCount(0);
+  const road = card.locator("[data-road]");
+  await expect(road).toBeVisible();
+  // A deposit and monthly payments. The fee of £10 is too short for a sign.
+  await expect(road.locator("[data-sign]")).toHaveCount(2);
+  const parts = await road
+    .locator("[data-stretch]")
+    .evaluateAll((all) => all.map((part) => part.getBoundingClientRect().width));
+  expect(parts).toHaveLength(3);
+  expect(parts[1]! / parts[0]!).toBeCloseTo(15120 / 1500, 0);
+});
