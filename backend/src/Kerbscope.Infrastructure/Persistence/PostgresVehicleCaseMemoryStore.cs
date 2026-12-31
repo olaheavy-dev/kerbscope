@@ -315,14 +315,20 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
         // A query of its own inside the select, so the count is a part of the one statement.
         IQueryable<CaseRunRow> allRuns = db.CaseRuns;
-        // The saved cars first, so none is ever left out for one that only has a conversation. One more than the list
-        // holds says whether some are left out.
-        var cars = await db.CaseFiles
+        var files = db.CaseFiles
             .AsNoTracking()
-            .Where(file => file.OwnerId == owner && file.RegistrationNumber != SavedCases.NoCar)
-            .OrderBy(file => file.CheckedOn == null)
-            .ThenByDescending(file => file.UpdatedAt)
-            .Take(Limits.Listed + 1)
+            .Where(file => file.OwnerId == owner && file.RegistrationNumber != SavedCases.NoCar);
+        // Every saved car: nobody can have more than the highest setting, whatever it is now.
+        var saved = files
+            .Where(file => file.CheckedOn != null)
+            .OrderByDescending(file => file.UpdatedAt)
+            .Take(SavedLimits.Highest);
+        // One more than the list holds says whether some are left out.
+        var onlyTalkedAbout = files
+            .Where(file => file.CheckedOn == null)
+            .OrderByDescending(file => file.UpdatedAt)
+            .Take(Limits.Conversations + 1);
+        var cars = await saved.Concat(onlyTalkedAbout)
             .Select(file => new VehicleCaseSummaryRecord(
                 file.CaseId,
                 file.OwnerId,
@@ -342,8 +348,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         var withNoCar = await db.CaseRuns
             .CountAsync(run => run.OwnerId == owner && run.RegistrationNumber == SavedCases.NoCar, cancellationToken);
 
-        return new SavedCases(
-            [.. cars.Take(Limits.Listed).OrderByDescending(car => car.UpdatedAt)], cars.Count > Limits.Listed, withNoCar);
+        return SavedCases.Of(cars, Limits, withNoCar);
     }
 
     public ValueTask DisposeAsync()

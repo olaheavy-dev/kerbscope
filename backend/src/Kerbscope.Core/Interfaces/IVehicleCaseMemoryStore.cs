@@ -58,14 +58,28 @@ public sealed record VehicleCaseSummaryRecord(
     ShortAnswer? ShortAnswer);
 
 /// <param name="Cars">
-/// The newest first. One with no <c>CheckedOn</c> holds only a saved conversation. When there are more than
-/// <see cref="SavedLimits.Listed"/>, only such ones are left out, and never a saved car.
+/// The newest first. One with no <c>CheckedOn</c> holds only a saved conversation. Of those there are at most
+/// <see cref="SavedLimits.Conversations"/>, the newest. Every saved car is here, also when the limit is lower now.
 /// </param>
 /// <param name="HasMore">True when some are left out.</param>
 public sealed record SavedCases(IReadOnlyList<VehicleCaseSummaryRecord> Cars, bool HasMore, int AnswersWithNoCar)
 {
     /// <summary>Stands in place of a number plate for the answers about no car.</summary>
     public const string NoCar = "GENERAL";
+
+    /// <summary>The list of both stores: every saved car, and the newest of those that only have a conversation.</summary>
+    public static SavedCases Of(IReadOnlyList<VehicleCaseSummaryRecord> cars, SavedLimits limits, int answersWithNoCar)
+    {
+        var onlyTalkedAbout = cars.Where(car => car.CheckedOn is null).OrderByDescending(car => car.UpdatedAt).ToArray();
+        return new SavedCases(
+            [
+                .. cars.Where(car => car.CheckedOn is not null)
+                    .Concat(onlyTalkedAbout.Take(limits.Conversations))
+                    .OrderByDescending(car => car.UpdatedAt)
+            ],
+            onlyTalkedAbout.Length > limits.Conversations,
+            answersWithNoCar);
+    }
 
     /// <summary>The one person whose runs these are, or null when there is no run. Both stores check a save with it.</summary>
     public static string? OwnerOf(Guid conversationId, IReadOnlyList<VehicleCaseRunRecord> runs)

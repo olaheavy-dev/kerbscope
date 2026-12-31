@@ -216,4 +216,16 @@ public sealed partial class DatabaseAccessTests
 
             Assert.Equal((true, false), (await earlier, await later));
         });
+
+    /// <summary>A setting that goes down hides nothing that a person saved before.</summary>
+    [DatabaseFact]
+    public Task AfterLowerLimits_TheListHasEverySavedCar_OnADatabase() =>
+        WithTablesAsync(async (_, database, _) =>
+        {
+            await using var before = new PostgresVehicleCaseMemoryStore(database);
+            await SavedListCases.FillAsync(before);
+            await using var after = new PostgresVehicleCaseMemoryStore(database) { Limits = SavedListCases.Lower };
+
+            SavedListCases.AssertHasEverySavedCar(await after.ListSavedAsync("owner"));
+        });
 }

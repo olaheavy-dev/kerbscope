@@ -33,7 +33,8 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
     public string StorageMode => "in-memory";
 
-    public SavedLimits Limits { get; init; } = new();
+    /// <summary>Can change, because what this store holds cannot be opened again under other limits.</summary>
+    public SavedLimits Limits { get; set; } = new();
 
     private static string MakeKey(string ownerId, string reg) => $"{ownerId}\u001f{reg}";
 
@@ -178,14 +179,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
             }
         }
 
-        return Task.FromResult(new SavedCases(
-            [
-                // The saved cars first, so none is ever left out for one that only has a conversation.
-                .. summaries.OrderBy(car => car.CheckedOn is null).ThenByDescending(car => car.UpdatedAt)
-                    .Take(Limits.Listed).OrderByDescending(car => car.UpdatedAt)
-            ],
-            summaries.Count > Limits.Listed,
-            withNoCar));
+        return Task.FromResult(SavedCases.Of(summaries, Limits, withNoCar));
     }
 
     public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default)

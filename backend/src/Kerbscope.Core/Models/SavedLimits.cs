@@ -5,6 +5,12 @@ public sealed class SavedLimits
 {
     public const string SectionName = "SavedLimits";
 
+    /// <summary>
+    /// The highest that each setting can be. One list gives every saved car, so this also bounds that list for a
+    /// person who saved cars under a higher setting than today's.
+    /// </summary>
+    public const int Highest = 1_000;
+
     /// <summary>A car that only has a saved conversation is not a saved car, and does not count here.</summary>
     public int Cars { get; init; } = 50;
 
@@ -13,18 +19,12 @@ public sealed class SavedLimits
     /// <summary>Without this, one conversation could hold any number of answers, and their own limit would mean nothing.</summary>
     public int AnswersInAConversation { get; init; } = 100;
 
-    /// <summary>
-    /// The most cars that one list gives: every saved car, and one car for each conversation, which can be about a
-    /// car that is not saved.
-    /// </summary>
-    public int Listed => Cars + Conversations;
-
     public void Validate()
     {
-        if (Cars < 1 || Conversations < 1 || AnswersInAConversation < 1)
+        if (Cars is < 1 or > Highest || Conversations is < 1 or > Highest || AnswersInAConversation is < 1 or > Highest)
         {
             throw new InvalidOperationException(
-                "SavedLimits: Cars, Conversations and AnswersInAConversation must be 1 or more.");
+                $"SavedLimits: Cars, Conversations and AnswersInAConversation must be from 1 to {Highest}.");
         }
     }
 }

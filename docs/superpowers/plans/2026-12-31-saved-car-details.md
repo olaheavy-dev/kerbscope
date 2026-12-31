@@ -45,7 +45,7 @@ The reply is 204. `conversationId` is now required. The browser makes it once fo
 
 ### `GET /v1/cases/list` and `POST /v1/cases/open-car`
 
-Each car also has `colour`, `bodyArchetype` and `shortAnswer`, as above. For a car with only a conversation they are `null`, and so is `checkedOn`. The list now holds 250 cars and not 50.
+Each car also has `colour`, `bodyArchetype` and `shortAnswer`, as above. For a car with only a conversation they are `null`, and so is `checkedOn`. The list now holds every saved car, and the newest 200 cars that only have a conversation. It held 50 of both together.
 
 ### Refusals
 
@@ -67,13 +67,13 @@ The owner has not seen the first three sentences yet.
 | Who sends it | Our web server, from `buyerAnswer.ts`. The API cannot see the difference, so in #586 our web server must work it out and must not pass on one that the browser sends |
 | A save with no answer | Empties the earlier one, because that was about the earlier check |
 | A car with only a conversation | Not a saved car. It takes none of the 50 places, or a person could lose room for cars by saving conversations. Saving the car itself takes a place |
-| The list | Held 50 rows of both kinds, so a saved car could drop out after 50 newer conversations. Now it takes the saved cars first and has room for one car for each conversation. `hasMore` stays for a person whose conversations are about more cars than that |
+| The list | Held 50 rows of both kinds, so a saved car could drop out after 50 newer conversations. Now it has every saved car, also after the limit is made lower, and room for one car for each conversation. `hasMore` stays for a person whose conversations are about more cars than that |
 | Answers in one conversation | 100, ten full calls. Without a bound, one id could hold everything. The most for one person is then 20,000 answers |
 | An answer that is saved already | Stays in its first conversation and does not count again. So saving again under a new id is not refused, and adds nothing |
 | All or none | A call that would pass a limit saves nothing |
 | The count | In the statement that saves, after the person's lock |
 | Rows from before | They have no conversation id, and count as no conversation |
-| The limits | Settings, as the owner's answer to choice 8 of the accounts plan says |
+| The limits | Settings from 1 to 1,000, as the owner's answer to choice 8 of the accounts plan says |
 
 ## Query plans
 
@@ -84,13 +84,21 @@ Read with `EXPLAIN (ANALYZE, BUFFERS)` on PostgreSQL 17, with 120,000 cars and 2
 | Conversations of the person with the most | 2.0 ms, 28 pages read | 10.1 ms, 2,525 pages |
 | Conversations of a person with 100 answers | 0.1 ms, 4 pages | 0.4 ms, 104 pages |
 | Saved cars of the person with the most | 0.03 ms, by the primary key | No index added |
-| The list of the person with the most, 250 cars | 4.7 ms, by the indexes that exist | No index added |
+| The list of the person with the most, 250 cars | 1.6 ms, by the indexes that exist | No index added |
 
 The gain is in the pages, which a database that has just started reads from the disk. All of it runs while the person's lock is held.
 
 ## Before the release
 
 The migration adds four columns and one index, and removes nothing. The app's role needs no new right, because its rights are for whole tables.
+
+**Going back to the release before this one.** That release does not know the short answer, the colour or the body shape. When it saves a car again, it writes a new check and leaves the old short answer beside it. Today nobody can sign in, so this harms nothing. Once accounts are open, empty the old answers before the newer release starts again, as the role that owns the tables:
+
+```sql
+UPDATE vehicle_case_files SET short_answer = NULL, short_answer_count = NULL;
+```
+
+The cars then show no short answer until they are saved again.
 
 ## Tests
 

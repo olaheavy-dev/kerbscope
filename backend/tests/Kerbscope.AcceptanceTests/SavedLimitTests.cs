@@ -315,10 +315,19 @@ public sealed class SavedLimitTests
     [InlineData("SavedLimits:Cars")]
     [InlineData("SavedLimits:Conversations")]
     [InlineData("SavedLimits:AnswersInAConversation")]
-    public void ALimitOfNothing_StopsTheStart(string name)
-    {
-        using var server = Server(settings: (name, "0"));
+    public void ALimitOfNothing_StopsTheStart(string name) => AssertStops(name, "0");
 
-        Assert.Contains("SavedLimits", Assert.Throws<InvalidOperationException>(() => server.CreateClient()).Message, StringComparison.Ordinal);
+    /// <summary>The list and the counts are worked out from them, so a huge one is a mistake.</summary>
+    [Theory]
+    [InlineData("SavedLimits:Cars", "1001")]
+    [InlineData("SavedLimits:Conversations", "2147483647")]
+    [InlineData("SavedLimits:AnswersInAConversation", "1001")]
+    public void ALimitThatIsTooHigh_StopsTheStart(string name, string value) => AssertStops(name, value);
+
+    private static void AssertStops(string name, string value)
+    {
+        using var server = Server(settings: (name, value));
+
+        Assert.Contains("must be from 1 to 1000", Assert.Throws<InvalidOperationException>(() => server.CreateClient()).Message, StringComparison.Ordinal);
     }
 }

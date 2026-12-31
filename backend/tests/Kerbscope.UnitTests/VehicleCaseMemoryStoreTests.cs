@@ -172,4 +172,14 @@ public sealed class VehicleCaseMemoryStoreTests
         Assert.Equal(SaveConversationResult.Saved, await store.SaveConversationAsync(Guid.NewGuid(), []));
         Assert.Empty((await store.ListSavedAsync("alice")).Cars);
     }
+
+    [Fact]
+    public async Task AfterLowerLimits_TheListHasEverySavedCar()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+        await SavedListCases.FillAsync(store);
+        store.Limits = SavedListCases.Lower;
+
+        SavedListCases.AssertHasEverySavedCar(await store.ListSavedAsync("owner"));
+    }
 }
