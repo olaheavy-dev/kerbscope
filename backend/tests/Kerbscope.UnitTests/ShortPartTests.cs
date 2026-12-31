@@ -270,8 +270,8 @@ public sealed partial class ShortPartTests
     [Fact]
     public void APartCanHaveADatedSentenceLinksAndAdvice()
     {
-        const string Dated = "Until 2027-03-31: It is £200.";
-        var passage = Parse($"Full.\n\n### In short: Tax\n\nUse for: tax\n\nOne line.\nThe next.\n\nA paragraph.\n{Dated}\n\nLink: [A checker](https://a.test/x)\nFree advice: Get advice.\n\n### In short: Extra\n\nUse for: extra\n\nMore.\n{Dated}");
+        const string dated = "Until 2027-03-31: It is £200.";
+        var passage = Parse($"Full.\n\n### In short: Tax\n\nUse for: tax\n\nOne line.\nThe next.\n\nA paragraph.\n{dated}\n\nLink: [A checker](https://a.test/x)\nFree advice: Get advice.\n\n### In short: Extra\n\nUse for: extra\n\nMore.\n{dated}");
 
         // Both parts have the sentence, and it shows once.
         Assert.Equivalent(

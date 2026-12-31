@@ -255,7 +255,7 @@ public sealed class McpToolsTests
         var tests = days?.Split(' ')
             .Select(day => new MotTestRecord(
                 day,
-                DateOnly.Parse(day[..10], System.Globalization.CultureInfo.InvariantCulture),
+                DateOnly.Parse(day[..10], CultureInfo.InvariantCulture),
                 "PASSED",
                 day.Length > 10 && day[10] == '-' ? 30_000 : 40_000,
                 [],
