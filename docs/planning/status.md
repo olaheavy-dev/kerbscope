@@ -10,15 +10,15 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 The batch of 31 December 2026 is finished. The owner set this order for the next one:
 
-1. **Steady and faster tests ([#646](https://github.com/olaheavy-dev/kerbscope/issues/646)).** The first step is done (#648): GitHub runs 4 groups for Chrome, 4 for Safari and 2 for the backend. The longest group took 10.9 minutes (Chrome 2/4), the Safari groups 7 to 9, and the backend 5. Next, find the cause of the unsteady tests (#615, #621). The aim is 10 minutes from a push to `main`. The issue has the ways to get there. Changes to workflows wait for the owner.
+1. **Steady and faster tests ([#646](https://github.com/olaheavy-dev/kerbscope/issues/646)).** The first step is done (#648): GitHub runs 4 groups for Chrome, 4 for Safari and 2 for the backend. In the first runs the longest Chrome group took about 11 minutes, the Safari groups 7 to 9, and the backend 5 to 6. Next, find the cause of the unsteady tests (#615, #621, and the one in `FinanceCard.test.tsx` that #646 names). The aim is 10 minutes from a push to `main`. The issue has the ways to get there. Changes to workflows wait for the owner.
 2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Today it can find the rule on worn brake discs, which can read as an all clear.
 3. **A trial of search by meaning ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch: embeddings against today's search, on new questions. Free and offline first. The owner chooses the model, the package and any paid run.
 
 **Then the batch "Accounts and security":**
 
-4. **A real sign-in with the owner,** in one session of about 20 minutes, on Neon's test branch: email link, Google, saving, My cars, coming back, deleting, signing out. The [accounts plan](../superpowers/plans/2026-12-30-accounts.md#what-waits-for-infra) lists the settings. The owner chose "When My cars is ready (Recommended)", and it is ready.
+4. **A real sign-in with the owner,** in one session of about 20 minutes, on Neon's test branch: email link, Google, saving, My cars, coming back, deleting, signing out. The [accounts plan](../superpowers/plans/2026-12-30-accounts.md#what-waits-for-infra) lists the settings. The owner chose "When My cars is ready (Recommended)", and it is. It still waits for infra's settings: if they are not ready, start with item 5.
 5. **The security check ([#603](https://github.com/olaheavy-dev/kerbscope/issues/603)),** by a fresh reviewer on a local copy with made-up cars. What it finds goes to the owner in private, never in this repository.
-6. **Delete my account** (step 6 of the accounts plan), then the last words for the Privacy page (choice 10) and step 7.
+6. **Delete my account** (step 6 of the accounts plan), then the last words for the Privacy page (choice 10) and step 7. Then the reviewer checks what changed since item 5, before #603 is cleared.
 
 ## Open pull requests
 
@@ -27,7 +27,7 @@ The batch of 31 December 2026 is finished. The owner set this order for the next
 | [#481](https://github.com/olaheavy-dev/kerbscope/pull/481) | Three package updates in the local development host only | The owner |
 | [#509](https://github.com/olaheavy-dev/kerbscope/pull/509) | A new major version of the program that runs the backend tests | A look at its changes, then the owner |
 | [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | TypeScript 6 and three OpenTelemetry packages | Held back until the packages that use them support them. #186 has the list, with ESLint 10 and TypeScript 7 |
-| [#637](https://github.com/olaheavy-dev/kerbscope/pull/637) | The report on five pretend buyers | The agent that opened it |
+| [#637](https://github.com/olaheavy-dev/kerbscope/pull/637) | A report on five pretend buyers | Do not merge it: #636 has the newer report. The agent that opened it can close it |
 
 ## Merged on 31 December 2026
 
@@ -102,7 +102,7 @@ The issues have them word for word, and the register has the ones that change th
    - **The words that are still missing on the Privacy page** (#564), and the rights check (#525, #618).
    - **Look at how pictures are sent to the browser (#649), and five people try the site (#170).** The speed and accessibility check is done, with [good results](../reviews/speed-and-accessibility.md) (#169). Then open the site.
 
-**Conversation tests that cost money** wait for the owner's yes each time: whole conversations (#283), then #278, #282 and #285. The price of #283 on the finished follow-ups is likely 1.7p and at most 6.5p before VAT. It cannot pass its old mark any more, because the strict rule helps in fewer cases on purpose. Set a new mark first.
+**Conversation tests that cost money** wait for the owner's yes each time: whole conversations (#283), then #278, #282 and #285. The [plan of #283](../superpowers/plans/2026-12-31-whole-conversations.md) says likely 1.7p before VAT, for the design before the strict rule, and the run stops at 10p. Work it out again first. It cannot pass its old mark any more, because the strict rule helps in fewer cases on purpose. Set a new mark first.
 
 **After launch** ("Yes move to after launch"): a quote from a photo or PDF (#145), running costs (#289) and buying a full check (#233). Videos (#171) are made beside the work and posted after launch.
 
