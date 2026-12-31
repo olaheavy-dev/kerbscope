@@ -208,12 +208,21 @@ builder.Services.AddSingleton(savedLimits);
 
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
-    builder.Services.AddSingleton<IVehicleCaseMemoryStore>(_ =>
-        new PostgresVehicleCaseMemoryStore(postgresConnectionString) { Limits = savedLimits });
+    builder.Services.AddSingleton<IVehicleCaseMemoryStore>(sp =>
+        new PostgresVehicleCaseMemoryStore(postgresConnectionString)
+        {
+            Limits = savedLimits,
+            Clock = sp.GetRequiredService<TimeProvider>()
+        });
 }
 else
 {
-    builder.Services.AddSingleton<IVehicleCaseMemoryStore>(_ => new InMemoryVehicleCaseMemoryStore { Limits = savedLimits });
+    builder.Services.AddSingleton<IVehicleCaseMemoryStore>(sp =>
+        new InMemoryVehicleCaseMemoryStore
+        {
+            Limits = savedLimits,
+            Clock = sp.GetRequiredService<TimeProvider>()
+        });
 }
 
 builder.AddAnswerRatings(postgresConnectionString, IsOurTesting(builder.Environment));

@@ -3,6 +3,12 @@ using Kerbscope.Infrastructure.Persistence;
 
 namespace Kerbscope.UnitTests;
 
+internal sealed class CaseClock : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = new(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+    public override DateTimeOffset GetUtcNow() => Now;
+}
+
 public sealed class VehicleCaseMemoryStoreTests
 {
     [Fact]
@@ -116,16 +122,19 @@ public sealed class VehicleCaseMemoryStoreTests
     [Fact]
     public async Task AConversationSavedNow_IsAtTheTopOfTheList_WheneverItWasAsked()
     {
-        var store = new InMemoryVehicleCaseMemoryStore();
+        var clock = new CaseClock();
+        var store = new InMemoryVehicleCaseMemoryStore { Clock = clock };
         await store.SaveCarAsync("owner", Car("LD21 VWI"));
-        var asked = DateTimeOffset.UtcNow.AddHours(-20);
+        Assert.Equal(clock.Now, (await store.GetCaseAsync("owner", "LD21 VWI"))!.UpdatedAt);
+        clock.Now = clock.Now.AddMinutes(1);
+        var asked = clock.Now.AddHours(-20);
 
         await store.SaveConversationAsync(Guid.NewGuid(), [new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, asked)]);
 
         var top = ((await store.ListSavedAsync("owner")).Cars)[0];
         Assert.Equal("YP17KRI", top.RegistrationNumber);
-        Assert.True(top.UpdatedAt > asked.AddHours(19));
+        Assert.Equal(clock.Now, top.UpdatedAt);
         Assert.Equal(asked, Assert.Single((await store.GetCaseAsync("owner", "YP17 KRI"))!.Runs).CreatedAt);
     }
 

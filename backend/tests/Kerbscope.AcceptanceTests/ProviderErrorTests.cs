@@ -160,13 +160,18 @@ public sealed class ProviderErrorTests
             new Stub((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound))));
 
     /// <summary>The app's own DVLA client, with its real retry rules, talking to a stand-in for DVLA.</summary>
-    private static WebApplicationFactory<Program> WithLiveDvla(Stub stub) =>
+    private static WebApplicationFactory<Program> WithLiveDvla(Stub stub, TimeProvider? clock = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.WithRoomForManyRequests();
             builder.UseSetting("DvlaVes:ProductionApiKey", "test-key");
             builder.ConfigureServices(services =>
             {
+                if (clock is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(clock);
+                }
                 services.AddHttpClient<LiveDvlaVesClient>().ConfigurePrimaryHttpMessageHandler(() => stub);
                 WithoutRecallFile(services);
             });
@@ -364,15 +369,16 @@ public sealed class ProviderErrorTests
     [InlineData(true)]
     public async Task RateLimit_IsPassedOnAtOnce_WithoutSendingMore(bool waitIsADate)
     {
+        var clock = new FixedClock();
         var stub = new Stub((_, _) =>
         {
             var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
             response.Headers.RetryAfter = waitIsADate
-                ? new(DateTimeOffset.UtcNow.AddSeconds(90))
+                ? new(clock.GetUtcNow().AddSeconds(90))
                 : new(TimeSpan.FromSeconds(90));
             return Task.FromResult(response);
         });
-        await using var factory = WithLiveDvla(stub);
+        await using var factory = WithLiveDvla(stub, clock);
         using var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
@@ -381,6 +387,11 @@ public sealed class ProviderErrorTests
         Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 70, 90);
         Assert.Contains("too many requests", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(1, stub.Requests);
+    }
+
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2024, 2, 29, 12, 0, 0, TimeSpan.Zero);
     }
 
     private sealed class HangingDvla : IDvlaVesClient

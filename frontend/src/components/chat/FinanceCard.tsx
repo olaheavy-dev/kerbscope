@@ -252,7 +252,7 @@ export function FinanceCard({ number }: { number: number }) {
               title="Your finance check"
               text={isAbove(missed) ? `With ${plural(missed, "missed payment")}` : undefined}
             />
-            {view.isChanged ? <ChangedNotice /> : null}
+            {view.isChanged ? <ChangedNotice isOnCard /> : null}
             <ResultRoad
               report={report}
               headline={`${formatGbp(report.totalPayableGbp)} total amount payable`}

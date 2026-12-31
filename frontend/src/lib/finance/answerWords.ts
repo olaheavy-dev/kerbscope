@@ -19,6 +19,8 @@ export const STILL_THERE = "Your figures are still in the form.";
 export const CHANGED = {
   title: "You changed a figure",
   text: 'Press "Check these figures" for a new answer.',
+  /** The card in the chat has no button to check with: the form is in its window. */
+  cardText: 'Choose "Change the figures", then press "Check these figures".',
 };
 export const DIFFERENT = "The total on your agreement is different";
 

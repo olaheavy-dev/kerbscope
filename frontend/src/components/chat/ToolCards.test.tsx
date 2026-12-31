@@ -174,6 +174,28 @@ describe("the rights card", () => {
     expect(cardText()).toContain("We could not check your dates just now.");
     expect(screen.getAllByRole("status").at(-1)).toHaveTextContent("We could not check your dates");
   });
+
+  it("says on the card too that it is a limit", async () => {
+    const limit = "You have asked a lot in a short time. Wait a moment and try again.";
+    vi.spyOn(api, "POST").mockResolvedValue({
+      error: { error: limit },
+      response: new Response(null, { status: 429 }),
+    } as never);
+    render(<RightsCard number={1} />);
+    press("Answer four questions");
+    fireEvent.click(screen.getByLabelText("A dealer"));
+    for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: "2026-12-11" } });
+    }
+    fireEvent.click(screen.getByLabelText("Credit card"));
+    press("Check your rights");
+    await act(async () => {});
+    press("Close");
+    expect(cardText()).toContain(limit);
+    expect(cardText()).not.toContain("We could not check");
+    expect(screen.getByRole("article").querySelector("[class*=status-danger]")).toBeNull();
+    expect(screen.getAllByRole("status").at(-1)).toHaveTextContent(limit);
+  });
 });
 
 describe("the quote card", () => {

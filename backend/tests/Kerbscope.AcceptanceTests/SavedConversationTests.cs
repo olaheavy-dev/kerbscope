@@ -193,7 +193,9 @@ public sealed class SavedConversationTests
         using var response = await SaveAsync(client, Seal(reply));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var saved = Assert.Single((await SavedAsync(server, plate))!.Runs);
+        var record = (await SavedAsync(server, plate))!;
+        Assert.Equal(clock.Now, record.UpdatedAt);
+        var saved = Assert.Single(record.Runs);
         var handoff = reply.GetProperty("handoff");
         Assert.Equal(status, reply.GetProperty("status").GetString());
         Assert.Equal(

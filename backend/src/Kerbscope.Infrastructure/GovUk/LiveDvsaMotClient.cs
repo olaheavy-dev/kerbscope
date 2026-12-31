@@ -81,6 +81,7 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
                 "DVSA",
                 limit => _httpClient.PostAsync(_options.TokenUrl, form, limit),
                 _logger,
+                _timeProvider,
                 ct,
                 isSignIn: true);
 
@@ -133,13 +134,17 @@ public sealed class LiveDvsaMotClient : IDvsaMotClient
     private readonly ILogger? _logger;
     private readonly DvsaMotOptions _options;
 
+    private readonly TimeProvider _clock;
+
     public LiveDvsaMotClient(
         HttpClient httpClient,
         DvsaOAuthTokenProvider tokenProvider,
         DvsaMotOptions options,
-        ILogger<LiveDvsaMotClient>? logger = null)
+        ILogger<LiveDvsaMotClient>? logger = null,
+        TimeProvider? clock = null)
     {
         _logger = logger;
+        _clock = clock ?? TimeProvider.System;
         _httpClient = httpClient;
         _tokenProvider = tokenProvider;
         _options = options;
@@ -166,7 +171,7 @@ public sealed class LiveDvsaMotClient : IDvsaMotClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("x-api-key", _options.ApiKey);
 
-        var dto = await GovUkRequest.ReadAsync<DvsaMotVehicleDto>("DVSA", limit => _httpClient.SendAsync(request, limit), _logger, ct);
+        var dto = await GovUkRequest.ReadAsync<DvsaMotVehicleDto>("DVSA", limit => _httpClient.SendAsync(request, limit), _logger, _clock, ct);
         return dto?.ToDomain();
     }
 }
