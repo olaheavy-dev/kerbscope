@@ -207,6 +207,31 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public async Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        var owner = ownerId.Trim();
+
+        await using var db = await _database.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockAsync(db, owner, cancellationToken);
+        // First the rows that only this conversation holds, for its cars and for the answers with no car. Their answers
+        // go with them, by the foreign key. A car saved before #562 has the full records and no day of a check.
+        IQueryable<CaseRunRow> runs = db.CaseRuns;
+        await db.CaseFiles
+            .Where(file => file.OwnerId == owner
+                && file.CheckedOn == null && file.LatestVehicleJson == null && file.LatestVerificationJson == null
+                && runs.Any(run => run.OwnerId == file.OwnerId && run.RegistrationNumber == file.RegistrationNumber
+                    && run.ConversationId == conversationId)
+                && !runs.Any(run => run.OwnerId == file.OwnerId && run.RegistrationNumber == file.RegistrationNumber
+                    && run.ConversationId != conversationId))
+            .ExecuteDeleteAsync(cancellationToken);
+        // Then its answers in the rows that stay.
+        await runs
+            .Where(run => run.OwnerId == owner && run.ConversationId == conversationId)
+            .ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     public async Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
@@ -297,7 +322,10 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 .. runs.Select(row => new VehicleCaseRunRecord(
                     row.RunId, row.OwnerId, row.RegistrationNumber, row.AgentId, row.AgentName, row.Intent,
                     row.ReasonCode, row.Status, row.UserMessage, row.Summary, row.RequiresHumanApproval,
-                    row.DraftLetter, row.CreatedAt))
+                    row.DraftLetter, row.CreatedAt)
+                {
+                    ConversationId = row.ConversationId
+                })
             ])
         {
             RunCount = count

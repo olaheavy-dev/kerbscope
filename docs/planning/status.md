@@ -100,22 +100,18 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
    - **Langfuse (#267):** infra puts the key on the server, then check the first record.
 2. **Words that need the owner.** #525 and #539 also ask for a law adviser:
    - **#525:** the rights check and the letter to the dealer leave out points that the guide on returning a car explains.
-   - **#539:** plain English for the 19 source passages that the chat shows.
-   - **#483:** two sentences in our law notes are less exact than the Act.
-   - **#524:** the engine number on the viewing checklist. **#540:** a name in the credits.
+   - **#539:** plain English for the 20 source passages that the chat shows.
 3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and the owner's choices. Steps 1 to 4 have merged, and step 5 is #584, #585 and #586. Every choice is answered except choice 10, the privacy words: check Neon's own sign-in token with NSec, stay with Neon's sign-in, keep our short result for a saved car, send emails with Resend, use Neon's web package, open My cars in a window over the chat, delete the Neon account with a small job every few minutes, keep `/mcp` off, and the choices for step 5 and the limits. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
 4. **Batch 5, conversation:** the memory (#63) and Microsoft Agent Framework (#487) have merged. #488 keeps the fault code in "is that dangerous?", and the free part of #283 is done ([plan](../superpowers/plans/2026-12-31-whole-conversations.md)). It showed that our own code loses the subject in 21 of 28 follow-ups, whatever the AI does. Left, in this order: a separate block "About your earlier question" (the owner chooses from pictures), then the paid run of #283 on that design, and query rewriting only if that still fails too often. Also left: #284, and the trial of two ways to write answers (#278, with the paid run of #282, and #285). That is about 100 questions for under £10. **The owner says yes before any paid call.**
 5. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, which needs a data supplier) and videos (#171, made before launch and posted after it).
-6. **Launch:** the security hunt (#423), the speed and accessibility check (#169), five people try it (#170), then open the site.
+6. **Launch:** the independent security assessment ([#603](https://github.com/olaheavy-dev/kerbscope/issues/603)), the speed and accessibility check (#169), five people try it (#170), then open the site.
 7. **No place in the order yet:** our cards inside other AI apps (#516). It comes after #62, and the owner gives it a place.
 
 ## Work for any agent
 
 Take an issue that nobody has claimed, and comment first.
 
-- **Server fault:** #580 (some stores read the computer's own clock, so a test cannot set their time).
-- **Tests:** #237 and #319 (tests that failed now and then).
-- **Epic #428, faults before launch:** the bug hunt is done (#424). Part of #423 is covered by the [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8220518714) and the [production limits plan](../superpowers/plans/2026-12-30-production-controls.md). The independent security hunt remains.
+- **Launch reviews (#599):** the [defensive review](../reviews/launch-defensive-review.md) records the #423 and #428 handover. The remaining assessment is #603. The owner assigned #600, #580 after #595 merges, #319 and #237 to the same session, in that order.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 
 ## Rules that stay in force
@@ -138,9 +134,11 @@ Take an issue that nobody has claimed, and comment first.
 
 ## Blockers
 
+- **Do not launch before [#603](https://github.com/olaheavy-dev/kerbscope/issues/603) is cleared.** The owner reviews the independent assessment and confirms no serious finding remains.
+
 - **The public website** waits for batches 3 to 6, for infra's part of #256, and for the words that are still missing on the Privacy page.
 - **Batch 4:** step 5 waits for nothing from the owner. Step 7 waits for choice 10, the privacy words, and a real sign-in waits for infra (the plan lists what).
-- **New legal words** (#525 and #539) wait for the owner, and both issues ask for a law adviser. #483 waits for the owner. The finance check (#155) does not wait: the owner chose "Approve as they are", and no lawyer has read it.
+- **New legal words** (#525 and #539) wait for the owner, and both issues ask for a law adviser. The finance check (#155) does not wait: the owner chose "Approve as they are", and no lawyer has read it.
 - **No test yet** on a physical phone, in Firefox or with a screen reader (#421).
 
 ## Owner to-dos
@@ -149,6 +147,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
 - Accounts: set up sign-in with Google in infra. The email account exists already and is shared, so sign-in sends at most 80 emails a day and 2,400 a month (#591). Approve the privacy words later, after the test on Neon ([choice 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner)). They must name the colour and body shape of a saved car.
+- For infra: give the app's database role one more right before the release with #587, or the server does not start: `GRANT DELETE ON public.vehicle_case_runs TO <app_role>;` ([The app's role](../DATABASE.md#the-apps-role)).
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 
@@ -156,8 +155,8 @@ Take an issue that nobody has claimed, and comment first.
 
 - New words that you have not read: the info texts in the guide on MOT results, the labels in the drawings of the other four guides, the button "Back to your chat" (#526), and three notes in the garage quote (#517): "From before your change", "Choose "Change the quote", then press "Check the quote"." and "The quote has changed. Check it again before you copy this message."
 - Look at the painted cars (#383): "You choose, I review (Recommended)".
-- The words of the rights check and the dealer letter (#525), the source passages in plain English (#539), and two sentences in our law notes (#483).
-- The name in the credits (#540), the engine number (#524), and the finance card (#551).
+- The words of the rights check and the dealer letter (#525), and the source passages in plain English (#539).
+- The finance card (#551).
 - Choose how the block "About your earlier question" looks, from pictures. The paid test of whole conversations (#283) is ready and waits for that block. Then say yes or no to its price: likely 1.7p and at most 10p before VAT for today's requests, to be worked out again.
 - Choose if the Privacy page names each service in one short list, the AI provider included (#564). Other pages say "an AI provider".
 - Choose a new tool that writes the API's types, because ours is no longer maintained (#577). An agent compares the free ones first.

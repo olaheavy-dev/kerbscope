@@ -50,6 +50,8 @@ public sealed record SaveConversationRequest(Guid? ConversationId, IReadOnlyList
     public const int MostAnswers = 10;
 }
 
+public sealed record DeleteConversationRequest(Guid? ConversationId);
+
 /// <summary>Our short result of one saved car.</summary>
 /// <param name="CheckedOn">
 /// The UK day of the check. Null when only a conversation about this car is saved, so there is no result yet.
@@ -71,8 +73,10 @@ public sealed record SavedCarItem(
 /// </param>
 public sealed record SavedCarsResponse(IReadOnlyList<SavedCarItem> Cars, bool HasMore, int AnswersWithNoCar);
 
+/// <param name="ConversationId">For delete-conversation. Null in an answer from before conversations had an id.</param>
 /// <param name="Answer">The words that the person saw.</param>
 public sealed record SavedAnswerItem(
+    Guid? ConversationId,
     string Question,
     string Answer,
     string AgentName,

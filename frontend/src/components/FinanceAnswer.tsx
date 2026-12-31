@@ -97,9 +97,9 @@ export function Notice({
   );
 }
 
-export const ChangedNotice = () => (
+export const ChangedNotice = ({ isOnCard = false }: { isOnCard?: boolean }) => (
   <Notice tone="plain" title={CHANGED.title}>
-    <p>{CHANGED.text}</p>
+    <p>{isOnCard ? CHANGED.cardText : CHANGED.text}</p>
   </Notice>
 );
 

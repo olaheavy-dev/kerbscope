@@ -340,6 +340,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/delete-conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteSavedConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/delete-all": {
         parameters: {
             query?: never;
@@ -498,6 +514,10 @@ export interface components {
         CraTier: "PrivateSaleExcluded" | "ShortTermRightToReject" | "SixMonthRepairOrReplace" | "BeyondSixMonths";
         /** @enum {unknown} */
         CreditCardLiability: "NotCreditCard" | "DependsOnPrice" | "Applies" | "OutsideLimits" | null;
+        DeleteConversationRequest: {
+            /** Format: uuid */
+            conversationId: null | string;
+        };
         DvlaVehicleRecord: {
             registrationNumber: string;
             make: string;
@@ -793,6 +813,8 @@ export interface components {
             answers: components["schemas"]["SealedAnswer"][];
         };
         SavedAnswerItem: {
+            /** Format: uuid */
+            conversationId: null | string;
             question: string;
             answer: string;
             agentName: string;
@@ -1410,6 +1432,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NoFields"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteSavedConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteConversationRequest"];
             };
         };
         responses: {

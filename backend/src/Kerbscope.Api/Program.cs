@@ -680,10 +680,7 @@ app.MapPost("/v1/cases/save-conversation", async (
 
     if (req.ConversationId is not { } conversationId || conversationId == Guid.Empty)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.ConversationId)] = ["Send the id of the conversation."]
-        });
+        return CaseSaving.ConversationIsRequired();
     }
 
     // Every seal first, so one wrong answer saves none.
@@ -748,6 +745,17 @@ app.MapPost("/v1/cases/delete-no-car", async (
         ? await SavedRecords.DeleteNoCarAsync(caseStore, ownerId, app.Logger, ct)
         : Results.Unauthorized())
     .WithName("DeleteSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
+
+app.MapPost("/v1/cases/delete-conversation", async (
+    HttpContext httpContext,
+    DeleteConversationRequest req,
+    IVehicleCaseMemoryStore caseStore,
+    SignIn signIn,
+    CancellationToken ct) =>
+    await signIn.OwnerIdAsync(httpContext) is { } ownerId
+        ? await SavedRecords.DeleteConversationAsync(caseStore, ownerId, req.ConversationId, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("DeleteSavedConversation").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
 
 app.MapPost("/v1/cases/delete-all", async (
     HttpContext httpContext,

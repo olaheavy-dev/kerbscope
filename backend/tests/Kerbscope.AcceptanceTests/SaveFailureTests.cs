@@ -56,6 +56,9 @@ public sealed class SaveFailureTests
         public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default) =>
             fail(cancellationToken);
 
+        public Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default) =>
+            fail(cancellationToken);
+
         public Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default) => fail(cancellationToken);
     }
 
@@ -212,6 +215,7 @@ public sealed class SaveFailureTests
                      ("/v1/cases/no-car", load, "Saved records could not be read"),
                      ("/v1/cases/delete-car", delete, "may not have been deleted"),
                      ("/v1/cases/delete-no-car", delete, "may not have been deleted"),
+                     ("/v1/cases/delete-conversation", delete, "may not have been deleted"),
                      ("/v1/cases/delete-all", delete, "may not have been deleted")
                  ])
         {
@@ -241,7 +245,7 @@ public sealed class SaveFailureTests
 
         using var response = path.EndsWith("/list", StringComparison.Ordinal) || path.EndsWith("/no-car", StringComparison.Ordinal) && !path.Contains("delete", StringComparison.Ordinal)
             ? await client.GetAsync(path)
-            : await client.PostAsJsonAsync(path, new { registrationNumber = Plate });
+            : await client.PostAsJsonAsync(path, new { registrationNumber = Plate, conversationId = Guid.NewGuid() });
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);

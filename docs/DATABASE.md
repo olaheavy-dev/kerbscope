@@ -33,18 +33,17 @@ GRANT SELECT ON public."__EFMigrationsHistory" TO <app_role>;
 GRANT SELECT, INSERT, UPDATE ON public.ai_spend_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.answer_ratings, public.answer_rating_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.vehicle_case_files TO <app_role>;
-GRANT SELECT, INSERT ON public.vehicle_case_runs TO <app_role>;
+GRANT SELECT, INSERT, DELETE ON public.vehicle_case_runs TO <app_role>;
 ```
 
 On Neon, make this role with SQL as above. A role made in Neon's console or API gets the `neon_superuser` rights, which are far more than these ([Neon: manage roles](https://neon.com/docs/manage/roles)).
 
-**A database that already runs needs one right more, before the release that brings deleting (#565).** Run this as the role that owns the tables, and only then release. A server without the right stops at its start and names it. The earlier release works with the right too.
+**A database that already runs needs two rights more,** the first before the release that brings deleting (#565), and the second before the release that deletes one conversation (#587). Run this as the role that owns the tables, and only then release. A server without a right stops at its start and names it. The earlier release works with both too.
 
 ```sql
 GRANT DELETE ON public.vehicle_case_files TO <app_role>;
+GRANT DELETE ON public.vehicle_case_runs TO <app_role>;
 ```
-
-`vehicle_case_runs` needs no right to delete: its rows go with their car by the foreign key.
 
 The ratings report (`make ratings`) reads `answer_ratings`, so it works with this role.
 
@@ -77,7 +76,7 @@ A call takes 1 to 10 answers and at most 64 KB. Answers have no fixed length, so
 
 ### Listing, opening and deleting
 
-A signed-in person reads and deletes their own records, and nobody else's (#565). `GET /v1/cases/list` gives the cars with our short result, the newest first, and how many answers with no car are saved. A car with only a saved conversation is in the list too, with no day of a check. The list holds every saved car, and the newest 200 of the cars with no day of a check: one for each conversation. One conversation can be about several cars, so there can be more. Then the oldest of those are left out, never a saved car, and `hasMore` is true. They show when a newer one is deleted, and `open-car` and `delete-car` work for them all the time. `POST /v1/cases/open-car` gives one car with its newest 200 answers, and `GET /v1/cases/no-car` the newest 200 with no car. Both also give how many answers are saved in all (`savedAnswers`) and whether older ones are left out (`hasMore`). No cache may keep what these three calls reply (`Cache-Control: no-store`). `POST /v1/cases/delete-car` with a plate, and `delete-no-car` and `delete-all` with `{}`, delete, and answer 204 also when there was nothing to delete. A number plate comes only in a body. A call that fails or takes more than 5 seconds answers 503.
+A signed-in person reads and deletes their own records, and nobody else's (#565). `GET /v1/cases/list` gives the cars with our short result, the newest first, and how many answers with no car are saved. A car with only a saved conversation is in the list too, with no day of a check. The list holds every saved car, and the newest 200 of the cars with no day of a check: one for each conversation. One conversation can be about several cars, so there can be more. Then the oldest of those are left out, never a saved car, and `hasMore` is true. They show when a newer one is deleted, and `open-car` and `delete-car` work for them all the time. `POST /v1/cases/open-car` gives one car with its newest 200 answers, and `GET /v1/cases/no-car` the newest 200 with no car. Both also give how many answers are saved in all (`savedAnswers`) and whether older ones are left out (`hasMore`), and each answer says its `conversationId`, which is `null` in one from before #584. No cache may keep what these three calls reply (`Cache-Control: no-store`). `POST /v1/cases/delete-car` with a plate, `delete-conversation` with a `conversationId`, and `delete-no-car` and `delete-all` with `{}`, delete, and answer 204 also when there was nothing to delete. Deleting a conversation takes its answers under every car. A car of that conversation that then has no answer and was never saved goes in the same step. A saved car stays, also one from before #562, which has no day of a check (#587). A number plate comes only in a body. A call that fails or takes more than 5 seconds answers 503.
 
 Every save and delete first takes a PostgreSQL advisory lock for that person, and holds it to the end of its transaction. So they take turns, and the later one wins. The lock is named by two numbers, and the lock of `migrate` by one, which PostgreSQL keeps apart.
 
@@ -94,7 +93,7 @@ The owner chose the first two (#584). The third is ours, because without it one 
 - The reply is `{ "error": "<words for the person>", "code": "<one of the above>" }`, and nothing is written.
 - A car that is saved already can always be saved again. A car with only a conversation is not a saved car: it does not count, and saving it takes one of the 50 places.
 - Only answers that are new count, so a save that adds nothing is never refused.
-- A conversation counts until its last answer is deleted. Answers are deleted with their car, or with all the answers that have no car.
+- A conversation counts until its last answer is deleted. Answers are deleted with their conversation, with their car, or with all the answers that have no car.
 - The save counts in its own statement, after it has the person's lock, so two saves at the same moment cannot pass a limit. The index `ix_vehicle_case_runs_owner_conversation` answers the count of conversations. The count of cars uses the primary key.
 
 ### Limits and indexes
