@@ -73,21 +73,46 @@ public sealed class ProviderErrorTests
 
     [Theory]
     [InlineData(3600, true)]
+    [InlineData(0, false)]
     [InlineData(-3600, false)]
     public async Task Dvla_ReadsAWaitGivenAsADate(int secondsFromNow, bool isUseful)
     {
+        var clock = new FixedClock();
         var error = await Assert.ThrowsAsync<ProviderException>(() => Dvla(async (_, _) =>
         {
             var response = await Answer(HttpStatusCode.TooManyRequests, "{}");
-            response.Headers.RetryAfter = new(DateTimeOffset.UtcNow.AddSeconds(secondsFromNow));
+            response.Headers.RetryAfter = new(clock.GetUtcNow().AddSeconds(secondsFromNow));
             return response;
-        }).LookupVehicleAsync("YP17KRI"));
+        }, clock).LookupVehicleAsync("YP17KRI"));
 
         Assert.Equal(isUseful, error.RetryAfter is not null);
         if (error.RetryAfter is { } wait)
         {
-            Assert.InRange(wait.TotalSeconds, secondsFromNow - 60, secondsFromNow);
+            Assert.Equal(TimeSpan.FromSeconds(secondsFromNow), wait);
         }
+    }
+
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2024, 2, 29, 12, 0, 0, TimeSpan.Zero);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Dvsa_ReadsARetryDateAtSignInAndAtLookup(bool atSignIn)
+    {
+        var clock = new FixedClock();
+        async Task<HttpResponseMessage> SlowDown(HttpRequestMessage request, CancellationToken ct)
+        {
+            var response = await Answer(HttpStatusCode.TooManyRequests, "{}");
+            response.Headers.RetryAfter = new(clock.GetUtcNow().AddSeconds(90));
+            return response;
+        }
+
+        var client = Dvsa(atSignIn ? SlowDown : (_, _) => Answer(HttpStatusCode.OK, Token), SlowDown, clock);
+        var error = await Assert.ThrowsAsync<ProviderException>(() => client.GetVehicleMotProfileAsync("YP17KRI"));
+        Assert.Equal(TimeSpan.FromSeconds(90), error.RetryAfter);
     }
 
     [Fact]
@@ -139,13 +164,15 @@ public sealed class ProviderErrorTests
             Content = new StringContent(body, Encoding.UTF8, "application/json")
         });
 
-    private static LiveDvlaVesClient Dvla(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer) =>
+    private static LiveDvlaVesClient Dvla(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer, TimeProvider? clock = null) =>
         new(new HttpClient(new Stub(answer)) { BaseAddress = new Uri("https://dvla.test") },
-            new DvlaVesOptions { ApiKey = "test-key" });
+            new DvlaVesOptions { ApiKey = "test-key" }, clock: clock);
 
     private static LiveDvsaMotClient Dvsa(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> signIn,
-        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer)
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer,
+        TimeProvider? clock = null)
     {
         var options = new DvsaMotOptions
         {
@@ -157,8 +184,8 @@ public sealed class ProviderErrorTests
         };
         return new LiveDvsaMotClient(
             new HttpClient(new Stub(answer)) { BaseAddress = new Uri("https://dvsa.test") },
-            new DvsaOAuthTokenProvider(new HttpClient(new Stub(signIn)), options),
-            options);
+            new DvsaOAuthTokenProvider(new HttpClient(new Stub(signIn)), options, clock),
+            options, clock: clock);
     }
 
     private sealed class Stub(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer)

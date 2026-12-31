@@ -4,8 +4,8 @@ import { formatDate } from "@/lib/vehicles/dates";
 import { type FaultPart, isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 import { plainPlate } from "@/lib/vehicles/plate";
 
-// What to look at when a buyer goes to see the car. Code writes every line. The checks of the logbook and
-// the VIN are GOV.UK's.
+// What to look at when a buyer goes to see the car. Code writes every line. The checks of the logbook,
+// the VIN and the engine number are GOV.UK's.
 
 export const BUYING_CHECKS_URL = "https://www.gov.uk/checks-when-buying-a-used-car";
 
@@ -151,9 +151,10 @@ export function viewingChecks(
         why: "The seller should show you the real one, not a photo.",
       },
       {
-        id: "vin",
-        text: "The VIN on the car matches the logbook.",
-        why: "The VIN is the car's own number, stamped on its body.",
+        // Not "vin": a tick kept from before was for the VIN alone.
+        id: "vin-and-engine",
+        text: "The VIN and the engine number match the logbook.",
+        why: "The VIN is the car's own number, stamped on its body. The engine number is stamped on the engine.",
       },
       {
         id: "cold",

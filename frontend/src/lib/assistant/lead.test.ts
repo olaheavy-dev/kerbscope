@@ -106,7 +106,13 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
   });
 
 /** The first sentence of these is too long to be large, so all of the text has the usual size. */
-const TOO_LONG = ["MOT 5.2.3", "CCR 2013 reg.29", "CCA 1974 s.99", "CCA 1974 s.100"];
+const TOO_LONG = [
+  "MOT 5.2.3",
+  "CRA 2015 s.23",
+  "CCR 2013 reg.29",
+  "CCA 1974 s.99",
+  "CCA 1974 s.100",
+];
 
 describe("an answer from our sources", () => {
   it("has a large sentence, except where the first one is too long", () => {
@@ -114,7 +120,7 @@ describe("an answer from our sources", () => {
     expect(without.map(({ source }) => source.split(" [")[0]).toSorted()).toEqual(
       TOO_LONG.toSorted(),
     );
-    expect(passages).toHaveLength(19);
+    expect(passages).toHaveLength(20);
   });
 
   it("is in the forms that this page knows", () => {

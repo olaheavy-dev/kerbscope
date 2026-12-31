@@ -151,7 +151,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
       },
       {
         id: "page-pictures",
-        name: "Pricing and privacy pages",
+        name: "Home and privacy pages",
         sources: [],
         changes: "Made for Kerbscope with an AI picture generator.",
       },

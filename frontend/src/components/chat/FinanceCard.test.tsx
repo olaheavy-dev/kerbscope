@@ -545,19 +545,22 @@ describe("a check that takes time or does not work", () => {
 
 describe("a figure that changes after the answer", () => {
   const CHANGED = 'You changed a figure Press "Check these figures" for a new answer.';
+  /** The button to check with is in the window, so the card names the way to it. */
+  const CHANGED_CARD =
+    'You changed a figure Choose "Change the figures", then press "Check these figures".';
 
   it.each(Object.keys(STATES.pcp.typed))(
     "says so on the card and in the window, for %s",
     async (label) => {
       await answer(STATES.pcp);
-      expect(cardText() + answerText()).not.toContain(CHANGED);
+      expect(cardText() + answerText()).not.toContain("You changed a figure");
       type({ [label]: "77" });
-      expect(cardText()).toContain(CHANGED);
+      expect(cardText()).toContain(CHANGED_CARD);
       expect(answerText().startsWith(CHANGED)).toBe(true);
       // Nothing is worked out until the person asks.
       expect(post).toHaveBeenCalledTimes(1);
       type({ [label]: STATES.pcp.typed[label as keyof typeof STATES.pcp.typed] });
-      expect(cardText() + answerText()).not.toContain(CHANGED);
+      expect(cardText() + answerText()).not.toContain("You changed a figure");
     },
   );
 
@@ -579,7 +582,7 @@ describe("a figure that changes after the answer", () => {
     type({ Deposit: "3,000" });
     finish({ data: PCP, response: new Response() });
     await inWindow().findByText("How the total is made");
-    expect(cardText()).toContain(CHANGED);
+    expect(cardText()).toContain(CHANGED_CARD);
     expect(answerText()).toContain(CHANGED);
     expect(field("Deposit")).toHaveFocus();
   });
@@ -598,7 +601,7 @@ describe("a figure that changes after the answer", () => {
     await waitFor(() => expect(cardText()).toContain("£24,170 total amount payable"));
     await act(async () => finish[0]!({ data: PCP, response: new Response() }));
     expect(cardText()).toContain("£24,170 total amount payable");
-    expect(cardText()).not.toContain(CHANGED);
+    expect(cardText()).not.toContain("You changed a figure");
   });
 
   it("drops the answer when the person pressed Clear while a check was running", async () => {

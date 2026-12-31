@@ -75,7 +75,7 @@ public sealed class ProviderTurns(
             var response = await send();
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                Pause(GovUkRequest.WaitAskedFor(response));
+                Pause(GovUkRequest.WaitAskedFor(response, _clock));
             }
 
             return response;
