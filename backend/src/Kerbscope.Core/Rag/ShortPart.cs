@@ -22,8 +22,8 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
 
     /// <summary>
     /// Words that say nothing about which part a question is about. Every other word that is no part's own can be a
-    /// subject, a damage or a mistake in the spelling that we do not know. So keep out a word that could be any of those:
-    /// ShortPartTests tries one mistake in each word of each part.
+    /// subject, a damage or a mistake in the spelling that we do not know. So keep out a word that could be any of those,
+    /// also "fail": a tread can fail. ShortPartTests tries one mistake in each word of each part.
     /// </summary>
     private static readonly HashSet<string> Everyday =
     [
@@ -32,7 +32,7 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
            they them do does did have has had can could will would should may might must need in on of to for with and or if at by
            from near under how much many what whats which when why who someone somebody any some please tell say says mean means about
            ok okay allowed legal illegal legally law limit minimum least enough low small big large car cars vehicle van mot test
-           tester fail fails failed failing failure pass passes passed safe dangerous danger drive driving drove road tyre tyres
+           tester pass passes passed safe dangerous danger drive driving drove road tyre tyres
            side sidewall wall diesel exhaust mm cm m old used
            """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
     ];
@@ -59,7 +59,7 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
 
     /// <summary>Whole words only, with a space at each side: "cut" is not in "cute".</summary>
     private static string Spaced(string text) =>
-        $" {string.Join(' ', new string([.. text.ToLowerInvariant().Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal).Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries))} ";
+        $" {string.Join(' ', new string([.. OneSpelling.Of(text).ToLowerInvariant().Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal).Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries))} ";
 }
 
 /// <summary>Words of a passage that an answer shows. Each text can hold a Markdown link.</summary>
