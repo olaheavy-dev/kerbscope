@@ -1,6 +1,6 @@
 # Status & Handover
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
 **Current `main`:** see `git log origin/main`
 
@@ -8,8 +8,8 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 ## Start of the next session
 
-1. **Go on with batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md). Steps 1 and 2 are done (#559, #563, #565). Step 3 (#568) checks the sign-in token, and step 4 (#567) is the sign-in page. Both are built and switched off. Next is step 5, the Save button and My cars.
-2. **Show the owner the sign-in page:** the pictures, the sentences that are new, and three limits that nobody has approved ([plan](../superpowers/plans/2026-12-31-sign-in-page.md)).
+1. **Get the owner's answers for accounts step 5** (the Save button and My cars, in the [accounts plan](../superpowers/plans/2026-12-30-accounts.md)). Steps 1 to 4 have merged, and sign-in is switched off. The pictures of the choices are drawn: where Save goes, the way to saved cars, and words for the empty My cars page. A saved car has no colour or body shape yet, so step 5 should save them. Also show the sign-in page, its new sentences and its limits ([plan](../superpowers/plans/2026-12-31-sign-in-page.md)).
+2. **Then build step 5.** Two points wait for it: an answer that the page itself makes, such as similar cars or a quick recall answer, cannot be saved in a conversation yet, and calls for a token count towards the 60 calls an hour of one visitor.
 3. **Beside it,** take a small fault from "Work for any agent".
 
 ## Open pull requests
@@ -40,6 +40,24 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 | Even spacing, step 2 (#427) | #486 |
 | Tests that failed now and then (#508, #531, #536, #553) | #507, #521, #534, #547, #554 |
 | Packages, update settings, memory check, the rule for test runs | #485, #500, #512, #533 |
+
+## Merged in the night of 30 to 31 December 2026
+
+The owner said for this night: "Merges should be automatic in unattended".
+
+| Part | Pull requests |
+| --- | --- |
+| Accounts step 1: save a car, and save a conversation | #562, #566 |
+| Accounts step 2: list, open and delete saved cars | #570 |
+| Accounts step 3: check Neon's sign-in token, switched off (#568) | #575 |
+| Accounts step 4: the sign-in page, switched off (#567) | #579 |
+| The owner's choices for accounts | #558, #561 |
+| The web server stays calm when nobody reads its log, and one log line has a limit (#502, #503) | #569, #571 |
+| The car card fits a narrow phone with very large text (#530) | #574 |
+| Journeys refuse an old API build (#490) | #573 |
+| Picture tests fail on an old colour or a missing icon (#447) | #582 |
+| One clock for the whole answer (#493) | #581 |
+| A security update for a tool of our checks (#576) | #578 |
 
 ## The owner's choices of 30 December 2026
 
@@ -85,7 +103,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
    - **#539:** plain English for the 19 source passages that the chat shows.
    - **#483:** two sentences in our law notes are less exact than the Act.
    - **#524:** the engine number on the viewing checklist. **#540:** a name in the credits.
-3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and ten choices for the owner. Seven are answered: check Neon's own sign-in token with NSec, stay with Neon's sign-in, keep our short result for a saved car, send emails with Resend, use Neon's web package, open My cars in a window over the chat, and the limits. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
+3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and ten choices for the owner. Steps 1 to 4 have merged. Seven choices are answered: check Neon's own sign-in token with NSec, stay with Neon's sign-in, keep our short result for a saved car, send emails with Resend, use Neon's web package, open My cars in a window over the chat, and the limits. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
 4. **Batch 5, conversation:** the memory (#63) and Microsoft Agent Framework (#487) have merged. Left: the paid part of #283 (how well the real AI understands a follow-up), #284, and the trial of two ways to write answers (#278, with the paid run of #282, and #285). That is about 100 questions for under £10. **The owner says yes before any paid call.**
 5. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, which needs a data supplier) and videos (#171, made before launch and posted after it).
 6. **Launch:** the security hunt (#423), the speed and accessibility check (#169), five people try it (#170), then open the site.
@@ -95,9 +113,8 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 Take an issue that nobody has claimed, and comment first.
 
-- **Small faults that people can see:** #544 (the finance card names a button that it does not have), #545 (the rights window says that it could not check when it is a limit), #530 (the car card scrolls sideways on a narrow phone with very large text), #488 (a follow-up loses the fault code).
-- **Server faults:** #502 (the web server uses a full core when its log is closed), #503 (one log line has no limit).
-- **Tests:** #447 (a picture test misses a small change), #490 (journeys can run on an old API build), #237 and #319 (tests that failed now and then).
+- **Server fault:** #580 (some stores read the computer's own clock, so a test cannot set their time).
+- **Tests:** #237 and #319 (tests that failed now and then).
 - **Epic #428, faults before launch:** the bug hunt is done (#424). Part of #423 is covered by the [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8220518714) and the [production limits plan](../superpowers/plans/2026-12-30-production-controls.md). The independent security hunt remains.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 
@@ -131,7 +148,7 @@ Take an issue that nobody has claimed, and comment first.
 **Most useful now**
 
 - Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
-- Accounts: approve new words for the empty My cars page and a limit of 2,900 sign-in emails a month (an agent brings both). Look at the sign-in page, its new sentences, and its limits for one visitor: 20 emails a day and 60 calls to Neon an hour. Open a free [Resend](https://resend.com) account. Answer choices [5, 9 and 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner) later. Set up sign-in with Google when the sign-in page is near.
+- Accounts: approve new words for the empty My cars page and a limit of 2,900 sign-in emails a month (an agent brings both). Look at the sign-in page, its new sentences, and its limits for one visitor: 20 emails a day, 60 calls to Neon an hour and 8 open at once. Open a free [Resend](https://resend.com) account. Answer choices [5, 9 and 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner) later. Set up sign-in with Google in infra.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 
@@ -141,7 +158,10 @@ Take an issue that nobody has claimed, and comment first.
 - Look at the painted cars (#383): "You choose, I review (Recommended)".
 - The words of the rights check and the dealer letter (#525), the source passages in plain English (#539), and two sentences in our law notes (#483).
 - The name in the credits (#540), the engine number (#524), and the finance card (#551).
-- Say yes or no to a paid test of real follow-up questions (#283).
+- Say yes or no to a paid test of real follow-up questions (#283). #488 waits for it.
+- Choose if the Privacy page names each service in one short list, the AI provider included (#564). Other pages say "an AI provider".
+- Choose a new tool that writes the API's types, because ours is no longer maintained (#577). An agent compares the free ones first.
+- Make the build of the Docker images a required check on GitHub. It is a repository setting.
 - Pull requests #481 and #509.
 
 **When it suits**
