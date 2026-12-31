@@ -260,6 +260,57 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
         Assert.True(lost.Count == 0, $"{lost.Count} lost\n{string.Join('\n', lost)}");
     }
 
+    [Fact]
+    public async Task AWarningAboutALumpStays_WhenTheNewAnswerShowsOnlyTheTread()
+    {
+        var result = await AskAsync("how much tread does that tyre need?", null, Tyre);
+
+        Assert.DoesNotContain("lump", Assert.Single(Assert.Single(result.Guides).Words).Words, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("lump", Assert.Single(result.Earlier!.Guide!.Words).Words, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// "A lump in my tyre", then "how much tread does that tyre need?": both are in one section, and the answer shows only
+    /// the part about tread. Each word that names a part, with each word that names another one or the same.
+    /// </summary>
+    [Fact]
+    public async Task TwoPartsOfOneSection_TheEarlierPartIsInTheAnswerOrInTheRow()
+    {
+        var (inAnswer, inRow) = (0, 0);
+        var lost = new List<string>();
+        foreach (var (section, thing) in new[] { ("MOT 5.2.3", "tyre"), ("MOT 1.1.14", "brake disc"), ("MOT 6.1.1", "sill"), ("MOT 6.1.1", "subframe"), ("MOT 8.2.2", "diesel"), ("MOT 8.2.2", "dpf") })
+        {
+            string[] words = [.. Guides.Single(guide => guide.SectionRef == section).ShortParts.SelectMany(part => part.UseFor)];
+            foreach (var before in words)
+            {
+                var earlier = $"my {thing} is {before}";
+                if ((await AskAsync("is that dangerous?", null, earlier)).Earlier?.Guide is not { } fact)
+                {
+                    continue;
+                }
+
+                foreach (var now in words)
+                {
+                    // Only words that we know, or the answer shows every part.
+                    var says = $"is that car safe with {now}?";
+                    var result = await AskAsync(says, null, earlier);
+                    var shown = result.Guides.SelectMany(guide => guide.Words).Select(part => part.Words).ToHashSet();
+                    var isInAnswer = fact.Words.All(part => shown.Contains(part.Words));
+                    var isInRow = result.Earlier?.Guide?.Words.SequenceEqual(fact.Words) == true;
+                    (inAnswer, inRow) = (inAnswer + (isInAnswer ? 1 : 0), inRow + (isInRow ? 1 : 0));
+                    if (result.Guides.Count > 0 && isInAnswer == isInRow)
+                    {
+                        lost.Add($"\"{says}\" after \"{earlier}\": {(isInRow ? "twice" : "nowhere")}");
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"{inAnswer} in the answer, {inRow} in the row, {lost.Count} wrong.");
+        Assert.True(inAnswer > 20 && inRow > 20, $"{inAnswer} in the answer, {inRow} in the row");
+        Assert.True(lost.Count == 0, $"{lost.Count} wrong\n{string.Join('\n', lost.Take(20))}");
+    }
+
     private static List<(string Says, string[] Needs)> LabelledQuestions()
     {
         var read = new List<(string, string[])>();
@@ -271,11 +322,11 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
             {
                 if (item.TryGetProperty("messages", out var messages))
                 {
-                    read.AddRange(messages.EnumerateArray().Select(m => (m.GetProperty("says").GetString()!, Guides(m))));
+                    read.AddRange(messages.EnumerateArray().Select(m => (m.GetProperty("says").GetString()!, Needed(m))));
                 }
                 else if (item.TryGetProperty("question", out _))
                 {
-                    read.Add((item.GetProperty("question").GetString()!, Guides(item)));
+                    read.Add((item.GetProperty("question").GetString()!, Needed(item)));
                 }
             }
         }
@@ -283,7 +334,7 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
         return [.. read.Where(q => q.Item2.Length > 0).DistinctBy(q => q.Item1)];
 
         // Every text in the label that names a section of our guides, whatever the field is called.
-        static string[] Guides(JsonElement label) =>
+        static string[] Needed(JsonElement label) =>
             [.. label.EnumerateObject().Where(p => p.Name is not ("question" or "says")).SelectMany(p => Texts(p.Value)).Where(Sections.Contains)];
 
         static IEnumerable<string> Texts(JsonElement value) => value.ValueKind switch
@@ -295,11 +346,13 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
         };
     }
 
-    private static readonly HashSet<string> Sections =
+    private static readonly RagDocumentChunk[] Guides =
     [
         .. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)
-            .SelectMany(file => MarkdownRagChunker.ParseDocument(File.ReadAllText(file))).Select(guide => guide.SectionRef)
+            .SelectMany(file => MarkdownRagChunker.ParseDocument(File.ReadAllText(file)))
     ];
+
+    private static readonly HashSet<string> Sections = [.. Guides.Select(guide => guide.SectionRef)];
 
     private static readonly IRagKnowledgeStore Found = new RememberedGuides();
 

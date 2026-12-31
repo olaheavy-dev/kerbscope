@@ -290,25 +290,37 @@ test("a chat waits only on the sign-in page that it was left for", async ({ page
   await page.evaluate(() => history.go(2));
   await expect(page.getByLabel("Email address")).toBeVisible();
   expect(await waiting(page)).toBe(0);
-  // A sign-in that did not work, and another try.
+  // A sign-in that worked.
   await leave();
   await finishSignIn(page);
   await page.waitForURL(`${site.origin}/`);
   await expect(button(page, "Saved, YP17 KRI")).toBeVisible();
-  await page.context().clearCookies();
-  await leave();
-  await page.getByLabel("Email address").fill(PERSON);
-  await button(page, "Send sign-in link").click();
-  await expect(page.getByText("Check your email")).toBeVisible();
-  const link = new URL(site.neon.emails.at(-1)!.link);
-  await page.context().clearCookies();
-  await page.goto(link.href);
-  await page.waitForURL(/\/sign-in\?state=/);
-  await page.reload();
-  await expect(page.getByLabel("Email address")).toBeVisible();
-  expect(await waiting(page)).toBe(1);
+  // A sign-in that did not work, and another try. The page has read its address when "#chat" is there.
+  const leaveAndFail = async (person: string) => {
+    await page.context().clearCookies();
+    await leave();
+    await page.getByLabel("Email address").fill(person);
+    await button(page, "Send sign-in link").click();
+    await expect(page.getByText("Check your email")).toBeVisible();
+    await page.context().clearCookies();
+    await page.goto(site.neon.emails.at(-1)!.link);
+    await page.waitForURL(/\/sign-in\?state=.*#chat=/);
+    expect(await waiting(page)).toBe(1);
+  };
+  await leaveAndFail(PERSON);
   await finishSignIn(page, PERSON, "Send a new link");
   await expect(button(page, "Saved, YP17 KRI")).toBeVisible();
+  // Loaded again after that, the page no longer knows that the same person is there, so the chat does not come back.
+  // Another address, because one gets three emails an hour.
+  const other = "robin@example.com";
+  const saves = site.callsTo("save-car").length;
+  await leaveAndFail(other);
+  await page.reload();
+  await finishSignIn(page, other, "Send a new link");
+  await expect(button(page, `Account, ${other}`)).toBeVisible();
+  await expect.poll(() => waiting(page)).toBe(0);
+  await expect(page.getByTestId("chat-turn")).toHaveCount(0);
+  expect(site.callsTo("save-car")).toHaveLength(saves);
 });
 
 test("a sign-in page in a new tab takes no chat, and the chat stays open", async ({ page }) => {

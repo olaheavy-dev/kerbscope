@@ -826,8 +826,8 @@ public sealed partial class KerbscopeAgentHarness(
         {
             FactIds = [.. (earlierFact is { ComesFirst: true } ? new[] { earlierFact.FactId } : []), .. shown.Select(fact => fact.Id)],
             Guides = [.. shown.Select(fact => fact.Guide).OfType<GuidePassage>()],
-            // The answer can show the same guide already.
-            Earlier = shown.Any(fact => fact.Guide is { } guide && guide.Citation == earlierFact?.Guide?.Citation) ? null : earlierFact,
+            // The answer can show the same words already. The same guide is not enough: it can show another part of it.
+            Earlier = earlierFact?.Guide is { } earlierGuide && shown.Any(fact => fact.Guide?.ShowsAllOf(earlierGuide) == true) ? null : earlierFact,
             GoesOnFrom = earlierFact is { ComesFirst: true } ? earlierFact.Number : null,
             Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
             UnusableReply = unusableReply
