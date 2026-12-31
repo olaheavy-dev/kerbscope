@@ -94,7 +94,7 @@ test.describe("with sign-in on", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, maxDiffPixelRatio: 0.01 });
+    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
   }
 
   test("the page has its words and picture, at every width", async ({ page }) => {
