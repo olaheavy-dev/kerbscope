@@ -66,14 +66,15 @@ function Part({
           {/* We never guess where a person lives, so the service of each nation is here. */}
           <ul className="flex flex-wrap gap-2">
             {NATIONS.map((nation) => (
-              <li key={nation}>
+              <li key={nation} className="max-w-full min-w-0">
                 <a
                   href={CONSUMER_SERVICE[nation].link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`${CHIP_CLASS} py-2`}
+                  className={`${CHIP_CLASS} max-w-full py-2`}
                 >
-                  {CONSUMER_SERVICE[nation].name}
+                  {/* With very large letters on a small phone, one word can be wider than the card. */}
+                  <span className="min-w-0 wrap-anywhere">{CONSUMER_SERVICE[nation].name}</span>
                   <LinkOutIcon />
                 </a>
               </li>

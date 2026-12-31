@@ -93,7 +93,7 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal(0, score.Mistaken);
         Assert.Equal((28, 28, 21), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
         Assert.Equal((11, 9), (score.AtStake, score.Failed));
-        Assert.Equal((42, 10), (score.Needed, score.MissingFacts));
+        Assert.Equal((42, 9), (score.Needed, score.MissingFacts));
     }
 
     [Fact]

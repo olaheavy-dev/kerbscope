@@ -8,7 +8,7 @@ effective_date: 2026-01-01
 
 ## [UK-CAZ-EURO] Clean Air Zones and London ULEZ emissions standards
 
-In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars.
+In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars. In central London, the Congestion Charge is separate from the ULEZ charge.
 
 Petrol cars generally require Euro 4 or newer (generally cars first registered after 2005), while diesel cars require Euro 6 (generally cars first registered after September 2015).
 
@@ -20,7 +20,7 @@ In Birmingham, Bristol and the ULEZ, you pay only if your car does not meet the 
 
 Some vehicles are exempt, such as historic vehicles; each zone lists its own exemptions.
 
-London's Congestion Charge is separate from the ULEZ charge. Some older cars meet the standard too, so check the number plate before you drive in.
+Some older cars meet the standard too, so check the number plate before you drive in.
 
 ### In short: Which zones
 

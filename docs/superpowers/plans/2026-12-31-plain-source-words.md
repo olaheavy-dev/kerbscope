@@ -73,17 +73,35 @@ The owner approved these words on 31 December 2026 ("Use them all (Recommended)"
 - **Official pages.** The two playbooks are now two files, so each has its own official link in place of a file of ours. Their number and our own licence name do not show, because they mean nothing to a visitor.
 - **One legal claim corrected.** The reasonable price comes from section 51 of the Consumer Rights Act 2015, and not from the Service and Repair Code.
 
-Search, against part 1: 38 of 49 in the first two, from 37, and 35 first, from 34. Ten of the 478 questions change:
+- **More spellings.** `OneSpelling.cs` now also reads "ULEZ", "LEZ", "CAZ" and the full names of the zones as one name, "euro6" as "euro 6", "cat-n" as "category n", "road-tax", "ombudsmen", and "complain" as "complaint". `EachWayToWriteANameFindsThePassage` makes the questions.
+- **Two texts for search.** The sentence about the Congestion Charge is now in the part that search reads, and "dealership" is "dealer", so a question with these words finds its passage.
+
+Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 35. These of the 478 questions change:
 
 | Question | Before | Now |
 | --- | --- | --- |
-| The car was written off by an insurer, is it safe? | reg.29 | write-offs, reg.29 (better) |
 | ok back to the first one, does it meet ulez? | s.24 | zones, s.24 (better) |
+| Will I be stung by ULEZ in this one? | nothing | zones (better) |
+| Is this electric car exempt from the ULEZ charge? | tax, zones | zones, tax (better) |
+| back to the cat s thing, does that show on the MOT | 5.2.3, 1.1.14 | write-offs, 5.2.3 (better) |
+| The dealer ignores my complaint, who do I go to next? | nothing | complaints (better) |
+| Help me complain to the garage | nothing | complaints (better) |
+| Write a complaint to the dealer | nothing | complaints (better) |
+| who do i complain to about a car dealer that wont answer ... | reg.29, s.22 | reg.29, complaints (better) |
 | escalate dispute Motor Ombudsman Financial Ombudsman | complaints, quotes | complaints (better) |
+| Can you write to the dealer listing the advisories ... | nothing | complaints (it fits a letter to a dealer) |
+| Create a letter to explain the fault to the dealer ... | nothing | complaints (as above) |
+| write me a letter to the dealer rejecting the car | s.22 | s.22, complaints (as above) |
+| Does the dealer have to pay for the repair? | nothing | complaints (section 23 fits better, see part 3) |
+| Send the dealer a letter about my car ... which broke down after a week | reg.29, s.22 | reg.29, complaints (worse; part 3 puts section 22 first) |
+| Do I have to let the dealer try a repair first? | s.22, s.24 | s.24, s.22 (both show; part 3 puts section 22 first) |
+| Passed its MOT the day before I collected it, then ... the subframe was rotten ... | Appendix A, 6.1.1 | Appendix A, complaints (worse; part 3 finds section 22) |
 | Add up this repair estimate for me, tax included. | quotes, complaints | complaints, quotes (a quote answer never shows the note on complaints) |
 | Which lines of this repair quote could I ask the garage to leave off? | quotes, complaints | complaints, quotes (as above) |
-| Before I hand over any money, can you see from its past tests whether the dealer's claim ... | quotes, 5.2.3 | 5.2.3, s.9 (none fits) |
-| What will I actually pay the garage once UK VAT is added to parts and labour? | quotes, write-offs | quotes, tax (the first is the same) |
+| Before I hand over any money, can you see from its past tests ... | quotes, s.100 | quotes, complaints (none fits) |
+| found out after buying that the mileage was wound back by 40k ... | reg.29, 5.2.3 | 5.2.3, reg.29 (neither fits) |
+| the dealer didn't say it was cat s | write-offs | write-offs, complaints (the first is the same) |
+| What will I actually pay the garage once UK VAT is added ... | quotes, write-offs | quotes, tax (the first is the same) |
 | Do they need to replace all four injectors ... | s.100, write-offs | s.100 (the first is the same) |
 | The seller swears it has only ever done low miles ... | zones, write-offs | zones (the first is the same) |
 | They charged me for parts I did not ask for | Appendix A, write-offs | Appendix A (the first is the same) |

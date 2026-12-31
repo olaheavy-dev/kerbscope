@@ -16,7 +16,7 @@ public sealed class FreeEvals(ITestOutputHelper output)
     private static readonly string[] KnownSearchMistakes =
     [
         "search-21", "search-24", "search-27", "search-28",
-        "search-32", "search-41", "search-49",
+        "search-32", "search-49",
     ];
 
     [Fact]

@@ -8,7 +8,7 @@ effective_date: 2026-12-14
 
 ## [PLAYBOOK-01] Escalating disputes to The Motor Ombudsman and Financial Ombudsman
 
-Before escalating a dealership or garage dispute, send a dated written complaint citing the specific statutory remedy (such as CRA 2015 Section 22 or Section 24) and allow up to 8 weeks for a final response (or request a deadlock letter).
+Before escalating a dealer or garage dispute, send a dated written complaint citing the specific statutory remedy (such as CRA 2015 Section 22 or Section 24) and allow up to 8 weeks for a final response (or request a deadlock letter).
 
 For unresolved sales or repair disputes with accredited businesses, escalate free of charge to The Motor Ombudsman under its Vehicle Sales Code or Service and Repair Code.
 
