@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
@@ -15,7 +16,9 @@ namespace Kerbscope.UnitTests;
 
 /// <summary>
 /// The AI can link a question to the wrong earlier one. Every question in our sets is linked here to every unlike one,
-/// and the whole result has to be the one with no link. It may differ only where the question alone gave nothing.
+/// and the whole result has to be the one with no link. It may differ only where the question alone gave nothing, or where
+/// it points back ("is that dangerous?") and matched a guide by an everyday word. Then all that it found stays, and the
+/// one thing that may be new is the fault code of the earlier question (#488).
 /// </summary>
 public sealed class WrongLinkTests
 {
@@ -26,8 +29,14 @@ public sealed class WrongLinkTests
     [
         "what is my legal right?", "what is the price of the car?", "is that bad?", "is it legal?", "is that a fail?", "why?",
         "how much is it?", "is that code serious?", "is it an easy fix?", "can I get it repaired?", "what are my options?",
-        "do I have to pay for it?", "can I return it?", "is that right?", "how long do I have?", "any faults?", "is it safe to drive?"
+        "do I have to pay for it?", "can I return it?", "is that right?", "how long do I have?", "any faults?", "is it safe to drive?",
+        "is that dangerous?", "is it dangerous?", "is this dangerous to drive?", "will that fail?", "is it expensive?", "is that likely?",
+        "can I replace it?", "dangerous?", "is it any good?"
     ];
+
+    private static readonly string[] PointsBack = ["it", "its", "that", "thats", "this", "these", "those", "they", "them"];
+
+    private static readonly string[] Codes = ["P0420", "P0171", "P2002"];
 
     public static TheoryData<string?> Cars() => [null, "YP17 KRI"];
 
@@ -41,6 +50,7 @@ public sealed class WrongLinkTests
         var worse = new ConcurrentBag<string>();
         var compared = 0;
         var helped = 0;
+        var gotTheCode = 0;
 
         // Two that find the same thing alone are alike, so one of them is enough.
         var unlike = new Dictionary<string, string>();
@@ -49,6 +59,11 @@ public sealed class WrongLinkTests
             foreach (var question in questions)
             {
                 unlike.TryAdd((await first.AskAsync(question.Says, null, History, null, CancellationToken.None)).Whole, question.Says);
+            }
+
+            foreach (var code in Codes)
+            {
+                unlike.TryAdd(code, $"What does {code} mean?");
             }
         }
 
@@ -79,6 +94,12 @@ public sealed class WrongLinkTests
                         continue;
                     }
 
+                    if (IsOnlyTheCodeMore(question.Says, earlier, alone, linked))
+                    {
+                        Interlocked.Increment(ref gotTheCode);
+                        continue;
+                    }
+
                     worse.Add($"{specialist}: \"{question.Says}\" after \"{earlier}\"");
                 }
             }
@@ -86,6 +107,32 @@ public sealed class WrongLinkTests
 
         Assert.True(worse.IsEmpty, $"{worse.Count} of {compared} worse\n{string.Join('\n', worse.Order().DistinctBy(w => w.Split("\" after")[0]).Take(40))}");
         Assert.True(helped > 0, "No link helped, so this compared nothing.");
+        Assert.True(gotTheCode > 0, "No link brought a fault code back.");
+    }
+
+    /// <summary>
+    /// The one other change that a link may make. Decided here from the words and the two results, not with the code under
+    /// test: the question points back, it matched guides and none about buyer rights, the earlier question has a code, and
+    /// the answer has all that it had, plus the lookup of that code.
+    /// </summary>
+    private static bool IsOnlyTheCodeMore(string says, string earlier, Answer alone, Answer linked)
+    {
+        var words = says.Replace("'", "", StringComparison.Ordinal).Split([' ', ',', '?', '.', '!'], StringSplitOptions.RemoveEmptyEntries);
+        return words.Intersect(PointsBack, StringComparer.OrdinalIgnoreCase).Any()
+            && alone.Receipts.Any(r => r.StartsWith("search_uk_knowledge True", StringComparison.Ordinal))
+            && !alone.Guides.Any(g => g.StartsWith('C') || g == "PLAYBOOK-01")
+            && Regex.Match(earlier, @"\b[PBCU]\d{4}\b", RegexOptions.IgnoreCase) is { Success: true } code
+            && alone.CarFacts.SequenceEqual(linked.CarFacts)
+            && linked.Receipts.Take(alone.Receipts.Length).SequenceEqual(alone.Receipts)
+            && linked.Receipts.Skip(alone.Receipts.Length).ToArray() is [var added]
+            && added.StartsWith("lookup_obd_code", StringComparison.Ordinal)
+            && added.Contains(code.Value, StringComparison.OrdinalIgnoreCase)
+            && alone.Guides.All(linked.Guides.Contains)
+            // Nothing that the AI could pick from is gone. The code's line is the only new one. Alone, one guide and nothing
+            // else is not offered at all, because there is nothing to choose, so here it is the guide that the answer had.
+            && alone.Offered.All(linked.Offered.Contains)
+            && linked.Offered.Except(alone.Offered).All(line => line.StartsWith("obd.code:", StringComparison.Ordinal)
+                || (alone.Offered.Length == 0 && line.StartsWith($"source.1: {alone.Guides.Single()} [", StringComparison.Ordinal)));
     }
 
     private static Question[] Questions()
@@ -124,7 +171,8 @@ public sealed class WrongLinkTests
 
     /// <param name="Whole">All that the page gets but the run id and the times, and the facts that the AI can pick from.</param>
     /// <param name="FoundNothing">The question has no fault code, and no guide matched it, one about buyer rights included.</param>
-    private sealed record Answer(string Whole, bool FoundNothing, string[] CarFacts);
+    /// <param name="Offered">The facts that the AI could pick from, one on each line. Empty when it was not asked, because there was one or none.</param>
+    private sealed record Answer(string Whole, bool FoundNothing, string[] CarFacts, string[] Receipts, string[] Guides, string[] Offered);
 
     private sealed class Chat : IDisposable
     {
@@ -167,7 +215,10 @@ public sealed class WrongLinkTests
                 }),
                 search?.Summary == "No matching source found for this question."
                     && result.ToolReceipts.All(r => r.ToolName != "lookup_obd_code"),
-                [.. result.FactIds.Where(id => id.StartsWith("vehicle.", StringComparison.Ordinal) || id.StartsWith("mot.", StringComparison.Ordinal))]);
+                [.. result.FactIds.Where(id => id.StartsWith("vehicle.", StringComparison.Ordinal) || id.StartsWith("mot.", StringComparison.Ordinal))],
+                [.. result.ToolReceipts.Select(r => $"{r.ToolName} {r.Succeeded}: {r.Summary}")],
+                [.. result.Citations.Select(c => c.SectionRef)],
+                _ai.Picking.Split('\n', StringSplitOptions.RemoveEmptyEntries)[Math.Min(1, _ai.Picking.Length)..]);
         }
     }
 

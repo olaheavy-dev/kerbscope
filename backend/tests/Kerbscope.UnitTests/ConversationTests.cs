@@ -194,6 +194,48 @@ public sealed partial class ConversationTests
         }
     }
 
+    /// <summary>"Dangerous" alone matches a guide about the MOT. The person asks about the code, so both are there (#488).</summary>
+    [Theory]
+    [InlineData("is that dangerous?")]
+    [InlineData("Is it dangerous?")]
+    [InlineData("is this dangerous to drive with?")]
+    [InlineData("so it's dangerous then?")]
+    [InlineData("is that likely?")]
+    [InlineData("is it expensive?")]
+    public async Task AFollowUpThatMatchesAGuideByAnEverydayWordKeepsTheCodeToo(string says)
+    {
+        foreach (var car in new[] { null, Fiesta })
+        {
+            var alone = await AskAsync("none");
+            var linked = await AskAsync("1");
+
+            Assert.NotEmpty(alone.Citations);
+            Assert.DoesNotContain("obd.code", alone.FactIds);
+            Assert.Contains("obd.code", linked.FactIds);
+            Assert.Contains("P0420", linked.Summary, StringComparison.Ordinal);
+            Assert.All(alone.Citations, guide => Assert.Contains(guide, linked.Citations));
+            Assert.Equal(alone.FactIds.Append("obd.code").Order(), linked.FactIds.Order());
+
+            Task<AgentRunResult> AskAsync(string follows) =>
+                new Chat(new ScriptedAi(History, follows, follows == "1" ? ["obd.code", "source.1"] : ["source.1"])).AskAsync(
+                    new AgentRunRequest(says, car, History: [new("What does P0420 mean?", HelpTopic.History)]));
+        }
+    }
+
+    /// <summary>No word points back, or the guide is about buyer rights, or the specialist has no list of codes.</summary>
+    [Theory]
+    [InlineData("dangerous?", History)]
+    [InlineData("can I replace it?", History)]
+    [InlineData("is that dangerous?", Rights)]
+    public async Task AGuideThatAnswersTheQuestionStaysAlone(string says, string specialist)
+    {
+        var purchase = new CraCheckInput(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 10), SellerType.Dealer, PaymentMethod.Cash);
+        var result = await new Chat(new ScriptedAi(specialist, "1", ["source.1"])).AskAsync(
+            new AgentRunRequest(says, Fiesta, CraInput: purchase, History: [new("What does P0420 mean?", HelpTopic.History)]));
+
+        Assert.DoesNotContain("P0420", result.Summary, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("what is the price of the car?")]
     [InlineData("is the car ok?")]

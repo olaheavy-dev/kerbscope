@@ -536,23 +536,33 @@ public sealed partial class KerbscopeAgentHarness(
         var letterNamesTheCardProvider = isLetter && verifiedCraReport?.CreditCardLiability == CreditCardLiability.Applies;
         var knowledgeSearchedWithoutHits = false;
         var onlyBuyerRightsSourcesMatched = false;
+        var matchedBuyerRights = false;
         var codesHere = CodesIn(request.Message);
         await LookUpFirstCodeAsync(codesHere);
-        var foundNothing = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message)
-            && await SearchGuidesAsync(request.Message) == 0;
+        var foundAlone = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message)
+            ? await SearchGuidesAsync(request.Message)
+            : null;
 
-        // The one place that decides whether the earlier question may add facts. The AI can link the wrong one, so it may only
-        // when the new question gives nothing alone: no guide, one about buyer rights included. The chooser links none to a
-        // question with a subject or a fault code of its own. So the new question is always searched first. "Is that dangerous?" finds a guide by chance, so
-        // the AI that picks among the facts still reads what "that" is. It gets the same facts either way.
+        // The one place that decides whether the earlier question may add facts. The AI can link the wrong one, so the new
+        // question is always searched first, and what it finds alone always stays. The chooser links none to a question with a
+        // subject or a fault code of its own.
         // Two questions that name nothing can match a guide by chance once they are joined, and a wrong guide is worse than
         // none. That happens when the start of the chain is no longer sent, or when an answer failed and left no mark.
-        if (foundNothing && request.Follows is { } meantBy && QuestionSubject.IsIn(meantBy.Question))
+        if (request.Follows is { } meantBy && QuestionSubject.IsIn(meantBy.Question))
         {
-            // A follow-up such as "is that serious?" is about the code in that question, which is looked up again.
-            await LookUpFirstCodeAsync(CodesIn(meantBy.Question));
-            // It only helps to find a passage. The passage is the source, never the question.
-            await SearchGuidesAsync($"{meantBy.Question} {request.Message}");
+            if (foundAlone == 0)
+            {
+                // A follow-up such as "is that serious?" is about the code in that question, which is looked up again.
+                await LookUpFirstCodeAsync(CodesIn(meantBy.Question));
+                // It only helps to find a passage. The passage is the source, never the question.
+                await SearchGuidesAsync($"{meantBy.Question} {request.Message}");
+            }
+            else if (foundAlone > 0 && !matchedBuyerRights && QuestionSubject.PointsBack(request.Message)
+                && effectiveSet.Contains("lookup_obd_code"))
+            {
+                // "Is that dangerous?" names no subject, so an everyday word matched the guide. The code is added to it (#488).
+                await LookUpFirstCodeAsync(CodesIn(meantBy.Question));
+            }
         }
 
         static List<string> CodesIn(string? question) =>
@@ -583,7 +593,7 @@ public sealed partial class KerbscopeAgentHarness(
                 ["toolName"] = "lookup_obd_code",
                 ["succeeded"] = obdResult.Found
             });
-            if (obdResult.MotEvidence is not null)
+            if (obdResult.MotEvidence is not null && !citations.Contains(obdResult.MotEvidence.Citation))
             {
                 citations.Add(obdResult.MotEvidence.Citation);
             }
@@ -604,6 +614,7 @@ public sealed partial class KerbscopeAgentHarness(
                 topK: letterNamesTheCardProvider ? 3 : 2,
                 ct);
             var found = kbResult.Hits.Count;
+            matchedBuyerRights = kbResult.Hits.Any(h => SellerCheck.IsBuyerRightsSource(h.SectionRef));
             if (agent.Id is KerbscopeAgentCatalog.MotHistoryAnalystId or KerbscopeAgentCatalog.MechanicQuoteAuditorId)
             {
                 // The seller is unknown on these routes, so buyer rights law stays out of them.
