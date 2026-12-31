@@ -26,15 +26,19 @@
   </ItemGroup>
 
   <!-- The fingerprint of each file that this build was made from, so the journeys can refuse an older build (#490).
-       frontend/scripts/check-api.mts reads it, and lists the same files. -->
-  <Target Name="WriteSourceStamp" AfterTargets="Build">
+       frontend/scripts/check-api.mts reads it, and lists the same files. The files are read before the build, so a
+       change during the build counts as newer. The image is built without global.json, and there nothing reads this. -->
+  <Target Name="ReadSourceStamp" BeforeTargets="BeforeBuild">
     <ItemGroup>
-      <SourceStampFile Include="..\**\*.cs;..\**\*.csproj;..\**\*.json" Exclude="..\**\bin\**;..\**\obj\**;..\**\.*;..\**\.*\**;..\Kerbscope.AppHost\**" />
-      <SourceStampFile Include="..\..\data\**\*.md;..\..\data\**\*.csv;..\..\Directory.Build.props;..\..\..\global.json" />
+      <SourceStampFile Include="..\**\*.cs;..\**\*.csproj;..\**\*.json" Exclude="..\**\bin\**;..\**\obj\**;..\**\.*;..\**\.*\**;..\Kerbscope.AppHost\**;..\**\launchSettings.json" />
+      <SourceStampFile Include="..\..\data\**\*.md;..\..\data\**\*.csv;..\..\Directory.Build.props" />
+      <SourceStampFile Include="..\..\..\global.json" Condition="Exists('..\..\..\global.json')" />
     </ItemGroup>
     <GetFileHash Files="@(SourceStampFile)">
       <Output TaskParameter="Items" ItemName="SourceStampHashed" />
     </GetFileHash>
+  </Target>
+  <Target Name="WriteSourceStamp" AfterTargets="Build" Condition="'@(SourceStampHashed)' != ''">
     <WriteLinesToFile File="$(OutDir)source-stamp.txt" Lines="@(SourceStampHashed->'%(FileHash) %(Identity)')" Overwrite="true" />
   </Target>
 

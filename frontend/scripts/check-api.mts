@@ -11,13 +11,13 @@ export const STALE_API =
 const API = "backend/src/Kerbscope.Api";
 export const STAMP = `${API}/bin/Release/net11.0/source-stamp.txt`;
 
-// The same files as the target "WriteSourceStamp" in Kerbscope.Api.csproj. When the two differ, the journeys stop.
+// The same files as the target "ReadSourceStamp" in Kerbscope.Api.csproj. When the two differ, the journeys stop.
 const FOLDERS: [folder: string, files: RegExp][] = [
   ["backend/src", /\.(cs|csproj|json)$/],
   ["backend/data", /\.(md|csv)$/],
 ];
 const SINGLE = ["global.json", "backend/Directory.Build.props"];
-const NOT_BUILT = /(^|\/)(\.|(bin|obj)\/)|^backend\/src\/Kerbscope\.AppHost\//;
+const NOT_BUILT = /(^|\/)(\.|(bin|obj)\/)|^backend\/src\/Kerbscope\.AppHost\/|\/launchSettings\.json$/;
 
 function sources(root: string): string[] {
   const found = FOLDERS.flatMap(([folder, files]) =>
