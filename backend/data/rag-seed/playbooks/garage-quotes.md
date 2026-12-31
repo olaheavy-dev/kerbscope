@@ -25,16 +25,12 @@ If you agreed a price before the work, you have to pay it. Extra work that raise
 
 ### In short: What a quote should show
 
-Use for: quote, quotes, quotation, estimate, estimates
-
 Before you say yes, ask for a written quote that shows the parts, the labour, the VAT and the total.
 A quote is a promise to do the work at an agreed price.
 An estimate is the garage's best guess.
 The final bill can be higher, within reason.
 
 ### In short: What you have to pay
-
-Use for: pay, paying, owe, bill, bills, invoice, charged, charge, charging, overcharged, extra work, without asking, approval, not agreed, no price, badly, bad work, redo, money back, refund
 
 If you agreed a price before the work, you have to pay it.
 If no price was agreed, you only have to pay a reasonable price.

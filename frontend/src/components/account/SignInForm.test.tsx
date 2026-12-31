@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+import { forgetForTests, keepChat } from "@/lib/saved/comeBack";
+
 import { SignInForm } from "./SignInForm";
 import { NOTICES } from "./signInWords";
 
@@ -35,6 +37,26 @@ it("sends the address and the page to return to, and says where the link went", 
   press("Send a new link");
   expect(field()).toHaveFocus();
   expect(field()).toHaveValue("alex@example.com");
+});
+
+it("sends the attempt of the chat that waits, and none for a second person in the same tab", async () => {
+  keepChat({ a: 1 }, {});
+  const { attempt } = JSON.parse(sessionStorage.getItem("kerbscope-come-back")!);
+  render(<SignInForm to="/" />);
+  const send = async (address: string, name = "Send sign-in link") => {
+    reply({ state: "sent" });
+    type(address);
+    press(name);
+    await screen.findByRole("status");
+    return JSON.parse(fetched.mock.calls.at(-1)![1]!.body as string).attempt;
+  };
+  expect(await send("alex@example.com")).toBe(attempt);
+  press("Send a new link");
+  expect(await send("alex@example.com")).toBe(attempt);
+  press("Send a new link");
+  expect(await send("sam@example.com")).toBeUndefined();
+  expect(sessionStorage).toHaveLength(0);
+  forgetForTests();
 });
 
 it("asks for a real address without a call, beside the field", () => {

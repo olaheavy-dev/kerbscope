@@ -52,6 +52,7 @@ export function CarResult({
   onRecalls,
   onSimilar,
   onReportCard,
+  save,
   hint,
 }: {
   audit: VehicleAuditResponse;
@@ -61,6 +62,8 @@ export function CarResult({
   onRecalls: () => void;
   onSimilar: () => void;
   onReportCard: () => void;
+  /** The button that saves the car, beside its plate. Nothing while sign-in is off. */
+  save?: ReactNode;
   hint?: ReactNode;
 }) {
   const { vehicle, verification } = audit;
@@ -103,10 +106,18 @@ export function CarResult({
           </figcaption>
         </figure>
         <div className="flex min-w-0 flex-col gap-2.5">
-          <p className="text-text-primary flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold">
-            <NumberPlate plate={vehicle.registrationNumber} />
-            {carName(vehicle)}
-          </p>
+          {save ? (
+            <div className="text-text-primary flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold">
+              <NumberPlate plate={vehicle.registrationNumber} />
+              <span className="order-1 basis-full">{carName(vehicle)}</span>
+              {save}
+            </div>
+          ) : (
+            <p className="text-text-primary flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold">
+              <NumberPlate plate={vehicle.registrationNumber} />
+              {carName(vehicle)}
+            </p>
+          )}
           <CarHeadline tone={tone} headline={headline} />
           {shown.length > 0 ? (
             <ul

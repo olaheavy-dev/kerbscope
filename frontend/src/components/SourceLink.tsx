@@ -1,4 +1,5 @@
 import { LinkOutIcon } from "@/components/Icons";
+import { sourceName } from "@/lib/assistant/notes";
 import type { KnowledgeCitation } from "@/lib/vehicles/auditClient";
 
 /** A link to an official page, in a new tab. */
@@ -20,9 +21,7 @@ export function OfficialLink({ href, children }: { href: string; children: strin
 export function SourceLink({ citation }: { citation: KnowledgeCitation }) {
   // Our own notes have a licence that means nothing to a visitor. Their link is the official page.
   const isOurs = citation.licence === "kerbscope-curated";
-  // "UK-VED-V149" and "PLAYBOOK-01" are our own numbers. "MOT 5.2.3" is on the official page too.
-  const hasOurNumber = /^(UK|PLAYBOOK)-/.test(citation.sectionRef);
-  const name = hasOurNumber ? citation.title : `${citation.title} (${citation.sectionRef})`;
+  const name = sourceName(citation.title, citation.sectionRef);
   return (
     <>
       {citation.canonicalUrl ? (

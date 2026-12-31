@@ -67,7 +67,23 @@ public enum VisitorAction
 }
 
 /// <summary>Put on an endpoint to count its requests against the visitor's limits.</summary>
-public sealed record VisitorLimit(VisitorAction Action);
+public sealed record VisitorLimit(VisitorAction Action)
+{
+    /// <summary>
+    /// Our web server checks a car just before it saves it, for our short answer, and says so with this header
+    /// (frontend/src/lib/saved/saveCar.ts). That check is part of the save (#586). Only our web server can reach the
+    /// API, and it never passes on a browser's own.
+    /// </summary>
+    internal const string ForSaveHeader = "X-Kerbscope-For-Save";
+
+    /// <summary>What this request counts as, or null when it has no limit.</summary>
+    internal static VisitorAction? ActionOf(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<VisitorLimit>()?.Action switch
+        {
+            VisitorAction.CarCheck when context.Request.Headers.ContainsKey(ForSaveHeader) => VisitorAction.Save,
+            var action => action
+        };
+}
 
 /// <summary>
 /// The counts of one UK day, in memory, so a restart starts them again. .NET's fixed window limiter cannot do
@@ -299,7 +315,7 @@ internal sealed class VisitorLookups(IHttpContextAccessor requests, VisitorDays 
     {
         // Outside a request there is no visitor to count.
         if (requests.HttpContext is not { } context ||
-            context.GetEndpoint()?.Metadata.GetMetadata<VisitorLimit>() is { Action: VisitorAction.CarCheck })
+            VisitorLimit.ActionOf(context) is VisitorAction.CarCheck)
         {
             return true;
         }
@@ -359,7 +375,7 @@ internal static class VisitorLimits
 
     /// <summary>A question, a car check or a save, or nothing to limit.</summary>
     private static bool IsAskedOften(HttpContext context) =>
-        context.GetEndpoint()?.Metadata.GetMetadata<VisitorLimit>() is { Action: not VisitorAction.Rating };
+        VisitorLimit.ActionOf(context) is not (null or VisitorAction.Rating);
 
     private static PartitionedRateLimiter<HttpContext> AtOnce(VisitorLimitOptions options) =>
         PartitionedRateLimiter.Create<HttpContext, string>(context => IsAskedOften(context)
@@ -416,7 +432,7 @@ internal static class VisitorLimits
 
         protected override RateLimitLease AttemptAcquireCore(HttpContext resource, int permitCount)
         {
-            var action = resource.GetEndpoint()?.Metadata.GetMetadata<VisitorLimit>()?.Action;
+            var action = VisitorLimit.ActionOf(resource);
             if (action is null)
             {
                 return Lease.Given;

@@ -1,9 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import type { GuidePassage } from "@/lib/vehicles/auditClient";
-
 import { partsOf, splitLead } from "./lead";
+import { csharp, passages } from "./testing/passages";
 
 // Many answers made from parts that are easy to cut in the wrong place. We know where each sentence ends, because
 // each is one part.
@@ -88,56 +84,6 @@ describe("the first sentence of an answer", () => {
     expect(splitLead(`${long} ${CLEAN[0]}`).lead).toBe("");
   });
 });
-
-// The source passages of the API, written as AnswerFacts.cs writes them. Nothing here is made up.
-const BACKEND = join(process.cwd(), "../backend");
-const SEED = join(BACKEND, "data/rag-seed");
-const csharp = (file: string) => readFileSync(join(BACKEND, "src", file), "utf8");
-const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".md"))
-  .flatMap((file) => {
-    const text = readFileSync(join(SEED, file), "utf8");
-    const licence = /^licence: (.+)$/m.exec(text)![1]!;
-    return text
-      .split(/^## /m)
-      .slice(1)
-      .map((section) => {
-        const [, ref, title, body] = /^\[([^\]]+)\]\s+(.+)\n([^]+)$/.exec(section)!;
-        const [full, ...parts] = body!.split(/^### In short: .+$/m);
-        // As MarkdownRagChunker.cs reads them: without the labelled lines, and lines together are one paragraph.
-        const short = parts.map((part) =>
-          part
-            .replace(/^(Use for|Until [\d-]+|Link|Free advice): .+$/gm, "")
-            .trim()
-            .replace(/(?<=\S)\n(?=\S)/g, " ")
-            .replace(/\n+/g, "\n"),
-        );
-        // What the page shows first: the short words, when somebody has approved them.
-        const content = short[0] ?? full!.trim();
-        const guide = {
-          factId: "source.1",
-          fullText: null,
-          where: null,
-          citation: {
-            sectionRef: ref!,
-            title: title!,
-            canonicalUrl: "https://example.test",
-            licence: licence!,
-          },
-        };
-        return {
-          ref: ref!,
-          content,
-          short,
-          guide: {
-            ...guide,
-            words: [{ title: null, words: content, links: [], freeAdvice: null }],
-          } satisfies GuidePassage,
-          // As GuidePassage.cs writes it.
-          line: `${ref} (${title})${licence === "OGL-3.0" ? ", Open Government Licence v3.0" : ""}: ${content}`,
-        };
-      });
-  });
 
 /** The first sentence of these is too long to be large, so all of the text has the usual size. */
 const TOO_LONG = ["CRA 2015 s.23", "CCR 2013 reg.29", "CCA 1974 s.99", "CCA 1974 s.100"];

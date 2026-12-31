@@ -254,7 +254,12 @@ for (const { name, file, ref, parts, hasPicture } of [
     parts: ["The usual rate", "The extra for expensive cars"],
     hasPicture: true,
   },
-  { name: "words-bill", file: QUOTES, ref: "PLAYBOOK-02", parts: ["What you have to pay"] },
+  {
+    name: "words-bill",
+    file: QUOTES,
+    ref: "PLAYBOOK-02",
+    parts: ["What a quote should show", "What you have to pay"],
+  },
   {
     name: "words-complaint",
     file: DISPUTES,

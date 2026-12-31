@@ -8,7 +8,29 @@ export const SIGN_IN_CALLS = {
   email: "/api/auth/email",
   google: "/api/auth/google",
   signOut: "/api/auth/sign-out",
+  account: "/api/auth/account",
 } as const;
+
+/** With each call about saved things: the code of the account that the page was drawn for (src/lib/saved/person.ts). */
+export const ACCOUNT_HEADER = "x-kerbscope-account";
+/** Our web server's answer when another person is signed in now. Our API never uses this status. */
+export const OTHER_ACCOUNT = 412;
+
+/**
+ * Before the id of a sign-in attempt, at the end of a sign-in (src/lib/saved/comeBack.ts). A browser never sends this
+ * part of an address, so no server and no log has it.
+ */
+export const ATTEMPT_HASH = "#signed-in=";
+/**
+ * Before the same id in the address of the sign-in page, while a chat waits there. The page that kept the chat puts it
+ * in, so the address says that this page was opened for that chat.
+ */
+export const CHAT_HASH = "#chat=";
+/** The id, when it is one. It ends up in an address, so nothing else may pass. */
+export const attemptIn = (sent: unknown): string | undefined =>
+  typeof sent === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sent)
+    ? sent
+    : undefined;
 
 export const SIGN_IN_PATHS: readonly string[] = [FINISH_PATH, ...Object.values(SIGN_IN_CALLS)];
 

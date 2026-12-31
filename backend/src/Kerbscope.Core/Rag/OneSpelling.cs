@@ -17,7 +17,7 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\blog[\s-]*books?\b", Options)]
     private static partial Regex LogBook();
 
-    [GeneratedRegex(@"\bwrit(?:e|ten)[\s-]*offs?\b", Options)]
+    [GeneratedRegex(@"\b(?:writ(?:e|ten)[\s-]*offs?|total[\s-]*loss(?:es)?)\b", Options)]
     private static partial Regex WriteOff();
 
     [GeneratedRegex(@"\b(?:rust(?:y|ed|ing|s)?|corro(?:ded|des|ding))\b", Options)]
@@ -34,11 +34,15 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\b(?:ulez|lez|caz|clean[\s-]*air[\s-]*zone|(?:ultra[\s-]*)?low[\s-]*emissions?[\s-]*zone)s?\b", Options)]
     private static partial Regex CleanAirZone();
 
-    [GeneratedRegex(@"\beuro[\s-]*(?=\d)", Options)]
+    // The number matches nothing in a search, so it goes.
+    [GeneratedRegex(@"\beuro[\s-]*\d\b", Options)]
     private static partial Regex Euro();
 
-    // "Cats" is left out, because it is also an animal.
-    [GeneratedRegex(@"\bcat(?:[\s.-]*(?=[abcdn]\b)|[\s.-]+(?=s\b))", Options)]
+    [GeneratedRegex(@"\bdealer(?:s|ships?)\b", Options)]
+    private static partial Regex Dealer();
+
+    // "Cats" is an animal, and so is "a cat a ...": a small "a" after a space counts only at the end, or before a car.
+    [GeneratedRegex(@"\bcat(?:[\s.-]*(?=[bcdn]\b)|[\s.-]+(?=s\b)|[.-]?(?=a\b)|\s+(?=(?-i:A)\b|a\s*(?:$|[?!.,]|(?:cars?|vans?|vehicles?|or|and)\b)))", Options)]
     private static partial Regex Category();
 
     [GeneratedRegex(@"\broad[\s-]*tax\b", Options)]
@@ -61,7 +65,8 @@ internal static partial class OneSpelling
         text = Insurers().Replace(text, "insurer");
         text = Rust().Replace(text, "corrosion");
         text = CleanAirZone().IsMatch(text) ? $"{text} cleanair zone" : text;
-        text = Euro().Replace(text, "euro ");
+        text = Euro().Replace(text, "euro");
+        text = Dealer().Replace(text, "dealer");
         text = Category().Replace(text, "category ");
         text = RoadTax().Replace(text, "road tax");
         text = Ombudsmen().Replace(text, "ombudsman");

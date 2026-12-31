@@ -7,7 +7,10 @@ namespace Kerbscope.Core.Rag;
 /// them.
 /// </summary>
 /// <param name="Title">What the part is about. The page shows it when an answer has more than one part.</param>
-/// <param name="UseFor">Lower-case words that name the subject of this part.</param>
+/// <param name="UseFor">
+/// Lower-case words that name the subject of this part. Only a part that can stand alone has them: it leaves out no cost,
+/// danger or limit that another part adds to its subject. With none, every part of the passage always shows.
+/// </param>
 /// <param name="Words">Null while nobody has approved words for it. The answer then has the full text.</param>
 public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, string? Words)
 {

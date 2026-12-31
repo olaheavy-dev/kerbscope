@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ChevronDownIcon, PersonIcon } from "@/components/Icons";
+import { tellSignedOut } from "@/lib/saved/person";
 import { SIGN_IN_CALLS } from "@/lib/signIn/paths";
 
 /** Who is signed in, and the way out. A press opens it. A press outside, Escape or moving on closes it. */
@@ -36,6 +37,7 @@ export function AccountMenu({ email }: { email: string }) {
     try {
       const { ok } = await fetch(SIGN_IN_CALLS.signOut, { method: "POST" });
       if (!ok) throw new Error();
+      tellSignedOut();
       // A new load, so that nothing of this person stays on the page for the next one.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/");
@@ -59,7 +61,7 @@ export function AccountMenu({ email }: { email: string }) {
         aria-controls={id}
         aria-label={`Account, ${email}`}
         onClick={() => setIsOpen(!isOpen)}
-        className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover aria-expanded:bg-surface-hover inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors"
+        className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover aria-expanded:bg-surface-hover inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors max-[359.98px]:gap-0.5 max-[359.98px]:px-2"
       >
         <PersonIcon className="h-5 w-5 shrink-0 lg:hidden" />
         <span className="hidden max-w-48 truncate lg:inline">{email}</span>

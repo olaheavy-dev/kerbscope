@@ -2,6 +2,7 @@ import { CHIP_CLASS } from "@/components/chat/cardClasses";
 import { ChevronDownIcon, LinkOutIcon, RecordIcon } from "@/components/Icons";
 import { OfficialLink, SourceLink } from "@/components/SourceLink";
 import { splitLead } from "@/lib/assistant/lead";
+import { MARKDOWN_LINK } from "@/lib/assistant/notes";
 import { CONSUMER_SERVICE, NATIONS } from "@/lib/help/contacts";
 import type { GuidePassage, PassageWords } from "@/lib/vehicles/auditClient";
 
@@ -10,12 +11,11 @@ import type { GuidePassage, PassageWords } from "@/lib/vehicles/auditClient";
 
 export const WORDS_CLASS =
   "text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line";
-const LINK = /\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g;
 
 /** Words of a passage, which can name an official page as a Markdown link. */
 function Words({ text, className = WORDS_CLASS }: { text: string; className?: string }) {
   // Each link gives two parts more, its words and its address: text, words, address, text.
-  const parts = text.split(LINK);
+  const parts = text.split(MARKDOWN_LINK);
   return (
     // The padding of a link makes it easy to press, and moves no line.
     <p className={className}>
@@ -38,6 +38,27 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
   );
 }
 
+const PartName = ({ children }: { children: string }) => (
+  <h3 className="text-text-primary -mb-2 text-base font-bold">{children}</h3>
+);
+
+/** Several parts are equal, so each has its own small heading. A saved answer has only these words. */
+export function HeadedWords({ words }: { words: Pick<PassageWords, "title" | "words">[] }) {
+  return words.map(({ title, words: part }) => (
+    <section key={title} className="flex min-w-0 flex-col gap-2">
+      {title ? <PartName>{title}</PartName> : null}
+      <Words text={part} />
+    </section>
+  ));
+}
+
+/** Where in the UK it applies. */
+export function WhereInUk({ where }: { where: string }) {
+  return (
+    <Words text={where} className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed" />
+  );
+}
+
 /** The words of one part, with the pages and the free advice that belong to it. */
 function Part({
   part: { title, words, links, freeAdvice },
@@ -49,12 +70,13 @@ function Part({
   const { lead, rest } = isLarge ? splitLead(words, true) : { lead: "", rest: words };
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      {title ? <h3 className="text-text-primary -mb-2 text-base font-bold">{title}</h3> : null}
+      {title ? <PartName>{title}</PartName> : null}
       {lead ? <LeadWords>{lead}</LeadWords> : null} {rest ? <Words text={rest} /> : null}
       {links.length > 0 ? (
         <ul>
           {links.map(({ name, url }) => (
-            <li key={url}>
+            // A name on two lines keeps the same space around it as one on a single line.
+            <li key={url} className="[&>a]:py-2.5">
               <OfficialLink href={url}>{name}</OfficialLink>
             </li>
           ))}
@@ -112,12 +134,7 @@ export function GuideText({
           </div>
         </details>
       ) : null}
-      {where ? (
-        <Words
-          text={where}
-          className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed"
-        />
-      ) : null}
+      {where ? <WhereInUk where={where} /> : null}
       <div className="text-sm">
         <SourceLink citation={citation} />
       </div>

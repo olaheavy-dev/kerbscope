@@ -227,3 +227,52 @@ export function NightPanel() {
     </ScenePanel>
   );
 }
+
+const DASHED = { fill: "none", strokeDasharray: "1.1 0.9", strokeWidth: 0.42 } as const;
+
+/** The outline of the logo's car: a car that is not here. */
+const CarOutline = () => (
+  <g strokeLinejoin="round" strokeLinecap="round">
+    <path d={LOGO_CAR_BODY} {...DASHED} />
+    <circle cx="12" cy="27.2" r="2.2" {...DASHED} />
+    <circle cx="26.3" cy="27.2" r="2.2" {...DASHED} />
+  </g>
+);
+
+/** For My cars with nothing saved: an empty place under the light, with the sign for "saved". */
+export function EmptyPlacePicture() {
+  return (
+    <Scene beam="M192 0H254L250 121H56Z">
+      <g
+        transform={`translate(${98 - 5.32 * 4.7} ${ROAD + 0.98 - 29.4 * 4.7}) scale(4.7)`}
+        className="stroke-logo-car"
+      >
+        <CarOutline />
+      </g>
+      <path d="M272 78V121" strokeWidth="4" strokeLinecap="round" className="stroke-white" />
+      <rect
+        x="250"
+        y="34"
+        width="44"
+        height="46"
+        rx="6"
+        strokeWidth="3"
+        className="fill-scene-sign stroke-white"
+      />
+      <path d="M264 46a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v23l-8-6-8 6Z" className="fill-white" />
+    </Scene>
+  );
+}
+
+/** In place of a picture, for a car whose make and shape are not saved. */
+export function OutlinePicture({ className }: { className: string }) {
+  return (
+    <svg
+      viewBox="4 15.5 31 14.5"
+      className={`stroke-text-secondary ${className}`}
+      aria-hidden="true"
+    >
+      <CarOutline />
+    </svg>
+  );
+}
