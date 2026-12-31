@@ -83,8 +83,9 @@ internal static partial class OneSpelling
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     /// <summary>
-    /// A person's own words. "Total loss" is two words of the note on write-offs, so it counts as much as before. Only here "dealership" is "dealer": the note on buying online has "dealership" in its text, and it
-    /// must not answer each question about a dealer.
+    /// A person's own words. "Total loss" is two words of the note on write-offs, so it counts as much as before. Only here
+    /// "dealership" is "dealer": the note on buying online has "dealership" in its text, and it must not answer each
+    /// question about a dealer.
     /// </summary>
     public static string OfQuestion(string text) => Dealer().Replace(TotalLoss().Replace(Of(text), "insurer writeoff"), "dealer");
 

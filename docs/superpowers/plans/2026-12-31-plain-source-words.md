@@ -135,4 +135,6 @@ Search, against part 2: 44 of 49 in the first two, from 39, and 42 first, from 3
 | Anything on the suspension that keeps coming up year after year? | 5.2.3, tax | tax, 5.2.3 (none fits) |
 | My dad bought a car and the dealer keeps fobbing him off ... | reg.29 | nothing |
 
-Not found yet: "debit card", "chargeback", "VT my car", and a fault with no word such as "faulty" or "refund", for example "gearbox gone after 5 months".
+Not found yet: "who has to prove the fault", "deduction for miles I drove", "bought on-line, changed mind", "bought unseen over the telephone", "debit card", "chargeback", "VT my car", and a fault with no word such as "faulty" or "refund", for example "gearbox gone after 5 months".
+
+Of the 5,386 short questions from the words of the passages, 343 that find something on `main` now find nothing. Most join a finance or online word with a word that names no subject, such as "fifty interest" or "purchases beyond". The rules on finance and on buying online now answer only a question about that.
