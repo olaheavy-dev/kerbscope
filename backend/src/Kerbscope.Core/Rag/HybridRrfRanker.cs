@@ -36,8 +36,9 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ActNameRegex();
 
-    // The number straight after an Act, such as "CRA 23" or "CCA 1974 s99". "Under the CRA 24 days" is a time, and "CRA 2015" a year.
-    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:s\.?\s*)?(\d{1,3})(?![\w.%])(?![\s-]*(?:(?:calendar|working)\s+)?(?:hours?|days?|weeks?|months?|years?|miles?)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // The numbers straight after an Act, such as "CRA 23", "CCA 1974 s99" or "CRA 22 and 24". "CRA 2015" is a year, and
+    // "under the CRA 24 days" a time. So the question must end there, or go on with a word that a number cannot count.
+    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:(?:s\.?\s*)?(\d{1,3})(?!\w|\.\d)(?:\s*(?:,|&|and|or)\s*(?=(?:s\.?\s*)?\d))?)+(?=\s*(?:$|[?!.,;)](?!\d)|(?:says?|said|means?|appl(?:y|ies)|covers?|helps?|protects?|works?|gives?|claims?|rights?|if|when|for|about|please|is|are|does|do)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NumberAfterActRegex();
 
     // "s23", read as a section only in a question that names an Act. "Galaxy S24" stays a phone.

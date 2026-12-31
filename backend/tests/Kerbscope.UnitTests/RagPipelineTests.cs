@@ -150,6 +150,8 @@ public sealed class RagPipelineTests
     [InlineData("What does s 23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
     [InlineData("What does CRA 23 say?", "CRA 2015 s.23")]
     [InlineData("What does CRA s23 say?", "CRA 2015 s.23")]
+    [InlineData("Tell me about CRA 23.", "CRA 2015 s.23")]
+    [InlineData("Does CRA 2015 23 cover a used car?", "CRA 2015 s.23")]
     [InlineData("What does s23 of the Consumer Rights Act say?", "CRA 2015 s.23")]
     [InlineData("What does section 19 of the Consumer Rights Act say?", "CRA 2015 s.19")]
     [InlineData("What does section 19(14) of the Consumer Rights Act 2015 say?", "CRA 2015 s.19")]
@@ -160,6 +162,37 @@ public sealed class RagPipelineTests
         var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
 
         Assert.Equal(expected, hits[0].Chunk.SectionRef);
+    }
+
+    [Theory]
+    [InlineData("What do CRA 22 and 24 say?")]
+    [InlineData("What do CRA s22 and s24 say?")]
+    [InlineData("What does the Consumer Rights Act 2015 22, 24 mean?")]
+    public async Task TwoSectionsAfterAnActAreTheFirstTwo(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal(["CRA 2015 s.22", "CRA 2015 s.24"], hits.Select(h => h.Chunk.SectionRef).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>What a number after an Act can count has no end, so the rule must not need a list of it.</summary>
+    [Fact]
+    public async Task ANumberThatCountsSomethingAfterAnActNamesNoSection()
+    {
+        string[] counted = ["hours", "hrs", "hr", "days", "working days", "weeks", "months", "yr old car", "years", "miles", "mile drive", "pounds", "quid", "thousand miles",
+            "pence", "percent", "%", "k miles", "previous owners", "faults", "visits to the garage", "cars", "-hour wait", "-day limit", ":00 on Monday"];
+        var store = CreateSeedStore();
+
+        foreach (var what in counted)
+        {
+            var gap = char.IsLetter(what[0]) ? " " : "";
+            foreach (var act in new[] { "CRA", "Consumer Rights Act 2015" })
+            {
+                var question = $"Under the {act} 24{gap}{what}, can I return the car?";
+                var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 1));
+                Assert.False(hits is [{ Chunk.SectionRef: "CRA 2015 s.24" }], question);
+            }
+        }
     }
 
     [Theory]
