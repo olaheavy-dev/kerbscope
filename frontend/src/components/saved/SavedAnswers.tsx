@@ -13,6 +13,7 @@ import {
   SavedAnswerLine,
   SavedFacts,
   SavedPicture,
+  useFocusNext,
 } from "@/components/saved/parts";
 import {
   deleteConversation,
@@ -132,6 +133,7 @@ export function SavedAnswers({
               <Conversation
                 key={conversation.id ?? ""}
                 conversation={conversation}
+                note={card ? DELETE.everywhere : DELETE.everywhereGeneral}
                 onGone={() => gone(conversation)}
                 onSignedOut={() => setShown({ kind: "signed-out" })}
               />
@@ -147,16 +149,19 @@ const words = (text: string) => (text.length > 60 ? `${text.slice(0, 60).trimEnd
 
 function Conversation({
   conversation: { id, answers },
+  note,
   onGone,
   onSignedOut,
 }: {
   conversation: SavedConversation;
+  note: string;
   onGone: () => void;
   onSignedOut: () => void;
 }) {
   const [state, setState] = useState<"shown" | "asks" | "busy">("shown");
   const [problem, setProblem] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const focusNext = useFocusNext();
   const first = answers[0]!.question;
 
   async function remove() {
@@ -193,15 +198,14 @@ function Conversation({
       ) : (
         <ConfirmDelete
           question={DELETE.conversation(answers.length)}
-          note={DELETE.everywhere}
+          note={note}
           isBusy={state === "busy"}
           problem={problem}
           onDelete={() => void remove()}
           onCancel={() => {
             setState("shown");
             setProblem(null);
-            // The button is on the page again after this update.
-            requestAnimationFrame(() => focusOn(buttonRef));
+            focusNext(() => focusOn(buttonRef));
           }}
           className="border-border-primary border-t pt-4"
         />

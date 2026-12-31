@@ -1,6 +1,13 @@
 "use client";
 
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/cardClasses";
 import { coatFor } from "@/components/car3d/paint";
@@ -201,6 +208,16 @@ export function CheckAgainButton({ plate, onPress }: { plate: string; onPress: (
       {MY_CARS.checkAgain}
     </button>
   );
+}
+
+/**
+ * Moves the focus together with a change of the page. Call it beside the `setState` of that change: React then makes
+ * both at once, so the new part is there and the old one is gone, however slow the page is.
+ */
+export function useFocusNext(): (move: () => void) => void {
+  const [next, setNext] = useState<{ move: () => void } | null>(null);
+  useLayoutEffect(() => next?.move(), [next]);
+  return (move) => setNext({ move });
 }
 
 /** After something went away, the keyboard goes on from here and not from the top of the page. */

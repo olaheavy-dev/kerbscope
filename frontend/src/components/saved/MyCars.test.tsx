@@ -209,7 +209,7 @@ it("shows saved answers by conversation, and deletes one", async () => {
   await press("Delete the conversation: Can I send it back?");
   expect(
     screen.getByRole("group", { name: "Delete this conversation and its 2 saved answers?" }),
-  ).toHaveTextContent("Answers about other cars in the same conversation go too.");
+  ).toHaveTextContent("All its answers go, also those about other cars or no car.");
   await act(
     async () => void fireEvent.click(within(newest!).getByRole("button", { name: "Delete" })),
   );
@@ -223,6 +223,53 @@ it("shows saved answers by conversation, and deletes one", async () => {
     async () => void fireEvent.click(within(inner).getAllByRole("button", { name: "Close" })[0]!),
   );
   await waitFor(() => expect(calls("list")).toHaveLength(2));
+});
+
+it("names what goes in the window of the answers about no car", async () => {
+  replies.list = list([], 1);
+  replies["no-car"] = () =>
+    Response.json({ hasMore: false, answers: [answer("a", "What is MOT?")] });
+  await open();
+  await press("General answers (1)");
+  await press("Delete the conversation: What is MOT?");
+  expect(screen.getByRole("group", { name: "Delete this saved answer?" })).toHaveTextContent(
+    "All its answers go, also those about cars.",
+  );
+});
+
+it("keeps a deleted car away when two are deleted at once", async () => {
+  replies.list = list([car("YP17KRI"), car("LD21VWI"), car("MK15CLI")]);
+  const answers: (() => void)[] = [];
+  replies["delete-car"] = () =>
+    new Promise((done) => answers.push(() => done(new Response(null, { status: 204 }))));
+  await open();
+  for (const plate of ["YP17 KRI", "LD21 VWI"]) {
+    await press(`Delete ${plate}`);
+    const question = screen.getByRole("group", { name: `Delete ${plate}?` });
+    await act(
+      async () => void fireEvent.click(within(question).getByRole("button", { name: "Delete" })),
+    );
+  }
+  // Both answers come before the page is drawn again.
+  await act(async () => answers.forEach((each) => each()));
+  const [left, ...more] = screen.getAllByRole("listitem", { name: /YP17|LD21|MK15/ });
+  expect(more).toEqual([]);
+  expect(left).toHaveAccessibleName(/^MK15 CLI/);
+  expect(left).toHaveFocus();
+});
+
+it("moves the focus after a delete, also when the page is drawn late", async () => {
+  // The next frame can come before React has taken the card away.
+  vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => (run(0), 0));
+  replies.list = list([car("YP17KRI"), car("LD21VWI")]);
+  replies["delete-car"] = () => new Response(null, { status: 204 });
+  await open();
+  await press("Delete YP17 KRI");
+  await press("Cancel");
+  expect(screen.getByRole("button", { name: "Delete YP17 KRI" })).toHaveFocus();
+  await press("Delete YP17 KRI");
+  await press("Delete");
+  expect(screen.getByRole("listitem", { name: /^LD21 VWI/ })).toHaveFocus();
 });
 
 it("says why nothing shows, and tries again", async () => {

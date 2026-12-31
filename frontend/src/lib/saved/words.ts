@@ -25,6 +25,9 @@ export const FAILED = {
   save: "Could not save just now. Try again.",
   load: "Could not load that just now. Try again.",
   delete: "Could not delete just now. Try again.",
+  /** The page opened before anybody signed in, so the person has not seen in which account this would be saved. */
+  otherAccount:
+    "This browser is signed in to an account now. Check the email address at the top of the page, then try again.",
 } as const;
 
 export const MY_CARS = {
@@ -84,8 +87,10 @@ export const DELETE = {
     count === 1
       ? "Delete this saved answer?"
       : `Delete this conversation and its ${answers(count)}?`,
-  /** One conversation can be about two cars, and all of it goes. */
-  everywhere: "Answers about other cars in the same conversation go too.",
+  /** One conversation can be about two cars, or no car, and all of it goes. */
+  everywhere: "All its answers go, also those about other cars or no car.",
+  /** The same, in the window of the answers about no car. */
+  everywhereGeneral: "All its answers go, also those about cars.",
   carDone: (plate: string) => `${plate} is deleted.`,
   conversationDone: "The conversation is deleted.",
 } as const;

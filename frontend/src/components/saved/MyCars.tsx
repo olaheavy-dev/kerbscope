@@ -1,7 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { EmptyPlacePicture } from "@/components/BeamPictures";
 import { MAIN_CHIP_CLASS } from "@/components/chat/cardClasses";
@@ -25,6 +32,7 @@ import {
   SavedAnswerLine,
   SavedFacts,
   SavedPicture,
+  useFocusNext,
 } from "@/components/saved/parts";
 import { SavedAnswers } from "@/components/saved/SavedAnswers";
 import { type ChatRequest, sendToChat } from "@/lib/chat/handoff";
@@ -117,7 +125,7 @@ function Contents({
   goToChat,
 }: {
   shown: Shown;
-  setShown: (next: Shown) => void;
+  setShown: Dispatch<SetStateAction<Shown>>;
   goToChat: (request: ChatRequest) => void;
 }) {
   const close = useCloseWindow();
@@ -125,6 +133,7 @@ function Contents({
   const topRef = useRef<HTMLDivElement>(null);
   /** Only the newest answer counts. */
   const callRef = useRef(0);
+  const focusNext = useFocusNext();
 
   async function load() {
     const call = ++callRef.current;
@@ -134,7 +143,7 @@ function Contents({
     setShown(outcome);
     // The button that had the focus can be gone with its card.
     if (hadFocus)
-      requestAnimationFrame(() => {
+      focusNext(() => {
         if (document.activeElement === document.body) focusOn(topRef);
       });
   }
@@ -154,17 +163,29 @@ function Contents({
   };
 
   function gone(plate: string) {
-    if (shown.kind !== "done") return;
-    const { cars } = shown.data;
-    const at = cars.findIndex((car) => cardOf(car).plate === plate);
+    const cardsNow = () => [
+      ...(topRef.current?.querySelectorAll<HTMLElement>("[data-saved-car]") ?? []),
+    ];
+    const at = cardsNow().findIndex((card) => card.dataset.savedCar === plate);
     // A list that is still on its way can have the car.
     callRef.current++;
-    setShown({ kind: "done", data: { ...shown.data, cars: cars.toSpliced(at, 1) } });
+    // From the list as it is now: another car can have gone since this one was asked about.
+    setShown((now) =>
+      now.kind === "done"
+        ? {
+            kind: "done",
+            data: {
+              ...now.data,
+              cars: now.data.cars.filter((car) => cardOf(car).plate !== plate),
+            },
+          }
+        : now,
+    );
     setSaid(DELETE.carDone(plate));
     tellDeleted({ plate });
-    requestAnimationFrame(() => {
-      const cards = topRef.current?.querySelectorAll<HTMLElement>("[data-saved-car]");
-      const next = cards?.[Math.min(at, cards.length - 1)];
+    focusNext(() => {
+      const cards = cardsNow();
+      const next = cards[Math.min(at, cards.length - 1)];
       if (next) next.focus();
       else focusOn(topRef);
     });
@@ -284,6 +305,7 @@ function SavedCarCard({
   const [problem, setProblem] = useState<string | null>(null);
   const isChangedRef = useRef(false);
   const binRef = useRef<HTMLButtonElement>(null);
+  const focusNext = useFocusNext();
   const isAsking = state !== "shown";
 
   async function remove() {
@@ -300,7 +322,7 @@ function SavedCarCard({
 
   return (
     <li
-      data-saved-car
+      data-saved-car={card.plate}
       tabIndex={-1}
       aria-label={[card.plate, card.name].filter(Boolean).join(", ")}
       className={`${CARD_BOX_CLASS} outline-offset-2`}
@@ -376,7 +398,7 @@ function SavedCarCard({
             onCancel={() => {
               setState("shown");
               setProblem(null);
-              requestAnimationFrame(() => focusOn(binRef));
+              focusNext(() => focusOn(binRef));
             }}
           />
         ) : null}
