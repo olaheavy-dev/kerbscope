@@ -149,6 +149,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
 - Accounts: open a free [Resend](https://resend.com) account, and set up sign-in with Google in infra. Approve the privacy words later, after the test on Neon ([choice 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner)). They must name the colour and body shape of a saved car.
+- For infra: give the app's database role one more right before the release with #587, or the server does not start: `GRANT DELETE ON public.vehicle_case_runs TO <app_role>;` ([The app's role](../DATABASE.md#the-apps-role)).
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 

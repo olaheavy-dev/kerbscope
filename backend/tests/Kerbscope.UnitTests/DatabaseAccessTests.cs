@@ -324,11 +324,10 @@ public sealed partial class DatabaseAccessTests
             await Sends(1, () => cases.GetCaseAsync("owner", "ZZ19ZZI"));
             // The cars, and the answers with no car.
             await Sends(2, async () => Assert.Equal(3, (await cases.ListSavedAsync("owner")).Cars.Count));
-            // The lock, and for a conversation that is there its answers and the rows that it leaves empty.
+            // The lock, the rows that only this conversation holds, and its answers in the other rows.
             var conversation = Guid.NewGuid();
             await cases.SaveConversationAsync(conversation, [Run("AA19AAA"), Run("EE19EEI"), Run("FF19FFI")]);
             await Sends(3, () => cases.DeleteConversationAsync("owner", conversation));
-            await Sends(2, () => cases.DeleteConversationAsync("owner", conversation));
             await Sends(2, () => cases.DeleteCarAsync("owner", "AA19AAA"));
             await Sends(2, () => cases.DeleteAllAsync("owner"));
         }

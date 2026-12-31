@@ -192,8 +192,8 @@ public interface IVehicleCaseMemoryStore
     Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes the person's answers of one conversation, under every car. A car that then has nothing saved goes too,
-    /// and a saved car stays. Nothing happens when the person has no such conversation.
+    /// Deletes the person's answers of one conversation, under every car. A car of it that then has nothing saved goes
+    /// too. A saved car stays, and so does every row that the conversation was never in. Nothing happens when the person has no such conversation.
     /// </summary>
     Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default);
 

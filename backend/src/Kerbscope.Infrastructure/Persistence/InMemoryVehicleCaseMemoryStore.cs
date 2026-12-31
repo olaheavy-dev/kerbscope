@@ -202,13 +202,15 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         {
             foreach (var (key, entry) in _cases.Where(pair => pair.Value.OwnerId == owner).ToArray())
             {
-                foreach (var run in entry.Runs.Where(run => run.ConversationId == conversationId).ToArray())
+                var deleted = entry.Runs.Where(run => run.ConversationId == conversationId).ToArray();
+                foreach (var run in deleted)
                 {
                     entry.Runs.Remove(run);
                     _conversations.Remove(run.RunId);
                 }
 
-                if (entry.Car is null && entry.Runs.Count == 0)
+                // Only a row that this conversation was in, as in the database.
+                if (deleted.Length > 0 && entry.Car is null && entry.Runs.Count == 0)
                 {
                     Remove(key);
                 }

@@ -214,19 +214,21 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
         await using var transaction = await LockAsync(db, owner, cancellationToken);
-        var deleted = await db.CaseRuns
+        // First the rows that only this conversation holds, for its cars and for the answers with no car. Their answers
+        // go with them, by the foreign key. A car saved before #562 has the full records and no day of a check.
+        IQueryable<CaseRunRow> runs = db.CaseRuns;
+        await db.CaseFiles
+            .Where(file => file.OwnerId == owner
+                && file.CheckedOn == null && file.LatestVehicleJson == null && file.LatestVerificationJson == null
+                && runs.Any(run => run.OwnerId == file.OwnerId && run.RegistrationNumber == file.RegistrationNumber
+                    && run.ConversationId == conversationId)
+                && !runs.Any(run => run.OwnerId == file.OwnerId && run.RegistrationNumber == file.RegistrationNumber
+                    && run.ConversationId != conversationId))
+            .ExecuteDeleteAsync(cancellationToken);
+        // Then its answers in the rows that stay.
+        await runs
             .Where(run => run.OwnerId == owner && run.ConversationId == conversationId)
             .ExecuteDeleteAsync(cancellationToken);
-        if (deleted > 0)
-        {
-            // The rows that only this conversation held, for its cars and for the answers with no car.
-            IQueryable<CaseRunRow> left = db.CaseRuns;
-            await db.CaseFiles
-                .Where(file => file.OwnerId == owner && file.CheckedOn == null
-                    && !left.Any(run => run.OwnerId == file.OwnerId && run.RegistrationNumber == file.RegistrationNumber))
-                .ExecuteDeleteAsync(cancellationToken);
-        }
-
         await transaction.CommitAsync(cancellationToken);
     }
 
