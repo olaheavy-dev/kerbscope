@@ -41,7 +41,7 @@ function rule(name: string, ref: string, part: string, title: string | null) {
   const words = lines.filter((line) => !line.startsWith("Use for: ")).join("\n");
   return {
     factId: "source.1",
-    words: [{ title, words: words.trim() }],
+    words: [{ title, words: words.trim(), links: [], freeAdvice: null }],
     fullText: full.trim(),
     where: /^where: (.+)$/m.exec(file)![1]!,
     citation: {

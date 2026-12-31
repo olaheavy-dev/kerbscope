@@ -69,6 +69,24 @@ test("a question about a fault code and then 'is that dangerous?'", async ({ pag
   expect(ai.asked.length).toBeGreaterThan(2);
 });
 
+// The page asks which car the second question is about, so nothing goes to the server as the one before the third.
+test("another question between the two ends the earlier subject", async ({ page }) => {
+  const { ask, newest } = asker(page);
+  const turns = page.getByTestId("chat-turn");
+
+  await ask("how worn can brake discs get", 1);
+  await expect(newest).toContainText("MOT 1.1.14");
+  await page.getByRole("textbox", { name: /number plate$/ }).fill("my pedal goes to the floor");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(turns.last()).toContainText("Which car is it?");
+  await page.getByRole("textbox", { name: /number plate$/ }).fill("is that dangerous?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(turns).toHaveCount(3);
+  await expect(turns.last().getByRole("article").first()).toBeVisible();
+  await expect(turns.last()).not.toContainText("About your earlier question");
+  expect(ai.asked.at(-1)).not.toContain("<earlier>");
+});
+
 test("a lump in a tyre and then 'is that dangerous?', with a car open", async ({ page }) => {
   await page.getByLabel(/number plate$/).fill("YP17 KRI");
   await page.getByRole("button", { name: "Check", exact: true }).click();

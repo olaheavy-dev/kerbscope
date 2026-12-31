@@ -27,7 +27,14 @@ const guide: EarlierFact = {
   code: null,
   guide: {
     factId: "source.1",
-    words: [{ title: "Lumps, bulges and tears", words: "A lump is Dangerous." }],
+    words: [
+      {
+        title: "Lumps, bulges and tears",
+        words: "A lump is Dangerous.",
+        links: [],
+        freeAdvice: null,
+      },
+    ],
     fullText: "The whole rule.",
     where: null,
     citation: {

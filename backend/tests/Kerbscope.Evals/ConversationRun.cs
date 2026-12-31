@@ -111,11 +111,13 @@ public static class ConversationRun
         foreach (var conversation in conversations)
         {
             var asked = new List<EarlierQuestion>();
+            var notSent = new HashSet<int>();
             foreach (var message in conversation.Messages)
             {
-                // As the page does: the last three questions about this car or about none, each with the mark of its answer.
-                var sent = asked.Index().Where(q => q.Item.RegistrationNumber is null || q.Item.RegistrationNumber == message.Car)
-                    .TakeLast(EarlierQuestions.Most).ToArray();
+                // As the page does (lib/chat/earlier.ts): the last three questions, each with the mark of its answer. They stop at
+                // a turn that the page cannot send: the card of another car, a hello, or a reply that asks which car it is.
+                var sent = asked.Index().Reverse().TakeWhile(q => q.Item.RegistrationNumber == message.Car && !notSent.Contains(q.Index))
+                    .Take(EarlierQuestions.Most).Reverse().ToArray();
                 int[] numbers = [.. sent.Select(q => q.Index + 1)];
                 var request = new AgentRunRequest(message.Says, message.Car, History:
                     [.. sent.Select(q => q.Item with { GoesOnFrom = Array.IndexOf(numbers, q.Item.GoesOnFrom ?? 0) is >= 0 and var at ? at + 1 : null })]);
@@ -156,6 +158,12 @@ public static class ConversationRun
                         used,
                         [.. message.Needs.Where(need => !IsShown(need, result))],
                         Place: result.Earlier is null ? EarlierPlace.None : result.Earlier.ComesFirst ? EarlierPlace.First : EarlierPlace.Under));
+                    if (result.Status == AgentRunStatuses.Greeting
+                        || (message.Car is null && result.Status == AgentRunStatuses.EvidenceUnavailable && result.Handoff.ToAgentId == KerbscopeAgentCatalog.MotHistoryAnalystId))
+                    {
+                        notSent.Add(asked.Count);
+                    }
+
                     asked.Add(new(message.Says, HelpTopicOf(result), result.FactIds, message.Car, goesOnFrom == 0 ? null : goesOnFrom));
                     break;
                 }

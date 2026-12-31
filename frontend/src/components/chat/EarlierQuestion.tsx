@@ -52,7 +52,9 @@ function Fact({ fact: { code, guide } }: { fact: EarlierFact }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {code ? (
-        <h3 className="text-text-primary text-base leading-snug font-bold break-words">{code.title}</h3>
+        <h3 className="text-text-primary text-base leading-snug font-bold break-words">
+          {code.title}
+        </h3>
       ) : null}
       {code ? (
         <>

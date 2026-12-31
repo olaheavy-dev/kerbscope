@@ -23,7 +23,7 @@ The AI can link the wrong question. A missing block costs little, and a wrong on
 1. **The earlier fact comes first only when all of these hold.** Otherwise the new question is answered alone, with none of its guides left out.
    - Every word of the new question is in the small lists of `QuestionSubject.OnlyAsksAboutThat`: words that point back, small words, and words that ask about danger, driving on, meaning or cost. One other word, such as a part, "MOT", "fail", "money" or "stolen", and the question is answered alone.
    - One of its words points back ("that", "it"), unless the question is one word. "How do I drive safely?" and "what does dangerous mean?" point at nothing.
-   - Each question between the earlier one and this one has only words of those lists too. After "my pedal goes to the floor", "is that dangerous?" is about the pedal, whatever the AI linked.
+   - Each question between the earlier one and this one has only words of those lists too. After "my pedal goes to the floor", "is that dangerous?" is about the pedal, whatever the AI linked. The server sees only what the page sends, so the page sends only the questions after the last turn that it cannot send. Such a turn is a reply that asks which car it is, a hello, a finance question, a card, another car, a closed tour, or a check that failed.
    - The earlier fact is a fault code, or one of four rules of the MOT manual: 5.2.3 (tyres), 1.1.14 (brake discs), 6.1.1 (structure) and 8.2.2 (diesel smoke). Never law, finance, tax, a playbook or a note about write-offs or clean air.
    - For a rule, the earlier question names the thing ("tyre") and one of the named parts of [#539](2026-12-31-plain-source-words.md) ("lump"), and has no word that we do not know and no denial ("there is no lump"). Where our search puts a guide says nothing: "airbag light" found brake discs.
 2. **The closed row** needs the last three points, an answer of its own, and "that", "those" or "them". "It" and "this" can be the car. The row never changes the answer.
@@ -40,7 +40,7 @@ Of the 11 messages of our 59 that need the link, two get the fact first, two get
 
 ## The person's words
 
-The server sends back the number of the earlier question and never its words. The page has them, and shows them as text, cut between two words at about 60 letters and never through an emoji. When the code or the part comes after the cut, the words around it show. A saved answer has the label, the fact and, when the chat showed it, "Kerbscope could not find a checked answer to your new question.", each on a line of its own. It has none of the person's words from the earlier question, and a closed row is not saved.
+The server sends back the number of the earlier question and never its words. The page has them, and shows them as text, cut between two words at about 60 letters and never through an emoji. When the code or the part comes after the cut, the words around it show. A saved answer has the label, the fact and, when the chat showed it, "Kerbscope could not find a checked answer to your new question.", each on a line of its own. A closed row is saved too, under the answer and after the same label. The save has none of the person's words from the earlier question.
 
 ## Tests
 
@@ -54,6 +54,7 @@ The server sends back the number of the earlier question and never its words. Th
 | "My diesel is missing" does not find the rule on the filter | `McpToolsTests` |
 | The whole server, and what a save keeps | `ChatMemoryApiTests` |
 | How My cars shows it | `SavedAnswers.test.tsx`, `e2e/saved.spec.ts` |
+| What the page leaves out: each kind of turn between the two questions | `page.test.tsx`, `earlier.test.ts`, and one chat in `journeys/earlier-question.spec.ts` |
 | The page, the 60 letters, words as text | `EarlierQuestion.test.tsx` |
 | Pictures on a phone and a laptop, light and dark, and the usual checks for access | `e2e/earlier-question.spec.ts` |
 | P0420, and a lump in a tyre with a car open, each with "is that dangerous?", with the real server | `journeys/earlier-question.spec.ts`. Only the AI is a stand-in, and it only chooses ids |
@@ -62,6 +63,6 @@ The server sends back the number of the earlier question and never its words. Th
 
 Prepared, and **not** run. It needs the owner's approval of the price first. `make evals-conversations-paid` is the test of [whole conversations](2026-12-31-whole-conversations.md), with the same limit. It now also counts the wrong links that reach an answer, and says for each one if the wrong fact came first or stood in a closed row. A wrong fact that comes first counts as a failed answer. One in a closed row does not, because the right answer is above it.
 
-With an AI that always chooses right, which costs nothing, our own code now shows 34 of the 42 facts that the messages need. The first version showed 41, and the code before it 32. Of the 11 messages that depend on the link, 4 show what they need. The 8 missing facts are those of the seven messages under "What this gives up", and the one in "back to the cat s thing, does that show on the MOT", which our search does not find.
+With an AI that always chooses right, which costs nothing, our own code now shows 35 of the 42 facts that the messages need. The first version showed 41, and the code before it 32. Of the 11 messages that depend on the link, 4 show what they need. The 7 missing facts are those of the seven messages under "What this gives up".
 
 So a paid run of this code can never reach the proposed mark of [at most 10% failed](2026-12-31-whole-conversations.md): 7 of 11 fail with a perfect AI. The mark was proposed for code that uses the link more often. **The owner decides** if the run should count only wrong facts, or wait.

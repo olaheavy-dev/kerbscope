@@ -4,7 +4,7 @@ import { check } from "./sample-car";
 
 // One chat about two made-up cars (#63, #283). The journeys run with the AI off, so nothing can say what "that" means,
 // and the four topics show, as before. What is tested here: the page sends the earlier questions about the car that is
-// open and none about the other, the real server takes them, and each answer is about its own car. A follow-up that the
+// open, and none from before another car, the real server takes them, and each answer is about its own car. A follow-up that the
 // AI understands is tested on the whole server, in `ChatMemoryApiTests`.
 test("a chat about two cars keeps each car's questions and facts apart", async ({ page }) => {
   const asked: { message: string; history?: { question: string }[] }[] = [];
@@ -46,10 +46,8 @@ test("a chat about two cars keeps each car's questions and facts apart", async (
   expect(typed("Is there anything wrong with it?")).toBeUndefined();
   expect(typed("and is that dangerous?")).toEqual(["Is there anything wrong with it?"]);
   expect(typed("what about this one?")).toBeUndefined();
-  expect(typed("so is that expensive to fix?")).toEqual([
-    "Is there anything wrong with it?",
-    "and is that dangerous?",
-  ]);
+  // The other car came between, so "that" goes on from nothing (#590).
+  expect(typed("so is that expensive to fix?")).toBeUndefined();
 
   // Only the open page remembers the chat.
   expect(page.url()).not.toContain("wrong");

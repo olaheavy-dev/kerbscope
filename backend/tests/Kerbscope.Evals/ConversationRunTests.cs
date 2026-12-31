@@ -88,12 +88,13 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
 
         Assert.Null(verdict.Failure);
         Assert.Equal(score.Messages, score.RightTopics);
-        Assert.Equal(score.Messages, score.RightLinks);
-        Assert.Equal(score.Lost, score.LostByOurCode);
+        // The page does not send what stands before the card of a car or a question that it cannot send, so 3 have nothing to link.
+        Assert.Equal(score.Messages - 3, score.RightLinks);
+        Assert.Equal(score.Lost - 3, score.LostByOurCode);
         Assert.Equal(0, score.Mistaken);
-        Assert.Equal((28, 28, 24), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
+        Assert.Equal((28, 25, 24), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
         Assert.Equal((11, 7), (score.AtStake, score.Failed));
-        Assert.Equal((42, 8), (score.Needed, score.MissingFacts));
+        Assert.Equal((42, 7), (score.Needed, score.MissingFacts));
     }
 
     [Fact]
