@@ -116,6 +116,7 @@ Take an issue that nobody has claimed, and comment first.
 
 ## Rules that stay in force
 
+- **Business plans go in a private repository** (31 December 2026, #623): `olaheavy-dev/kerbscope-business`. Rule 10 in `.claude/rules/kerbscope.md` says what goes there and how to point to it.
 - **Check an older clone before you work in it.** On 30 December 2026 the owner replaced the history of `main` from 14 December on, to take number plates out of old commit messages (#555). The files are the same, and those commits have new numbers. A clone is current if `git merge-base --is-ancestor 15926a74 main` succeeds. If it fails, the simplest way is a fresh clone. To keep the old one:
   1. Save your own work first. Commit it, and put commits that are only on `main` on a branch: `git branch my-work main`.
   2. Run `git fetch origin`, then `git switch main`, then `git reset --keep origin/main`. Do not use `git pull`: it can join the two histories.
