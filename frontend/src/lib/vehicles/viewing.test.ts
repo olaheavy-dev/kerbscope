@@ -115,6 +115,21 @@ describe("the viewing checklist", () => {
     expect(own).toEqual([]);
     expect(any).toHaveLength(5);
   });
+
+  // GOV.UK: "Check the vehicle identification number and engine number. Make sure these match the details on the log book."
+  it("asks for both numbers that GOV.UK names, and says what each one is", () => {
+    const { any } = viewingChecks(audit([], false), null);
+    const numbers = any.filter(({ text }) => /VIN|engine number/.test(text));
+    expect(numbers).toEqual([
+      {
+        id: "vin-and-engine",
+        text: "The VIN and the engine number match the logbook.",
+        why: "The VIN is the car's own number, stamped on its body. The engine number is the engine's own number.",
+      },
+    ]);
+    // A tick from before was for the VIN alone, so it does not count for both.
+    expect(any.map(({ id }) => id)).not.toContain("vin");
+  });
 });
 
 describe("the ticks", () => {
