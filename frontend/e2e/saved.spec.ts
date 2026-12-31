@@ -55,6 +55,8 @@ async function ask(page: Page, text: string) {
 async function openMyCars(page: Page, cars: object[] = [FIESTA, GOLF, CLIO]) {
   site.state.cars = cars as typeof site.state.cars;
   await signIn(page);
+  // The page behind the window is in the pictures too, so it has to be complete.
+  await page.waitForLoadState("networkidle");
   await button(page, "My cars").click();
   await expect(myCars(page)).toBeVisible();
 }
