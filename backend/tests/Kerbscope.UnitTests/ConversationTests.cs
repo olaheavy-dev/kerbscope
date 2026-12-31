@@ -32,6 +32,9 @@ public sealed partial class ConversationTests
     private static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
+    /// <summary>Keeps marks such as ' as they are, so that a sentence in a card can be found.</summary>
+    private static readonly JsonSerializerOptions Plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     private static readonly Conversation[] Set = JsonSerializer.Deserialize<Conversation[]>(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "conversations.json")), Json)!;
 
@@ -104,6 +107,50 @@ public sealed partial class ConversationTests
             // The page keeps which question it was, because the list that it sends moves on.
             int? Mark() => result.GoesOnFrom is { } from ? asked.IndexOf(kept[from - 1]) + 1 : null;
             asked.Add(new EarlierQuestion(message.Says, TopicOf(result), result.FactIds, message.Car, Mark()));
+        }
+    }
+
+    public static TheoryData<string, string> TwoCars()
+    {
+        var pairs = new TheoryData<string, string>();
+        foreach (var first in MockVehicleDataProvider.SamplePlates)
+        {
+            foreach (var second in MockVehicleDataProvider.SamplePlates.Where(plate => plate != first))
+            {
+                pairs.Add(first, second);
+            }
+        }
+
+        return pairs;
+    }
+
+    /// <summary>
+    /// Every sample car after every other one. The AI links the question about the other car each time. The answer, its card,
+    /// its sources and all that the AI is sent are the ones of a chat in which nobody named the other car.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TwoCars))]
+    public async Task AChatAboutOneCarChangesNothingAboutAnother(string first, string second)
+    {
+        EarlierQuestion about = new("What does P0420 mean, and is the sill bad?", HelpTopic.History, ["obd.code", "mot.defects"], first);
+        EarlierQuestion own = new("Are the brakes worn?", HelpTopic.History, ["mot.defects"], second);
+        foreach (var says in new[] { "is that dangerous?", "is it bad?", "what about the mileage?", "is it taxed?" })
+        {
+            // A change of car, then a return to a car that the chat had before.
+            Assert.Equal(await AllOfAsync(says, "1"), await AllOfAsync(says, "1", about));
+            Assert.Equal(await AllOfAsync(says, "1", own), await AllOfAsync(says, "1", own, about));
+        }
+
+        async Task<string> AllOfAsync(string says, string link, params EarlierQuestion[] earlier)
+        {
+            var chat = new Chat(new ScriptedAi(History, link, ["mot.latest"]));
+            var result = await chat.AskAsync(new AgentRunRequest(says, second, History: earlier));
+            await AssertNothingOfAnotherCarAsync(second, result, chat);
+            return JsonSerializer.Serialize(new
+            {
+                result.Status, result.Summary, result.FactIds, result.Card, result.Citations, result.GoesOnFrom,
+                Receipts = result.ToolReceipts.Select(r => r.Summary), chat.Ai!.Sent
+            });
         }
     }
 
@@ -192,6 +239,68 @@ public sealed partial class ConversationTests
 
             Assert.Contains("obd.code", result.FactIds);
         }
+    }
+
+    /// <summary>"Dangerous" alone matches a guide about the MOT. The person asks about the code, so both are there (#488).</summary>
+    [Theory]
+    [InlineData("is that dangerous?")]
+    [InlineData("Is it dangerous?")]
+    [InlineData("is this dangerous to drive with?")]
+    [InlineData("so it's dangerous then?")]
+    [InlineData("is that likely?")]
+    [InlineData("is it expensive?")]
+    public async Task AFollowUpThatMatchesAGuideByAnEverydayWordKeepsTheCodeToo(string says)
+    {
+        foreach (var car in new[] { null, Fiesta })
+        {
+            var alone = await AskAsync("none");
+            var linked = await AskAsync("1");
+
+            Assert.NotEmpty(alone.Citations);
+            Assert.DoesNotContain("obd.code", alone.FactIds);
+            Assert.Contains("obd.code", linked.FactIds);
+            Assert.Contains("P0420", linked.Summary, StringComparison.Ordinal);
+            Assert.All(alone.Citations, guide => Assert.Contains(guide, linked.Citations));
+            Assert.Equal(alone.FactIds.Append("obd.code").Order(), linked.FactIds.Order());
+
+            Task<AgentRunResult> AskAsync(string follows) =>
+                new Chat(new ScriptedAi(History, follows, follows == "1" ? ["obd.code", "source.1"] : ["source.1"])).AskAsync(
+                    new AgentRunRequest(says, car, History: [new("What does P0420 mean?", HelpTopic.History)]));
+        }
+    }
+
+    /// <summary>
+    /// Without the link, the guide is the whole answer. A link can be wrong, so the guide stays whatever the AI then picks,
+    /// and also when its reply cannot be used.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "obd.code")]
+    [InlineData(null, "PWNED")]
+    [InlineData(Fiesta, "obd.code")]
+    [InlineData(Fiesta, "PWNED")]
+    public async Task TheGuideThatWasFoundAloneStaysBesideTheCode(string? car, string picks)
+    {
+        var result = await new Chat(new ScriptedAi(History, "1", [picks])).AskAsync(
+            new AgentRunRequest("is that dangerous?", car, History: [new("What does P0420 mean?", HelpTopic.History)]));
+
+        Assert.Contains("obd.code", result.FactIds);
+        Assert.Equal("source.1", result.FactIds[^1]);
+        Assert.Contains("P0420", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("MOT 1.1.14 [", result.Summary, StringComparison.Ordinal);
+    }
+
+    /// <summary>No word points back, or the guide is about buyer rights, or the specialist has no list of codes.</summary>
+    [Theory]
+    [InlineData("dangerous?", History)]
+    [InlineData("can I replace it?", History)]
+    [InlineData("is that dangerous?", Rights)]
+    public async Task AGuideThatAnswersTheQuestionStaysAlone(string says, string specialist)
+    {
+        var purchase = new CraCheckInput(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 10), SellerType.Dealer, PaymentMethod.Cash);
+        var result = await new Chat(new ScriptedAi(specialist, "1", ["source.1"])).AskAsync(
+            new AgentRunRequest(says, Fiesta, CraInput: purchase, History: [new("What does P0420 mean?", HelpTopic.History)]));
+
+        Assert.DoesNotContain("P0420", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -533,7 +642,8 @@ public sealed partial class ConversationTests
             others.AddRange(await LinesAsync(other));
         }
 
-        var shown = string.Join('\n', [result.Summary, result.DraftLetter, .. result.ToolReceipts.Select(r => r.Summary), .. chat.Ai?.Sent ?? []]);
+        var card = JsonSerializer.Serialize(result.Card, Plain);
+        var shown = string.Join('\n', [result.Summary, result.DraftLetter, card, .. result.ToolReceipts.Select(r => r.Summary), .. chat.Ai?.Sent ?? []]);
         Assert.NotEmpty(others);
         Assert.All(others.Except(own), line => Assert.DoesNotContain(line, shown, StringComparison.Ordinal));
     }
