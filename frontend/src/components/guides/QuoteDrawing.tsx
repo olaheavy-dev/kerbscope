@@ -4,7 +4,8 @@ import { FaultLevelShape } from "@/components/guides/FaultLevelShape";
 import { DrawingNumber, GuideDrawing } from "@/components/guides/GuideParts";
 import { IconTile } from "@/components/IconTile";
 
-const PAPER_CLASS = "border-border-secondary bg-bg-primary min-w-0 rounded-sm border p-4";
+const PAPER_CLASS =
+  "border-border-secondary bg-bg-primary min-w-0 rounded-sm border p-4 @max-[12rem]:p-1.5";
 
 function Line({
   mark,
@@ -35,11 +36,11 @@ export function QuoteDrawing() {
       label="An example of a garage quote with four marks: 1, a line for the job, new front brake discs. 2, parts at £120.00 and labour at £80.00. 3, VAT at 20%, £40.00. 4, the total, £240.00. An arrow leads from the job to the last MOT, with an advisory about the front brake discs."
       caption="An example, not a real car or quote."
     >
-      <div className="grid items-start sm:grid-cols-[minmax(0,1.35fr)_3.5rem_minmax(0,1fr)]">
+      <div className="@container grid items-start sm:grid-cols-[minmax(0,1.35fr)_3.5rem_minmax(0,1fr)]">
         <div className={PAPER_CLASS}>
           <p className="text-text-secondary mb-3 text-sm">Garage quote</p>
           <ul className="flex flex-col gap-2.5 text-base">
-            <li className="flex items-center gap-2.5 font-semibold">
+            <li className="flex items-center gap-2.5 font-semibold @max-[12rem]:flex-col @max-[12rem]:items-start">
               <DrawingNumber>{1}</DrawingNumber>
               <span className="min-w-0 flex-1">New front brake discs</span>
               <IconTile part="brakes" size="small" />
@@ -63,11 +64,11 @@ export function QuoteDrawing() {
         </svg>
         <div className={PAPER_CLASS}>
           <p className="text-text-secondary mb-3 text-sm">Last MOT</p>
-          <div className="flex items-center gap-2.5 text-base">
+          <div className="flex items-center gap-2.5 text-base @max-[12rem]:flex-col @max-[12rem]:items-start">
             <IconTile part="brakes" size="small" />
             <span className="min-w-0 leading-snug font-semibold">Front brake discs worn</span>
           </div>
-          <p className="mt-2.5 flex items-center gap-2 text-base">
+          <p className="mt-2.5 flex flex-wrap items-center gap-2 text-base">
             <FaultLevelShape level="advisory" className="h-5 w-5" />
             Advisory
           </p>

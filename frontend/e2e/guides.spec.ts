@@ -307,3 +307,41 @@ for (const [name, path] of Object.entries({ results: GUIDE, ...OTHER_GUIDES })) 
     }
   });
 }
+
+test("narrow guide drawings and the bill table fit with double size text", async ({ page }) => {
+  for (const path of [OTHER_GUIDES.return, OTHER_GUIDES.bill]) {
+    await page.goto(path);
+    await setText(page, "200%");
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 340, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect.soft(await tooWide(page), path + " at " + width).toEqual([]);
+      const spills = await page
+        .locator("figure, table")
+        .evaluateAll((items) =>
+          items
+            .filter(
+              (item) =>
+                item.scrollWidth > item.clientWidth ||
+                item.getBoundingClientRect().right >
+                  item.parentElement!.getBoundingClientRect().right + 0.5,
+            )
+            .map((item) => item.tagName),
+        );
+      expect.soft(spills, path + " at " + width).toEqual([]);
+      if (path !== OTHER_GUIDES.bill) continue;
+      for (const label of ["New front brake discs", "Front brake discs worn"]) {
+        const lines = await page
+          .locator("figure")
+          .getByText(label, { exact: true })
+          .evaluate((span) => {
+            const range = document.createRange();
+            range.selectNodeContents(span);
+            return range.getClientRects().length;
+          });
+        expect.soft(lines, label + " at " + width).toBeGreaterThan(0);
+        expect.soft(lines, label + " at " + width).toBeLessThanOrEqual(label.split(" ").length);
+      }
+    }
+  }
+});
