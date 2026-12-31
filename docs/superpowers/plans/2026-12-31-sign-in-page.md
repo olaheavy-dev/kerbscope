@@ -75,11 +75,13 @@ No test here talks to Neon, Google or an email service. Before accounts open, tr
 ## Known limits
 
 - The counts of emails are in the server's memory. A restart or a new release sets them to zero, also the count of the month, and a second web server would have its own. So more than 2,900 emails can go out in a month with a restart. Then Resend's own free limit of 3,000 is the last stop ([the accounts plan](2026-12-30-accounts.md#limits-62) says what that means).
-- Over the limit of the month, the page says what it says over the limit of a day: "We cannot send more sign-in links today. Continue with Google, or try again tomorrow." The end is wrong then, because tomorrow is usually the same month. It needs a sentence of its own, which the owner approves, before accounts open.
+- A server clock that is put past the end of a month and back also sets the count of the month to zero.
+- Over the limit of the month, the page says "Email sign-in is not available until next month" and "Continue with Google. You can still check a car without an account." The owner chose these words on 31 December 2026: "Mention checking a car".
+- An email that we never asked Neon for counts for nothing: the visitor had too many tries, or too many calls were open. When Neon is slow or fails, the email stays counted, because it can still go out.
 - At 10 an hour, one visitor (one internet address) could use up the 100 emails of a day in 10 hours. With 20 a day for each visitor it takes five visitors. Then nobody can get a link until the next day, and Google still works.
 - A stranger can ask for a person's 3 emails of an hour. The person then has to wait or use Google, because a link works only in the browser that asked for it.
 - A visitor who is over the limit of calls signs out here at once, but Neon does not hear of it. The session there goes on until it ends, and this browser no longer has its secret.
-- One session needs at most 5 new tokens in an hour, because we use each for 14 of its 15 minutes. So the 300 are enough for 60 people behind one internet address who all use saved cars for the whole hour. Over it, a call about saved cars gets a 503 with "Sign-in is not available right now." The person stays signed in, a token that we still have goes on working, and there is room again within the hour.
+- One session needs at most 5 new tokens in an hour, because we use each for 14 of its 15 minutes. So the 300 are enough for 60 people behind one internet address who all use saved cars for the whole hour. This holds only while Neon answers: a call that fails counts too, and the next call about saved cars asks again. Over it, a call about saved cars gets a 503 with "Sign-in is not available right now." The person stays signed in, a token that we still have goes on working, and there is room again within the hour.
 - While sign-in is on, each page is made for each request, and is larger.
 - After sign-out on one device, a token that the API already has works until it ends, at most 15 minutes.
 

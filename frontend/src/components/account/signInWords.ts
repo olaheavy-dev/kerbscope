@@ -48,6 +48,11 @@ export const NOTICES: Record<NoticeName, Notice> = {
     title: "We cannot send more sign-in links today",
     line: "Continue with Google, or try again tomorrow.",
   },
+  "limit-month": {
+    tone: "calm",
+    title: "Email sign-in is not available until next month",
+    line: "Continue with Google. You can still check a car without an account.",
+  },
   "limit-tries": {
     tone: "calm",
     title: "Too many tries",

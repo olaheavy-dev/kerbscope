@@ -257,10 +257,39 @@ describe("when the emails of the month are used up", () => {
     await browser.post(askEmail, { email: "alex@example.com" });
     expect(await stateOf(await browser.post(askEmail, { email: "sam@example.com" }))).toEqual([
       429,
-      "limit-day",
+      "limit-month",
     ]);
     expect(neon.calls).toHaveLength(1);
     expect((await browser.post(askGoogle)).status).toBe(200);
+  });
+
+  const from = (at: number) => ({ origin: SITE, "x-forwarded-for": `198.51.100.${at}` });
+  const askFor = (name: string, at: number) =>
+    new Browser().post(askEmail, { email: `${name}@example.com` }, from(at));
+
+  it("is not the work of a visitor with too many tries, whose emails never go out", async () => {
+    vi.stubEnv("SIGN_IN_CALLS_PER_VISITOR_HOUR", "1");
+    vi.stubEnv("SIGN_IN_EMAILS_PER_MONTH", "2");
+    expect((await askFor("alex", 1)).status).toBe(200);
+    for (let at = 0; at < 30; at++)
+      expect(await stateOf(await askFor(`person${at}`, 1))).toEqual([429, "limit-tries"]);
+    expect((await askFor("sam", 2)).status).toBe(200);
+    expect(await stateOf(await askFor("kim", 3))).toEqual([429, "limit-month"]);
+    expect(neon.emails).toHaveLength(2);
+  });
+
+  it("does not count an email that found too many calls open, and counts one that Neon left open", async () => {
+    vi.stubEnv("SIGN_IN_EMAILS_PER_MONTH", String(MOST_OPEN_EACH + 1));
+    neon.state.mode = "hang";
+    const waiting = Array.from({ length: MOST_OPEN_EACH }, (_, at) => askFor(`person${at}`, 1));
+    await expect.poll(neon.hanging).toBe(MOST_OPEN_EACH);
+    for (let at = 0; at < 3; at++)
+      expect(await stateOf(await askFor("alex", 1))).toEqual([503, "unavailable"]);
+    neon.stop();
+    for (const reply of await Promise.all(waiting)) expect(reply.status).toBe(503);
+    // One is left. Neon is away now, but the request left, so it counts.
+    expect(await stateOf(await askFor("alex", 2))).toEqual([503, "unavailable"]);
+    expect(await stateOf(await askFor("alex", 2))).toEqual([429, "limit-month"]);
   });
 });
 

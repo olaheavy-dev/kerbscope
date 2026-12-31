@@ -29,19 +29,25 @@ function inboxOf(address: string): string {
   return isGmail ? `${plain.replaceAll(".", "")}@gmail.com` : `${plain}@${domain}`;
 }
 
-/** Counts an email, or says which limit is reached. `noEmail` is for an address that Neon refuses. */
+type Counted = {
+  /** For an address that Neon refuses. */
+  noEmail: () => void;
+  /** For an email that we never asked Neon for. */
+  giveBack: () => void;
+};
+
+/** Counts an email, or says which limit is reached. */
 export function countEmail(
   address: string,
   visitor = "shared",
   limits: Omit<SignInSettings["limits"], "callsHour" | "tokensHour">,
   now = Date.now(),
-): { limit: "limit-hour" | "limit-day" } | { noEmail: () => void } {
+): { limit: "limit-hour" | "limit-day" | "limit-month" } | Counted {
   // Also when the server's clock was put back.
   sent = sent.filter(({ at }) => at <= now && now - at < DAY_MS);
   const name = new Date(now).toISOString().slice(0, 7);
   if (month.name !== name) month = { name, emails: 0 };
-  // The page has no approved words of its own for a month yet, so it says what it says for a day (#585).
-  if (month.emails >= limits.month) return { limit: "limit-day" };
+  if (month.emails >= limits.month) return { limit: "limit-month" };
   const theirs = sent.filter((one) => one.visitor === visitor);
   if (sent.filter((one) => one.address).length >= limits.day || theirs.length >= limits.visitorDay)
     return { limit: "limit-day" };
@@ -60,6 +66,10 @@ export function countEmail(
     noEmail: () => {
       // It still counts for the visitor, who could otherwise go on without end.
       one.address = "";
+      counted.emails -= 1;
+    },
+    giveBack: () => {
+      sent = sent.filter((other) => other !== one);
       counted.emails -= 1;
     },
   };

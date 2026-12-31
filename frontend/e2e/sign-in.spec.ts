@@ -298,8 +298,8 @@ test.describe("with sign-in on", () => {
     await askForLink(page);
     await button(page, "Send a new link").click();
     await askForLink(page, "kim@example.com");
-    // It has the words of the limit for a day until the owner approves its own (#585).
-    await expect(page.getByText("We cannot send more sign-in links today")).toBeVisible();
+    await expect(page.getByText("Email sign-in is not available until next month")).toBeVisible();
+    await look(page, "limit-month");
     expect(neon.emails).toHaveLength(1);
     if (browserName === "webkit") return; // ONLY_HTTPS
     await button(page, "Continue with Google").click();

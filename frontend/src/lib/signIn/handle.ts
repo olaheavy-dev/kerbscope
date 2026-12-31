@@ -18,6 +18,7 @@ const STATUS: Record<AskState, number> = {
   "wrong-email": 400,
   "limit-hour": 429,
   "limit-day": 429,
+  "limit-month": 429,
   "limit-tries": 429,
   unavailable: 503,
 };

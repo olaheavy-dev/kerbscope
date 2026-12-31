@@ -17,8 +17,14 @@ const MOST_VISITORS = 10_000;
 
 /** Neon did not answer, or answered with a fault of its own. */
 export class SignInUnavailable extends Error {}
+/** Too many calls are open. For a person it is the same as a Neon that is away. */
+export class TooManyOpen extends SignInUnavailable {}
 /** This visitor asked too often. */
 export class TooManyTries extends Error {}
+
+/** We refused the call ourselves, so nothing went to Neon. */
+export const isNeverSent = (error: unknown) =>
+  error instanceof TooManyOpen || error instanceof TooManyTries;
 
 /** "token" is a new token for a person who is signed in. "sign-in" is every other call. */
 export type CallKind = "sign-in" | "token";
@@ -68,7 +74,7 @@ function countTry(kind: CallKind, visitor: string, most: number) {
   tries.set(visitor, [...lately, now]);
 }
 
-/** Makes a call for this visitor, or throws one of the two errors above. It never waits longer than PATIENCE_MS. */
+/** Makes a call for this visitor, or throws one of the errors above. It never waits longer than PATIENCE_MS. */
 export async function callNeon<Value>(
   kind: CallKind,
   from: string | undefined,
@@ -78,7 +84,7 @@ export async function callNeon<Value>(
   const calls = shared();
   const visitor = from ?? "shared";
   const theirs = calls.openFor.get(visitor) ?? 0;
-  if (calls.open >= MOST_OPEN || theirs >= MOST_OPEN_EACH) throw new SignInUnavailable();
+  if (calls.open >= MOST_OPEN || theirs >= MOST_OPEN_EACH) throw new TooManyOpen();
   countTry(kind, visitor, mostInHour);
   const end = new AbortController();
   let timer: NodeJS.Timeout | undefined;
