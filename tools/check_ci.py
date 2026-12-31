@@ -97,8 +97,9 @@ def summing_up_problems(name: str, workflow: dict) -> list[str]:
     if job.get("if") != "always()":
         found.append(f"{name}: {at} must have `if: always()`, because GitHub counts a skipped check as passed")
     for each in others:
-        if "continue-on-error" in workflow["jobs"][each]:
-            found.append(f"{name}: {each} may not have continue-on-error, because it then counts as passed")
+        other_job = workflow["jobs"][each]
+        if any("continue-on-error" in part for part in (other_job, *other_job.get("steps", []))):
+            found.append(f"{name}: {each} and its steps may not have continue-on-error, because a failure then counts as passed")
     steps = job.get("steps") or [{}]
     step = steps[0]
     if len(steps) != 1 or "if" in step or any("continue-on-error" in part for part in (job, step)):

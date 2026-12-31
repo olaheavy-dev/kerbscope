@@ -144,6 +144,9 @@ class SummingUp(unittest.TestCase):
                 changes[f"{each} may go wrong"] = lambda all_jobs, each=each: all_jobs[each].update(
                     {"continue-on-error": True}
                 )
+                changes[f"a step of {each} may go wrong"] = lambda all_jobs, each=each: all_jobs[each]["steps"][-1].update(
+                    {"continue-on-error": True}
+                )
             for more in ({"continue-on-error": True}, {"if": "success()"}):
                 changes[f"the step has {more}"] = lambda all_jobs, more=more: all_jobs[at]["steps"][0].update(more)
             changes["a second step"] = lambda all_jobs: all_jobs[at]["steps"].insert(0, {"run": "true"})
