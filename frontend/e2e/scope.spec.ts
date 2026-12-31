@@ -64,6 +64,37 @@ async function expectButtonsFit(page: Page, reply: Locator) {
   });
 }
 
+/** The buttons in their lines, from top to bottom. */
+async function linesOf(reply: Locator) {
+  const buttons = await reply.getByRole("button").evaluateAll((all) =>
+    all.map((button) => {
+      const { left, right, height, top } = button.getBoundingClientRect();
+      return { left, right, height, top: Math.round(top) };
+    }),
+  );
+  return [...new Set(buttons.map(({ top }) => top))].map((top) =>
+    buttons.filter((button) => button.top === top),
+  );
+}
+
+async function expectFullLines(page: Page, reply: Locator, lengths: Record<number, number[]>) {
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  for (const [width, expected] of Object.entries(lengths)) {
+    await page.setViewportSize({ width: Number(width), height: 800 });
+    const lines = await linesOf(reply);
+    expect(
+      lines.map((line) => line.length),
+      width,
+    ).toEqual(expected);
+    for (const line of lines) {
+      // No words need a second line.
+      for (const { height } of line) expect(height, width).toBeLessThan(45);
+      expect(Math.abs(line[0]!.left - lines[0]![0]!.left), width).toBeLessThan(1);
+      expect(Math.abs(line.at(-1)!.right - lines[0]!.at(-1)!.right), width).toBeLessThan(1);
+    }
+  }
+}
+
 async function check(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations).toEqual([]);
@@ -92,6 +123,13 @@ test("a question about something else gets our reply and five buttons that open 
   await check(page);
   await expect(reply).toHaveScreenshot("off-topic-reply.png");
   await expectButtonsFit(page, reply);
+  await expectFullLines(page, reply, {
+    390: [1, 2, 2],
+    640: [2, 3],
+    768: [2, 3],
+    1024: [2, 3],
+    1440: [2, 3],
+  });
 
   await reply.getByRole("button", { name: "A garage quote" }).click();
   await expect(page.getByRole("article", { name: "Garage quote" })).toBeInViewport();
@@ -112,6 +150,7 @@ test("a greeting gets a drawing and five buttons, which ask nothing", async ({ p
     await expectWholeDrawing(reply.locator("[data-drawing]"), 15, at);
   });
   await expectButtonsFit(page, reply);
+  await expectFullLines(page, reply, { 390: [1, 2, 2], 768: [1, 2, 2] });
   // The drawing keeps its own colours, so it needs its own sky too.
   await page.setViewportSize({ width: 390, height: 800 });
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));

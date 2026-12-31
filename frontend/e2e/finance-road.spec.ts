@@ -153,6 +153,10 @@ for (const [name, { report, signs }] of Object.entries(ROADS))
       ).toEqual(signs);
       const [car] = await boxes(road.locator("[data-car]"));
       expectClear(stands, car!, at);
+      // The pale wheels do not melt into the white part of the road.
+      const gap = parts[0]!.top - car!.bottom;
+      expect(gap, `${at}: the car above the road`).toBeGreaterThanOrEqual(1);
+      expect(gap, `${at}: the car above the road`).toBeLessThanOrEqual(3);
       for (const sign of stands) {
         const part = parts.find((each) => each.name === sign.name)!;
         const middle = (sign.left + sign.right) / 2;

@@ -15,9 +15,13 @@ const CHOICES: readonly { topic: ReplyTopic; label: string }[] = [
   ...TOPICS.slice(2),
 ];
 
-/** On a phone, two by two under the first one where there is room. */
-const BUTTONS_CLASS =
-  "grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2 max-sm:*:first:col-span-full";
+/** Two by two under the first one, or one below another. The width of their place decides, not that of the screen. */
+const NARROW_CLASS =
+  "grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2 @max-md:*:px-3";
+/** One line after another. */
+const HELLO_CLASS = `${NARROW_CLASS} @max-md:*:first:col-span-full @md:flex @md:flex-wrap`;
+/** Two and then three, which fill both lines. The longest words are in the first line. */
+const OFF_TOPIC_CLASS = `${NARROW_CLASS} @max-lg:*:first:col-span-full @lg:grid-cols-6 @lg:*:col-span-2 @lg:*:nth-[-n+2]:col-span-3`;
 
 /**
  * The reply to a question that is not about used cars, or to a greeting. Each topic button opens its tool:
@@ -40,7 +44,7 @@ export function ScopeReply({
         type="button"
         disabled={busy}
         onClick={() => onOpen(topic)}
-        className={`${CHIP_CLASS} py-2 text-left max-sm:px-3`}
+        className={`${CHIP_CLASS} py-2 text-left`}
       >
         <Icon />
         {label}
@@ -56,10 +60,8 @@ export function ScopeReply({
             {result.summary}
           </p>
         </div>
-        <div
-          className={`${BUTTONS_CLASS} sm:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]`}
-        >
-          {buttons}
+        <div className="@container">
+          <div className={OFF_TOPIC_CLASS}>{buttons}</div>
         </div>
       </article>
     );
@@ -74,7 +76,9 @@ export function ScopeReply({
           <p className="text-text-primary text-xl leading-snug font-bold tracking-tight text-balance">
             {result.summary}
           </p>
-          <div className={`${BUTTONS_CLASS} sm:flex sm:flex-wrap`}>{buttons}</div>
+          <div className="@container">
+            <div className={HELLO_CLASS}>{buttons}</div>
+          </div>
         </div>
       </div>
     </article>

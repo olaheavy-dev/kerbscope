@@ -336,6 +336,31 @@ describe("each answer", () => {
     );
   });
 
+  it("says one monthly payment, when it does not reach half", async () => {
+    const halfway = { amountGbp: 9000, reachedWithPayment: null, shortAfterAllPaymentsGbp: 1250.5 };
+    await answer({ typed: PCP_TYPED, report: { ...PCP, numberOfPayments: 1, halfway } });
+    expect(cardText()).toContain("£1,250.50 more than the deposit and the monthly payment");
+    expect(answerText()).toContain("The deposit and the monthly payment stop £1,250.50 before it.");
+    expect(cardText() + answerText()).not.toMatch(/1 (monthly )?payments/);
+  });
+
+  it.each([
+    ["halfway-reached", "£11,645"],
+    ["missed-payments", "£8,990"],
+    ["all-paid", "£16,620"],
+  ] as const)("says on the card how much is paid, as in the window: %s", async (name, paid) => {
+    await answer(STATES[name]);
+    const words = `Paid so far: ${paid}`;
+    expect(cardText()).toMatch(new RegExp(`Halfway point £[\\d,]+ ${words} Reached`));
+    expect(dialog()).toHaveTextContent(words);
+  });
+
+  it("adds nothing to the card before the first payment", async () => {
+    await answer(STATES.pcp);
+    expect(dialog()).toHaveTextContent("After the deposit: £2,500");
+    expect(cardText()).not.toMatch(/Paid so far|After the deposit/);
+  });
+
   it("says below, or the same, for a total that is not above the cash price", async () => {
     await answer({ typed: PCP_TYPED, report: { ...PCP, aboveCashPriceGbp: -30 } });
     expect(cardText()).toContain("The total is £30 below the car's cash price of £18,000.");

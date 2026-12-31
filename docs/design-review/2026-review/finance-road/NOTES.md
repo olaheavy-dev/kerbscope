@@ -12,7 +12,7 @@ The owner saw three versions: an agreement and a coin (A), the agreement as a ro
 | "Finance offer" in the replies to a hello and to a question about something else | "Yes, both replies (Recommended)" | None |
 | The sentence of the second reply | "Add finance (Recommended)" | None |
 
-The words on the card did not change. The sentence is now: "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter."
+The words on the card did not change, with two exceptions: when payments are made, "Paid so far" and its amount stand under "Halfway point", in the words of the window, and one monthly payment is no longer called "1 payments" or "all 1 monthly payments". The sentence of the second reply is now: "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter."
 
 **One difference from the picture that the owner saw:** there the car drove at the height of the posts, and with 22 payments made it covered one. Now the signs stand behind the road, and the car drives on it, lower in the picture. The car is pale, because a dark one does not show on the dark road.
 

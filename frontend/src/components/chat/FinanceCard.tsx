@@ -31,6 +31,7 @@ import {
   DIFFERENT,
   FAILED,
   isAbove,
+  paidSoFar,
   plural,
   STILL_THERE,
   whenHalfway,
@@ -95,7 +96,7 @@ function Facts({ report }: { report: FinanceReport }) {
       name: "Monthly payments",
       amount: report.totalMonthlyPaymentsGbp,
       notes: [
-        `${report.numberOfPayments} ${report.numberOfPayments === 1 ? "payment" : "payments"} of ${formatGbp(report.monthlyPaymentGbp)}`,
+        `${plural(report.numberOfPayments, "payment")} of ${formatGbp(report.monthlyPaymentGbp)}`,
       ],
     },
     ...(isAbove(report.balloonPaymentGbp)
@@ -121,7 +122,11 @@ function Facts({ report }: { report: FinanceReport }) {
       Icon: GaugeIcon,
       name: "Halfway point",
       amount: report.halfway.amountGbp,
-      notes: [whenHalfway(report), "Matters if you end the agreement early"],
+      notes: [
+        ...(isAbove(report.earlyEnd.paymentsMade) ? [paidSoFar(report)] : []),
+        whenHalfway(report),
+        "Matters if you end the agreement early",
+      ],
     },
   ];
   return (

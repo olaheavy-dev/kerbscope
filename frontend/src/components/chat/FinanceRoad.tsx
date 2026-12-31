@@ -68,7 +68,7 @@ export function ResultRoad({
         <p className="text-2xl leading-tight font-bold tracking-[-0.01em] text-balance break-words">
           {headline}
         </p>
-        {about ? <p className="text-base">{about}</p> : null}
+        {about ? <p className="text-base text-pretty">{about}</p> : null}
       </div>
       {parts.length > 0 ? (
         <div
@@ -105,7 +105,7 @@ export function ResultRoad({
                     className="absolute bottom-[32px] h-[6px]"
                   >
                     {/* The space at both ends is the edge between two parts. */}
-                    <span className="bg-scene-sign absolute inset-x-px inset-y-0 overflow-hidden rounded-full">
+                    <span className="bg-scene-stretch absolute inset-x-px inset-y-0 overflow-hidden rounded-full">
                       <span
                         data-paid
                         className="absolute inset-y-0 left-0 bg-white"
@@ -126,6 +126,7 @@ export function ResultRoad({
               <span className="bg-logo-beam h-[6px] w-[3px]" />
               <GaugeIcon className="text-logo-beam h-[18px] w-[18px]" />
             </span>
+            {/* A little above the road, so that a pale car does not melt into the white part. */}
             <svg
               data-car
               viewBox="5 16.4 28.8 13"
@@ -133,7 +134,7 @@ export function ResultRoad({
                 width: CAR_WIDTH,
                 left: `calc((100% - ${CAR_WIDTH}px) * ${paid / 100})`,
               }}
-              className="fill-logo-beam absolute bottom-[38px]"
+              className="fill-logo-beam absolute bottom-[40px]"
             >
               <path fillRule="evenodd" d={LOGO_CAR_BODY} />
               <circle cx="12" cy="27.2" r="2.2" />

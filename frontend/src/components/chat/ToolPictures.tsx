@@ -52,7 +52,7 @@ export const RightsPanel = () => (
 
 /** A number plate with no letters, and a question: the two things that a person can type. */
 export const HelloPanel = () => (
-  <TourScene carAt={70}>
+  <TourScene carAt={70} isTall>
     <g transform="translate(150 34)">
       <rect width="104" height="30" rx="6" className="fill-plate-bg" />
       <path d="M6 0H22V30H6A6 6 0 0 1 0 24V6A6 6 0 0 1 6 0Z" className="fill-scene-sky" />
