@@ -22,7 +22,7 @@ export default defineConfig({
   // Leave room for the other worktree when running two local suites together.
   workers: process.env.E2E_PORT && !process.env.GITHUB_ACTIONS ? 2 : undefined,
   ignoreSnapshots: !BROWSER_SERVER,
-  // CI never writes a screenshot: a page without one fails until it is made and committed.
+  // CI never updates a baseline: a page without one fails until it is made and committed.
   updateSnapshots: CI ? "none" : "missing",
   // A small, fixed number of pixels and a strict colour threshold, so that a missing icon or an old colour fails
   // (#447). At this threshold, two runs in the Linux image differ by no pixel, on arm64 and x86_64. Playwright's
@@ -35,6 +35,7 @@ export default defineConfig({
   use: {
     baseURL: originFor(ports.web),
     trace: "retain-on-failure",
+    screenshot: "only-on-failure",
     // The browser in the container reaches this machine's 127.0.0.1 (the server) through the connection.
     connectOptions: BROWSER_SERVER
       ? { wsEndpoint: BROWSER_SERVER, exposeNetwork: "<loopback>" }
