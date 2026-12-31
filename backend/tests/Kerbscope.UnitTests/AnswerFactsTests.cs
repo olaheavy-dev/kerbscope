@@ -390,7 +390,7 @@ public sealed class AnswerFactsTests
         var facts = AnswerFacts.FromPassages(
         [
             Hit("CRA 2015 s.22", "Statutes", "Time limit", "First passage."),
-            Hit("MOT 1.1.14", "MotManual", "Brake discs", "Second passage.", "Second, in short."),
+            Hit("MOT 1.1.14", "MotManual", "Brake discs", "Second passage.") with { ShortWords = [new PassageWords(null, "Second, in short.", [], null)] },
             Hit("MOT 8.2.2", "MotManual", "Emissions", "Third passage.")
         ]);
 
@@ -402,32 +402,34 @@ public sealed class AnswerFactsTests
             facts.Select(f => (f.Id, f.Text, f.AlwaysShow)));
     }
 
-    // The AI reads the full text. The person reads the short words, and the licence by its name (#539).
+    // The AI reads the full rule. The person reads the short words, and the licence by its name (#539).
     [Fact]
     public void Passages_ShowTheirShortWordsAndTheLicenceByName()
     {
         var facts = AnswerFacts.FromPassages(
         [
             Hit("CRA 2015 s.22", "Statutes", "Time limit", "First passage."),
-            Hit("PLAYBOOK-02", "Playbooks", "Repair quotes", "Second passage.", "Second, in short.", "kerbscope-curated") with { Where = "Not in [Wales](https://example.test/w)." }
+            Hit("PLAYBOOK-02", "Playbooks", "Repair quotes", "Second passage.", licence: "kerbscope-curated") with { ShortWords = [new PassageWords("One", "Second, in short.", [], null), new PassageWords("Two", "And this.", [], null)], Where = "Not in [Wales](https://example.test/w)." }
         ]);
 
         Assert.Equal(
-            "CRA 2015 s.22 (Time limit), Open Government Licence v3.0: First passage.\nPLAYBOOK-02 (Repair quotes): Second, in short. Not in Wales.",
+            "CRA 2015 s.22 (Time limit), Open Government Licence v3.0: First passage.\nPLAYBOOK-02 (Repair quotes): One: Second, in short. Two: And this. Not in Wales.",
             FactSelection.Join(facts));
-        Assert.Equal(
-            [
-                new GuidePassage("source.1", "First passage.", null, null, Citation("CRA 2015 s.22", "Time limit", "OGL-3.0"), [], null),
-                new GuidePassage("source.2", "Second, in short.", "Second passage.", "Not in [Wales](https://example.test/w).", Citation("PLAYBOOK-02", "Repair quotes", "kerbscope-curated"), [], null)
-            ],
-            facts.Select(f => f.Guide));
+        Assert.Equivalent(
+            new[]
+            {
+                new GuidePassage("source.1", [new PassageWords(null, "First passage.", [], null)], null, null, Citation("CRA 2015 s.22", "Time limit", "OGL-3.0")),
+                new GuidePassage("source.2", [new PassageWords("One", "Second, in short.", [], null), new PassageWords("Two", "And this.", [], null)], "Second passage.", "Not in [Wales](https://example.test/w).", Citation("PLAYBOOK-02", "Repair quotes", "kerbscope-curated"))
+            },
+            facts.Select(f => f.Guide),
+            strict: true);
     }
 
     private static RagCitation Citation(string sectionRef, string title, string licence) => new(sectionRef, title, "https://example.test", licence);
 
     internal static KnowledgeHitDto Hit(
-        string sectionRef, string collection, string title, string content, string? shortWords = null, string licence = "OGL-3.0") =>
-        new(sectionRef, collection, title, content, 1, Citation(sectionRef, title, licence), shortWords);
+        string sectionRef, string collection, string title, string content, string licence = "OGL-3.0") =>
+        new(sectionRef, collection, title, content, 1, Citation(sectionRef, title, licence), null);
 
     private static DvlaVehicleRecord Vehicle(string tax, string mot) => new(
         "YP17KRI", "FORD", "FIESTA", 2017, "BLUE", "PETROL", 998, 99, "EURO 6", tax, mot, "hatchback",

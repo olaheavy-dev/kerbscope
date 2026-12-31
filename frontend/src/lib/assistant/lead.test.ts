@@ -111,8 +111,6 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
           factId: "source.1",
           fullText: null,
           where: null,
-          links: [],
-          freeAdvice: null,
           citation: {
             sectionRef: ref!,
             title: title!,
@@ -124,7 +122,10 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
           ref: ref!,
           content,
           short,
-          guide: { ...guide, words: content } satisfies GuidePassage,
+          guide: {
+            ...guide,
+            words: [{ title: null, words: content, links: [], freeAdvice: null }],
+          } satisfies GuidePassage,
           // As GuidePassage.cs writes it.
           line: `${ref} (${title})${licence === "OGL-3.0" ? ", Open Government Licence v3.0" : ""}: ${content}`,
         };
@@ -166,7 +167,8 @@ describe("an answer from our sources", () => {
   });
 
   it("has short words with a large first sentence", () => {
-    const short = passages.flatMap((passage) => passage.short);
+    // One part has no words yet, because nobody has approved any.
+    const short = passages.flatMap((passage) => passage.short).filter(Boolean);
     expect(short).toHaveLength(8);
     for (const text of short) {
       const { lead, rest } = splitLead(text, true);

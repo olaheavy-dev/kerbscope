@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.Rag;
@@ -32,12 +34,13 @@ public sealed partial class ShortPartTests
     [Fact]
     public void APassageKeepsItsFullTextApartFromItsParts()
     {
-        var passage = Parse("The full text.\n\nIts second line.\n\n### In short: Tread\n\nShort tread.\n\n### In short: Cuts\n\nUse for: cut, cut open\n\nShort cuts.");
+        var passage = Parse("The full text.\n\nIts second line.\n\n### In short: Tread\n\nUse for: tread\n\nShort tread.\n\n### In short: Cuts\n\nUse for: cut, cut open\n\nShort cuts.");
 
         Assert.Equal("The full text.\n\nIts second line.", passage.Content.ReplaceLineEndings("\n"));
+        Assert.Equal("The full text. Its second line.", passage.SearchText);
         Assert.Equal(["Tread", "Cuts"], passage.ShortParts.Select(p => p.Title));
         Assert.Equal(["Short tread.", "Short cuts."], passage.ShortParts.Select(p => p.Words));
-        Assert.Empty(passage.ShortParts[0].UseFor);
+        Assert.Equal(["tread"], passage.ShortParts[0].UseFor);
         Assert.Equal(["cut", "cut open"], passage.ShortParts[1].UseFor);
         Assert.NotEqual(Parse("The full text.\n\nIts second line.").ContentHash, passage.ContentHash);
     }
@@ -48,74 +51,193 @@ public sealed partial class ShortPartTests
         var passage = Parse("The full text.");
 
         Assert.Empty(passage.ShortParts);
-        Assert.Null(ShortPart.For("Any question?", passage.ShortParts));
+        Assert.Null(PassageWords.For("Any question?", passage.ShortParts, default));
     }
 
     [Theory]
-    [InlineData("Full.\n\n### In short: Tread\n\n", "empty")]
-    [InlineData("Full.\n\n### In short: Tread\n\nWords.\n\n### In short: Cuts\n\nWords.", "Use for:")]
+    [InlineData("Full.\n\n### In short: Tread\n\n", "need words")]
+    [InlineData("Full.\n\n### In short: Tread\n\nUse for: tread\n\nWords.\n\n### In short: Cuts\n\nWords.", "Use for:")]
     [InlineData("Full.\n\n### In short: Tread\n\nWords.\n\nLink: a checker", "is not '[name](https://...)'")]
     [InlineData("Full.\n\n### In sort: Tread\n\nWords.", "Unknown or misplaced heading")]
     [InlineData("Full.\n\n### In short: Tread\n\nWords.\n\n### More of the rule\n\nWords.", "misplaced heading")]
     public void AMistakeInTheFileStopsTheStart(string body, string says) =>
         Assert.Contains(says, Assert.Throws<FormatException>(() => Parse(body)).Message, StringComparison.Ordinal);
 
+    private const string Lumps = "Lumps, bulges and tears";
+    private const string Tread = "Tyre tread";
+    private const string Cuts = "Cuts in a tyre";
+    private const string Smoke = "Diesel smoke";
+    private const string Filter = "The diesel filter";
+    private const string Structure = "Rust on the car's structure";
+    private const string Subframe = "The subframe";
+
     [Theory]
-    [InlineData("MOT 5.2.3", "Tyre tread", "How much tread is legal?", "Did the tyres pass?", "What does MOT 5.2.3 say?", "")]
-    [InlineData("MOT 5.2.3", "Lumps, bulges and tears",
-        "There is a bulge in my tyre", "theres a lump in the side of my tyre", "THERE'S A LUMP!", "the tread is lifting off", "I can see the cords",
+    [InlineData("MOT 5.2.3", Tread, "How much tread is legal?", "Is my tyre too worn?|all", "What is the minimum tread depth?", "Is 1.5mm of tread a fail?")]
+    [InlineData("MOT 5.2.3", Lumps, "There is a bulge in my tyre", "theres a lump in the side of my tyre", "THERE'S A LUMP!", "I can see the cords|all",
         "theres a lump in the side of my tyre is that dangerous?")]
-    [InlineData("MOT 5.2.3", "Cuts in a tyre", "My tyre has a cut in the side", "Is a 30 mm cut in the tread a fail?")]
-    [InlineData("MOT 8.2.2", "The diesel filter",
-        "Someone removed the DPF", "and the dpf has been taken off", "Is a dpf delete legal?", "What does MOT 8.2.2 say?", "What does the MOT say about a DPF?")]
-    [InlineData("MOT 8.2.2", "Diesel smoke", "My diesel is smoking, will it pass?", "black smoke from the exhaust", "It has a dpf but there is smoke")]
+    [InlineData("MOT 5.2.3", Cuts, "My tyre has a cut in the side", "Is a 30 mm cut a fail?")]
+    [InlineData("MOT 5.2.3", $"{Tread}|{Cuts}", "my tyre has 1 mm tread and a small cut", "Is a 30 mm cut in the tread a fail?")]
+    [InlineData("MOT 5.2.3", $"{Lumps}|{Cuts}", "a lump and a cut")]
+    [InlineData("MOT 5.2.3", $"{Lumps}|{Tread}", "tread has separated from the tyre")]
+    [InlineData("MOT 8.2.2", Filter, "Someone removed the DPF", "Is a dpf delete legal?", "What does the MOT say about a DPF?")]
+    [InlineData("MOT 8.2.2", Smoke, "My diesel is smoking, will it pass?", "black smoke from the exhaust")]
+    [InlineData("MOT 8.2.2", $"{Smoke}|{Filter}", "dpf removed and it smokes", "It has a dpf but there is smoke")]
+    [InlineData("MOT 6.1.1", Structure, "My chassis is corroded, is that a fail?")]
+    [InlineData("MOT 6.1.1", $"{Structure}|{Subframe}", "subframe is corroded, will it fail the MOT?")]
     [InlineData("MOT 1.1.14", "Brake discs and drums", "Is a worn disc a fail?")]
-    [InlineData("UK-CAZ-EURO", "Which zones", "Which cities have a clean air zone?", "Is there a low emission zone in Glasgow?", "What is the ULEZ?")]
-    [InlineData("UK-CAZ-EURO", "Does my car meet the standard", "Is my diesel OK for the ULEZ?", "Does a Euro 5 diesel comply?", "Can I drive my car in Bristol?")]
-    [InlineData("UK-CAZ-EURO", "Central London", "Do I pay to drive in central London?", "Is the ULEZ the same as the congestion charge?")]
-    [InlineData("UK-VED-V149", "The usual rate", "How much is the vehicle tax?", "What is the road tax on a 2012 car?")]
-    [InlineData("UK-VED-V149", "The extra for expensive cars", "What is the expensive car supplement?", "Is there luxury car tax over 40k?")]
-    [InlineData("PLAYBOOK-02", "What a quote should show", "What should a garage quote include?", "Is a quote the same as an estimate?")]
-    [InlineData("PLAYBOOK-02", "What you have to pay", "The garage did extra work without asking me", "Do I have to pay the bill?")]
-    [InlineData("PLAYBOOK-01", "A dealer or a garage", "The dealer ignores my complaint, who do I go to next?", "Can the Motor Ombudsman help?")]
-    [InlineData("PLAYBOOK-01", "Finance or a credit card", "How do I complain about my PCP?", "The lender ignores my complaint")]
-    public void AQuestionGetsThePartThatItNames(string passage, string part, params string[] questions)
+    [InlineData("UK-CAZ-EURO", "Which zones|Central London", "Is there a congestion charge?", "Can I drive in central London?")]
+    [InlineData("UK-CAZ-EURO", "Which zones", "What zones are there?|all", "How many zones are there?")]
+    [InlineData("UK-CAZ-EURO", "Does my car meet the standard", "Does my car comply?", "Is my diesel compliant?", "Is my diesel OK for the ULEZ?|all")]
+    [InlineData("UK-VED-V149", "The extra for expensive cars", "What is the expensive car supplement?", "Is there luxury car tax over 40k?|all")]
+    [InlineData("UK-VED-V149", "", "How much is the road tax?|all", "What is the tax on a 2012 car?|all")]
+    [InlineData("PLAYBOOK-02", "What you have to pay", "Do I have to pay the bill?", "The garage did extra work without asking me|all")]
+    [InlineData("PLAYBOOK-02", "What a quote should show", "What does a quote mean?", "What should a garage quote include?|all")]
+    [InlineData("PLAYBOOK-01", "Finance or a credit card", "The dealer ignores my complaint, who do I go to next?|all", "How do I complain about my PCP?|all")]
+    public void AQuestionGetsThePartsThatItNames(string passage, string expected, params string[] questions)
     {
-        var parts = Passages.Single(p => p.SectionRef == passage).ShortParts;
+        var parts = PartsOf(passage);
 
-        Assert.All(questions, question => Assert.Equal(part, ShortPart.For(question, parts)!.Title));
+        // "|all" marks a question with a word that we do not know, such as "too".
+        Assert.All(questions, question => Assert.Equal(
+            question.EndsWith("|all", StringComparison.Ordinal) ? parts : [.. parts.Where(part => expected.Split('|').Contains(part.Title))],
+            ShortPart.For(question.Replace("|all", "", StringComparison.Ordinal), parts)));
     }
 
     [Theory]
-    [InlineData("a cute car")]
-    [InlineData("a shortcut")]
-    public void APartOfAWordIsNotTheWord(string question) =>
-        Assert.Equal("one", ShortPart.For(question, [new("one", [], "1"), new("two", ["cut"], "2")])!.Title);
+    [InlineData("MOT 5.2.3", "the tread is coming off my tyre", "is a buldge in my tyre legal", "a blister on the tyre",
+        "my tyre is split", "ripped tyre", "slits in my tyre", "a bump on the tyre", "Did the tyres pass?", "What does MOT 5.2.3 say?", "", "a shortcut")]
+    [InlineData("MOT 8.2.2", "black soot from the diesel exhaust", "diesel failed on emissions", "What does MOT 8.2.2 say?")]
+    [InlineData("MOT 6.1.1", "the floor has gone", "the subfram is rotten")]
+    public void AQuestionThatNamesNoPartForCertainGetsThemAll(string passage, params string[] questions) =>
+        Assert.All(questions, question => Assert.Equal(PartsOf(passage), ShortPart.For(question, PartsOf(passage))));
 
+    // The words of one part can tell a person that a dangerous car is all right, for example the 1.6 mm of tread to
+    // somebody who sees a bulge. So this makes the questions: each word of each part, with each mistake of one letter, with
+    // each word of the other parts, and with damage that we do not know. None may lose a part that applies.
+    // So "worn" is not a word of the tread: one letter makes it "torn".
     [Fact]
-    public void EveryPartCanShow()
+    public void NoQuestionGetsLessThanWhatApplies()
     {
-        var parts = Passages.SelectMany(p => p.ShortParts.Select(part => (Passage: p, Part: part))).ToArray();
-
-        Assert.Equal(18, parts.Length);
-        Assert.All(parts, x =>
+        string[] unknown = ["blistered", "split", "ripped", "slit", "bumpy", "soot", "cracked", "melted", "perished", "coming off", "falling apart", "holed", "gone"];
+        var tried = 0;
+        var lost = new List<string>();
+        foreach (var parts in Passages.Select(p => p.ShortParts).Where(parts => parts.Count > 1))
         {
-            var question = x.Part.UseFor.Count > 0 ? x.Part.UseFor[0] : string.Empty;
-            Assert.Same(x.Part, ShortPart.For(question, x.Passage.ShortParts));
-            Assert.All(x.Part.UseFor, word => Assert.Equal(word.ToLowerInvariant(), word));
-        });
+            foreach (var (part, word) in parts.SelectMany(part => part.UseFor.Select(word => (part, word))))
+            {
+                foreach (var said in Mistakes(word).Append(word))
+                {
+                    Try(parts, $"Is my car legal with {said}?", part);
+                }
+
+                foreach (var (other, second) in parts.SelectMany(other => other.UseFor.Select(second => (other, second))))
+                {
+                    Try(parts, $"It has {word} and {second}, is it safe?", part, other);
+                }
+
+                foreach (var damage in unknown)
+                {
+                    Try(parts, $"The {word} is {damage}", [.. parts]);
+                }
+            }
+        }
+
+        Assert.True(tried > 20_000, $"{tried} questions");
+        Assert.Empty(lost.Take(20));
+
+        void Try(IReadOnlyList<ShortPart> parts, string question, params ShortPart[] applies)
+        {
+            tried++;
+            if (applies.Except(ShortPart.For(question, parts)).Any())
+            {
+                lost.Add(question);
+            }
+        }
     }
 
-    [Fact]
-    public void APartCanHaveADatedSentenceLinksAdviceAndItsOwnPage()
+    /// <summary>Each way to write a word with one letter left out, doubled or added, wrong, or in the place of the next.</summary>
+    private static IEnumerable<string> Mistakes(string word)
     {
-        var part = Assert.Single(Parse("Full.\n\n### In short: Tax\n\nOne line.\nThe next.\n\nA paragraph.\nUntil 2027-03-31: It is £200.\n\nLink: [A checker](https://a.test/x)\nFree advice: Get advice.\nSource: https://b.test").ShortParts);
+        for (var i = 0; i < word.Length; i++)
+        {
+            yield return word.Remove(i, 1);
+            if (i + 1 < word.Length)
+            {
+                yield return word[..i] + word[i + 1] + word[i] + word[(i + 2)..];
+            }
 
-        Assert.Equal("One line. The next.\nA paragraph.", part.Words);
-        Assert.Equal("One line. The next.\nA paragraph. It is £200.", part.WordsOn(new DateOnly(2027, 3, 31)));
-        Assert.Equal(part.Words, part.WordsOn(new DateOnly(2027, 4, 1)));
-        Assert.Equal(new PassageLink("A checker", "https://a.test/x"), Assert.Single(part.Links));
-        Assert.Equal(("Get advice.", "https://b.test"), (part.FreeAdvice, part.SourceUrl));
+            for (var letter = 'a'; letter <= 'z'; letter++)
+            {
+                yield return word.Insert(i, letter.ToString());
+                yield return word[..i] + letter + word[(i + 1)..];
+            }
+        }
+    }
+
+    // A passage of which one part has no approved words shows its full text (#539): the test for a subframe is not the
+    // test for the rest of the structure.
+    [Fact]
+    public void APartWithoutApprovedWordsGivesTheFullText()
+    {
+        Assert.Null(PassageWords.For("subframe is corroded, will it fail the MOT?", PartsOf("MOT 6.1.1"), default));
+        Assert.Null(Assert.Single(PassageWords.For("My chassis is corroded, is that a fail?", PartsOf("MOT 6.1.1"), default)!).Title);
+        Assert.Equal([Tread, Cuts], PassageWords.For("1 mm of tread and a cut", PartsOf("MOT 5.2.3"), default)!.Select(words => words.Title));
+    }
+
+    /// <summary>
+    /// The owner approved each of these words. After a change that the owner has approved too, copy the new mark from the
+    /// failure of this test.
+    /// </summary>
+    private static readonly Dictionary<string, string> Approved = new()
+    {
+        ["MOT 1.1.14, Brake discs and drums"] = "374a1692a3c302af",
+        ["MOT 5.2.3, Cuts in a tyre"] = "9032cf97929b45cc",
+        ["MOT 5.2.3, Lumps, bulges and tears"] = "8e879d9f35cb4c16",
+        ["MOT 5.2.3, Tyre tread"] = "58287e0284b2d2c2",
+        ["MOT 6.1.1, Rust on the car's structure"] = "22227b333e7634bc",
+        ["MOT 8.2.2, Diesel smoke"] = "07aae28591ae7975",
+        ["MOT 8.2.2, The diesel filter"] = "75517f4d5ca8cef9",
+        ["MOT Appendix A, Rust near a mounting"] = "8f05d717cdf569d4",
+        ["PLAYBOOK-01, A dealer or a garage"] = "934b82bfd6946eea",
+        ["PLAYBOOK-01, Finance or a credit card"] = "dfc8edeec991c6db",
+        ["PLAYBOOK-02, What a quote should show"] = "c3f257c541e2d1fd",
+        ["PLAYBOOK-02, What you have to pay"] = "bfc192809c3ced9f",
+        ["UK-CAZ-EURO, Central London"] = "adc9eb25beda50d3",
+        ["UK-CAZ-EURO, Does my car meet the standard"] = "a1bdf088c0e87b75",
+        ["UK-CAZ-EURO, Which zones"] = "893d2863492f0d74",
+        ["UK-VED-V149, The extra for expensive cars"] = "85e90e84fb5a9171",
+        ["UK-VED-V149, The usual rate"] = "0a00e3c20983999f",
+        ["UK-WRITEOFF-CAT, The categories"] = "10ab92fc79d197c8"
+    };
+
+    [Fact]
+    public void OnlyTheOwnerChangesTheShortWords() =>
+        Assert.Equal(
+            Approved.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"[\"{x.Key}\"] = \"{x.Value}\""),
+            Passages.SelectMany(p => p.ShortParts.Where(part => part.Words is not null).Select(part => (Key: $"{p.SectionRef}, {part.Title}", Mark: Mark(part))))
+                .OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"[\"{x.Key}\"] = \"{x.Mark}\""));
+
+    private static string Mark(ShortPart part) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{part.Words}|{part.Dated?.LastDay:yyyy-MM-dd} {part.Dated?.Words}|{part.FreeAdvice}|{string.Concat(part.Links.Select(link => link.Url))}")))[..16];
+
+    private static IReadOnlyList<ShortPart> PartsOf(string passage) => Passages.Single(p => p.SectionRef == passage).ShortParts;
+
+    [Fact]
+    public void TheWordsOfAPartAreInLowerCase() =>
+        Assert.All(Passages.SelectMany(p => p.ShortParts).SelectMany(part => part.UseFor), word => Assert.Equal(word.ToLowerInvariant(), word));
+
+    [Fact]
+    public void APartCanHaveADatedSentenceLinksAndAdvice()
+    {
+        const string Dated = "Until 2027-03-31: It is £200.";
+        var passage = Parse($"Full.\n\n### In short: Tax\n\nUse for: tax\n\nOne line.\nThe next.\n\nA paragraph.\n{Dated}\n\nLink: [A checker](https://a.test/x)\nFree advice: Get advice.\n\n### In short: Extra\n\nUse for: extra\n\nMore.\n{Dated}");
+
+        // Both parts have the sentence, and it shows once.
+        Assert.Equivalent(
+            new[] { new PassageWords("Tax", "One line. The next.\nA paragraph. It is £200.", [new PassageLink("A checker", "https://a.test/x")], "Get advice."), new PassageWords("Extra", "More.", [], null) },
+            PassageWords.For("", passage.ShortParts, new DateOnly(2027, 3, 31)), strict: true);
+        Assert.Equal(["One line. The next.\nA paragraph.", "More."], PassageWords.For("", passage.ShortParts, new DateOnly(2027, 4, 1))!.Select(part => part.Words));
+        Assert.Equal("More. It is £200.", Assert.Single(PassageWords.For("extra", passage.ShortParts, default)!).Words);
     }
 
     // The rules of Northern Ireland are not the same, for example for a cut in a tyre.
@@ -134,7 +256,7 @@ public sealed partial class ShortPartTests
 
     [Fact]
     public void TheShortWordsHaveNoFigureOrGradeThatTheFullTextDoesNotHave() =>
-        Assert.All(Passages.SelectMany(p => p.ShortParts.Select(part => (p.Content, Words: part.WordsOn(default)))), x =>
+        Assert.All(Passages.SelectMany(p => p.ShortParts.Where(part => part.Words is not null).Select(part => (p.Content, Words: $"{part.Words} {part.Dated?.Words}"))), x =>
         {
             Assert.All(
                 Figure().Matches(x.Words).Select(m => m.Value).Except(WorkedOut),

@@ -3,7 +3,7 @@ import { ChevronDownIcon, LinkOutIcon, RecordIcon } from "@/components/Icons";
 import { OfficialLink, SourceLink } from "@/components/SourceLink";
 import { splitLead } from "@/lib/assistant/lead";
 import { CONSUMER_SERVICE, NATIONS } from "@/lib/help/contacts";
-import type { GuidePassage } from "@/lib/vehicles/auditClient";
+import type { GuidePassage, PassageWords } from "@/lib/vehicles/auditClient";
 
 // A passage of our sources in an answer (#539): short words that a person approved, the full rule in a closed row, and
 // the official page. The API chooses the words, and the page changes none of them.
@@ -17,6 +17,7 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
   // Each link gives two parts more, its words and its address: text, words, address, text.
   const parts = text.split(LINK);
   return (
+    // The padding of a link makes it easy to press, and moves no line.
     <p className={className}>
       {parts.map((part, index) =>
         index % 3 === 0 ? (
@@ -27,7 +28,7 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
             href={parts[index + 1]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-text-link underline underline-offset-2"
+            className="text-text-link py-3 underline underline-offset-2"
           >
             {part}
           </a>
@@ -37,17 +38,18 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
   );
 }
 
-export function GuideText({
-  guide: { words, fullText, where, citation, links, freeAdvice },
-  isFirst = false,
+/** The words of one part, with the pages and the free advice that belong to it. */
+function Part({
+  part: { title, words, links, freeAdvice },
+  isLarge = false,
 }: {
-  guide: GuidePassage;
-  /** Its first sentence is large, when nothing stands before it on the panel. */
-  isFirst?: boolean;
+  part: PassageWords;
+  isLarge?: boolean;
 }) {
-  const { lead, rest } = isFirst ? splitLead(words, true) : { lead: "", rest: words };
+  const { lead, rest } = isLarge ? splitLead(words, true) : { lead: "", rest: words };
   return (
-    <div className="flex min-w-0 flex-col gap-2 break-words">
+    <section className="flex min-w-0 flex-col gap-2">
+      {title ? <h3 className="text-text-primary -mb-2 text-base font-bold">{title}</h3> : null}
       {lead ? <LeadWords>{lead}</LeadWords> : null} {rest ? <Words text={rest} /> : null}
       {links.length > 0 ? (
         <ul>
@@ -79,6 +81,24 @@ export function GuideText({
           </ul>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+export function GuideText({
+  guide: { words, fullText, where, citation },
+  isFirst = false,
+}: {
+  guide: GuidePassage;
+  /** Its first sentence is large, when nothing stands before it on the panel. */
+  isFirst?: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 break-words">
+      {/* Several parts are equal, so each has its own small heading and none has a large sentence. */}
+      {words.map((part) => (
+        <Part key={part.title} part={part} isLarge={isFirst && words.length === 1} />
+      ))}
       {fullText ? (
         <details className="border-border-primary bg-bg-primary group mt-2 min-w-0 rounded-md border">
           <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold [&::-webkit-details-marker]:hidden">
@@ -92,7 +112,10 @@ export function GuideText({
         </details>
       ) : null}
       {where ? (
-        <Words text={where} className="text-text-secondary max-w-[68ch] text-sm leading-relaxed" />
+        <Words
+          text={where}
+          className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed"
+        />
       ) : null}
       <div className="text-sm">
         <SourceLink citation={citation} />
