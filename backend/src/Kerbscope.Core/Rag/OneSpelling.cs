@@ -17,7 +17,7 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\blog[\s-]*books?\b", Options)]
     private static partial Regex LogBook();
 
-    [GeneratedRegex(@"\b(?:writ(?:e|ten)[\s-]*offs?|total[\s-]*loss(?:es)?)\b", Options)]
+    [GeneratedRegex(@"\bwrit(?:e|ten)[\s-]*offs?\b", Options)]
     private static partial Regex WriteOff();
 
     [GeneratedRegex(@"\b(?:rust(?:y|ed|ing|s)?|corro(?:ded|des|ding))\b", Options)]
@@ -41,8 +41,12 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\bdealer(?:s|ships?)\b", Options)]
     private static partial Regex Dealer();
 
-    // "Cats" is an animal, and so is "a cat a ...": a small "a" after a space counts only at the end, or before a car.
-    [GeneratedRegex(@"\bcat(?:[\s.-]*(?=[bcdn]\b)|[\s.-]+(?=s\b)|[.-]?(?=a\b)|\s+(?=(?-i:A)\b|a\s*(?:$|[?!.,]|(?:cars?|vans?|vehicles?|or|and)\b)))", Options)]
+    [GeneratedRegex(@"\btotal[\s-]*loss(?:es)?\b", Options)]
+    private static partial Regex TotalLoss();
+
+    // "Cats" is an animal. In "is a cat a big repair" the last "a" is an article, because a word such as "a" stands before
+    // "cat". "Is cat a dangerous" and "is a cat a car safe" ask about the category.
+    [GeneratedRegex(@"\bcat(?:[\s.-]*(?=[bcdn]\b)|[\s.-]+(?=s\b)|[.-]?(?=a\b)|(?<!\b(?:a|the|my|your)\s+cat)\s+(?=a\b)|\s+(?=(?-i:A)\b|a\s*(?:$|[?!.,]|(?:cars?|vans?|vehicles?|or|and)\b)))", Options)]
     private static partial Regex Category();
 
     [GeneratedRegex(@"\broad[\s-]*tax\b", Options)]
@@ -79,10 +83,10 @@ internal static partial class OneSpelling
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     /// <summary>
-    /// A person's own words. Only here "dealership" is "dealer": the note on buying online has "dealership" in its text, and it
+    /// A person's own words. "Total loss" is two words of the note on write-offs, so it counts as much as before. Only here "dealership" is "dealer": the note on buying online has "dealership" in its text, and it
     /// must not answer each question about a dealer.
     /// </summary>
-    public static string OfQuestion(string text) => Dealer().Replace(Of(text), "dealer");
+    public static string OfQuestion(string text) => Dealer().Replace(TotalLoss().Replace(Of(text), "insurer writeoff"), "dealer");
 
     public static string Of(string text)
     {
