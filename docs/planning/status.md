@@ -10,7 +10,7 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 The batch of 31 December 2026 is finished. The owner set this order for the next one:
 
-1. **Steady and faster tests ([#646](https://github.com/olaheavy-dev/kerbscope/issues/646)).** Split GitHub's tests into more groups that run at the same time: 4 Chrome, 4 Safari, and the backend in 2 ("Yes, first in the next batch (Recommended)"). Then find the cause of the unsteady tests (#615, #621, #638). The aim is 10 minutes from a push to `main`. The issue has the ways to get there, and the owner chooses after the split is measured. This changes workflows, so the owner merges it.
+1. **Steady and faster tests ([#646](https://github.com/olaheavy-dev/kerbscope/issues/646)).** The first step is done (#648): GitHub runs 4 groups for Chrome, 4 for Safari and 2 for the backend. The longest group took 10.9 minutes (Chrome 2/4), the Safari groups 7 to 9, and the backend 5. Next, find the cause of the unsteady tests (#615, #621). The aim is 10 minutes from a push to `main`. The issue has the ways to get there. Changes to workflows wait for the owner.
 2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Today it can find the rule on worn brake discs, which can read as an all clear.
 3. **A trial of search by meaning ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch: embeddings against today's search, on new questions. Free and offline first. The owner chooses the model, the package and any paid run.
 
@@ -73,6 +73,7 @@ The issues have them word for word, and the register has the ones that change th
 | The finance card, "B: The agreement as a road (Recommended)", and a Finance button in the replies to a hello and to a question about something else | #551 |
 | Keep both tools that write the API's types, "Keep both for now (Recommended)". Move to Kubb on a security warning or with TypeScript 6 | #577 |
 | Each service in one short list on the Privacy page only, "On the Privacy page only (Recommended)" | #564 |
+| GitHub runs the tests in more groups at the same time, and a check refuses a group that no required check looks at | #648 |
 | The tax amounts show until 31 March 2027 and then stop by themselves. Check the new rates each March | #539 |
 
 ## What works today
@@ -152,7 +153,6 @@ Take an issue that nobody has claimed, and comment first.
 - For infra: give the app's database role two more rights before the next release, or the server does not start: `GRANT DELETE` on `vehicle_case_files` and on `vehicle_case_runs` ([The app's role](../DATABASE.md#the-apps-role)).
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Keep about 20 minutes for the real sign-in test, when you are ready.
-- Merge the pull request that splits the tests on GitHub (#646), when an agent says that it is ready.
 
 **To read or choose**
 

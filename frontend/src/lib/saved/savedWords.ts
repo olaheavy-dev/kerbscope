@@ -1,6 +1,6 @@
 import { partsOf } from "@/lib/assistant/lead";
-import { MARKDOWN_LINK, WHERE_IN_UK } from "@/lib/assistant/notes";
-import type { GuidePassage } from "@/lib/vehicles/auditClient";
+import { MARKDOWN_LINK, sourceName, WHERE_IN_UK } from "@/lib/assistant/notes";
+import type { PassageWords } from "@/lib/vehicles/auditClient";
 import { withPlainDates } from "@/lib/vehicles/dates";
 
 /** A part of a saved answer: where it comes from, when we know, and its words. */
@@ -8,7 +8,7 @@ export interface SavedPart {
   source?: string;
   licence?: string;
   /** More than one when the passage has several parts, each with a small heading. */
-  words: GuidePassage["words"];
+  words: Pick<PassageWords, "title" | "words">[];
   /** Where in the UK it applies, with a Markdown link. */
   where?: string;
 }
@@ -72,7 +72,7 @@ function passageOf(line: string): SavedPart | null {
   const where = WHERE_IN_UK.find((each) => all.endsWith(` ${each.replace(MARKDOWN_LINK, "$1")}`));
   const text = where ? all.slice(0, -where.replace(MARKDOWN_LINK, "$1").length).trimEnd() : all;
   // As the chat writes it, in SourceLink.tsx.
-  return { source: `${title} (${ref})`, licence, words: headed(text), where };
+  return { source: sourceName(title!, ref!), licence, words: headed(text), where };
 }
 
 /** The API puts the names of the parts before their words only when there are several. */

@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { AssistantAnswer } from "@/components/chat/ChatCards";
+import { CONSUMER_SERVICE, NATIONS } from "@/lib/help/contacts";
 import type { AgentRunResult, GuidePassage } from "@/lib/vehicles/auditClient";
 
 // Long enough that only the first sentence is large.
@@ -9,7 +10,14 @@ const REST =
   "That is in the main grooves, across the middle three quarters of the tread and all the way round. Less is Dangerous.";
 const TYRE: GuidePassage = {
   factId: "source.1",
-  words: [{ title: null, words: `A car's tyres need at least 1.6 mm of tread. ${REST}` }],
+  words: [
+    {
+      title: null,
+      words: `A car's tyres need at least 1.6 mm of tread. ${REST}`,
+      links: [],
+      freeAdvice: null,
+    },
+  ],
   fullText:
     "Section 5.2.3 requires at least 1.6 mm (see the [GOV.UK note](https://www.gov.uk/note)). It is a Dangerous defect.",
   where: "For England. [Northern Ireland differs.](https://www.nidirect.gov.uk/mot)",
@@ -23,7 +31,12 @@ const TYRE: GuidePassage = {
 const LAW: GuidePassage = {
   factId: "source.1",
   words: [
-    { title: null, words: "Section 22 gives a short-term right to reject. It ends after 30 days." },
+    {
+      title: null,
+      words: "Section 22 gives a short-term right to reject. It ends after 30 days.",
+      links: [],
+      freeAdvice: null,
+    },
   ],
   fullText: null,
   where: null,
@@ -93,8 +106,8 @@ describe("a passage of our sources", () => {
 
   it("gives each part its own heading when the question can be about several", () => {
     const words = [
-      { title: "Lumps", words: "A lump is Dangerous." },
-      { title: "Tread", words: "It needs 1.6 mm." },
+      { title: "Lumps", words: "A lump is Dangerous.", links: [], freeAdvice: null },
+      { title: "Tread", words: "It needs 1.6 mm.", links: [], freeAdvice: null },
     ];
     const card = answer([{ ...TYRE, words }]);
     expect(
@@ -105,6 +118,36 @@ describe("a passage of our sources", () => {
     ).toEqual(["Lumps", "Tread"]);
     expect(within(card).getByText("A lump is Dangerous.")).not.toHaveClass("font-semibold");
     expect(within(card).getAllByText("Read the full rule")).toHaveLength(1);
+  });
+
+  it("offers the next pages, and the free advice service of every nation", () => {
+    const card = answer([
+      {
+        ...TYRE,
+        words: [
+          {
+            ...TYRE.words[0]!,
+            links: [{ name: "A checker", url: "https://www.gov.uk/checker" }],
+            freeAdvice: "Get free advice.",
+          },
+        ],
+      },
+    ]);
+    const links = within(card).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      expect.arrayContaining([
+        "https://www.gov.uk/checker",
+        ...NATIONS.map((nation) => CONSUMER_SERVICE[nation].link),
+      ]),
+    );
+    expect(card).toHaveTextContent("Get free advice.");
+  });
+
+  it("does not show the number and the licence of our own notes", () => {
+    const citation = { ...TYRE.citation, sectionRef: "PLAYBOOK-01", licence: "kerbscope-curated" };
+    const card = answer([{ ...TYRE, citation }], { citations: [citation] });
+    expect(within(card).getByRole("link", { name: citation.title })).toBeVisible();
+    expect(card).not.toHaveTextContent(/PLAYBOOK|curated/);
   });
 
   it("says where in the UK it applies, with a link", () => {

@@ -1,5 +1,5 @@
 # Whole journeys: a browser, the page and the real API with its sample cars, auto-included by Makefile.
-# On CI they run in backend-dotnet.yml, the one job with the .NET SDK.
+# On CI they run in backend-dotnet.yml, a job with the .NET SDK.
 
 CHECKS += check-journeys
 

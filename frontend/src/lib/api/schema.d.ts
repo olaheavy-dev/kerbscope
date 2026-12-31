@@ -727,9 +727,15 @@ export interface components {
             answers: components["schemas"]["SavedAnswerItem"][];
             hasMore: boolean;
         };
+        PassageLink: {
+            name: string;
+            url: string;
+        };
         PassageWords: {
             title: null | string;
             words: string;
+            links: components["schemas"]["PassageLink"][];
+            freeAdvice: null | string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
