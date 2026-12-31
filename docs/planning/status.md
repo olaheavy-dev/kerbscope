@@ -27,19 +27,20 @@ The batch of 31 December 2026 is finished. The owner set this order for the next
 | [#481](https://github.com/olaheavy-dev/kerbscope/pull/481) | Three package updates in the local development host only | The owner |
 | [#509](https://github.com/olaheavy-dev/kerbscope/pull/509) | A new major version of the program that runs the backend tests | A look at its changes, then the owner |
 | [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | TypeScript 6 and three OpenTelemetry packages | Held back until the packages that use them support them. #186 has the list, with ESLint 10 and TypeScript 7 |
-| [#635](https://github.com/olaheavy-dev/kerbscope/pull/635), [#637](https://github.com/olaheavy-dev/kerbscope/pull/637), [#643](https://github.com/olaheavy-dev/kerbscope/pull/643) | The speed and accessibility report, the report on five pretend buyers, and a question that is too long to send | The agent that opened them |
+| [#637](https://github.com/olaheavy-dev/kerbscope/pull/637) | The report on five pretend buyers | The agent that opened it |
 
 ## Merged on 31 December 2026
 
 | Part | Pull requests |
 | --- | --- |
 | Accounts step 5: a short answer with each saved car, limits, deleting one conversation, the Save button and My cars (#584 to #587). Sign-in is still switched off | #588, #589, #592, #595, #629 |
-| Plain words first in answers from our sources, with "Read the full rule" (#539, #626) | #631, #644, @P3@ |
-| A follow-up keeps the fault code, and the fact about the earlier question comes first (#488, #590) | #594, @FU@ |
+| Plain words first in answers from our sources, with "Read the full rule" (#539, #626) | #631, #644, #651 |
+| A follow-up keeps the fault code, and the fact about the earlier question comes first (#488, #590) | #594, #650 |
 | The finance card as a road (#551) | #628 |
+| A question that is too long keeps all its words, and the box says so (#634) | #643 |
 | Corrected law notes, the date in the letter, clean air zones and write-offs (#593, #605, #606) | #598, #622, #624 |
 | Very large letters, and the picture switch of the 3D car | #627, #639, #641 |
-| Checks before launch: official rules, the words for visitors, five sample buyers, the review method (#599) | #604, #607, #613, #616, #636, #642 |
+| Checks before launch: official rules, the words for visitors, five sample buyers, the review method, speed and accessibility (#599) | #604, #607, #613, #616, #635, #636, #642 |
 | One clock in the backend (#580), failure pictures in CI (#237), where business plans go (#623) | #614, #619, #625 |
 
 ## The owner's choices of 30 December 2026
@@ -82,7 +83,7 @@ The issues have them word for word, and the register has the ones that change th
 - **Checks in the chat:** a car with its MOT items in pictures and 3D, safety recalls, similar cars, two cars side by side, a report card to save, a garage quote with a message to the garage, buyer rights with a letter to the dealer, and a PCP or hire purchase offer.
 - **Answers:** a small AI chooses the specialist and the facts, and our code writes each sentence (decisions [0006](../decisions/0006-warnings-first-answers.md) and [0010](../decisions/0010-microsoft-agent-framework.md)). The chat uses the last 3 questions of the open chat ([plan](../superpowers/plans/2026-12-30-chat-memory.md)). It answers only questions about buying and owning a used car (#288).
 - **Search:** our own code finds a passage by its words and by similar spelling. There are no embeddings yet (#645). The website shows the plain words for MOT defects, road tax, zones, write-offs and garage quotes. **The words for buyer rights, finance, buying online and complaints do not show there yet:** the rights card answers those questions, and only `/mcp`, which is off, can return the passages. If the rights card should show them is a choice for the owner (#525).
-- **Follow-ups:** the fact about the earlier question comes first only when the new question clearly points back and nothing else came between. It helps in 4 of our 11 test messages. That is on purpose: a looser rule hid safety answers (#590).
+- **Follow-ups:** the fact about the earlier question comes first only when the new question clearly points back and nothing else came between. It helps in 4 of our 11 test messages. The earlier warning also stays when the new answer shows another part of the same rule. That is on purpose: a looser rule hid safety answers (#590).
 - **Guides (#297):** all five are on `main`, with links in the header and the footer. No lawyer has read the words of #295. The owner knew this when they answered the questions about them.
 - **Limits:** £1 a day for the AI, for everybody together (#280). Limits for each visitor (#62, #381). A shared limit for DVLA and DVSA (#277).
 - **Privacy:** no number plate in an address, a log or a trace. Records from DVLA and DVSA stay for 24 hours at most (#168). When a person saves a car, our short result stays until they delete it: plate, make and model, colour and body shape, short answer, MOT end date and the day.
@@ -99,7 +100,7 @@ The issues have them word for word, and the register has the ones that change th
    - **Alerts (#263, #269):** the owner chose "UptimeRobot + Grafana (Recommended)". Sending to Grafana waits for infra. Send it errors only, or change the words on the Privacy page first.
    - **Langfuse (#267):** infra puts the key on the server, then check the first record.
    - **The words that are still missing on the Privacy page** (#564), and the rights check (#525, #618).
-   - **The speed and accessibility check (#169), and five people try it (#170).** Then open the site.
+   - **Look at how pictures are sent to the browser (#649), and five people try the site (#170).** The speed and accessibility check is done, with [good results](../reviews/speed-and-accessibility.md) (#169). Then open the site.
 
 **Conversation tests that cost money** wait for the owner's yes each time: whole conversations (#283), then #278, #282 and #285. The price of #283 on the finished follow-ups is likely 1.7p and at most 6.5p before VAT. It cannot pass its old mark any more, because the strict rule helps in fewer cases on purpose. Set a new mark first.
 
@@ -111,9 +112,9 @@ The issues have them word for word, and the register has the ones that change th
 
 Take an issue that nobody has claimed, and comment first.
 
-- **Launch reviews (#599):** the [defensive review](../reviews/launch-defensive-review.md) records the #423 and #428 handover. The remaining assessment is #603. #600, #580, #319, #237 and #602 are done.
+- **Launch reviews (#599):** the [defensive review](../reviews/launch-defensive-review.md) records the #423 and #428 handover. The remaining assessment is #603. The other checks are done, and #599 is closed.
 - **Small test tasks:** #609, #610, #611 and #612 add tests at exact limits.
-- **Small faults:** #608, #630, #634 and #647.
+- **Small faults:** #608, #630, #647 and #649.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 
 ## Rules that stay in force
@@ -142,7 +143,7 @@ Take an issue that nobody has claimed, and comment first.
 - **The public website** waits for the two batches above, for infra's part of #256, and for the words that are still missing on the Privacy page.
 - **Accounts:** a real sign-in waits for the owner's 20 minutes and for infra's settings. Step 7 waits for choice 10, the privacy words.
 - **New legal words** (#525, #618) wait for the owner. No law adviser is needed for the free site, the owner decided on 31 December 2026: "Make sure our paraphrases are simple , easy to understand and the context is not lost". No lawyer has read the finance check, the guides or the plain words.
-- **No test yet** on a physical phone, in Firefox or with a screen reader (#421).
+- **No test yet** on a physical phone or with a screen reader (#421). Firefox shows the 3D car well.
 
 ## Owner to-dos
 
