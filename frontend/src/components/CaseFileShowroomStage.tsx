@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Car3dView } from "@/components/car3d/Car3dView";
 import { coatFor } from "@/components/car3d/paint";
 import { ChevronDownIcon } from "@/components/Icons";
@@ -79,6 +79,16 @@ export function CaseFileShowroomStage({
   const detectedVisual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const [archetype, setArchetype] = useState<VehicleArchetype>(detectedVisual.archetype);
   const [shows3d, setShows3d] = useState(initial3d);
+  const stage = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [showingFallback, setShowingFallback] = useState(false);
+  // The 3D view mounts this picture only while it cannot draw the car.
+  const fallbackPicture = useCallback((picture: HTMLDivElement | null) => {
+    if (!picture) return;
+    if (toggle.current === document.activeElement) stage.current?.focus({ preventScroll: true });
+    setShowingFallback(true);
+    return () => setShowingFallback(false);
+  }, []);
   const isShapeUnknown = ["", "unknown"].includes(vehicle.bodyArchetype.trim().toLowerCase());
   // A known model or shape needs no choice from the person.
   const isShapeGuessed = isShapeUnknown && !detectedVisual.isExactModel;
@@ -135,6 +145,7 @@ export function CaseFileShowroomStage({
 
   return (
     <section
+      ref={stage}
       id={id}
       // The window's list moves the focus here.
       tabIndex={-1}
@@ -165,7 +176,10 @@ export function CaseFileShowroomStage({
                 selectedId={selectedDefectId}
                 onSelect={onSelectIn3d ?? onSelectDefect}
                 picture={
-                  <div className="relative mx-auto flex max-w-[600px] flex-col gap-4">
+                  <div
+                    ref={fallbackPicture}
+                    className="relative mx-auto flex max-w-[600px] flex-col gap-4"
+                  >
                     {pictureWithPins}
                     {pictureCaption}
                   </div>
@@ -177,13 +191,16 @@ export function CaseFileShowroomStage({
           )}
         </div>
         {!shows3d ? pictureCaption : null}
-        <button
-          type="button"
-          onClick={() => setShows3d((current) => !current)}
-          className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer rounded-full border px-4 text-xs font-semibold"
-        >
-          {shows3d ? "Show the picture" : "View in 3D"}
-        </button>
+        {!showingFallback && (
+          <button
+            ref={toggle}
+            type="button"
+            onClick={() => setShows3d((current) => !current)}
+            className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer rounded-full border px-4 text-xs font-semibold"
+          >
+            {shows3d ? "Show the picture" : "View in 3D"}
+          </button>
+        )}
       </div>
 
       {isShapeGuessed ? (
