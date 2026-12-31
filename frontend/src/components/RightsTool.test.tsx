@@ -401,6 +401,40 @@ it("asks about the dates when the API refuses them", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("check the date on your device");
 });
 
+it.each([
+  "You have asked a lot in a short time. Wait a moment and try again.",
+  "You have reached today's limit for car checks. You can check more cars after midnight.",
+])("says that it is a limit, and when to try again: %s", async (limit) => {
+  post.mockResolvedValue({
+    error: { error: limit },
+    response: new Response(null, { status: 429 }),
+  } as never);
+  const { container } = render(<RightsTool />);
+  fillIn();
+  check();
+  expect(await screen.findByRole("alert")).toHaveTextContent(limit);
+  expect(container).not.toHaveTextContent("We could not check your dates");
+  // Nothing is broken, so nothing is red, and the answers are still there.
+  expect(container.querySelector("[class*=status-danger]")).toBeNull();
+  expect(screen.getByLabelText(GOT)).toHaveValue("2026-03-10");
+  // The next try takes the line away.
+  answer();
+  check();
+  await screen.findByRole("heading", { name: RETURN });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("keeps its own words for a refusal that is no limit", async () => {
+  post.mockResolvedValue({
+    error: { error: "Something that we do not know." },
+    response: new Response(null, { status: 503 }),
+  } as never);
+  render(<RightsTool />);
+  fillIn();
+  check();
+  expect(await screen.findByRole("alert")).toHaveTextContent("We could not check your dates");
+});
+
 it("asks for everything that is missing", async () => {
   render(<RightsTool />);
   check();
