@@ -2,7 +2,16 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 import { atEachSize, expectNoSidewaysScroll } from "./drawings";
-import { CLIO, FIESTA, GOLF, listed, ONLY_ANSWERS, type Site, startSavedSite } from "./saved-cars";
+import {
+  CLIO,
+  FIESTA,
+  GOLF,
+  listed,
+  ONLY_ANSWERS,
+  type Site,
+  startSavedSite,
+  whoIs,
+} from "./saved-cars";
 
 // Saving in the chat, and My cars (#586). The other specs run with sign-in off, and hold that no page changed.
 
@@ -29,15 +38,15 @@ const myCars = (page: Page) => page.getByRole("dialog", { name: /^My cars/ });
 const cards = (page: Page) => page.locator("[data-saved-car]");
 
 /** Leaves the sign-in page, and opens the link from the email in this tab. */
-async function finishSignIn(page: Page) {
-  await page.getByLabel("Email address").fill(PERSON);
+async function finishSignIn(page: Page, person = PERSON) {
+  await page.getByLabel("Email address").fill(person);
   await button(page, "Send sign-in link").click();
   await expect(page.getByText("Check your email")).toBeVisible();
   await page.goto(site.neon.emails.at(-1)!.link);
 }
-async function signIn(page: Page) {
+async function signIn(page: Page, person = PERSON) {
   await page.goto(`${site.origin}/sign-in`);
-  await finishSignIn(page);
+  await finishSignIn(page, person);
   await page.waitForURL(`${site.origin}/`);
 }
 async function check(page: Page) {
@@ -55,8 +64,6 @@ async function ask(page: Page, text: string) {
 async function openMyCars(page: Page, cars: object[] = [FIESTA, GOLF, CLIO]) {
   site.state.cars = cars as typeof site.state.cars;
   await signIn(page);
-  // The page behind the window is in the pictures too, so it has to be complete.
-  await page.waitForLoadState("networkidle");
   await button(page, "My cars").click();
   await expect(myCars(page)).toBeVisible();
 }
@@ -126,10 +133,11 @@ test("a person who is not signed in gets a small box, and the way to sign in", a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to save cars");
   // No number plate in an address.
   expect(page.url()).toBe(`${site.origin}/sign-in`);
-  // And going back by hand shows the chat again, with nothing saved.
+  // Only a finished sign-in brings the chat back. Anybody can open this address.
   await page.goto(site.origin);
-  await expect(page.getByRole("article", { name: "Result for YP17 KRI" })).toBeVisible();
-  expect(site.callsTo("audit")).toHaveLength(1);
+  await expect(page.getByLabel(/number plate$/)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => sessionStorage.length)).toBe(0);
+  await expect(page.getByTestId("chat-turn")).toHaveCount(0);
   expect(site.state.cars).toEqual([]);
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
 });
@@ -202,16 +210,18 @@ test("a conversation is saved, and what this page made itself is named", async (
 
 test("a short answer that a browser sends is dropped", async ({ page }) => {
   await signIn(page);
-  const status = await page.evaluate(() =>
-    fetch("/api/v1/cases/save-car", {
+  const status = await page.evaluate(async () => {
+    const { account } = await (await fetch("/api/auth/account", { method: "POST" })).json();
+    const reply = await fetch("/api/v1/cases/save-car", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-kerbscope-account": account },
       body: JSON.stringify({
         registrationNumber: "YP17 KRI",
         shortAnswer: { code: "clear", count: 99 },
       }),
-    }).then((reply) => reply.status),
-  );
+    });
+    return reply.status;
+  });
   expect(status).toBe(200);
   const { body } = site.callsTo("save-car")[0]!;
   expect(body.shortAnswer).not.toEqual({ code: "clear", count: 99 });
@@ -405,4 +415,172 @@ test("check again asks for today's records in the chat, from any page", async ({
   expect(new URL(page.url()).pathname).toBe("/chat");
   expect(page.url()).not.toMatch(/YP17/);
   expect(site.callsTo("audit")).toHaveLength(2);
+});
+
+test.describe("one browser, two people", () => {
+  const NEXT = "sam@example.com";
+  const LEFT = /YP17|LD21|MK15|alex@|Fiesta|Golf/;
+  const callsOf = (person: string) =>
+    site.state.calls.filter(({ token }) => whoIs(token) === person).map(({ path }) => path);
+  test.beforeEach(() => {
+    site.state.carsOf = { [PERSON]: [FIESTA, GOLF], [NEXT]: [CLIO] };
+  });
+
+  /** The next person signs in, in another tab, and no word of it reaches the first one. */
+  async function nextPersonSignsIn(page: Page) {
+    await page.context().clearCookies();
+    const other = await page.context().newPage();
+    await signIn(other, NEXT);
+    return other;
+  }
+  async function expectNextPersonsPage(page: Page) {
+    await expect(button(page, `Account, ${NEXT}`)).toBeVisible();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(LEFT);
+  }
+
+  for (const [what, name] of [
+    ["the car", "Save car, YP17 KRI"],
+    ["the conversation", "Save conversation"],
+    ["the list", "My cars"],
+  ] as const)
+    test(`an old tab asks nothing about ${what} in the next account`, async ({ page }) => {
+      await signIn(page);
+      await check(page);
+      await ask(page, "What if it is faulty?");
+      await nextPersonSignsIn(page);
+      await button(page, name).click();
+      await expectNextPersonsPage(page);
+      expect(callsOf(NEXT)).toEqual([]);
+    });
+
+  test("an old list deletes nothing of the next person", async ({ page }) => {
+    await signIn(page);
+    await button(page, "My cars").click();
+    await expect(cards(page)).toHaveCount(2);
+    await nextPersonSignsIn(page);
+    await button(page, "Delete YP17 KRI").click();
+    await button(page, "Delete").click();
+    await expectNextPersonsPage(page);
+    expect(callsOf(NEXT)).toEqual([]);
+    // And the new page works for them.
+    await button(page, "My cars").click();
+    await expect(cards(page)).toHaveCount(1);
+    await expect(cards(page)).toContainText("Renault Clio");
+  });
+
+  test("a page that opened before anybody signed in asks before it saves", async ({ page }) => {
+    await page.goto(site.origin);
+    await check(page);
+    await nextPersonSignsIn(page);
+    await button(page, "Save car, YP17 KRI").click();
+    await expect(page.getByText(/^This browser is signed in to an account now\./)).toBeVisible();
+    await expect(button(page, `Account, ${NEXT}`)).toBeVisible();
+    expect(callsOf(NEXT)).toEqual([]);
+    await button(page, "Save car, YP17 KRI").click();
+    await expect(button(page, "Saved, YP17 KRI")).toBeVisible();
+  });
+
+  test("a chat that waits never comes to somebody else", async ({ page }) => {
+    const leave = async () => {
+      await page.goto(site.origin);
+      await check(page);
+      await button(page, "Save car, YP17 KRI").click();
+      await page.getByRole("group", { name: "Sign in to save this car" }).getByRole("link").click();
+      await expect(page.getByLabel("Email address")).toBeVisible();
+    };
+    // The first person asked for a link and left. The next one asks for their own in the same tab.
+    await leave();
+    await page.getByLabel("Email address").fill(PERSON);
+    await button(page, "Send sign-in link").click();
+    await button(page, "Send a new link").click();
+    await finishSignIn(page, NEXT);
+    await expectNextPersonsPage(page);
+    // The first person came back by hand, so nothing waits any more.
+    await page.context().clearCookies();
+    await leave();
+    await page.goto(`${site.origin}/guides`);
+    await signIn(page, NEXT);
+    await expectNextPersonsPage(page);
+    // A tab waits, and the next person finishes a sign-in of their own in another.
+    await page.context().clearCookies();
+    await leave();
+    const other = await page.context().newPage();
+    await signIn(other, NEXT);
+    await expectNextPersonsPage(other);
+    expect(site.callsTo("save-car")).toEqual([]);
+  });
+
+  test("a chat from an account does not go to another account", async ({ page }) => {
+    await signIn(page);
+    await check(page);
+    await page.context().clearCookies();
+    await button(page, "Save car, YP17 KRI").click();
+    await page.getByRole("group", { name: "Sign in to save this car" }).getByRole("link").click();
+    await finishSignIn(page, NEXT);
+    await expectNextPersonsPage(page);
+    expect(callsOf(NEXT)).toEqual([]);
+  });
+
+  test("two chats wait in two tabs, and each link brings its own", async ({ page }) => {
+    const second = await page.context().newPage();
+    for (const tab of [page, second]) {
+      await tab.goto(site.origin);
+      await check(tab);
+      if (tab === second) await ask(tab, "What if it is faulty?");
+      await button(tab, "Save car, YP17 KRI").click();
+      await tab.getByRole("group", { name: "Sign in to save this car" }).getByRole("link").click();
+      await expect(tab.getByLabel("Email address")).toBeVisible();
+    }
+    await second.getByLabel("Email address").fill(PERSON);
+    await button(second, "Send sign-in link").click();
+    await expect(second.getByText("Check your email")).toBeVisible();
+    const link = await page.context().newPage();
+    await link.goto(site.neon.emails.at(-1)!.link);
+    await expect(button(link, "Saved, YP17 KRI")).toBeVisible();
+    await expect(link.getByTestId("chat-turn")).toHaveCount(2);
+    expect(await second.evaluate(() => sessionStorage.length)).toBe(0);
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(1);
+  });
+
+  test("everything that the first person saved is gone after they sign out", async ({ page }) => {
+    // Another tab of the same person, with their list open.
+    const old = await page.context().newPage();
+    await signIn(old);
+    await button(old, "My cars").click();
+    await expect(cards(old)).toHaveCount(2);
+
+    await page.goto(site.origin);
+    await check(page);
+    await ask(page, "What if it is faulty?");
+    await button(page, "Save car, YP17 KRI").click();
+    await button(page, "Save conversation").click();
+    await expect(button(page, "Saved, YP17 KRI")).toBeVisible();
+    await button(page, "My cars").click();
+    await button(page, "Open, YP17 KRI").click();
+    await expect(page.getByRole("region", { name: /^Conversation/ })).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await button(page, `Account, ${PERSON}`).click();
+    await button(page, "Sign out").click();
+    for (const tab of [page, old]) {
+      await expect(
+        tab.locator("[data-account]").getByRole("link", { name: "Sign in" }),
+      ).toBeVisible();
+      await expect(tab.locator("dialog[open]")).toHaveCount(0);
+      await expect(tab.locator("body")).not.toContainText(LEFT);
+    }
+    await page.goBack();
+    await expect(
+      page.locator("[data-account]").getByRole("link", { name: "Sign in" }),
+    ).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(LEFT);
+
+    await signIn(page, NEXT);
+    await expectNextPersonsPage(page);
+    await button(page, "My cars").click();
+    await expect(cards(page)).toHaveCount(1);
+    await expect(page.locator("body")).not.toContainText(/YP17|LD21|alex@/);
+    expect(callsOf(NEXT)).toEqual(["list"]);
+  });
 });

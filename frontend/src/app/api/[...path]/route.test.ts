@@ -7,7 +7,8 @@ import { GET, POST } from "./route";
 
 const personToken = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>());
 const forgetPersonToken = vi.hoisted(() => vi.fn<() => Promise<void>>());
-vi.mock("@/lib/signIn/neon", () => ({ personToken, forgetPersonToken }));
+const accountCode = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>());
+vi.mock("@/lib/signIn/neon", () => ({ accountCode, personToken, forgetPersonToken }));
 
 const SITE = "https://www.example.com";
 const fetched = vi.fn<typeof fetch>();
@@ -15,7 +16,7 @@ const fetched = vi.fn<typeof fetch>();
 function call(path: string, headers: Record<string, string> = { origin: SITE }, method = "POST") {
   const request = new Request(`${SITE}${path}`, {
     method,
-    headers: { "content-type": "application/json", ...headers },
+    headers: { "content-type": "application/json", "x-kerbscope-account": "a", ...headers },
     body: method === "GET" ? undefined : "{}",
   });
   const params = Promise.resolve({ path: path.split("/").slice(2) });
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetched);
   fetched.mockReset().mockImplementation(async () => Response.json({}));
   personToken.mockReset().mockResolvedValue("a.b.c");
+  accountCode.mockReset().mockResolvedValue("a");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -79,9 +81,34 @@ it.each([
   expect(fetched).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["another account", "b"],
+  ["no account", ""],
+])("refuses a call from a page that was drawn for %s", async (_, account) => {
+  for (const [path, method] of [
+    ["list", "GET"],
+    ["no-car", "GET"],
+    ["open-car", "POST"],
+    ["save-car", "POST"],
+    ["save-conversation", "POST"],
+    ["delete-car", "POST"],
+    ["delete-conversation", "POST"],
+  ] as const) {
+    const headers = { origin: SITE, "x-kerbscope-account": account };
+    expect((await call(`/api/v1/cases/${path}`, headers, method)).status, path).toBe(412);
+  }
+  expect(personToken).not.toHaveBeenCalled();
+  expect(fetched).not.toHaveBeenCalled();
+  // Checking a car has nothing to do with an account.
+  expect((await call("/api/v1/vehicles/audit", { "x-kerbscope-account": account })).status).toBe(
+    200,
+  );
+});
+
 describe("401 always means that nobody is signed in", () => {
   it("says so itself, without a call to the API", async () => {
     personToken.mockResolvedValue(undefined);
+    accountCode.mockResolvedValue(undefined);
     for (const [path, method] of [
       ["/api/v1/cases/list", "GET"],
       ["/api/v1/cases/save-car", "POST"],

@@ -72,8 +72,13 @@ export function useSaving() {
     outcome: Awaited<ReturnType<typeof saveAnswers | typeof saveCar>>,
     isAgain: boolean,
   ) {
-    if (outcome.kind === "signed-out") set(place, isAgain ? undefined : { kind: "asks" });
-    else if (outcome.kind === "refused")
+    if (outcome.kind === "signed-out") {
+      set(place, isAgain ? undefined : { kind: "asks" });
+      // What was saved is in an account that nobody is signed in to, so nothing here says "Saved" about it.
+      setChecks(new Set());
+      setRuns(new Map());
+      conversationRef.current = null;
+    } else if (outcome.kind === "refused")
       set(place, { kind: "failed", words: outcome.words, isFull: outcome.status === 409 });
     else set(place);
     return outcome.kind === "done";

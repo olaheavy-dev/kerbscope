@@ -82,7 +82,7 @@ import { nameChatStep, useChatStep } from "@/lib/chat/useChatStep";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
 import { isFinanceQuestion } from "@/lib/finance/question";
 import type { SealedAnswer } from "@/lib/saved/calls";
-import { askForChat, forgetChat, keepChat, takeChat, whenLeaving } from "@/lib/saved/comeBack";
+import { keepChat, takeChat, whenLeaving } from "@/lib/saved/comeBack";
 import { notIncluded, type PageMade } from "@/lib/saved/conversation";
 import { whenSignedIn } from "@/lib/saved/myCars";
 import { isTourRequest } from "@/lib/help/tourRequest";
@@ -492,26 +492,15 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     // The wait lets React's checks in development run this twice without losing the chat.
     void Promise.resolve().then(() => {
       if (!isShown) return;
-      const kept = takeChat<KeptChat>();
-      if (kept) {
-        resume(kept);
-        return;
-      }
-      // An email link opens a new tab, and the chat is in the first one.
+      // Only once the header says who is signed in, because the chat may be for another account.
       stopWaiting = whenSignedIn(() => {
-        if (isEmpty()) stopAsking = askForChat<KeptChat>(resume);
+        if (isEmpty()) stopAsking = takeChat<KeptChat>(resume);
       });
     });
-    // The browser can show this page again as it was left, with its chat.
-    const onShow = ({ persisted }: PageTransitionEvent) => {
-      if (persisted) forgetChat();
-    };
-    window.addEventListener("pageshow", onShow);
     return () => {
       isShown = false;
       stopWaiting();
       stopAsking();
-      window.removeEventListener("pageshow", onShow);
     };
   }, [canSave]);
   useEffect(() => {

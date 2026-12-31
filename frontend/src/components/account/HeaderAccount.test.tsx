@@ -6,13 +6,13 @@ const signedInEmail = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>(
 const loaded = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/signIn/neon", () => {
   loaded();
-  return { signedInEmail };
+  return { signedInEmail, accountCode: async () => (await signedInEmail()) && "a" };
 });
 vi.mock("next/server", () => ({ connection: async () => {} }));
 let pathname = "/with-account/guides";
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
-  useRouter: () => ({ push: () => {} }),
+  useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
 
 /** The part inside <Suspense>, as the server draws it. */

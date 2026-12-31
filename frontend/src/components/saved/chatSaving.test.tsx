@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { ChatPage } from "@/components/chat/ChatPage";
-import { leaveToSignIn } from "@/lib/saved/comeBack";
+import { forgetForTests, leaveToSignIn } from "@/lib/saved/comeBack";
+import { forgetForTests as forgetAccount, showAccount } from "@/lib/saved/person";
 import { offerMyCars, tellDeleted } from "@/lib/saved/myCars";
 import { finishSteps } from "@/testing/finishSteps";
 
@@ -80,7 +81,22 @@ beforeEach(async () => {
   sessionStorage.clear();
   await finishSteps();
 });
-afterEach(() => vi.unstubAllGlobals());
+const stops: (() => void)[] = [];
+afterEach(() => {
+  vi.unstubAllGlobals();
+  stops.splice(0).forEach((stop) => stop());
+  forgetForTests();
+  forgetAccount();
+  window.history.replaceState(null, "", "/");
+});
+/** The end of the sign-in of the chat that waits: the header then has an account. */
+function finishSignIn(account = "a") {
+  const { attempt } = JSON.parse(sessionStorage.getItem("kerbscope-come-back")!);
+  window.history.replaceState(null, "", `/#signed-in=${attempt}`);
+  forgetAccount();
+  showAccount(account);
+  stops.push(offerMyCars(() => {}));
+}
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const page = () => render(<ChatPage account={<i />} />);
@@ -211,6 +227,7 @@ describe("without a sign-in", () => {
     await finishSteps();
     saves = thenSaves;
     fetched.mockClear();
+    finishSignIn();
     page();
     await screen.findByRole("article", { name: "Result for YP17 KRI" });
     expect(sessionStorage).toHaveLength(0);
@@ -254,11 +271,22 @@ it("keeps an open chat for a person who presses Sign in in the header, and saves
   shown.unmount();
   leaveToSignIn();
   await finishSteps();
+  finishSignIn();
   page();
   await screen.findByRole("article", { name: "Result for YP17 KRI" });
   expect(screen.getAllByTestId("chat-turn").at(-1)).toHaveFocus();
   expect(calls("save-car")).toEqual([]);
   expect(sessionStorage).toHaveLength(0);
+});
+
+it("says Saved about nothing once nobody is signed in", async () => {
+  await check();
+  await ask("Is it reliable?");
+  await press("Save conversation");
+  expect(button("Saved")).toBeVisible();
+  saves = signedOut;
+  await press("Save car, YP17 KRI");
+  expect(button("Save conversation")).toBeVisible();
 });
 
 describe("a conversation", () => {

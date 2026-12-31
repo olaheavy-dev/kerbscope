@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ChevronDownIcon, PersonIcon } from "@/components/Icons";
+import { tellSignedOut } from "@/lib/saved/person";
 import { SIGN_IN_CALLS } from "@/lib/signIn/paths";
 
 /** Who is signed in, and the way out. A press opens it. A press outside, Escape or moving on closes it. */
@@ -36,6 +37,7 @@ export function AccountMenu({ email }: { email: string }) {
     try {
       const { ok } = await fetch(SIGN_IN_CALLS.signOut, { method: "POST" });
       if (!ok) throw new Error();
+      tellSignedOut();
       // A new load, so that nothing of this person stays on the page for the next one.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/");

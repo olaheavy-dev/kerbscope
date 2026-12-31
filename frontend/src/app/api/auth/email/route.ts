@@ -4,20 +4,20 @@ import { emailAddress } from "@/lib/signIn/emailAddress";
 import { countEmail } from "@/lib/signIn/emailLimits";
 import { answer, answerFailure, readCall, refusedCall } from "@/lib/signIn/handle";
 import { isNeverSent } from "@/lib/signIn/neonCalls";
-import { returnPath, SIGN_IN_CALLS } from "@/lib/signIn/paths";
+import { attemptIn, returnPath, SIGN_IN_CALLS } from "@/lib/signIn/paths";
 import { signInSettings } from "@/lib/signIn/settings";
 
 export async function POST(request: Request) {
   const refused = refusedCall(request);
   if (refused) return refused;
-  const { email, to } = await readCall(request);
+  const { email, to, attempt } = await readCall(request);
   const address = emailAddress(email);
   if (!address) return answer("wrong-email");
   const counted = countEmail(address, visitorCode(request.headers), signInSettings().limits);
   if ("limit" in counted) return answer(counted.limit);
   const { sendLink } = await import("@/lib/signIn/neon");
   try {
-    if (await sendLink(address, returnPath(to))) return answer("sent");
+    if (await sendLink(address, returnPath(to), attemptIn(attempt))) return answer("sent");
     counted.noEmail();
     return answer("wrong-email");
   } catch (error) {

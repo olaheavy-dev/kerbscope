@@ -6,6 +6,7 @@ import { visitorCode, visitorHeaders } from "@/lib/api/visitor";
 import { backendCredentials, isAboutPerson } from "@/lib/auth";
 import { watchCall } from "@/lib/errors/calls";
 import { withOurAnswer } from "@/lib/saved/saveCar";
+import { ACCOUNT_HEADER, OTHER_ACCOUNT } from "@/lib/signIn/paths";
 import { isFromOurPage } from "@/lib/signIn/sameSite";
 import { isSignInOn, signInSettings } from "@/lib/signIn/settings";
 
@@ -22,6 +23,15 @@ async function handle(request: Request, { params }: RouteContext<"/api/[...path]
       return problem(403, "Forbidden", "This call did not come from a page of this website.");
   }
   const watch = watchCall(pathname, visitorCode(request.headers));
+  // The page was drawn for one account, and another one can be signed in since (src/lib/saved/person.ts).
+  if (isPersonal) {
+    const { accountCode } = await import("@/lib/signIn/neon");
+    const now = await accountCode();
+    if (now && now !== request.headers.get(ACCOUNT_HEADER)) {
+      watch.onEnd(OTHER_ACCOUNT, "answered");
+      return problem(OTHER_ACCOUNT, "Precondition Failed", "Another account is signed in now.");
+    }
+  }
   const { path } = await params;
   let person: Record<string, string>;
   try {

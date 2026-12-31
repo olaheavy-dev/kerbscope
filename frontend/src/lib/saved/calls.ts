@@ -1,6 +1,8 @@
 import { api } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { OTHER_ACCOUNT } from "@/lib/signIn/paths";
 
+import { accountHeaders, onOtherAccount } from "./person";
 import { FAILED } from "./words";
 
 type Schemas = components["schemas"];
@@ -38,6 +40,10 @@ async function outcome<Sent, Data>(
     const { status } = response;
     if (response.ok) return { kind: "done", data: read(data) };
     if (status === 401) return { kind: "signed-out" };
+    if (status === OTHER_ACCOUNT) {
+      onOtherAccount();
+      return { kind: "refused", words: FAILED.otherAccount, status };
+    }
     return { kind: "refused", words: wordsOf(error, status, failed), status };
   } catch {
     // No connection, or an answer that we cannot read.
@@ -54,27 +60,30 @@ function needed<Data>(sent: Data | undefined): Data {
 /** The browser names the car. Our web server adds our short answer (saveCar.ts). */
 export const saveCar = (registrationNumber: string) =>
   outcome(
-    api.POST("/v1/cases/save-car", { body: { registrationNumber } }),
+    api.POST("/v1/cases/save-car", { ...accountHeaders(), body: { registrationNumber } }),
     FAILED.save,
     (sent) => ({ keptEarlier: needed(sent).keptEarlier }),
   );
 
 export const saveAnswers = (conversationId: string, answers: SealedAnswer[]) =>
   outcome(
-    api.POST("/v1/cases/save-conversation", { body: { conversationId, answers } }),
+    api.POST("/v1/cases/save-conversation", {
+      ...accountHeaders(),
+      body: { conversationId, answers },
+    }),
     FAILED.save,
     () => null,
   );
 
 export const listCars = () =>
-  outcome(api.GET("/v1/cases/list"), FAILED.load, (sent): SavedCars => {
+  outcome(api.GET("/v1/cases/list", accountHeaders()), FAILED.load, (sent): SavedCars => {
     const { cars, hasMore, answersWithNoCar } = needed(sent);
     return { cars, hasMore, answersWithNoCar: Number(answersWithNoCar) };
   });
 
 export const openCar = (registrationNumber: string) =>
   outcome(
-    api.POST("/v1/cases/open-car", { body: { registrationNumber } }),
+    api.POST("/v1/cases/open-car", { ...accountHeaders(), body: { registrationNumber } }),
     FAILED.load,
     (sent): SavedAnswers => {
       const { answers, hasMore } = needed(sent);
@@ -83,21 +92,21 @@ export const openCar = (registrationNumber: string) =>
   );
 
 export const openGeneral = () =>
-  outcome(api.GET("/v1/cases/no-car"), FAILED.load, (sent): SavedAnswers => {
+  outcome(api.GET("/v1/cases/no-car", accountHeaders()), FAILED.load, (sent): SavedAnswers => {
     const { answers, hasMore } = needed(sent);
     return { answers, hasMore };
   });
 
 export const deleteCar = (registrationNumber: string) =>
   outcome(
-    api.POST("/v1/cases/delete-car", { body: { registrationNumber } }),
+    api.POST("/v1/cases/delete-car", { ...accountHeaders(), body: { registrationNumber } }),
     FAILED.delete,
     () => null,
   );
 
 export const deleteConversation = (conversationId: string) =>
   outcome(
-    api.POST("/v1/cases/delete-conversation", { body: { conversationId } }),
+    api.POST("/v1/cases/delete-conversation", { ...accountHeaders(), body: { conversationId } }),
     FAILED.delete,
     () => null,
   );

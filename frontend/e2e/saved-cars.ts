@@ -80,6 +80,8 @@ export async function startSavedSite() {
   let runs = 0;
   const state = {
     cars: [] as { registrationNumber: string }[],
+    /** For two people: what each has, by email address. The others share `cars`. */
+    carsOf: {} as Record<string, { registrationNumber: string }[]>,
     answers: ANSWERS as object[],
     general: 0,
     hasMore: false,
@@ -90,7 +92,7 @@ export async function startSavedSite() {
     calls: [] as { path: string; body: Record<string, unknown>; token?: string }[],
   };
 
-  function reply(path: string, body: Record<string, unknown>): [number, object?] {
+  function reply(path: string, body: Record<string, unknown>, who = ""): [number, object?] {
     const refused = state.refuse[path];
     if (refused) return refused;
     switch (path) {
@@ -121,7 +123,14 @@ export async function startSavedSite() {
         state.cars = [FIESTA, ...state.cars.filter((each) => each !== FIESTA)];
         return [200, { keptEarlier: false }];
       case "list":
-        return [200, { cars: state.cars, answersWithNoCar: state.general, hasMore: state.hasMore }];
+        return [
+          200,
+          {
+            cars: state.carsOf[who] ?? state.cars,
+            answersWithNoCar: state.general,
+            hasMore: state.hasMore,
+          },
+        ];
       case "open-car":
         return [200, { car: FIESTA, answers: state.answers, hasMore: false }];
       case "no-car":
@@ -149,7 +158,7 @@ export async function startSavedSite() {
       const body = text.startsWith("{") ? JSON.parse(text) : {};
       state.calls.push({ path, body, token: request.headers.authorization });
       await state.until;
-      const [status, json] = reply(path, body);
+      const [status, json] = reply(path, body, whoIs(request.headers.authorization));
       response.writeHead(status, { "content-type": "application/json" });
       response.end(json && JSON.stringify(json));
     });
@@ -192,6 +201,10 @@ export async function startSavedSite() {
     },
   };
 }
+
+/** The email address in a token of the stand-in for Neon. */
+export const whoIs = (token?: string): string =>
+  token ? JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString()).email : "";
 
 async function bodyOf(request: IncomingMessage) {
   let text = "";

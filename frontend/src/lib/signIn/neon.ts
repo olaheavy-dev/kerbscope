@@ -8,6 +8,8 @@ import "server-only";
 // follow the link in the email or to go through Google. Neon sends it back to FINISH_PATH with a word that is good
 // once, and only together with the cookie that this browser got when it asked. So a link works in that browser only.
 // https://neon.com/docs/auth/reference/nextjs-server
+import { createHmac } from "node:crypto";
+
 import {
   NEON_AUTH_SESSION_CHALLENGE_COOKIE_NAME as CHALLENGE_COOKIE,
   NEON_AUTH_SESSION_COOKIE_NAME as SESSION_COOKIE,
@@ -83,10 +85,11 @@ type EmailLink = {
 
 type Way = "email" | "google";
 
-function finishAddress(way: Way, to: string): string {
+function finishAddress(way: Way, to: string, attempt?: string): string {
   const url = new URL(FINISH_PATH, signInSettings().siteOrigin);
   url.searchParams.set("way", way);
   url.searchParams.set("to", to);
+  if (attempt) url.searchParams.set("attempt", attempt);
   return url.href;
 }
 
@@ -97,8 +100,8 @@ const OUR_FAULTS = [401, 403, 404];
  * Asks Neon to send a link. `false` means that the address has a wrong form. Any other refusal of one address looks
  * the same as a sent email, so that nobody can find out who has an account.
  */
-export async function sendLink(email: string, to: string): Promise<boolean> {
-  const address = finishAddress("email", to);
+export async function sendLink(email: string, to: string, attempt?: string): Promise<boolean> {
+  const address = finishAddress("email", to, attempt);
   const { error } = await ask(() =>
     (neon().signIn as unknown as EmailLink).magicLink({
       email,
@@ -114,8 +117,8 @@ export async function sendLink(email: string, to: string): Promise<boolean> {
 }
 
 /** The address of Google's page, where the browser goes next. */
-export async function googleAddress(to: string): Promise<string> {
-  const address = finishAddress("google", to);
+export async function googleAddress(to: string, attempt?: string): Promise<string> {
+  const address = finishAddress("google", to, attempt);
   const { data } = await ask<{ url?: string }>(() =>
     neon().signIn.social({
       provider: "google",
@@ -161,14 +164,30 @@ export async function finishSignIn(from: URLSearchParams): Promise<ReturnState |
   return "unavailable";
 }
 
-/** The email address of the person who is signed in, from our own signed cookie. It never asks Neon. */
-export async function signedInEmail(): Promise<string | undefined> {
+/** The person who is signed in, from our own signed cookie. It never asks Neon. */
+async function signedInUser(): Promise<{ id?: string; email?: string } | undefined> {
   const jar = await cookies();
   const data = jar.get(DATA_COOKIE)?.value;
   if (!data || !jar.get(SESSION_COOKIE)?.value) return;
   const { valid, payload } = await validateSessionData(data, signInSettings().cookieSecret);
-  const { user } = (valid && payload ? payload : {}) as { user?: { email?: string } | null };
-  return user?.email;
+  const { user } = (valid && payload ? payload : {}) as {
+    user?: { id?: string; email?: string } | null;
+  };
+  return user ?? undefined;
+}
+
+export const signedInEmail = async () => (await signedInUser())?.email;
+
+/**
+ * A code for the account that is signed in, for our own pages (src/lib/saved/person.ts). It is the same for one
+ * account, and nobody can make the id or the email address from it.
+ */
+export async function accountCode(): Promise<string | undefined> {
+  const id = (await signedInUser())?.id;
+  if (!id) return;
+  return createHmac("sha256", signInSettings().cookieSecret)
+    .update(`account ${id}`)
+    .digest("base64url");
 }
 
 /**

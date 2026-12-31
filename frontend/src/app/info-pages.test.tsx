@@ -239,10 +239,11 @@ describe("what the privacy page says about the browser", () => {
     );
     // Sign-in has cookies, and it is off. Its one file is loaded only when it is on, as the next tests hold. The
     // sentence about cookies must change before accounts open (#567). So must the first one: during a sign-in from
-    // "Save", this tab keeps the chat with its number plates for 30 minutes at most (#586). It never does while
+    // "Save", this tab keeps the chat with its number plates for 30 minutes at most, and after a sign-out it keeps a random word (#586). It never does while
     // sign-in is off, as src/components/saved/chatSaving.test.tsx holds.
     expect(using(/sessionStorage|indexedDB|document\.cookie|\bcookies\(\)/)).toEqual([
       "/src/lib/saved/comeBack.ts",
+      "/src/lib/saved/person.ts",
       "/src/lib/signIn/neon.ts",
     ]);
     expect(using(/@neon\/auth\//)).toEqual(["/src/lib/signIn/neon.ts"]);
