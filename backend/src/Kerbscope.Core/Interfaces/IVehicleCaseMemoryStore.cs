@@ -1,3 +1,5 @@
+using Kerbscope.Core.Models;
+
 namespace Kerbscope.Core.Interfaces;
 
 public sealed record VehicleCaseRunRecord(
@@ -25,6 +27,9 @@ public sealed record VehicleCaseFileRecord(
     string? Model,
     DateOnly? MotExpiryDate,
     DateOnly? CheckedOn,
+    string? Colour,
+    string? BodyArchetype,
+    ShortAnswer? ShortAnswer,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<VehicleCaseRunRecord> Runs)
@@ -47,25 +52,51 @@ public sealed record VehicleCaseSummaryRecord(
     string? Make,
     string? Model,
     DateOnly? MotExpiryDate,
-    DateOnly? CheckedOn);
+    DateOnly? CheckedOn,
+    string? Colour,
+    string? BodyArchetype,
+    ShortAnswer? ShortAnswer);
 
-/// <param name="Cars">The newest first. One with no <c>CheckedOn</c> holds only a saved conversation.</param>
-/// <param name="HasMore">True when older cars are saved too.</param>
+/// <param name="Cars">
+/// The newest first. One with no <c>CheckedOn</c> holds only a saved conversation. When there are more than
+/// <see cref="SavedLimits.Listed"/>, only such ones are left out, and never a saved car.
+/// </param>
+/// <param name="HasMore">True when some are left out.</param>
 public sealed record SavedCases(IReadOnlyList<VehicleCaseSummaryRecord> Cars, bool HasMore, int AnswersWithNoCar)
 {
-    public const int MostCars = 50;
-
     /// <summary>Stands in place of a number plate for the answers about no car.</summary>
     public const string NoCar = "GENERAL";
+
+    /// <summary>The one person whose runs these are, or null when there is no run. Both stores check a save with it.</summary>
+    public static string? OwnerOf(Guid conversationId, IReadOnlyList<VehicleCaseRunRecord> runs)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        if (conversationId == Guid.Empty)
+        {
+            throw new ArgumentException("A conversation needs an id of its own.", nameof(conversationId));
+        }
+
+        foreach (var run in runs)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
+        }
+
+        var owners = runs.Select(run => run.OwnerId.Trim()).Distinct(StringComparer.Ordinal).ToArray();
+        return owners.Length > 1
+            ? throw new ArgumentException("One conversation belongs to one person.", nameof(runs))
+            : owners.SingleOrDefault();
+    }
 }
 
 /// <summary>
 /// Our short result of one check, which a saved car keeps until the person deletes it. It never holds the
-/// records from DVLA or DVSA. The table has a column for our short answer too, which is empty until there is
-/// a line that the server can give.
+/// records from DVLA or DVSA.
 /// </summary>
 /// <param name="MotExpiryDate">The MOT's last day, or null when there is none or it is not known.</param>
 /// <param name="CheckedOn">The UK day of the check.</param>
+/// <param name="Colour">As DVLA records it, or null when it is not known.</param>
+/// <param name="BodyArchetype">Our word for the shape, such as "hatchback", or null when it is not known.</param>
+/// <param name="ShortAnswer">Null when the save came without one.</param>
 public sealed record SavedCar(
     string RegistrationNumber,
     string VehicleSource,
@@ -73,11 +104,24 @@ public sealed record SavedCar(
     string? Make,
     string? Model,
     DateOnly? MotExpiryDate,
-    DateOnly CheckedOn);
+    DateOnly CheckedOn,
+    string? Colour = null,
+    string? BodyArchetype = null,
+    ShortAnswer? ShortAnswer = null);
 
-/// <param name="Car">What is saved now.</param>
+/// <param name="Car">What is saved now. Null when the person has the most cars already, so nothing was written.</param>
 /// <param name="KeptEarlier">True when an earlier save stayed, and this one was not written.</param>
-public sealed record SaveCarResult(SavedCar Car, bool KeptEarlier);
+public sealed record SaveCarResult(SavedCar? Car, bool KeptEarlier);
+
+public enum SaveConversationResult
+{
+    /// <summary>Every answer is saved now. Those that were saved before stay as they were.</summary>
+    Saved,
+    /// <summary>It would be one conversation more than a person may keep. Nothing was written.</summary>
+    TooManyConversations,
+    /// <summary>It would be more answers than one conversation may hold. Nothing was written.</summary>
+    TooManyAnswers
+}
 
 /// <summary>
 /// Durable persistence boundary for owner-scoped Kerbscope Vehicle Case Files and specialist runs.
@@ -93,14 +137,23 @@ public interface IVehicleCaseMemoryStore
     /// replaced. The store decides this in the same step as the write, so a full save made at the same
     /// moment is never replaced.
     /// </param>
+    /// <remarks>A car that is saved already can always be saved again. One more than the limit is refused.</remarks>
     Task<SaveCarResult> SaveCarAsync(
         string ownerId,
         SavedCar car,
         bool keepSavedCheck = false,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Saves all the runs or none. A run whose id is already saved stays as it is.</summary>
-    Task AppendAgentRunsAsync(
+    /// <summary>
+    /// Saves all the runs or none, for the one person who owns them. A run whose id is already saved stays as it
+    /// is, also in its own conversation, and does not count again.
+    /// </summary>
+    /// <param name="conversationId">
+    /// Made by the browser, so it means something only together with the person. Another person's conversation
+    /// with the same id is another conversation.
+    /// </param>
+    Task<SaveConversationResult> SaveConversationAsync(
+        Guid conversationId,
         IReadOnlyList<VehicleCaseRunRecord> runs,
         CancellationToken cancellationToken = default);
 

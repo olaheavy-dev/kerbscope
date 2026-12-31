@@ -54,14 +54,16 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 - A read uses `AsNoTracking`, asks only for the columns that it needs, and every list has a limit.
 - One statement does one job. No query runs in a loop: a test counts the commands of each store call.
 - Cancellation tokens are passed on. Nothing is tried again by itself, because a second try could count money or a rating twice.
-- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, `AppendAgentRunsAsync` took the place of `AppendAgentRunAsync` and saves a whole list with one statement, each write of saved records takes the person's lock before its statement, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
+- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, `SaveConversationAsync` took the place of `AppendAgentRunAsync` and saves a whole list with one statement, both count what the person has in that same statement, each write of saved records takes the person's lock before its statement, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
 - A new query gets its plan read with `EXPLAIN` on enough rows. An index comes by a migration, when the plan shows the need.
 
 ### What a saved car keeps
 
-A car is saved only when a signed-in person asks, with `POST /v1/cases/save-car` (#559). A check or a question saves nothing. A row of `vehicle_case_files` then holds the number plate, make, model, the MOT's last day and the UK day of the check, and where the records came from. The records of DVLA and DVSA are not written. The columns `latest_vehicle_json` and `latest_verification_json` are no longer read, and a save empties them for its row: they stay until a later release, because the last one still writes them. The column `short_answer` is empty, because the server has no short answer yet.
+A car is saved only when a signed-in person asks, with `POST /v1/cases/save-car` (#559). A check or a question saves nothing. A row of `vehicle_case_files` then holds the number plate, make, model, the MOT's last day and the UK day of the check, the colour, the body shape (`body_archetype`), our short answer, and where the records came from. The records of DVLA and DVSA are not written. The columns `latest_vehicle_json` and `latest_verification_json` are no longer read, and a save empties them for its row: they stay until a later release, because the last one still writes them.
 
-A save while DVSA does not answer leaves a car that was saved with DVSA as it was, and replaces one that was saved without it. A save that fails or takes more than 5 seconds answers 503.
+Everything comes from the server's own check, except our short answer (#584). Its rules are in `frontend/src/lib/vehicles/buyerAnswer.ts`, so our web server works it out and sends a code: `{ "code": "items", "count": 2 }`. The API takes only the codes in `ShortAnswer.cs`, and a count of 1 to 999 only with `items`. Anything else answers 400. A test compares the codes with the rules in that file. The columns `short_answer` and `short_answer_count` hold the code and the count, never the words. A new save without an answer empties them, because the old answer was about the old check.
+
+A save while DVSA does not answer leaves a car that was saved with DVSA as it was, with its short answer, and replaces one that was saved without it. A save that fails or takes more than 5 seconds answers 503.
 
 ### What a saved conversation keeps
 
@@ -69,13 +71,31 @@ A conversation is saved only when a signed-in person asks, with `POST /v1/cases/
 
 The server saves only its own words. Each result that may be saved carries a `saveSeal`: the fields to keep and an HMAC-SHA256 over them. The key is made when the server starts and is only in its memory, so a seal ends after 24 hours, or sooner when the server restarts. With more than one server at a time, they will need one shared key.
 
-A call takes 1 to 10 answers and at most 64 KB. Answers have no fixed length, so long ones reach 64 KB before there are 10, and a call that is too large answers 413 and saves nothing. One wrong or old seal saves none of them, and the call answers 409. Saving the same answer again changes nothing. A seal names no person, so the id of a saved run is made from the answer's id and the person's: another person gets a copy of their own. A save that fails or takes more than 5 seconds answers 503. The car's row takes the time of the save, so it is at the top of the list, and each run keeps the time of its question.
+Each call names the conversation with `conversationId`, a UUID that the browser makes once for each conversation. It is kept with each run, and it is only ever read together with the person, so the same id from two people is two conversations. A row from before #584 has no conversation, and counts as none.
+
+A call takes 1 to 10 answers and at most 64 KB. Answers have no fixed length, so long ones reach 64 KB before there are 10, and a call that is too large answers 413 and saves nothing. One wrong or old seal saves none of them, and the call answers 409 with the code `answers-refused`. Saving the same answer again changes nothing, also under another `conversationId`. A seal names no person, so the id of a saved run is made from the answer's id and the person's: another person gets a copy of their own. A save that fails or takes more than 5 seconds answers 503. The car's row takes the time of the save, so it is at the top of the list, and each run keeps the time of its question.
 
 ### Listing, opening and deleting
 
-A signed-in person reads and deletes their own records, and nobody else's (#565). `GET /v1/cases/list` gives the newest 50 cars with our short result, whether older ones exist, and how many answers with no car are saved. A car with only a saved conversation is in the list too, with no day of a check. `POST /v1/cases/open-car` gives one car with its newest 200 answers, and `GET /v1/cases/no-car` the newest 200 with no car. Both also give how many answers are saved in all (`savedAnswers`) and whether older ones are left out (`hasMore`). No cache may keep what these three calls reply (`Cache-Control: no-store`). `POST /v1/cases/delete-car` with a plate, and `delete-no-car` and `delete-all` with `{}`, delete, and answer 204 also when there was nothing to delete. A number plate comes only in a body. A call that fails or takes more than 5 seconds answers 503.
+A signed-in person reads and deletes their own records, and nobody else's (#565). `GET /v1/cases/list` gives the cars with our short result, the newest first, and how many answers with no car are saved. A car with only a saved conversation is in the list too, with no day of a check. The list holds 250 cars: room for all 50 saved cars, and for one car for each of the 200 conversations. One conversation can be about several cars, so there can be more. Then only the oldest cars with no day of a check are left out, never a saved car, and `hasMore` is true. They show when a newer one is deleted, and `open-car` and `delete-car` work for them all the time. `POST /v1/cases/open-car` gives one car with its newest 200 answers, and `GET /v1/cases/no-car` the newest 200 with no car. Both also give how many answers are saved in all (`savedAnswers`) and whether older ones are left out (`hasMore`). No cache may keep what these three calls reply (`Cache-Control: no-store`). `POST /v1/cases/delete-car` with a plate, and `delete-no-car` and `delete-all` with `{}`, delete, and answer 204 also when there was nothing to delete. A number plate comes only in a body. A call that fails or takes more than 5 seconds answers 503.
 
 Every save and delete first takes a PostgreSQL advisory lock for that person, and holds it to the end of its transaction. So they take turns, and the later one wins. The lock is named by two numbers, and the lock of `migrate` by one, which PostgreSQL keeps apart.
+
+### The most that one person keeps
+
+| What | Most | Reply past it |
+| --- | --- | --- |
+| Saved cars | 50 | 409, `too-many-cars` |
+| Conversations | 200 | 409, `too-many-conversations` |
+| Answers in one conversation | 100, which is ten full calls | 409, `conversation-full` |
+
+The owner chose the first two (#584). The third is ours, because without it one conversation could hold any number of answers. They are the settings `SavedLimits__Cars`, `SavedLimits__Conversations` and `SavedLimits__AnswersInAConversation`. A lower one deletes nothing.
+
+- The reply is `{ "error": "<words for the person>", "code": "<one of the above>" }`, and nothing is written.
+- A car that is saved already can always be saved again. A car with only a conversation is not a saved car: it does not count, and saving it takes one of the 50 places.
+- Only answers that are new count, so a save that adds nothing is never refused.
+- A conversation counts until its last answer is deleted. Answers are deleted with their car, or with all the answers that have no car.
+- The save counts in its own statement, after it has the person's lock, so two saves at the same moment cannot pass a limit. The index `ix_vehicle_case_runs_owner_conversation` answers the count of conversations. The count of cars uses the primary key.
 
 ### Limits and indexes
 

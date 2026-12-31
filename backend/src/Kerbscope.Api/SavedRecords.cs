@@ -24,7 +24,8 @@ public static class SavedRecords
             : Results.Ok(new SavedCarsResponse(
                 [
                     .. saved.Cars.Select(car => new SavedCarItem(
-                        car.RegistrationNumber, car.Make, car.Model, car.MotExpiryDate, car.CheckedOn, car.RunCount))
+                        car.RegistrationNumber, car.Make, car.Model, car.MotExpiryDate, car.CheckedOn,
+                        car.Colour, car.BodyArchetype, car.ShortAnswer, car.RunCount))
                 ],
                 saved.HasMore,
                 saved.AnswersWithNoCar));
@@ -52,7 +53,8 @@ public static class SavedRecords
         return read.File is { } file
             ? Results.Ok(new OpenCarResponse(
                 new SavedCarItem(
-                    file.RegistrationNumber, file.Make, file.Model, file.MotExpiryDate, file.CheckedOn, file.RunCount),
+                    file.RegistrationNumber, file.Make, file.Model, file.MotExpiryDate, file.CheckedOn,
+                    file.Colour, file.BodyArchetype, file.ShortAnswer, file.RunCount),
                 Answers(file),
                 HasMore(file)))
             : NotFound();

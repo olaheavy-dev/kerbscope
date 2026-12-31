@@ -58,7 +58,10 @@ public sealed class KerbscopeDbContext(DbContextOptions<KerbscopeDbContext> opti
             table.Property(row => row.LatestVerificationJson).HasColumnName("latest_verification_json");
             table.Property(row => row.Make).HasColumnName("make");
             table.Property(row => row.Model).HasColumnName("model");
+            table.Property(row => row.Colour).HasColumnName("colour");
+            table.Property(row => row.BodyArchetype).HasColumnName("body_archetype");
             table.Property(row => row.ShortAnswer).HasColumnName("short_answer");
+            table.Property(row => row.ShortAnswerCount).HasColumnName("short_answer_count");
             table.Property(row => row.MotExpiryDate).HasColumnName("mot_expiry_date");
             table.Property(row => row.CheckedOn).HasColumnName("checked_on");
             table.Property(row => row.CreatedAt).HasColumnName("created_at");
@@ -72,6 +75,7 @@ public sealed class KerbscopeDbContext(DbContextOptions<KerbscopeDbContext> opti
             table.Property(row => row.RunId).HasColumnName("run_id").ValueGeneratedNever();
             table.Property(row => row.OwnerId).HasColumnName("owner_id");
             table.Property(row => row.RegistrationNumber).HasColumnName("registration_number");
+            table.Property(row => row.ConversationId).HasColumnName("conversation_id");
             table.Property(row => row.AgentId).HasColumnName("agent_id");
             table.Property(row => row.AgentName).HasColumnName("agent_name");
             table.Property(row => row.Intent).HasColumnName("intent");
@@ -90,6 +94,9 @@ public sealed class KerbscopeDbContext(DbContextOptions<KerbscopeDbContext> opti
             // It begins with the foreign key's columns, so EF adds no index of its own for that key.
             table.HasIndex(row => new { row.OwnerId, row.RegistrationNumber, row.CreatedAt })
                 .HasDatabaseName("ix_vehicle_case_runs_owner_reg_created");
+            // Each save counts the person's conversations, and this index alone answers that.
+            table.HasIndex(row => new { row.OwnerId, row.ConversationId })
+                .HasDatabaseName("ix_vehicle_case_runs_owner_conversation");
         });
     }
 }
@@ -129,7 +136,11 @@ internal sealed class CaseFileRow
     public string? LatestVerificationJson { get; set; }
     public string? Make { get; set; }
     public string? Model { get; set; }
+    public string? Colour { get; set; }
+    public string? BodyArchetype { get; set; }
+    /// <summary>The code of our short answer, not its words (Kerbscope.Core.Models.ShortAnswer).</summary>
     public string? ShortAnswer { get; set; }
+    public int? ShortAnswerCount { get; set; }
     public DateOnly? MotExpiryDate { get; set; }
     public DateOnly? CheckedOn { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -141,6 +152,8 @@ internal sealed class CaseRunRow
     public Guid RunId { get; set; }
     public required string OwnerId { get; set; }
     public required string RegistrationNumber { get; set; }
+    /// <summary>Empty in a row from before conversations had an id (#584).</summary>
+    public Guid? ConversationId { get; set; }
     public required string AgentId { get; set; }
     public required string AgentName { get; set; }
     public required string Intent { get; set; }

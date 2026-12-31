@@ -73,7 +73,7 @@ public sealed class SavedListTests
     }
 
     private static Task SaveAnswersAsync(HttpClient client, params JsonElement[] seals) =>
-        SendAsync(client, "/v1/cases/save-conversation", new { answers = seals });
+        SendAsync(client, "/v1/cases/save-conversation", new { conversationId = Guid.NewGuid(), answers = seals });
 
     private static string[] Names(JsonElement element) =>
         [.. element.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal)];
@@ -106,7 +106,7 @@ public sealed class SavedListTests
         Assert.Equal(["answersWithNoCar", "cars", "hasMore"], Names(list));
         Assert.Equal([Plate, Other], Plates(list));
         var first = list.GetProperty("cars")[0];
-        Assert.Equal(["checkedOn", "make", "model", "motExpiryDate", "registrationNumber", "savedAnswers"], Names(first));
+        Assert.Equal(["bodyArchetype", "checkedOn", "colour", "make", "model", "motExpiryDate", "registrationNumber", "savedAnswers", "shortAnswer"], Names(first));
         Assert.Equal(("FORD", 2), (first.GetProperty("make").GetString(), first.GetProperty("savedAnswers").GetInt32()));
         Assert.Equal(0, list.GetProperty("cars")[1].GetProperty("savedAnswers").GetInt32());
         Assert.DoesNotContain("alice", list.GetRawText(), StringComparison.Ordinal);
@@ -183,26 +183,40 @@ public sealed class SavedListTests
         Assert.Equal((1, 0), await LeftAsync(server));
     }
 
-    /// <summary>A save can only keep 50 cars later (step 5). Until then the list says when there are more.</summary>
+    /// <summary>50 cars and 200 conversations, each about a car of its own, fit. Only then is a conversation left out.</summary>
     [Fact]
-    public async Task TheList_HoldsTheNewest50_AndSaysThatThereAreMore()
+    public async Task TheList_HasEverySavedCar_AndSaysWhenOlderConversationsAreLeftOut()
     {
         await using var server = Server();
         using var client = SignedIn(server);
-        for (var i = 0; i < 51; i++)
+        for (var i = 0; i < 50; i++)
         {
             await Store(server).SaveCarAsync(
                 "alice", new SavedCar($"YP{i:D2}KRI", "mock", "mock", "FORD", null, null, new DateOnly(2026, 12, 30)));
         }
 
+        // Later than every car, and one more than the list has room for.
+        for (var i = 0; i < 201; i += 3)
+        {
+            await Store(server).SaveConversationAsync(Guid.NewGuid(),
+                [.. Enumerable.Range(i, 3).Select(car => Answer($"LD{car % 100:D2}VI{(char)('A' + (car / 100))}", $"{car}", DateTimeOffset.UtcNow))]);
+        }
+
         var list = await ReadAsync(client, List);
-        await SendAsync(client, DeleteCar, new { registrationNumber = "YP50KRI" });
+        await SendAsync(client, DeleteCar, new { registrationNumber = "LD00VIC" });
         var after = await ReadAsync(client, List);
 
-        Assert.Equal((50, true), (Plates(list).Length, list.GetProperty("hasMore").GetBoolean()));
-        Assert.Equal((50, false), (Plates(after).Length, after.GetProperty("hasMore").GetBoolean()));
-        Assert.Contains("YP00KRI", Plates(after));
+        Assert.Equal((250, true), (Plates(list).Length, list.GetProperty("hasMore").GetBoolean()));
+        Assert.Equal(50, Plates(list).Count(plate => plate.EndsWith("KRI", StringComparison.Ordinal)));
+        // The newest first still holds, so the saved cars are the last ones here.
+        Assert.Equal("YP00KRI", Plates(list)[^1]);
+        Assert.StartsWith("LD", Plates(list)[0], StringComparison.Ordinal);
+        Assert.Equal((250, false), (Plates(after).Length, after.GetProperty("hasMore").GetBoolean()));
+        Assert.Empty(((string[])["LD00VIA", "LD01VIA", "LD02VIA"]).Except(Plates(after)));
     }
+
+    private static VehicleCaseRunRecord Answer(string plate, string question, DateTimeOffset askedAt) =>
+        new(Guid.NewGuid(), "alice", plate, "a", "A", "i", "r", "s", question, "s", false, null, askedAt);
 
     [Fact]
     public async Task DeletingACar_TakesItsAnswers_AndNothingElse_AndTheySaveAgain()
@@ -320,11 +334,12 @@ public sealed class SavedListTests
         await using var server = Server();
         using var client = SignedIn(server);
         var start = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-        await Store(server).AppendAgentRunsAsync(
-        [
-            .. Enumerable.Range(0, answers).Select(i => new VehicleCaseRunRecord(
-                Guid.NewGuid(), "alice", key, "a", "A", "i", "r", "s", $"{i}", "s", false, null, start.AddSeconds(i)))
-        ]);
+        // One conversation holds at most 100 answers.
+        foreach (var part in Enumerable.Range(0, answers).Chunk(100))
+        {
+            await Store(server).SaveConversationAsync(
+                Guid.NewGuid(), [.. part.Select(i => Answer(key, $"{i}", start.AddSeconds(i)))]);
+        }
 
         var opened = key == "GENERAL" ? await ReadAsync(client, NoCar) : await ReadAsync(client, OpenCar, new { registrationNumber = key });
 

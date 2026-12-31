@@ -29,10 +29,11 @@ public sealed class NoAccountTests
             return Task.FromResult(new SaveCarResult(car, KeptEarlier: false));
         }
 
-        public Task AppendAgentRunsAsync(IReadOnlyList<VehicleCaseRunRecord> runs, CancellationToken cancellationToken = default)
+        public Task<SaveConversationResult> SaveConversationAsync(
+            Guid conversationId, IReadOnlyList<VehicleCaseRunRecord> runs, CancellationToken cancellationToken = default)
         {
-            Calls.Enqueue(nameof(AppendAgentRunsAsync));
-            return Task.CompletedTask;
+            Calls.Enqueue(nameof(SaveConversationAsync));
+            return Task.FromResult(SaveConversationResult.Saved);
         }
 
         public Task<VehicleCaseFileRecord?> GetCaseAsync(
