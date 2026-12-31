@@ -19,6 +19,10 @@ public sealed record GuidePassage(string FactId, IReadOnlyList<PassageWords> Wor
         hit.Where,
         hit.Citation);
 
+    /// <summary>Titles say nothing here, because one part alone has none in an answer.</summary>
+    internal bool ShowsAllOf(GuidePassage other) => Citation == other.Citation
+        && other.Words.All(part => Words.Any(mine => mine.Words == part.Words));
+
     /// <summary>
     /// In an answer that is only text, and in a saved one: the source, its licence by name, and the words. On one line,
     /// because the page reads each line of an answer as one fact.
