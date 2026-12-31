@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail on three mistakes in the workflows that nothing else would show.
+"""Fail on four mistakes in the workflows that nothing else would show.
 
 - ci.yml leaves out a part of a browser suite: its tests are lost while `make check` stays green.
+- A required check that sums up other jobs leaves one out, or does not run when one fails (#638).
 - A workflow in the merge queue uses actions/checkout without Git's limit for a stuck download (#345):
   one stuck `git fetch` then takes a pull request out of the queue.
 - A job in these files can publish an image, other than the one that the owner allowed, on `main` only (#274).
@@ -21,6 +22,8 @@ ROW = re.compile(r"^\s*- \{ suite: (\w+), part: (\d+)/(\d+) \}\s*$", re.MULTILIN
 
 
 ON_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+# The job in each workflow whose name is a required check on `main`.
+SUMS_UP = {"ci.yml": "check", "backend-dotnet.yml": "dotnet"}
 LIMITS = ("GIT_HTTP_LOW_SPEED_LIMIT", "GIT_HTTP_LOW_SPEED_TIME")
 
 
@@ -80,6 +83,39 @@ def publishing_problems(name: str, workflow: dict) -> list[str]:
     return found
 
 
+def summing_up_problems(name: str, workflow: dict) -> list[str]:
+    """GitHub waits only for the required check, so a job that it does not look at can fail and still merge."""
+    if name not in SUMS_UP:
+        return []
+    at = SUMS_UP[name]
+    job = workflow["jobs"].get(at, {})
+    others = sorted(set(workflow["jobs"]) - {at})
+    needs = job.get("needs", [])
+    found = []
+    if sorted([needs] if isinstance(needs, str) else needs) != others:
+        found.append(f"{name}: {at} must need every other job: {', '.join(others)}")
+    if job.get("if") != "always()":
+        found.append(f"{name}: {at} must have `if: always()`, because GitHub counts a skipped check as passed")
+    for each in others:
+        other_job = workflow["jobs"][each]
+        if any("continue-on-error" in part for part in (other_job, *other_job.get("steps", []))):
+            found.append(f"{name}: {each} and its steps may not have continue-on-error, because a failure then counts as passed")
+    steps = job.get("steps") or [{}]
+    step = steps[0]
+    if len(steps) != 1 or "if" in step or any("continue-on-error" in part for part in (job, step)):
+        found.append(f"{name}: {at} must be one step that always runs and can fail")
+    looks_at = {value: key for key, value in (step.get("env") or {}).items()}
+    words = [looks_at.get(f"${{{{ needs.{other}.result }}}}") for other in others]
+    *before, last = step.get("run", "").strip().split("\n")
+    # Only these exact lines, because a shell has many ways to lose a failure.
+    if (
+        sorted(last.split(" && ")) != sorted(f'[ "${word}" = success ]' for word in words)
+        or not all(re.fullmatch(r'echo "[\w #:.$]*"', line) for line in before)
+    ):
+        found.append(f"{name}: {at} must print the results, and then end with one test for each of: {', '.join(others)}")
+    return found
+
+
 def has_compose() -> bool:
     try:
         return subprocess.run(["docker", "compose", "version"], capture_output=True).returncode == 0
@@ -96,8 +132,8 @@ if __name__ == "__main__":
         errors += missing_limits(name, text)
     if os.environ.get("CI") or has_compose():
         for name, data in zip(workflows, read_workflows(list(workflows.values())), strict=True):
-            errors += publishing_problems(name, data)
+            errors += publishing_problems(name, data) + summing_up_problems(name, data)
     else:
-        print("Which jobs can publish: not checked, because Docker Compose was not found")
-    print("\n".join(errors) or "CI workflows: every browser part, every limit for a stuck download, and one job that publishes")
+        print("Which jobs can publish, and what the required checks look at: not checked, because Docker Compose was not found")
+    print("\n".join(errors) or "CI workflows: every browser part, every limit for a stuck download, every job behind a required check, and one job that publishes")
     sys.exit(bool(errors))
