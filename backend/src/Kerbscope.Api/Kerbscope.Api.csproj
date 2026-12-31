@@ -25,4 +25,17 @@
     <Content Include="..\..\data\similar-cars\*.csv" Link="data\similar-cars\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The fingerprint of each file that this build was made from, so the journeys can refuse an older build (#490).
+       frontend/scripts/check-api.mts reads it, and lists the same files. -->
+  <Target Name="WriteSourceStamp" AfterTargets="Build">
+    <ItemGroup>
+      <SourceStampFile Include="..\**\*.cs;..\**\*.csproj;..\**\*.json" Exclude="..\**\bin\**;..\**\obj\**;..\**\.*;..\**\.*\**;..\Kerbscope.AppHost\**" />
+      <SourceStampFile Include="..\..\data\**\*.md;..\..\data\**\*.csv;..\..\Directory.Build.props;..\..\..\global.json" />
+    </ItemGroup>
+    <GetFileHash Files="@(SourceStampFile)">
+      <Output TaskParameter="Items" ItemName="SourceStampHashed" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(OutDir)source-stamp.txt" Lines="@(SourceStampHashed->'%(FileHash) %(Identity)')" Overwrite="true" />
+  </Target>
+
 </Project>
