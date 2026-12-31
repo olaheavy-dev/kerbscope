@@ -45,8 +45,12 @@ export function SiteHeader({
         <div className="flex flex-wrap items-center min-[360px]:gap-1 sm:gap-3">
           <nav aria-label="Main" className="flex items-center">
             {page !== "home" ? (
-              // A phone has room for one link beside the name, and the name goes to the same place.
-              <Link href="/" className={`${LINK_CLASS} hidden sm:inline-flex`}>
+              // A phone has room for one link beside the name, and the name goes to the same place. Beside the account
+              // there is room for this link from 768 px.
+              <Link
+                href="/"
+                className={`${LINK_CLASS} hidden ${account ? "md:inline-flex" : "sm:inline-flex"}`}
+              >
                 Check a car
               </Link>
             ) : null}

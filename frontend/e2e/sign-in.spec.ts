@@ -321,6 +321,25 @@ test.describe("with sign-in on", () => {
     await expect.poll(neon.hanging).toBe(0);
   });
 
+  test("the header stays one row beside the account, at every width", async ({
+    page,
+    browserName,
+  }) => {
+    const oneRow = async (path: string) => {
+      await page.goto(site + path);
+      for (const width of [320, 360, 390, 639, 640, 700, 767, 768, 820, 1024, 1280, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        const { height } = (await page.getByRole("banner").boundingBox())!;
+        expect(height, `${path} at ${width} px`).toBeLessThan(72);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      }
+    };
+    for (const path of ["/", "/about"]) await oneRow(path);
+    if (browserName === "webkit") return;
+    await signIn(page, LONG_PERSON);
+    for (const path of ["/", "/about"]) await oneRow(path);
+  });
+
   test("every page with the account in its header runs only its own scripts", async ({ page }) => {
     const refused: string[] = [];
     page.on("console", (message) => {
