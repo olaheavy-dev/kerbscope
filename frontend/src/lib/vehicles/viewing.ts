@@ -154,7 +154,7 @@ export function viewingChecks(
         // Not "vin": a tick kept from before was for the VIN alone.
         id: "vin-and-engine",
         text: "The VIN and the engine number match the logbook.",
-        why: "The VIN is stamped on the car's body, and the engine number on the engine.",
+        why: "The VIN is the car's own number, stamped on its body. The engine number is stamped on the engine.",
       },
       {
         id: "cold",

@@ -124,7 +124,7 @@ describe("the viewing checklist", () => {
       {
         id: "vin-and-engine",
         text: "The VIN and the engine number match the logbook.",
-        why: "The VIN is stamped on the car's body, and the engine number on the engine.",
+        why: "The VIN is the car's own number, stamped on its body. The engine number is stamped on the engine.",
       },
     ]);
     // A tick from before was for the VIN alone, so it does not count for both.
