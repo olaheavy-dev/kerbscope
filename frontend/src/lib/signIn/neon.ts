@@ -181,6 +181,12 @@ export async function personToken(): Promise<string | undefined> {
   });
 }
 
+/** Our API refused the token that we kept, so the next call asks Neon for a new one. */
+export async function forgetPersonToken() {
+  const session = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (session) forgetToken(session);
+}
+
 /** Signs out here at once, also when Neon does not answer. */
 export async function signOut() {
   const session = (await cookies()).get(SESSION_COOKIE)?.value;
