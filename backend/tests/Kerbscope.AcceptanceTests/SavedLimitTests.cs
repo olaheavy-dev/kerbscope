@@ -97,7 +97,7 @@ public sealed class SavedLimitTests
         AssertRefusedAsync(response, "too-many-cars", "You can keep up to 50 cars. Delete one to save another.");
 
     private static Task AssertTooManyConversationsAsync(HttpResponseMessage response) =>
-        AssertRefusedAsync(response, "too-many-conversations", "You can keep up to 200 conversations. Delete some to save another.");
+        AssertRefusedAsync(response, "too-many-conversations", "You can keep up to 200 conversations. Delete one to save another.");
 
     [Fact]
     public Task The51stCar_IsRefused_InMemory() => InMemoryAsync(OneCarTooManyAsync);

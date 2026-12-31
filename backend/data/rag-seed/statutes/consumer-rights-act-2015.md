@@ -55,15 +55,11 @@ After agreeing to a repair or replacement, the consumer must give the trader a r
 
 ### In short: How long
 
-Use for: 30 days, thirty days, refund, money back, reject, rejecting, return
-
 If a car from a dealer is faulty, you can return it for a full refund, but you must tell the dealer clearly in the first 30 days that you are rejecting it.
 
 The 30 days start on the day after you own the car and have received it. On hire purchase or PCP, the day the car is handed over to you counts in place of the day you own it. You will need to show that the fault was there when you got the car.
 
 ### In short: If you ask for a repair
-
-Use for: repair, repairs, repaired, repairing, fix, fixed, fixing, mend, mended, replacement, replace, have a go
 
 You do not have to ask for a repair first. If you ask for a repair, or agree to one, the 30 days stop while you wait. You must then give the dealer a reasonable time to do it, unless the wait would cause you significant inconvenience. If the car is still faulty when you get it back, you have the days that were left, or 7 days if that is longer.
 

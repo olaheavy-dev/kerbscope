@@ -82,7 +82,12 @@ public static partial class MarkdownRagChunker
 
             var content = $"{text}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
 
-            var parts = shortParts.Select(part => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isOnly: shortParts.Count == 1)).ToArray();
+            var parts = shortParts.Select(part => ParseShortPart(currentRef, part.Title, part.Body.ToString())).ToArray();
+            if (parts.Any(part => part.UseFor.Count > 0) && parts.Any(part => part.UseFor.Count == 0))
+            {
+                throw new FormatException($"In '{currentRef}', give each of the short parts a line '{UseForLabel}', or none of them.");
+            }
+
             var shortText = string.Concat(shortParts.Select(p => $"|{p.Title}|{p.Body}"));
             var hash = ComputeSha256($"{sourceId}|{currentRef}|{currentTitle}|{content}{shortText}");
             chunks.Add(new RagDocumentChunk(
@@ -144,7 +149,11 @@ public static partial class MarkdownRagChunker
         return chunks;
     }
 
-    private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isOnly)
+    // A comma inside a number, such as "40,000", does not end a word.
+    [GeneratedRegex(@",(?!\d{3})")]
+    private static partial Regex CommaRegex();
+
+    private static ShortPart ParseShortPart(string sectionRef, string title, string body)
     {
         var lines = body.Split('\n').Select(line => line.Trim()).ToArray();
         var labelled = lines.Select(line => LabelledLineRegex().Match(line)).Where(match => match.Success).ToArray();
@@ -156,9 +165,9 @@ public static partial class MarkdownRagChunker
             .. Values("Use for").SelectMany(SplitWords)
         ];
         var words = Paragraphs(lines.Where(line => !LabelledLineRegex().IsMatch(line)));
-        if (useFor.Length == 0 && (words.Length == 0 || !isOnly))
+        if (useFor.Length == 0 && words.Length == 0)
         {
-            throw new FormatException($"The short words '{title}' of '{sectionRef}' need words, and a line '{UseForLabel}' when the passage has more than one part.");
+            throw new FormatException($"The short words '{title}' of '{sectionRef}' need words.");
         }
 
         return new ShortPart(title, useFor, words.Length == 0 ? null : words)
@@ -172,7 +181,7 @@ public static partial class MarkdownRagChunker
     }
 
     private static string[] SplitWords(string words) =>
-        words.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        [.. CommaRegex().Split(words).Select(word => word.Trim()).Where(word => word.Length > 0)];
 
     /// <summary>As in Markdown: lines together are one paragraph, and an empty line begins the next.</summary>
     private static string Paragraphs(IEnumerable<string> lines) => string.Join('\n', string.Join('\n', lines)

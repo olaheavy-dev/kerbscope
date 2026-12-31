@@ -96,10 +96,10 @@ public static partial class HybridRrfRanker
         // number matches nothing, though it still counts as a word of the question.
         // A lone "s" is the write-off category in "Cat S". Anywhere else it is left over from "dealer's" or "s 75".
         var namesCategoryS = CategorySRegex().IsMatch(query);
-        var queryTokens = Tokenize(OneSpelling.Of(query)).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
+        var queryTokens = Tokenize(OneSpelling.OfQuestion(query)).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
         var named = NamedReferences(query);
         var matchableTokens = MatchableTokens(query, queryTokens, named);
-        var queryTrigrams = BuildTrigramVector(OneSpelling.Of(query));
+        var queryTrigrams = BuildTrigramVector(OneSpelling.OfQuestion(query));
 
         var lexicalScored = corpus
             .Select((chunk, idx) =>

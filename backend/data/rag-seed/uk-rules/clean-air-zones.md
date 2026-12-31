@@ -24,16 +24,12 @@ Some older cars meet the standard too, so check the number plate before you driv
 
 ### In short: Which zones
 
-Use for: zone, zones, central london, congestion charge, congestion zone, congestion
-
 In England, only the Birmingham and Bristol Clean Air Zones charge private cars.
 London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars.
 In Birmingham, Bristol and the ULEZ, you pay only if your car does not meet the standard and is not exempt.
 In a Scottish zone, a car like that can get a fine, and you cannot pay in advance to avoid it.
 
 ### In short: Does my car meet the standard
-
-Use for: my car, my petrol, my diesel, meet, meets, standard, compliant, comply, compliance, euro 4, euro 5, euro 6, checker
 
 The standard is Euro 4 for a petrol car and Euro 6 for a diesel car.
 Generally, that means a petrol car first registered after 2005, or a diesel car first registered after September 2015.
@@ -44,7 +40,5 @@ Link: [Transport for London (TfL) checker for London ULEZ](https://tfl.gov.uk/mo
 Link: [Low Emission Zones Scotland checker for Scottish LEZs](https://vehicleemissionscheck.service.gov.scot/)
 
 ### In short: Central London
-
-Use for: central london, congestion charge, congestion zone, congestion
 
 The Congestion Charge in central London is separate, and you may have to pay it too.

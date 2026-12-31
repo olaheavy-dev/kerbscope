@@ -4,7 +4,10 @@ import type { HelpTopic } from "@/lib/assistant/topics";
 export type ToolTopic = Exclude<HelpTopic, "History"> | "Finance";
 
 /** A card that a link on another page asks the chat to open. The chat uses the car that it knows. */
-export type ChatRequest = { topic: ToolTopic | "Credits" };
+type CardRequest = { topic: ToolTopic | "Credits" };
+
+/** What another part of the website asks the chat: a card, a new check of a saved car, or the box to type in. */
+export type ChatRequest = CardRequest | { check: string } | { box: true };
 
 /** The addresses of the cards that have a link of their own. */
 export const TOOL_ADDRESS = { Quote: "#quote", Rights: "#rights", Credits: "#credits" } as const;
@@ -33,7 +36,7 @@ export function watchChatRequests(listener: () => void): () => void {
 }
 
 /** The card that the address names. The name then goes, so that a reload does not open the card again. */
-export function takeAddressRequest(): ChatRequest | null {
+export function takeAddressRequest(): CardRequest | null {
   const { hash, pathname, search } = window.location;
   const topic = (Object.keys(TOOL_ADDRESS) as (keyof typeof TOOL_ADDRESS)[]).find(
     (each) => TOOL_ADDRESS[each] === hash,

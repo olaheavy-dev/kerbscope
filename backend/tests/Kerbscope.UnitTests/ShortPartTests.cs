@@ -85,16 +85,6 @@ public sealed partial class ShortPartTests
     [InlineData("MOT 6.1.1", Structure, "My chassis is corroded, is that a fail?|all")]
     [InlineData("MOT 6.1.1", $"{Structure}|{Subframe}", "subframe is corroded, will it fail the MOT?|all")]
     [InlineData("MOT 1.1.14", "Brake discs and drums", "Is a worn disc a fail?|all")]
-    [InlineData("UK-CAZ-EURO", "Which zones|Central London", "Is there a congestion charge?", "Can I drive in central London?")]
-    [InlineData("UK-CAZ-EURO", "Which zones", "What zones are there?", "How many zones are there?")]
-    [InlineData("UK-CAZ-EURO", "Does my car meet the standard", "Does my car comply?", "Is my diesel compliant?", "Is my diesel OK for the ULEZ?|all")]
-    [InlineData("UK-VED-V149", "The extra for expensive cars", "What is the expensive car supplement?", "Is there luxury car tax over 40k?|all")]
-    [InlineData("UK-VED-V149", "", "How much is the road tax?|all", "What is the tax on a 2012 car?|all")]
-    [InlineData("PLAYBOOK-02", "What you have to pay", "Do I have to pay the bill?", "The garage did extra work without asking me|all")]
-    [InlineData("PLAYBOOK-02", "What a quote should show", "What does a quote mean?", "What should a garage quote include?|all")]
-    [InlineData("CRA 2015 s.22", "If you ask for a repair", "Can the dealer repair it?|all", "Must I say yes to a repair?|all", "What does a repair mean?")]
-    [InlineData("CRA 2015 s.22", "How long|If you ask for a repair", "Can I reject it if a repair failed?")]
-    [InlineData("PLAYBOOK-01", "Finance or a credit card", "The dealer ignores my complaint, who do I go to next?|all", "How do I complain about my PCP?|all")]
     public void AQuestionGetsThePartsThatItNames(string passage, string expected, params string[] questions)
     {
         var parts = PartsOf(passage);
@@ -112,6 +102,24 @@ public sealed partial class ShortPartTests
     [InlineData("MOT 6.1.1", "the floor has gone", "the subfram is rotten")]
     public void AQuestionThatNamesNoPartForCertainGetsThemAll(string passage, params string[] questions) =>
         Assert.All(questions, question => Assert.Equal(PartsOf(passage), ShortPart.For(question, PartsOf(passage))));
+
+    // Each of these defects has its own test in the MOT. Everywhere else one part changes the other, for example the
+    // standard of a zone and its charge, or the 30 days and a repair. There all the parts always show.
+    [Fact]
+    public void OnlyADefectOfTheMotStandsAlone()
+    {
+        Assert.All(Passages.Where(p => p.ShortParts.Count > 1), p =>
+            Assert.All(p.ShortParts, part => Assert.Equal(p.Collection == RagCollection.MotManual, part.UseFor.Count > 0)));
+
+        foreach (var question in new[] { "is my euro 5 diesel legal", "is my diesel euro 5 ok to drive", "What zones are there?", "how much is the standard rate on a 55000 car", "standard rate for my £45000 car", "What does a quote mean?", "motor ombudsman" })
+        {
+            Assert.All(Passages.Where(p => p.Collection != RagCollection.MotManual), p => Assert.Equal(p.ShortParts, ShortPart.For(question, p.ShortParts)));
+        }
+    }
+
+    [Fact]
+    public void ANumberWithACommaIsOneWord() =>
+        Assert.Equal(["40,000", "40k", "5"], Parse("Full.\n\n### In short: A\n\nUse for: 40,000, 40k,5\n\nWords.").ShortParts[0].UseFor);
 
     // The words of one part can tell a person that a dangerous car is all right, for example the 1.6 mm of tread to
     // somebody who sees a bulge. So this makes the questions: each word of each part, with each mistake of one letter, with

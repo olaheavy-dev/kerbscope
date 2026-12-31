@@ -4,7 +4,7 @@
 
 ## How it works
 
-1. **The file.** Under the full text of a passage, `### In short: Name` begins a part in short words. A passage can have several. With more than one part, each has a line `Use for: word, word` that names its subject, and the most dangerous one is first. A part without words is one that nobody has approved yet. A mistake in this form stops the API at its start, and fails a unit test, so it cannot reach a visitor. Then `### More of the rule` begins the part of the full text that search does not read.
+1. **The file.** Under the full text of a passage, `### In short: Name` begins a part in short words. A passage can have several. The most dangerous one is first. A part that can stand alone has a line `Use for: word, word` that names its subject. A part without words is one that nobody has approved yet. A mistake in this form stops the API at its start, and fails a unit test, so it cannot reach a visitor. Then `### More of the rule` begins the part of the full text that search does not read.
 2. **The parts.** `ShortPart.For` shows some of the parts only when the question names them and has no other word that we do not know. A person who writes "the tread has a blister" gets every part, the most dangerous first, because the 1.6 mm of tread alone would tell them that the tyre is all right. A question about two parts gets both. With more than one part, each has its own small heading. When a part that applies has no approved words, the answer shows the full text. No AI call.
 3. **The AI** reads the same part of the full text as search, and only chooses which passage to show. So a call costs no more than before. It never sees or changes the short words, so what it chooses stays as we measured it.
 4. **The answer** has the short words, a closed row "Read the full rule", and the link with the licence by name. A passage without short words shows its full text and its link.
@@ -65,7 +65,9 @@ Together: 38 of the 49 scored questions are right in the first two, from 37 on `
 
 ## Part 2: zones, write-offs, tax, garage quotes and complaints
 
-The owner approved these words on 31 December 2026 ("Use them all (Recommended)", and "Words and amounts (Recommended)" for tax). The five passages have ten parts. The part about central London has only its own sentence, and shows with the zones.
+The owner approved these words on 31 December 2026 ("Use them all (Recommended)", and "Words and amounts (Recommended)" for tax). The five passages have ten parts. The part about central London has only its own sentence.
+
+- **All the parts always show.** One part may stand alone only when it leaves out no cost, danger or limit that another part adds to its subject. The defects of the MOT are apart from each other, so they choose. In every other passage one part changes the other, for example the standard of a zone and its charge, so these have no `Use for:` line. `OnlyADefectOfTheMotStandsAlone` tests it.
 
 - **An amount with a last day.** `Until 2027-03-31:` holds the sentence with the tax amounts. From 1 April 2027, UK time, the code leaves it out, and the other words stay. When both parts about tax show, it shows once. **Each March**, read the [new rates](https://www.gov.uk/vehicle-tax-rate-tables) and change `uk-rules/vehicle-tax-ved.md`. The file says so at its top, and `SearchUkKnowledge_StopsTheTaxAmountsAfterTheirLastDay` tests the change of day.
 - **Next pages.** `Link:` gives the three checkers of the zones, and the Financial Ombudsman Service. The page about finance commission is a link in its sentence.
@@ -74,14 +76,15 @@ The owner approved these words on 31 December 2026 ("Use them all (Recommended)"
 - **One legal claim corrected.** The reasonable price comes from section 51 of the Consumer Rights Act 2015, and not from the Service and Repair Code.
 
 - **More spellings.** `OneSpelling.cs` now also reads "ULEZ", "LEZ", "CAZ" and the full names of the zones as one name, "euro6" as "euro 6", "cat-n" as "category n", "road-tax", "ombudsmen", and "complain" as "complaint". `EachWayToWriteANameFindsThePassage` makes the questions.
-- **Two texts for search.** The sentence about the Congestion Charge is now in the part that search reads, and "dealership" is "dealer", so a question with these words finds its passage.
+- **Two texts for search.** The sentence about the Congestion Charge is now in the part that search reads, and a question about a "dealership", "dealers" or a "total loss" reads as "dealer" and "write-off", so a question with these words finds its passage.
 
-Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 35. These of the 478 questions change:
+Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 35. A list of 5,386 short questions, made from the words of the passages, that find something on `main` was run too: 19 now find nothing, and all are chance pairs, such as "cat never". These of the 478 questions change:
 
 | Question | Before | Now |
 | --- | --- | --- |
 | ok back to the first one, does it meet ulez? | s.24 | zones, s.24 (better) |
 | Will I be stung by ULEZ in this one? | nothing | zones (better) |
+| Does it meet euro 6 | nothing | zones (better) |
 | Is this electric car exempt from the ULEZ charge? | tax, zones | zones, tax (better) |
 | back to the cat s thing, does that show on the MOT | 5.2.3, 1.1.14 | write-offs, 5.2.3 (better) |
 | The dealer ignores my complaint, who do I go to next? | nothing | complaints (better) |

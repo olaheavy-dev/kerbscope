@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 import { listen, send, startWeb } from "../own-servers";
+import { car } from "../src/lib/reportCard/testing/cars";
 import { startNeon } from "../stand-in-neon";
 
 // Signing in (#567), on our own copy of the built server with sign-in on, and a stand-in for Neon. The other specs
@@ -361,6 +362,19 @@ test.describe("with sign-in on", () => {
     if (browserName === "webkit") return;
     await signIn(page, LONG_PERSON);
     for (const path of ["/", "/about"]) await oneRow(path);
+    // The words of My cars show wherever there is room for them.
+    const words = page.getByRole("button", { name: "My cars" }).getByText("My cars");
+    for (const [width, isShown] of [
+      [360, false],
+      [390, true],
+      [639, true],
+      [640, false],
+      [768, true],
+      [1920, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      expect((await words.boundingBox())!.width > 1, `${width} px`).toBe(isShown);
+    }
   });
 
   test("every page with the account in its header runs only its own scripts", async ({ page }) => {
@@ -485,6 +499,22 @@ test.describe("with sign-in off", () => {
     for (const call of ["email", "google", "sign-out"])
       expect((await request.post(`/api/auth/${call}`)).status()).toBe(404);
     expect(await page.context().cookies()).toEqual([]);
+  });
+
+  test("the chat has nothing to save with, and the calls for it are not there (#586)", async ({
+    page,
+    request,
+  }) => {
+    await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: car() }));
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel(/number plate$/).fill("YP17 KRI");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("article", { name: "Result for YP17 KRI" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /save|my cars/i })).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    for (const path of ["save-car", "open-car", "delete-car"])
+      expect((await request.post(`/api/v1/cases/${path}`, { data: {} })).status()).toBe(404);
   });
 
   test("the server does not start with sign-in on and a setting missing", async () => {

@@ -265,6 +265,15 @@ public sealed class RagPipelineTests
     [InlineData("is it a write off?", "UK-WRITEOFF-CAT")]
     [InlineData("crack in my tyre sidewall", "MOT 5.2.3")]
     [InlineData("bulge in the side wall", "MOT 5.2.3")]
+    [InlineData("complaint to dealership", "PLAYBOOK-01")]
+    [InlineData("dispute with the dealership", "PLAYBOOK-01")]
+    [InlineData("is this car a total loss", "UK-WRITEOFF-CAT")]
+    [InlineData("insurance total loss", "UK-WRITEOFF-CAT")]
+    [InlineData("euro6 dpf", "MOT 8.2.2")]
+    [InlineData("euro5 dpf", "MOT 8.2.2")]
+    [InlineData("my euro6 exhaust", "MOT 8.2.2")]
+    [InlineData("Cat A", "UK-WRITEOFF-CAT")]
+    [InlineData("is a cat a car safe", "UK-WRITEOFF-CAT")]
     public async Task EachSpellingFindsThePassage(string question, string expected)
     {
         var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
@@ -313,8 +322,8 @@ public sealed class RagPipelineTests
     // a "not", or for a second subject.
     [Theory]
     [InlineData("does my car meet ulez", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
-    [InlineData("euro6 diesel", "UK-CAZ-EURO", "Does my car meet the standard")]
-    [InlineData("Is there a congestion charge?", "UK-CAZ-EURO", "Which zones|Central London")]
+    [InlineData("euro6 diesel", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
+    [InlineData("Is there a congestion charge?", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
     [InlineData("is my old petrol exempt from ulez and the congestion charge", "UK-CAZ-EURO", "Which zones|Does my car meet the standard|Central London")]
     [InlineData("is a £45,000 electric car exempt from the extra tax", "UK-VED-V149", "The usual rate|The extra for expensive cars")]
     [InlineData("the garage did extra work without asking", "PLAYBOOK-02", "What a quote should show|What you have to pay")]
@@ -328,6 +337,12 @@ public sealed class RagPipelineTests
 
         Assert.Equal(parts, string.Join('|', ShortPart.For(question, Assert.Single(hits, h => h.Chunk.SectionRef == passage).Chunk.ShortParts).Select(part => part.Title)));
     }
+
+    [Theory]
+    [InlineData("is a cat a big repair")]
+    [InlineData("my cats scratched the car")]
+    public async Task ACatIsNotACategory(string question) =>
+        Assert.DoesNotContain(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef == "UK-WRITEOFF-CAT");
 
     // "any" and "good" say nothing about a subject.
     [Fact]

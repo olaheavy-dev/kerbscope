@@ -23,8 +23,6 @@ The list price is the published price before the first registration, before any 
 
 ### In short: The usual rate
 
-Use for: usual rate, standard rate, first payment, engine size, co2, emissions
-
 Most cars first registered on or after 1 April 2017 pay the same standard rate each year.
 Only the first payment, when the car is new, depends on its CO2 emissions.
 For a car first registered from March 2001 to March 2017, the rate depends on fuel and CO2 emissions.
@@ -32,8 +30,6 @@ For an older car, it depends on the engine size.
 Until 2027-03-31: Until 31 March 2027, the standard rate is £200 a year, and the extra is £440 a year.
 
 ### In short: The extra for expensive cars
-
-Use for: extra, expensive, supplement, luxury, list price, 40,000, 40k, 50,000, 50k, 440, five years
 
 A car first registered on or after 1 April 2017 pays extra tax if its list price was more than £40,000.
 For an electric car, the limit is £50,000, and only cars registered on or after 1 April 2025 pay it.

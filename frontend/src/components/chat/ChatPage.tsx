@@ -35,6 +35,9 @@ import { SimilarCard } from "@/components/chat/SimilarCard";
 import { type ReplyTopic, ScopeReply } from "@/components/chat/ScopeReply";
 import { Hint } from "@/components/chat/Hint";
 import { TourCard } from "@/components/chat/TourCard";
+import { SaveCar, SaveConversation } from "@/components/saved/SaveButton";
+import { SavedNotice } from "@/components/saved/SavedNotice";
+import { type KeptSaves, type SavePlace, useSaving } from "@/components/saved/useSaving";
 import { ExampleCar } from "@/components/home/ExampleCar";
 import { againName, ErrorBox, LimitBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
@@ -78,6 +81,10 @@ import {
 import { nameChatStep, useChatStep } from "@/lib/chat/useChatStep";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
 import { isFinanceQuestion } from "@/lib/finance/question";
+import type { SealedAnswer } from "@/lib/saved/calls";
+import { keepChat, takeChat, whenLeaving } from "@/lib/saved/comeBack";
+import { notIncluded, type PageMade } from "@/lib/saved/conversation";
+import { whenSignedIn } from "@/lib/saved/myCars";
 import { isTourRequest } from "@/lib/help/tourRequest";
 import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
@@ -156,7 +163,13 @@ type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
   | { kind: "fault"; audit: VehicleAuditResponse; fault: Fault }
   /** Chosen by the assistant or a topic button, so the card says which car it is about. */
-  | { kind: "recalls"; audit: VehicleAuditResponse; isChosen?: boolean }
+  | {
+      kind: "recalls";
+      audit: VehicleAuditResponse;
+      isChosen?: boolean;
+      /** When the assistant sent the question here. A card that this page chose itself has none. */
+      seal?: SealedAnswer | null;
+    }
   | { kind: "similar"; audit: VehicleAuditResponse }
   | { kind: "report-card"; audit: VehicleAuditResponse }
   /** Who made the pictures and the rest. The conversation has one of these at most. */
@@ -189,6 +202,45 @@ interface Turn {
   tries: number;
   /** The turn that says what this question was about, when the server said that this one does not. */
   goesOnFrom?: number;
+}
+
+/** The chat for the time of a sign-in (src/lib/saved/comeBack.ts), with what the person wanted to save. */
+interface KeptChat {
+  turns: Turn[];
+  car: VehicleAuditResponse | null;
+  saves: KeptSaves;
+  /** What they pressed Save for. Nothing after "Sign in" in the header. */
+  wants?: { turn: number; place: SavePlace };
+}
+
+/** What a person can save of this turn, and what the page made itself, which has no seal. */
+const sealOf = ({ reply }: Turn): SealedAnswer | null =>
+  (reply.kind === "ask" ? reply.result?.saveSeal : reply.kind === "recalls" ? reply.seal : null) ??
+  null;
+
+const MADE_BY_TOOL: Record<ToolTopic, PageMade | null> = {
+  Quote: "quote",
+  Rights: "rights",
+  Finance: "finance",
+  // It only asks who the letter is for.
+  Letter: null,
+};
+
+function pageMade(turn: Turn): PageMade | null {
+  const { reply } = turn;
+  switch (reply.kind) {
+    case "recalls":
+      return sealOf(turn) ? null : "recalls";
+    case "fault":
+    case "similar":
+    case "report-card":
+    case "compared":
+      return reply.kind;
+    case "tool":
+      return MADE_BY_TOOL[reply.topic];
+    default:
+      return null;
+  }
 }
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
@@ -230,6 +282,8 @@ function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
       return null;
   }
 }
+
+const shownOf = (turn: Turn) => `${turn.id}.${turn.tries}.${isWaiting(turn)}`;
 
 /** Changes with the newest turn, its answer and the car check. */
 function momentOf(turns: readonly Turn[], checking: string | null): string {
@@ -345,6 +399,13 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   /** What the chat showed when the tour closed. A screen reader hears about that until something else happens. */
   const [closedTour, setClosedTour] = useState<string | null>(null);
   const openedByOtherPageRef = useRef(false);
+  /** Saving is there only with accounts, and the header then has its account part. */
+  const canSave = account !== undefined;
+  const saving = useSaving();
+  /** The turn that a person comes back to after signing in. */
+  const [backAt, setBackAt] = useState<number | null>(null);
+  /** A saved car to check again, as soon as nothing else runs. */
+  const [toCheck, setToCheck] = useState<string | null>(null);
 
   // A link on another page can send a card here. Next.js can keep this page while the person is on
   // the other one, so this runs each time that the chat shows. The wait lets React's checks in
@@ -354,7 +415,16 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     const request = sent ?? takeAddressRequest();
     if (!request) return;
     if (!sent) nameChatStep(isTyped);
+    if ("box" in request) {
+      if (started) chooseCar();
+      else boxRef.current?.focus();
+      return;
+    }
     openedByOtherPageRef.current = true;
+    if ("check" in request) {
+      setToCheck(request.check);
+      return;
+    }
     show();
     const { topic } = request;
     if (topic === "Credits") {
@@ -387,6 +457,71 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
       stopWatching();
     };
   }, []);
+
+  /** Puts the chat back after a sign-in, and saves what the person asked for before it. */
+  const resume = useEffectEvent((kept: KeptChat) => {
+    if (turns.length > 0 || checking) return;
+    const back = kept.turns.map(settledTurn);
+    countRef.current = Math.max(...back.map(({ id }) => id));
+    // The page goes to the card with the Save button, and not to the newest one.
+    shownRef.current = shownOf(back.at(-1)!);
+    setTurns(back);
+    setCar(kept.car);
+    setBackAt(kept.wants?.turn ?? back.at(-1)!.id);
+    saving.resume(kept.saves);
+    if (!kept.wants) return;
+    const { turn, place } = kept.wants;
+    // This is safe without a second press. Only our own page can have written this, after the person pressed "Sign in"
+    // in the box about saving, and it is used once (docs/superpowers/plans/2026-12-31-save-and-my-cars.md).
+    if (place === "conversation")
+      void saving.onSaveConversation(
+        back.flatMap((turn) => sealOf(turn) ?? []),
+        true,
+      );
+    else {
+      const wanted = back.find(({ id }) => id === turn)?.reply;
+      if (wanted?.kind === "car") void saving.onSaveCar(place, wanted.audit, true);
+    }
+  });
+  const isEmpty = useEffectEvent(() => turns.length === 0 && !checking);
+  useEffect(() => {
+    if (!canSave) return;
+    let isShown = true;
+    let stopAsking = () => {};
+    let stopWaiting = () => {};
+    // The wait lets React's checks in development run this twice without losing the chat.
+    void Promise.resolve().then(() => {
+      if (!isShown) return;
+      // Only once the header says who is signed in, because the chat may be for another account.
+      stopWaiting = whenSignedIn(() => {
+        if (isEmpty()) stopAsking = takeChat<KeptChat>(resume);
+      });
+    });
+    return () => {
+      isShown = false;
+      stopWaiting();
+      stopAsking();
+    };
+  }, [canSave]);
+  useEffect(() => {
+    if (backAt === null) return;
+    const turn = document.getElementById(`turn-${backAt}`);
+    turn?.scrollIntoView?.({ block: "start" });
+    turn?.focus({ preventScroll: true });
+  }, [backAt]);
+
+  /** The person goes to the sign-in page, so the chat waits for them. Gives back its attempt. */
+  function keepForSignIn(wants?: KeptChat["wants"]) {
+    if (turns.length === 0) return;
+    const chat = { car, saves: saving.kept(), wants };
+    const shown = wants?.turn ?? turns.at(-1)!.id;
+    return keepChat<KeptChat>(
+      { ...chat, turns },
+      { ...chat, turns: turns.filter(({ id }) => id === shown) },
+    );
+  }
+  const keepOpen = useEffectEvent(() => keepForSignIn());
+  useEffect(() => (canSave ? whenLeaving(() => keepOpen()) : undefined), [canSave]);
 
   // The records can write the plate with a space, so it is always compared and sent without one.
   const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
@@ -422,6 +557,24 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   }, [started]);
   const wantsPlate = !started || plateOpen;
 
+  const checkSaved = useEffectEvent((plate: string) => {
+    setToCheck(null);
+    // A question that the person began stays in the box, as for the made-up cars below.
+    if (typed === "" || readPlateBox(typed)) setTyped(plate);
+    if (!started) window.scrollTo?.({ top: 0 });
+    void checkCar(plate, null);
+  });
+  useEffect(() => {
+    if (!toCheck || busy) return;
+    let isShown = true;
+    void Promise.resolve().then(() => {
+      if (isShown) checkSaved(toCheck);
+    });
+    return () => {
+      isShown = false;
+    };
+  }, [toCheck, busy]);
+
   // Next.js hides this page when the person leaves and keeps its state, so this also runs then.
   useEffect(() => () => abortRef.current?.abort(LEFT_PAGE), []);
 
@@ -445,7 +598,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   };
 
   // Each new turn comes into view twice: while the person waits, and from its start once answered.
-  const shown = newest ? `${newest.id}.${newest.tries}.${isWaiting(newest)}` : null;
+  const shown = newest ? shownOf(newest) : null;
   useEffect(() => {
     // Coming back to this page runs this again, and must not move it.
     if (!shown || shownRef.current === shown) return;
@@ -878,6 +1031,8 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
   }
 
   function startAgain() {
+    saving.startAgain();
+    setBackAt(null);
     setClosedTour(null);
     abortRef.current?.abort();
     restartedRef.current = true;
@@ -1074,6 +1229,16 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
     </>
   );
 
+  const saveProps = (place: SavePlace, turn: number) => ({
+    work: saving.workAt(place),
+    onSignIn: () => keepForSignIn({ place, turn }),
+    onClose: () => saving.settleAt(place),
+  });
+  const sealed = canSave ? turns.flatMap((turn) => sealOf(turn) ?? []) : [];
+  /** "Save conversation" stands under this one: the newest answer, also when that one cannot be saved. */
+  const lastAnswer =
+    sealed.length > 0 ? turns.findLast((turn) => sealOf(turn) ?? pageMade(turn)) : undefined;
+
   const renderReply = (turn: Turn) => {
     const { reply } = turn;
     switch (reply.kind) {
@@ -1096,6 +1261,16 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
             onSimilar={() => addTurn(SIMILAR_SAYS, { kind: "similar", audit: reply.audit })}
             onReportCard={() =>
               addTurn(REPORT_CARD_SAYS, { kind: "report-card", audit: reply.audit })
+            }
+            save={
+              canSave ? (
+                <SaveCar
+                  plate={reply.audit.vehicle.registrationNumber}
+                  isSaved={saving.isCarSaved(reply.audit)}
+                  {...saveProps(`car-${turn.id}`, turn.id)}
+                  onSave={() => void saving.onSaveCar(`car-${turn.id}`, reply.audit)}
+                />
+              ) : undefined
             }
             hint={<Hint kind="car" />}
           />
@@ -1412,6 +1587,14 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
                   {turn.says}
                 </p>
                 {renderReply(turn)}
+                {turn === lastAnswer ? (
+                  <SaveConversation
+                    isSaved={sealed.every(saving.isSaved)}
+                    note={notIncluded(turns.flatMap((each) => pageMade(each) ?? []))}
+                    {...saveProps("conversation", turn.id)}
+                    onSave={() => void saving.onSaveConversation(sealed)}
+                  />
+                ) : null}
               </section>
             ))}
           </div>
@@ -1435,6 +1618,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
           aria-label="Question box"
           className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0"
         >
+          {canSave ? <SavedNotice notice={saving.notice} onDone={saving.closeNotice} /> : null}
           <div className={`${CHAT_COLUMN_CLASS} flex flex-col gap-2.5 py-3`}>
             {shortcuts}
             {askBox}
@@ -1444,6 +1628,18 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
       <SiteFooter />
     </div>
   );
+}
+
+/** A turn from before a sign-in. What was still running then has stopped. */
+function settledTurn(turn: Turn): Turn {
+  if (isWaiting(turn) && turn.reply.kind === "ask")
+    return {
+      ...turn,
+      reply: { ...turn.reply, error: { title: "This answer stopped when you left this page." } },
+    };
+  if (turn.reply.kind === "compared")
+    return { ...turn, reply: { ...turn.reply, takesFocus: false } };
+  return turn;
 }
 
 /** The person is done with this field or button, so the focus goes to the new card. A phone puts its keyboard away. */
@@ -1493,7 +1689,7 @@ function replyFor(question: Question, result: AgentRunResult): Reply {
   // The API decides, because a saved conversation holds what the person saw (#364).
   if (result.showsRecallCard) {
     return question.about
-      ? { kind: "recalls", audit: question.about, isChosen: true }
+      ? { kind: "recalls", audit: question.about, isChosen: true, seal: result.saveSeal }
       : { kind: "which-car", card: "recalls" };
   }
   const needsCar =
