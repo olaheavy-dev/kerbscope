@@ -41,7 +41,7 @@ The law treats a fault in the first 6 months as there from the start. The dealer
 
 ## [CRA 2015 s.22] Short-term right to reject within 30 days
 
-Under Section 20 and Section 22 of the Consumer Rights Act 2015, a consumer who buys a faulty vehicle from a motor trader has a short-term right to reject the car for a full refund within 30 days.
+Under Section 20 and Section 22 of the Consumer Rights Act 2015, a consumer who buys a faulty vehicle from a motor trader has a short-term right to reject the car, which means to take it back, for a full refund within 30 days.
 
 The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).
 

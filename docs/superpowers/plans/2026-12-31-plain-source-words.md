@@ -87,3 +87,17 @@ Search, against part 1: 38 of 49 in the first two, from 37, and 35 first, from 3
 | Do they need to replace all four injectors ... | s.100, write-offs | s.100 (the first is the same) |
 | The seller swears it has only ever done low miles ... | zones, write-offs | zones (the first is the same) |
 | They charged me for parts I did not ask for | Appendix A, write-offs | Appendix A (the first is the same) |
+
+## Part 3: the law and the finance rules, with #626
+
+The owner approved the main words of the ten passages, the line under the Consumer Rights Act, and the line on faults under sections 99 and 100, on 31 December 2026 ("Use them (Recommended)", "Yes, add it (Recommended)", "Use them all (Recommended)" and "Use both (Recommended)"). Optional sentences of the draft are not in.
+
+- **Only for (#626).** The right to cancel a car bought online, and what a person owes who ends the finance, came first for most questions about a fault. `Only for: word, word` under the heading of a passage leaves it out unless the question has one of the words, or names the section or its Act. Regulation 29 and sections 99 and 100 have it.
+- **The full texts** have the corrections that the check against legislation.gov.uk marked as real. Two points wait for a solicitor, so no text states a rule on them: cancelling a car that is on finance, and section 75 with hire purchase.
+- **Letters.** The finance letter goes to the finance company and says to send the dealer a copy, as the approved line does.
+
+Search, against part 2: RESULT of 49 in the first two, from 38, and FIRST first, from 35. COUNT of the 478 questions change. Every question about a fault that had regulation 29 or section 99 or 100 first now has the Consumer Rights Act there. Those that are not better:
+
+| Question | Before | Now |
+| --- | --- | --- |
+ROWS
