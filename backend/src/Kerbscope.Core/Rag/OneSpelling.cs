@@ -30,6 +30,26 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\bside[\s-]*walls?\b", Options)]
     private static partial Regex Sidewall();
 
+    // The one name goes at the end, once. The words stay, because "low emission" can also be in a question with no "zone".
+    [GeneratedRegex(@"\b(?:ulez|lez|caz|clean[\s-]*air[\s-]*zone|(?:ultra[\s-]*)?low[\s-]*emissions?[\s-]*zone)s?\b", Options)]
+    private static partial Regex CleanAirZone();
+
+    [GeneratedRegex(@"\beuro[\s-]*(?=\d)", Options)]
+    private static partial Regex Euro();
+
+    // "Cats" is left out, because it is also an animal.
+    [GeneratedRegex(@"\bcat(?:[\s.-]*(?=[abcdn]\b)|[\s.-]+(?=s\b))", Options)]
+    private static partial Regex Category();
+
+    [GeneratedRegex(@"\broad[\s-]*tax\b", Options)]
+    private static partial Regex RoadTax();
+
+    [GeneratedRegex(@"\bombudsmen\b", Options)]
+    private static partial Regex Ombudsmen();
+
+    [GeneratedRegex(@"\bcomplain(?:s|ed|ing|ts)?\b", Options)]
+    private static partial Regex Complain();
+
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     public static string Of(string text)
@@ -40,6 +60,12 @@ internal static partial class OneSpelling
         text = WriteOff().Replace(text, "writeoff");
         text = Insurers().Replace(text, "insurer");
         text = Rust().Replace(text, "corrosion");
+        text = CleanAirZone().IsMatch(text) ? $"{text} cleanair zone" : text;
+        text = Euro().Replace(text, "euro ");
+        text = Category().Replace(text, "category ");
+        text = RoadTax().Replace(text, "road tax");
+        text = Ombudsmen().Replace(text, "ombudsman");
+        text = Complain().Replace(text, "complaint");
         return Sidewall().Replace(text, "tyre");
     }
 }
