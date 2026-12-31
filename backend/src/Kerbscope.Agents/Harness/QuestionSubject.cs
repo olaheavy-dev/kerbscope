@@ -3,14 +3,12 @@ using System.Text.RegularExpressions;
 namespace Kerbscope.Agents.Harness;
 
 /// <summary>
-/// Whether a question says what it is about. "Is that serious?" does not, so an earlier question has to. The AI can link
-/// the wrong one, so only a question with no subject of its own may take one from there.
+/// Whether a question says what it is about. "Is that serious?" does not, so an earlier question has to.
 /// </summary>
 internal static partial class QuestionSubject
 {
     /// <summary>
-    /// The words that say nothing about the subject. Any other word is a subject. So a word that is missing here only means
-    /// that a follow-up gets what it gets alone, never the facts of another subject.
+    /// The words that say nothing about the subject. Any other word is a subject.
     /// </summary>
     private static readonly HashSet<string> OpenWords = new(
         """
@@ -30,15 +28,35 @@ internal static partial class QuestionSubject
 
     /// <summary>The words that point to something said before, or to the open car.</summary>
     private static readonly HashSet<string> PointingWords = new(
-        ["it", "its", "that", "thats", "this", "these", "those", "they", "them"], StringComparer.OrdinalIgnoreCase);
+        ["it", "its", "that", "thats", "this", "these", "those", "they", "them", "one", "ones"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Words of nearly every guide. "Would it fail on that?" is not about any one of them.</summary>
+    private static readonly HashSet<string> GuideWords = new(
+        ["fail", "fails", "failed", "failing", "failure", "mot", "mots"], StringComparer.OrdinalIgnoreCase);
 
     public static bool IsIn(string? question) => Words(question).Any(word => !OpenWords.Contains(word));
 
-    /// <summary>"Is that dangerous?" does. "Anything dangerous?" does not.</summary>
+    /// <summary>"Is that dangerous?" and "would you buy one?" do. "Anything dangerous?" does not.</summary>
     public static bool PointsBack(string? question) => Words(question).Any(PointingWords.Contains);
+
+    /// <summary>
+    /// True when every word is an everyday one. A guide that such a question matches was found by chance: "is that
+    /// dangerous?" finds the guide about brakes, only because that guide says "dangerous".
+    /// </summary>
+    public static bool HasOnlyEverydayWords(string? question) =>
+        Words(question).All(word => OpenWords.Contains(word) || GuideWords.Contains(word));
+
+    /// <summary>
+    /// True when the records of a car hold the answer, as for "is it taxed?" and "how old is it?". A word that is missing here
+    /// only means that a mistaken link shows the earlier fact where the page would have asked for a car.
+    /// </summary>
+    public static bool AsksForRecords(string? question) => RecordWord().IsMatch(question ?? string.Empty);
 
     private static IEnumerable<string> Words(string? question) => Word().Matches(question ?? string.Empty)
         .Select(word => word.Value.Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal));
+
+    [GeneratedRegex(@"\b(?:tax|taxed|mileage|odometer|clock|clocked|readings?|how (?:many miles|far|old)|registered|recalls?|recalled|due|expir(?:e|es|ed|y)|advisor(?:y|ies)|tests?|tested|certificate|records?|dvla|colour|ulez)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RecordWord();
 
     [GeneratedRegex(@"[\p{L}\p{N}'\u2019]+")]
     private static partial Regex Word();

@@ -72,7 +72,7 @@ public sealed class ChainTests
                 var found = result.GoesOnFrom is { } number ? number - 1 : at;
                 // The one code in the answer is the code of the start.
                 var code = asked[start].Says.Split(' ').FirstOrDefault(Codes.Contains);
-                var shown = Codes.Where(c => result.Summary.Contains(c, StringComparison.Ordinal)).ToArray();
+                var shown = Codes.Where(c => $"{result.Summary} {result.Earlier?.Title}".Contains(c, StringComparison.Ordinal)).ToArray();
                 if (found != start || !shown.SequenceEqual(code is null ? [] : [code]))
                 {
                     wrong.Add($"{string.Join(" | ", asked.Select(t => t.Says))}: found {found}, not {start}; shows {string.Join(", ", shown)}");
@@ -98,6 +98,7 @@ public sealed class ChainTests
         Assert.Null(good.GoesOnFrom);
         Assert.Equal(2, why.GoesOnFrom);
         Assert.DoesNotContain("obd.code", why.FactIds);
+        Assert.Null(why.Earlier);
     }
 
     /// <summary>
@@ -144,7 +145,7 @@ public sealed class ChainTests
         Assert.True(car is not null || honest > 10, $"{honest} with no source");
 
         static string Shown(AgentRunResult result) =>
-            $"{result.Status}: {result.Summary} {string.Join(", ", result.FactIds.Concat(result.Citations.Select(c => c.SectionRef)))}";
+            $"{result.Status}: {result.Summary} {string.Join(", ", result.FactIds.Concat(result.Citations.Select(c => c.SectionRef)))} {result.Earlier}";
     }
 
     /// <summary>The whole chat, as the page sends it: the last three questions, and the mark only of one that is still there.</summary>
@@ -186,9 +187,10 @@ public sealed class ChainTests
         var own = await chat.AskAsync("is that bad?", Fiesta, [new("What does P0420 mean?", Fiesta, 0, null), new("why?", Fiesta, 0, mark)], 2);
         var other = await chat.AskAsync("is that bad?", Fiesta, [new("What does P0420 mean?", "MK15 CLI", 0, null), new("why?", Fiesta, 0, mark)], 1);
 
-        Assert.Equal(isUsed, own.FactIds.Contains("obd.code"));
+        Assert.Equal(isUsed, own.Earlier?.FactId == "obd.code");
         Assert.Equal(isUsed ? 1 : 2, own.GoesOnFrom);
         Assert.DoesNotContain("obd.code", other.FactIds);
+        Assert.Null(other.Earlier);
         // The number is the one in the list that was sent, also when a question before it was left out.
         Assert.Equal(2, other.GoesOnFrom);
     }
@@ -202,6 +204,7 @@ public sealed class ChainTests
         var result = await chat.AskAsync("why?", Fiesta, [new("What does P0420 mean?", Fiesta, 0, null)], 1, HelpTopic.History);
 
         Assert.Null(result.GoesOnFrom);
+        Assert.Null(result.Earlier);
         Assert.DoesNotContain("obd.code", result.FactIds);
     }
 

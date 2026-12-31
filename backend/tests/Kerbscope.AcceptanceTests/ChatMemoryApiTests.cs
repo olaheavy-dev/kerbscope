@@ -99,6 +99,42 @@ public sealed class ChatMemoryApiTests
         Assert.DoesNotContain("YP17", second.GetRawText(), StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>What the page gets for a code and then "is that dangerous?" (#590), and what a save of it keeps.</summary>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("YP17 KRI", false)]
+    public async Task TheEarlierFactIsInAPartOfItsOwn_AndIsSavedWithoutThePersonsWords(string? car, bool comesFirst)
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(ai);
+        using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", $"driver-earlier-{comesFirst}");
+
+        var answer = await AskAsync(client, new
+        {
+            message = "is that dangerous?",
+            registrationNumber = car,
+            history = new[] { new { question = "zzreader says P0420", topic = "History" } }
+        });
+
+        Assert.Equal("Completed", answer.GetProperty("status").GetString());
+        var earlier = answer.GetProperty("earlier");
+        Assert.Equal(1, earlier.GetProperty("number").GetInt32());
+        Assert.Equal(comesFirst, earlier.GetProperty("comesFirst").GetBoolean());
+        Assert.Equal("Fault code P0420", earlier.GetProperty("title").GetString());
+        Assert.Equal("Catalyst System Efficiency Below Threshold (Bank 1).", earlier.GetProperty("text").GetString());
+        Assert.Equal(JsonValueKind.Null, earlier.GetProperty("citation").ValueKind);
+        Assert.Empty(answer.GetProperty("citations").EnumerateArray());
+        Assert.DoesNotContain("zzreader", answer.GetRawText(), StringComparison.Ordinal);
+
+        var seal = answer.GetProperty("saveSeal");
+        var kept = seal.GetProperty("summary").GetString()!;
+        Assert.Contains("About your earlier question\nOBD P0420", kept, StringComparison.Ordinal);
+        Assert.Equal(comesFirst, kept.EndsWith("Kerbscope could not find a checked answer to this question.", StringComparison.Ordinal));
+        using var save = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { conversationId = Guid.NewGuid(), answers = new[] { seal } });
+        Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
+    }
+
     /// <summary>The stand-in links question 1 of the list. Its mark is missing or forged, and that changes no more than the subject.</summary>
     [Theory]
     [InlineData("2147483647")]

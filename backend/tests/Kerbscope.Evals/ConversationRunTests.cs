@@ -91,9 +91,9 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal(score.Messages, score.RightLinks);
         Assert.Equal(score.Lost, score.LostByOurCode);
         Assert.Equal(0, score.Mistaken);
-        Assert.Equal((28, 28, 21), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
-        Assert.Equal((11, 9), (score.AtStake, score.Failed));
-        Assert.Equal((42, 10), (score.Needed, score.MissingFacts));
+        Assert.Equal((28, 28, 13), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
+        Assert.Equal((11, 0), (score.AtStake, score.Failed));
+        Assert.Equal((42, 1), (score.Needed, score.MissingFacts));
     }
 
     [Fact]
@@ -119,7 +119,9 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
                 new("is a worn brake disc a fail", "history", ["MOT 1.1.14"]),
                 // The link goes to the first one. This names no subject, so the app takes it.
                 new("is that serious", "history", ["MOT 1.1.14"], Follows: 2),
-                // This names one, so the app does not.
+                // This names one and points back, so the wrong fact is only a closed row under the right answer.
+                new("is that bulge in my tyre bad", "history", ["MOT 5.2.3"]),
+                // This names one and does not point back, so the app does not take it.
                 new("what about the mileage", "history", [])])
         ];
         using var ai = new StandInAi(chat) { Link = _ => "1" };
@@ -127,9 +129,11 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         var run = await ConversationRun.AskAsync(ai, new LlmOptions(), chat);
         var score = ConversationRun.Score(chat, run.Replies);
 
-        Assert.Equal([0, 0, 1, 0], run.Replies.Select(r => r.Used));
-        Assert.Equal((1, 0, 1), (score.RightLinks, score.Lost, score.Mistaken));
-        Assert.Equal((4, 3, 1), (score.RightTopics, score.Needed, score.MissingFacts));
+        Assert.Equal([0, 0, 1, 1, 0], run.Replies.Select(r => r.Used));
+        Assert.Equal((1, 1, 1), (score.WrongFirst, score.WrongUnder, score.Failed));
+        Assert.Contains(ConversationRun.Judge(chat, run).Report, line => line.Contains("came first in 1, and stood in a closed row in 1", StringComparison.Ordinal));
+        Assert.Equal((1, 0, 2), (score.RightLinks, score.Lost, score.Mistaken));
+        Assert.Equal((5, 4, 1), (score.RightTopics, score.Needed, score.MissingFacts));
     }
 
     /// <summary>Text that is no JSON, every kind of JSON that is no object, and an object without a specialist.</summary>
@@ -179,8 +183,9 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         var verdict = ConversationRun.Judge(Set, run);
 
         Assert.Equal(mayPass && times == 1, run.IsValid);
-        // The first message has one fact, so nothing is left to choose and its second call is not made.
-        Assert.Equal(run.IsValid ? 59 : call - 1, run.Replies.Count);
+        // The first four messages have one fact, only the earlier one, or a form. So nothing is left to choose, and the fifth
+        // is the first one with a second call.
+        Assert.Equal(run.IsValid ? 59 : call == 1 ? 0 : 4, run.Replies.Count);
         Assert.Equal(run.IsValid, verdict.Failure is null);
         Assert.Equal(!run.IsValid, !verdict.Report.Any(line => line.StartsWith("RESULT", StringComparison.Ordinal)));
     }

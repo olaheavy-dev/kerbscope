@@ -74,8 +74,8 @@ public sealed record AgentRunRequest(
     bool RecallQuestion = false)
 {
     /// <summary>
-    /// The earlier question that says what this one is about, when this one does not. Only <c>SpecialistChooser</c> finds it, so a caller
-    /// cannot send it.
+    /// The earlier question that the AI linked, or the start of its chain. The AI can link the wrong one, so the harness
+    /// decides what it may do. Only <c>SpecialistChooser</c> finds it, so a caller cannot send it.
     /// </summary>
     internal EarlierQuestion? Follows { get; init; }
 }
@@ -175,6 +175,13 @@ public sealed record AgentRunResult(
 {
     /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
     public IReadOnlyList<string> FactIds { get; init; } = [];
+
+    /// <summary>
+    /// The fact of the earlier question that this one goes on from (#590). When it comes first, <see cref="Summary"/> holds
+    /// it too. When it stands under the answer, only this does.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EarlierFact? Earlier { get; init; }
 
     /// <summary>
     /// The number, from 1, of the question in <see cref="AgentRunRequest.History"/> that says what this one was about. Null

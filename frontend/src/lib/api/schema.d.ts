@@ -425,6 +425,7 @@ export interface components {
             /** @default deterministic-tool-summary */
             verificationReasonCode: string;
             factIds?: string[];
+            earlier?: null | components["schemas"]["EarlierFact"];
             /** Format: int32 */
             goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
@@ -545,6 +546,16 @@ export interface components {
             typeApproval?: null | string;
             /** Format: date-time */
             fetchedAtUtc?: null | string;
+        };
+        EarlierFact: {
+            /** Format: int32 */
+            number: number | string;
+            factId: string;
+            title: string;
+            text: string;
+            source: null | string;
+            citation: null | components["schemas"]["RagCitation"];
+            comesFirst: boolean;
         };
         EarlierQuestion: {
             question: string;

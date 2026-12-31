@@ -537,35 +537,95 @@ public sealed partial class KerbscopeAgentHarness(
         var knowledgeSearchedWithoutHits = false;
         var onlyBuyerRightsSourcesMatched = false;
         var matchedBuyerRights = false;
-        var linkedCodeJoinsAGuide = false;
+        List<RagCitation> ownGuides = [];
         var codesHere = CodesIn(request.Message);
         await LookUpFirstCodeAsync(codesHere);
         var foundAlone = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message)
             ? await SearchGuidesAsync(request.Message)
             : null;
 
-        // The one place that decides whether the earlier question may add facts. The AI can link the wrong one, so the new
-        // question is always searched first, and what it finds alone always stays. The chooser links none to a question with a
-        // subject or a fault code of its own.
-        // Two questions that name nothing can match a guide by chance once they are joined, and a wrong guide is worse than
-        // none. That happens when the start of the chain is no longer sent, or when an answer failed and left no mark.
-        if (request.Follows is { } meantBy && QuestionSubject.IsIn(meantBy.Question))
+        // The one place that decides what the earlier question may do (#590). The AI can link the wrong one, so the new question
+        // is always answered alone first, and a link never adds to that answer. It can do two things: show the earlier fact in a
+        // part of its own that names the earlier question, and leave out a guide that only matched an everyday word.
+        EarlierFact? earlierFact = null;
+        int? goesOnFrom = null;
+        if (request.Follows is { } meantBy
+            // Two questions that name nothing would match a guide by chance.
+            && QuestionSubject.IsIn(meantBy.Question) && !QuestionSubject.HasOnlyEverydayWords(meantBy.Question)
+            && (!QuestionSubject.IsIn(request.Message) || QuestionSubject.PointsBack(request.Message))
+            // The search has to have run, and a match about buyer rights needs to know the seller first.
+            && foundAlone is not null && !matchedBuyerRights
+            // The page shows the recall card, or a letter, and no answer.
+            && !request.RecallQuestion && !isLetter
+            // The records of the car answer it. With no car open, the page asks for one.
+            && !QuestionSubject.AsksForRecords(request.Message))
         {
-            if (foundAlone == 0)
+            var foundByChance = QuestionSubject.HasOnlyEverydayWords(request.Message);
+            var foundNothing = foundByChance || ownGuides.Count == 0;
+            earlierFact = await FindEarlierFactAsync(meantBy, comesFirst: facts.Count == 0 && foundNothing);
+            // "Is that the turbo?" is still about the fault code, so "will it wreck the engine?" after it is too.
+            goesOnFrom = earlierFact is not null && foundNothing && codesHere.Count == 0 ? meantBy.Number : null;
+            if (earlierFact is not null && foundByChance && ownGuides.Count > 0)
             {
-                // A follow-up such as "is that serious?" is about the code in that question, which is looked up again.
-                await LookUpFirstCodeAsync(CodesIn(meantBy.Question));
-                // It only helps to find a passage. The passage is the source, never the question.
-                await SearchGuidesAsync($"{meantBy.Question} {request.Message}");
+                LeaveOutOwnGuides();
             }
-            else if (foundAlone > 0 && !matchedBuyerRights && QuestionSubject.PointsBack(request.Message)
-                && effectiveSet.Contains("lookup_obd_code"))
+        }
+
+        // They are in no part of the answer then: not its text, its sources or its steps.
+        void LeaveOutOwnGuides()
+        {
+            citations.RemoveAll(ownGuides.Contains);
+            retrievedPassages.Clear();
+            var at = receipts.FindIndex(r => r.ToolName == "search_uk_knowledge");
+            receipts[at] = receipts[at] with { Succeeded = false, Summary = SourcesFound([]) };
+        }
+
+        // A lookup that the limit on tools has no room for leaves the answer as it is. So does one that finds nothing.
+        async Task<EarlierFact?> FindEarlierFactAsync(EarlierQuestion earlier, bool comesFirst)
+        {
+            var codes = CodesIn(earlier.Question);
+            if (codes.Count > 0)
             {
-                // "Is that dangerous?" names no subject, so an everyday word matched the guide. The code is added to it (#488).
-                var linkedCodes = CodesIn(meantBy.Question);
-                linkedCodeJoinsAGuide = linkedCodes.Count > 0;
-                await LookUpFirstCodeAsync(linkedCodes);
+                if (codesHere.Contains(codes[0]) || !CanInvokeTool("lookup_obd_code", out _))
+                {
+                    return null;
+                }
+
+                var (lookup, sentence) = await LookUpCodeAsync(codes[0]);
+                await AddReceiptAsync("lookup_obd_code", lookup.Found, sentence);
+                if (lookup.Entry is not { } entry)
+                {
+                    return null;
+                }
+
+                return new(
+                    earlier.Number, AnswerFacts.ObdCode, $"Fault code {entry.Code}",
+                    AnswerFacts.FromObd($"{entry.Description}.", codes[1..]).Text, entry.StandardSource, null, comesFirst)
+                {
+                    Sentence = AnswerFacts.FromObd(sentence, codes[1..]).Text
+                };
             }
+
+            if (!CanInvokeTool("search_uk_knowledge", out _))
+            {
+                return null;
+            }
+
+            var found = await dataTools.SearchUkKnowledgeAsync(earlier.Question, topK: 2, ct);
+            // The seller is not known here, so there is no block after a question about buyer rights.
+            var isAboutRights = found.Hits.Any(hit => SellerCheck.IsBuyerRightsSource(hit.SectionRef));
+            var guide = isAboutRights || found.Hits.Count == 0 ? null : found.Hits[0];
+            await AddReceiptAsync("search_uk_knowledge", guide is not null, isAboutRights ? RightsLeftOut : SourcesFound(guide is null ? [] : [guide]));
+            if (guide is null)
+            {
+                return null;
+            }
+
+            return new(
+                earlier.Number, AnswerFacts.FirstSource, guide.Title, guide.Content, null, guide.Citation, comesFirst)
+            {
+                Sentence = AnswerFacts.FromPassages([AsPassage(guide)])[0].Text
+            };
         }
 
         static List<string> CodesIn(string? question) =>
@@ -585,17 +645,8 @@ public sealed partial class KerbscopeAgentHarness(
                 return;
             }
 
-            var obdResult = await dataTools.LookupObdCodeAsync(codes[0], ct);
-            var obdSummary = obdResult.Found && obdResult.Entry is not null
-                ? $"OBD {obdResult.Entry.Code} ({obdResult.Entry.StandardSource}): {obdResult.Entry.Description}."
-                : obdResult.Error ?? $"OBD code {codes[0]} not found.";
-
-            receipts.Add(new AgentToolReceipt("lookup_obd_code", obdResult.Found, obdSummary, _timeProvider.GetUtcNow()));
-            await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
-            {
-                ["toolName"] = "lookup_obd_code",
-                ["succeeded"] = obdResult.Found
-            });
+            var (obdResult, obdSummary) = await LookUpCodeAsync(codes[0]);
+            await AddReceiptAsync("lookup_obd_code", obdResult.Found, obdSummary);
             if (obdResult.MotEvidence is not null && !citations.Contains(obdResult.MotEvidence.Citation))
             {
                 citations.Add(obdResult.MotEvidence.Citation);
@@ -603,6 +654,32 @@ public sealed partial class KerbscopeAgentHarness(
 
             facts.Add(AnswerFacts.FromObd(obdSummary, codes[1..]));
         }
+
+        async Task<(ObdLookupToolResult Result, string Sentence)> LookUpCodeAsync(string code)
+        {
+            var obdResult = await dataTools.LookupObdCodeAsync(code, ct);
+            var obdSummary = obdResult.Found && obdResult.Entry is not null
+                ? $"OBD {obdResult.Entry.Code} ({obdResult.Entry.StandardSource}): {obdResult.Entry.Description}."
+                : obdResult.Error ?? $"OBD code {code} not found.";
+            return (obdResult, obdSummary);
+        }
+
+        async Task AddReceiptAsync(string toolName, bool succeeded, string summary)
+        {
+            receipts.Add(new AgentToolReceipt(toolName, succeeded, summary, _timeProvider.GetUtcNow()));
+            await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+            {
+                ["toolName"] = toolName,
+                ["succeeded"] = succeeded
+            });
+        }
+
+        static string SourcesFound(IReadOnlyList<KnowledgeHitDto> hits) => hits.Count == 0
+            ? "No matching source found for this question."
+            : $"Sources found: {hits.Count}. {string.Join(", ", hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}.";
+
+        static (string SectionRef, string Title, string Content, string CanonicalUrl, string Licence) AsPassage(KnowledgeHitDto hit) =>
+            (hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl, hit.Citation.Licence);
 
         // How many guides matched, those about buyer rights included. Null when it did not run or failed.
         async Task<int?> SearchGuidesAsync(string words)
@@ -628,22 +705,14 @@ public sealed partial class KerbscopeAgentHarness(
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
             knowledgeSearchedWithoutHits =
                 kbResult.Error is null && kbResult.Hits.Count == 0 && !onlyBuyerRightsSourcesMatched;
-            var kbSummary = ok
-                ? $"Sources found: {kbResult.Hits.Count}. {string.Join(", ", kbResult.Hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}."
-                : onlyBuyerRightsSourcesMatched
-                    ? "Buyer rights sources were left out because the seller is not known."
-                    : "No matching source found for this question.";
-
-            receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, _timeProvider.GetUtcNow()));
-            await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
-            {
-                ["toolName"] = "search_uk_knowledge",
-                ["succeeded"] = ok
-            });
+            await AddReceiptAsync("search_uk_knowledge", ok, onlyBuyerRightsSourcesMatched
+                ? RightsLeftOut
+                : SourcesFound(ok ? kbResult.Hits : []));
+            ownGuides.AddRange(kbResult.Hits.Select(h => h.Citation));
 
             foreach (var hit in kbResult.Hits)
             {
-                retrievedPassages.Add((hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl, hit.Citation.Licence));
+                retrievedPassages.Add(AsPassage(hit));
                 if (!citations.Any(c => string.Equals(c.SectionRef, hit.Citation.SectionRef, StringComparison.Ordinal)))
                 {
                     citations.Add(hit.Citation);
@@ -667,7 +736,7 @@ public sealed partial class KerbscopeAgentHarness(
         {
             var unavailableMessage = knowledgeSearchedWithoutHits
                 ? "No matching source found for this question. Ask about a UK vehicle's MOT or DVLA history, or your rights as a car buyer."
-                : "Kerbscope could not find a checked answer to this question.";
+                : EarlierFact.NoAnswer;
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
                 unavailableMessage);
@@ -698,10 +767,9 @@ public sealed partial class KerbscopeAgentHarness(
         IReadOnlyList<AnswerFact> shown = sellerStatus == SellerStatus.Unclear ? []
             : checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts)
             : [.. sources.Take(1)];
-        if (linkedCodeJoinsAGuide)
+        if (earlierFact is { ComesFirst: true })
         {
-            shown = WithTheGuide(shown);
-            finalSummary = FactSelection.Join(shown);
+            finalSummary = earlierFact.Words;
         }
 
         var synthesisMode = "deterministic-fallback";
@@ -722,16 +790,12 @@ public sealed partial class KerbscopeAgentHarness(
             unusableReply = selection.Unusable;
             if (selection.Chosen is not null)
             {
-                shown = linkedCodeJoinsAGuide ? WithTheGuide(selection.Chosen) : selection.Chosen;
+                shown = selection.Chosen;
                 finalSummary = FactSelection.Join(shown);
                 synthesisMode = selection.Mode;
                 modelId = selection.ModelId;
             }
         }
-
-        // The link can be wrong, so the code never takes the place of the guide that the question found alone.
-        IReadOnlyList<AnswerFact> WithTheGuide(IReadOnlyList<AnswerFact> chosen) =>
-            sources.Count == 0 || chosen.Contains(sources[0]) ? chosen : [.. chosen, sources[0]];
 
         await EmitAsync(AgentRunEventTypes.VerificationCompleted, new Dictionary<string, object?>
         {
@@ -779,11 +843,16 @@ public sealed partial class KerbscopeAgentHarness(
             verification.Passed,
             verification.ReasonCode)
         {
-            FactIds = [.. shown.Select(fact => fact.Id)],
+            FactIds = earlierFact is { ComesFirst: true } ? [earlierFact.FactId] : [.. shown.Select(fact => fact.Id)],
+            // The answer can show the same guide already.
+            Earlier = earlierFact is { ComesFirst: false } && shown.Any(fact => fact.Text == earlierFact.Sentence) ? null : earlierFact,
+            GoesOnFrom = goesOnFrom,
             Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
             UnusableReply = unusableReply
         };
     }
+
+    private const string RightsLeftOut = "Buyer rights sources were left out because the seller is not known.";
 
     /// <summary>Says how to get the letter about buyer rights, in case that is what the person wanted.</summary>
     private const string NeutralLetterNote =
@@ -824,7 +893,9 @@ public sealed partial class KerbscopeAgentHarness(
         CancellationToken ct)
     {
         var prompt = new StringBuilder();
-        if (request.Follows is { } follows)
+        // A question that says what it is about needs no help from the earlier one.
+        var follows = QuestionSubject.IsIn(request.Message) ? null : request.Follows;
+        if (follows is not null)
         {
             prompt.AppendLine(CultureInfo.InvariantCulture, $"Earlier question: {EarlierQuestions.Describe(follows, facts.Select(f => f.Id))}");
         }
@@ -840,7 +911,7 @@ public sealed partial class KerbscopeAgentHarness(
 
         var llm = llmOptions ?? new LlmOptions();
         var options = llm.FactOptionsFor(llm.Model);
-        options.Instructions = LlmOptions.FactInstructionsFor(llm.Model, facts.Select(f => f.Id)) + (request.Follows is null ? "" : FollowUpNote);
+        options.Instructions = LlmOptions.FactInstructionsFor(llm.Model, facts.Select(f => f.Id)) + (follows is null ? "" : FollowUpNote);
         options.ResponseFormat = ChatResponseFormat.ForJsonSchema(FactSelection.Schema);
         (options.AdditionalProperties ??= [])[AiStep.Property] = AiStep.ChooseFacts;
         options.AdditionalProperties[AiStep.PersonTokenProperty] = person;

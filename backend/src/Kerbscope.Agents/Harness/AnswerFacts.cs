@@ -22,8 +22,9 @@ public static partial class AnswerFacts
     public const string MotLatest = "mot.latest";
     public const string MotProgression = "mot.progression";
     public const string MotDefects = "mot.defects";
-    private const string ObdCode = "obd.code";
+    internal const string ObdCode = "obd.code";
     private const string SourcePrefix = "source.";
+    internal const string FirstSource = SourcePrefix + "1";
 
     private const int MaxPassages = 2;
     private const int DefectLimit = 6;

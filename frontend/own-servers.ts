@@ -73,3 +73,19 @@ export async function startWeb(settings: Settings | ((origin: string) => Setting
   });
   return { port, ...web };
 }
+
+/** Our own copy of the built API, with the made-up cars and none of this machine's settings. */
+export async function startApi(settings: Settings) {
+  const port = await freePort();
+  const api = startOwn(
+    ["dotnet", "../backend/src/Kerbscope.Api/bin/Release/net11.0/Kerbscope.Api.dll"],
+    {
+      HOME: process.env.HOME,
+      DOTNET_ROOT: process.env.DOTNET_ROOT,
+      ASPNETCORE_ENVIRONMENT: "Testing",
+      ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+      ...settings,
+    },
+  );
+  return { port, ...api };
+}

@@ -142,6 +142,11 @@ export type AgentHandoff = components["schemas"]["AgentHandoff"];
 
 export type AgentToolReceipt = components["schemas"]["AgentToolReceipt"];
 
+export type EarlierFact = Omit<components["schemas"]["EarlierFact"], "number"> & {
+  /** The number of the question in `history` that it is about. */
+  number: number;
+};
+
 export interface AgentRunEvent {
   runId: string;
   agentName: string;
@@ -178,6 +183,8 @@ export interface AgentRunResult {
   factIds?: string[];
   /** The number of the question in `history` that says what this one was about. */
   goesOnFrom?: number | null;
+  /** The fact of an earlier question, for a new one such as "is that dangerous?". Absent from an older API. */
+  earlier?: EarlierFact | null;
   /** The same facts for the page to draw. Missing for an answer that is not about a car, or from an older API. */
   card?: AnswerCard | null;
   /** The recall card takes the summary's place. Absent from an older API, which also saves the summary. */

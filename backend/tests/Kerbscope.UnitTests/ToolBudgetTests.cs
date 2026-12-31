@@ -60,7 +60,7 @@ public sealed class ToolBudgetTests
                         // What a search found is in the answer.
                         Assert.All(
                             result.ToolReceipts.Where(r => r.ToolName == Search && r.Succeeded),
-                            r => Assert.Contains(result.Citations, c => r.Summary.Contains(c.SectionRef, StringComparison.Ordinal)));
+                            r => Assert.Contains(result.Citations.Append(result.Earlier?.Citation).OfType<RagCitation>(), c => r.Summary.Contains(c.SectionRef, StringComparison.Ordinal)));
                     }
                 }
             }
@@ -78,18 +78,19 @@ public sealed class ToolBudgetTests
         Assert.Equal([.. CarChecks, .. more], Tools(result));
         if (more.Contains(Code))
         {
-            Assert.Contains("obd.code", result.FactIds);
+            Assert.Contains("obd.code", result.FactIds.Append(result.Earlier?.FactId));
         }
     }
 
-    /// <summary>The search has to run first, because it decides if the old code may help. The answer then says that nobody looked it up.</summary>
+    /// <summary>The search has to run first, because it decides if the old code may help. With no room for the code, the answer has nothing about the earlier question.</summary>
     [Fact]
-    public async Task AnOldCodeThatDoesNotFitIsNamedAndNotLookedUp()
+    public async Task AnOldCodeThatDoesNotFitIsNotLookedUpAndNotShown()
     {
         var (result, _) = await AskAsync(4, Specialists[0], "is that code serious?", Car, "What does P2002 mean?");
 
         Assert.Equal([.. CarChecks, Search], Tools(result));
-        Assert.Contains("P2002", result.Summary, StringComparison.Ordinal);
+        Assert.Null(result.Earlier);
+        Assert.DoesNotContain("P2002", JsonSerializer.Serialize(result), StringComparison.Ordinal);
     }
 
     private static string[] Tools(AgentRunResult result) => [.. result.ToolReceipts.Select(r => r.ToolName)];

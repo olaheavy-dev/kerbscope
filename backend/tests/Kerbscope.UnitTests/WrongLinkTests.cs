@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
@@ -17,9 +16,8 @@ namespace Kerbscope.UnitTests;
 
 /// <summary>
 /// The AI can link a question to the wrong earlier one. Every question in our sets is linked here to every unlike one,
-/// and the whole result has to be the one with no link. It may differ only where the question alone gave nothing, or where
-/// it points back ("is that dangerous?") and matched a guide by an everyday word. Then all that it found stays, and the
-/// one thing that may be new is the fault code of the earlier question (#488).
+/// and the answer has to be the one with no link, with the earlier fact in a part of its own (#590). It may differ only
+/// where the question alone gave nothing, or matched a guide by an everyday word, as "is that dangerous?" does.
 /// </summary>
 public sealed class WrongLinkTests(ITestOutputHelper output)
 {
@@ -36,25 +34,15 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
     ];
 
     /// <summary>
-    /// The only questions in our sets that may get the fault code of a linked question beside the guide that they matched
-    /// (#488). A person read each one: it points back and names no subject. Written out, and not worked out with the code
-    /// under test, so a question that starts to get a code fails here until somebody has read it.
+    /// The only questions in our sets that may lose a guide to a link. A person read each one: it has only everyday words, so
+    /// the guide says nothing about what "it" is. Written out, and not worked out with the code under test, so a question that
+    /// starts to lose one fails here until somebody has read it.
     /// </summary>
-    private static readonly string[] MayGetTheCode =
+    private static readonly string[] MayLoseItsGuide =
     [
-        "and is that expensive to fix?", "can I get it repaired?", "is it dangerous?", "is it expensive?", "is that dangerous?",
-        "is that likely?", "is this any good?", "is this dangerous to drive?", "so is it dangerous?"
-    ];
-
-    /// <summary>
-    /// The older exemption (#63), written out for the same reason: 16 questions of all our sets match no guide and have no
-    /// code, so a link may change their whole answer but for the facts of the open car. All name no subject.
-    /// </summary>
-    private static readonly string[] MatchNoGuide =
-    [
-        "What needs fixing before it can pass?", "can I still drive with it?", "hi", "how long do I have?", "how much is it?",
-        "is it an easy fix?", "is it legal?", "is it safe to drive?", "is that bad?", "is that code serious?", "is that serious?",
-        "should i go for it??", "thanks", "what causes that?", "what do you mean by that other thing", "why?"
+        "What did it fail on?", "and is that expensive to fix?", "can I get it repaired?", "dangerous?", "is it dangerous?", "is it expensive?",
+        "is that a fail?", "is that dangerous?", "is that likely?", "is this any good?", "is this dangerous to drive?", "so is it dangerous?",
+        "will that fail?"
     ];
 
     private static readonly string[] Codes = ["P0420", "P0171", "P2002"];
@@ -70,9 +58,9 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
         var guides = new RememberedGuides();
         var worse = new ConcurrentBag<string>();
         var compared = 0;
-        var helped = 0;
-        var foundNothing = new ConcurrentDictionary<string, bool>();
-        var gotTheCode = new ConcurrentDictionary<string, bool>();
+        var beside = 0;
+        var hadNothing = 0;
+        var lostAGuide = new ConcurrentDictionary<string, bool>();
 
         // Two that find the same thing alone are alike, so one of them is enough.
         var unlike = new Dictionary<string, string>();
@@ -105,22 +93,40 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
 
                     var linked = await chat.AskAsync(question.Says, car, specialist, earlier, ct);
                     Interlocked.Increment(ref compared);
-                    if (linked.Whole == alone.Whole)
+                    // Looking for the earlier fact can find none, and that is one more step.
+                    if (linked.Whole == alone.Whole || (linked.Earlier is null && linked.Own == alone.Own))
                     {
                         continue;
                     }
 
-                    if (alone.FoundNothing && alone.CarFacts.All(linked.CarFacts.Contains))
+                    if (linked.Earlier is { ComesFirst: true })
                     {
-                        Interlocked.Increment(ref helped);
-                        foundNothing[question.Says] = true;
-                        continue;
-                    }
+                        // Nothing about a car was there to lose.
+                        if (alone.Guides.Length == 0 && alone.FactIds.Length == 0)
+                        {
+                            Interlocked.Increment(ref hadNothing);
+                            continue;
+                        }
 
-                    if (IsOnlyTheCodeMore(earlier, alone, linked))
+                        if (alone.FactIds.All(id => id.StartsWith("source.", StringComparison.Ordinal)))
+                        {
+                            lostAGuide[question.Says] = true;
+                            continue;
+                        }
+                    }
+                    else if (linked.Earlier is not null)
                     {
-                        gotTheCode[question.Says] = true;
-                        continue;
+                        Interlocked.Increment(ref beside);
+                        if (linked.Own == alone.Own)
+                        {
+                            continue;
+                        }
+
+                        if (HasOnlyLostGuides(alone, linked))
+                        {
+                            lostAGuide[question.Says] = true;
+                            continue;
+                        }
                     }
 
                     worse.Add($"{specialist}: \"{question.Says}\" after \"{earlier}\"");
@@ -129,42 +135,22 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
         });
 
         Assert.True(worse.IsEmpty, $"{worse.Count} of {compared} worse\n{string.Join('\n', worse.Order().DistinctBy(w => w.Split("\" after")[0]).Take(40))}");
-        Assert.True(helped > 0, "No link helped, so this compared nothing.");
-        output.WriteLine($"{questions.Length} questions, {compared} links.");
-        output.WriteLine($"Got the code: {string.Join(" | ", gotTheCode.Keys.Order(StringComparer.Ordinal))}");
-        Assert.Equal(MayGetTheCode.Order(StringComparer.Ordinal), gotTheCode.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(MatchNoGuide.Order(StringComparer.Ordinal), foundNothing.Keys.Order(StringComparer.Ordinal));
+        Assert.True(beside > 0, "No earlier fact stood beside an answer, so this compared nothing.");
+        output.WriteLine($"{questions.Length} questions, {compared} links, {beside} with the earlier fact beside the answer, {hadNothing} with it where there was no answer.");
+        output.WriteLine($"Lost a guide: {string.Join(" | ", lostAGuide.Keys.Order(StringComparer.Ordinal))}");
+        Assert.Equal(car is null, hadNothing > 0);
+        Assert.Equal(MayLoseItsGuide.Order(StringComparer.Ordinal), lostAGuide.Keys.Order(StringComparer.Ordinal));
     }
 
-    /// <summary>
-    /// The one other change that a link may make, decided from the two results: the question matched guides and none about
-    /// buyer rights, the earlier question has a code, and the answer shows all that it showed, plus that code. The first
-    /// guide may also be new in the text: with an open car, an answer that shows every fact leaves the guides out.
-    /// </summary>
-    private static bool IsOnlyTheCodeMore(string earlier, Answer alone, Answer linked)
-    {
-        return alone.Receipts.Any(r => r.StartsWith("search_uk_knowledge True", StringComparison.Ordinal))
-            && !alone.Guides.Any(g => g.StartsWith('C') || g == "PLAYBOOK-01")
-            && Regex.Match(earlier, @"\b[PBCU]\d{4}\b", RegexOptions.IgnoreCase) is { Success: true } code
-            && alone.CarFacts.SequenceEqual(linked.CarFacts)
-            && linked.Receipts.Take(alone.Receipts.Length).SequenceEqual(alone.Receipts)
-            && linked.Receipts.Skip(alone.Receipts.Length).ToArray() is [var added]
-            && added.StartsWith("lookup_obd_code", StringComparison.Ordinal)
-            && added.Contains(code.Value, StringComparison.OrdinalIgnoreCase)
-            && alone.Guides.All(linked.Guides.Contains)
-            // What the person reads: every fact and line is still there, and the new ones are the code and the first guide.
-            && alone.FactIds.All(linked.FactIds.Contains)
-            && linked.FactIds.Except(alone.FactIds).All(id => id is "obd.code" or "source.1")
-            && linked.FactIds.Contains("source.1")
-            && alone.Lines.All(linked.Lines.Contains)
-            && linked.Lines.Except(alone.Lines).All(line => line.Contains(code.Value, StringComparison.OrdinalIgnoreCase)
-                || line.StartsWith($"{alone.Guides[0]} [", StringComparison.Ordinal))
-            // Nothing that the AI could pick from is gone. The code's line is the only new one. Alone, one guide and nothing
-            // else is not offered at all, because there is nothing to choose, so here it is the guide that the answer had.
-            && alone.Offered.All(linked.Offered.Contains)
-            && linked.Offered.Except(alone.Offered).All(line => line.StartsWith("obd.code:", StringComparison.Ordinal)
-                || (alone.Offered.Length == 0 && line.StartsWith($"source.1: {alone.Guides.Single()} [", StringComparison.Ordinal)));
-    }
+    /// <summary>Every fact and every line about the car is still there. All that is gone is a guide.</summary>
+    private static bool HasOnlyLostGuides(Answer alone, Answer linked) =>
+        alone.CarFacts.Length > 0
+        && alone.CarFacts.SequenceEqual(linked.CarFacts)
+        && linked.Guides.All(alone.Guides.Contains)
+        && linked.FactIds.All(alone.FactIds.Contains)
+        && alone.FactIds.Except(linked.FactIds).All(id => id.StartsWith("source.", StringComparison.Ordinal))
+        && alone.Offered.Except(linked.Offered).All(line => line.StartsWith("source.", StringComparison.Ordinal))
+        && linked.Lines.All(alone.Lines.Contains);
 
     private static Question[] Questions()
     {
@@ -201,9 +187,9 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
     private sealed record Question(string Says, string Specialist);
 
     /// <param name="Whole">All that the page gets but the run id and the times, and the facts that the AI can pick from.</param>
-    /// <param name="FoundNothing">The question has no fault code, and no guide matched it, one about buyer rights included.</param>
+    /// <param name="Own">The same without the earlier fact and the steps, which name one more lookup.</param>
     /// <param name="Offered">The facts that the AI could pick from, one on each line. Empty when it was not asked, because there was one or none.</param>
-    private sealed record Answer(string Whole, bool FoundNothing, string[] CarFacts, string[] Receipts, string[] Guides, string[] Offered, string[] FactIds, string[] Lines);
+    private sealed record Answer(string Whole, string Own, EarlierFact? Earlier, string[] CarFacts, string[] Guides, string[] Offered, string[] FactIds, string[] Lines);
 
     private sealed class Chat : IDisposable
     {
@@ -228,26 +214,24 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
             // Unlinked, the earlier question is not sent at all.
             var result = await _orchestrator.RunAsync(
                 new AgentRunRequest(says, car, History: earlier is null ? null : [new(earlier)]), cancellationToken: ct);
-            var search = result.ToolReceipts.FirstOrDefault(r => r.ToolName == "search_uk_knowledge");
+            var own = JsonSerializer.Serialize(new
+            {
+                result.Status,
+                result.Summary,
+                result.FactIds,
+                result.Card,
+                result.Citations,
+                result.DraftLetter,
+                result.RequiresHumanApproval,
+                result.SynthesisMode,
+                result.VerificationReasonCode,
+                _ai.Picking
+            });
             return new(
-                JsonSerializer.Serialize(new
-                {
-                    result.Status,
-                    result.Summary,
-                    result.FactIds,
-                    result.Card,
-                    result.Citations,
-                    Receipts = result.ToolReceipts.Select(r => new { r.ToolName, r.Succeeded, r.Summary }),
-                    result.DraftLetter,
-                    result.RequiresHumanApproval,
-                    result.SynthesisMode,
-                    result.VerificationReasonCode,
-                    _ai.Picking
-                }),
-                search?.Summary == "No matching source found for this question."
-                    && result.ToolReceipts.All(r => r.ToolName != "lookup_obd_code"),
+                own + JsonSerializer.Serialize(new { result.Earlier, Receipts = result.ToolReceipts.Select(r => new { r.ToolName, r.Succeeded, r.Summary }) }),
+                own,
+                result.Earlier,
                 [.. result.FactIds.Where(id => id.StartsWith("vehicle.", StringComparison.Ordinal) || id.StartsWith("mot.", StringComparison.Ordinal))],
-                [.. result.ToolReceipts.Select(r => $"{r.ToolName} {r.Succeeded}: {r.Summary}")],
                 [.. result.Citations.Select(c => c.SectionRef)],
                 _ai.Picking.Split('\n', StringSplitOptions.RemoveEmptyEntries)[Math.Min(1, _ai.Picking.Length)..],
                 [.. result.FactIds],

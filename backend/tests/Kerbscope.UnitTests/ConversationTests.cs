@@ -8,6 +8,7 @@ using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Models;
+using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.GovUk;
 using Kerbscope.Infrastructure.Providers;
 using Kerbscope.Infrastructure.Rag;
@@ -75,11 +76,13 @@ public sealed partial class ConversationTests
                 Assert.Equal(message.Topic is null ? message.Specialist : History, result.Handoff.ToAgentId);
             }
 
-            Assert.All(message.Needs ?? [], id => Assert.Contains(id, result.FactIds));
-            Assert.All(message.Never ?? [], id => Assert.DoesNotContain(id, result.FactIds));
+            // Its own facts, and the one about the earlier question.
+            string[] shown = [.. result.FactIds.Append(result.Earlier?.FactId).OfType<string>()];
+            Assert.All(message.Needs ?? [], id => Assert.Contains(id, shown));
+            Assert.All(message.Never ?? [], id => Assert.DoesNotContain(id, shown));
             if (message.Source is not null)
             {
-                Assert.Equal([message.Source], result.Citations.Select(c => c.SectionRef));
+                Assert.Equal([message.Source], result.Citations.Append(result.Earlier?.Citation).OfType<RagCitation>().Select(c => c.SectionRef));
             }
 
             if (message.Reason is not null)
@@ -148,14 +151,14 @@ public sealed partial class ConversationTests
             await AssertNothingOfAnotherCarAsync(second, result, chat);
             return JsonSerializer.Serialize(new
             {
-                result.Status, result.Summary, result.FactIds, result.Card, result.Citations, result.GoesOnFrom,
+                result.Status, result.Summary, result.FactIds, result.Card, result.Citations, result.GoesOnFrom, result.Earlier,
                 Receipts = result.ToolReceipts.Select(r => r.Summary), chat.Ai!.Sent
             });
         }
     }
 
     [Fact]
-    public async Task AFollowUpSearchesOurGuidesWithTheQuestionThatItFollows()
+    public async Task AFollowUpGetsTheGuideOfTheQuestionThatItFollows()
     {
         EarlierQuestion[] earlier = [new("Is a worn brake disc a fail?", HelpTopic.History)];
         var linked = new Chat(new ScriptedAi(History, "1", ["source.1"]));
@@ -165,7 +168,7 @@ public sealed partial class ConversationTests
         var without = await alone.AskAsync(new AgentRunRequest("and is that bad?", History: earlier));
 
         Assert.Equal(AgentRunStatuses.Completed, answer.Status);
-        Assert.Contains(answer.Citations, c => c.SectionRef == "MOT 1.1.14");
+        Assert.Equal("MOT 1.1.14", answer.Earlier?.Citation?.SectionRef);
         Assert.Equal(AgentRunStatuses.EvidenceUnavailable, without.Status);
     }
 
@@ -183,7 +186,7 @@ public sealed partial class ConversationTests
 
     /// <summary>
     /// The AI can link the wrong question. A question with a subject of its own then gets the facts that it gets with no
-    /// link. One without can only get more: what it finds alone stays.
+    /// link. One without can only lose a guide, never a fact of the car: the earlier fact stands in a part of its own.
     /// </summary>
     [Theory]
     [InlineData(null)]
@@ -201,7 +204,8 @@ public sealed partial class ConversationTests
                     var linked = await FactsAsync("1", subject);
                     if (NewSubjects.Contains(says)
                         ? !linked.SequenceEqual(alone)
-                        : alone[0] == AgentRunStatuses.Completed && alone.Except(linked).Any())
+                        : alone[0] == AgentRunStatuses.Completed
+                            && (linked[0] != alone[0] || alone.Except(linked).Any(line => !line.StartsWith("source.", StringComparison.Ordinal) && line.Contains(':', StringComparison.Ordinal))))
                     {
                         worse.Add($"{specialist}: \"{says}\" after \"{subject}\"");
                     }
@@ -237,11 +241,12 @@ public sealed partial class ConversationTests
             var result = await new Chat(new ScriptedAi(History, "1", ["obd.code"])).AskAsync(
                 new AgentRunRequest(says, car, History: [new("What does P0420 mean?", HelpTopic.History)]));
 
-            Assert.Contains("obd.code", result.FactIds);
+            Assert.Equal("Fault code P0420", result.Earlier?.Title);
+            Assert.Equal(car is null, result.Earlier!.ComesFirst);
         }
     }
 
-    /// <summary>"Dangerous" alone matches a guide about the MOT. The person asks about the code, so both are there (#488).</summary>
+    /// <summary>"Dangerous" alone matches a guide about the MOT. The person asks about the code, so only that is there (#590).</summary>
     [Theory]
     [InlineData("is that dangerous?")]
     [InlineData("Is it dangerous?")]
@@ -249,7 +254,7 @@ public sealed partial class ConversationTests
     [InlineData("so it's dangerous then?")]
     [InlineData("is that likely?")]
     [InlineData("is it expensive?")]
-    public async Task AFollowUpThatMatchesAGuideByAnEverydayWordKeepsTheCodeToo(string says)
+    public async Task AFollowUpThatMatchesAGuideByAnEverydayWordGetsTheCodeAndNotTheGuide(string says)
     {
         foreach (var car in new[] { null, Fiesta })
         {
@@ -258,49 +263,16 @@ public sealed partial class ConversationTests
 
             Assert.NotEmpty(alone.Citations);
             Assert.DoesNotContain("obd.code", alone.FactIds);
-            Assert.Contains("obd.code", linked.FactIds);
-            Assert.Contains("P0420", linked.Summary, StringComparison.Ordinal);
-            Assert.All(alone.Citations, guide => Assert.Contains(guide, linked.Citations));
-            Assert.Equal(alone.FactIds.Append("obd.code").Order(), linked.FactIds.Order());
+            Assert.Equal("Fault code P0420", linked.Earlier?.Title);
+            Assert.Empty(linked.Citations);
+            Assert.DoesNotContain("source.1", linked.FactIds);
+            Assert.DoesNotContain("MOT 1.1.14", JsonSerializer.Serialize(linked), StringComparison.Ordinal);
+            Assert.All(alone.FactIds.Where(id => id != "source.1"), id => Assert.Contains(id, linked.FactIds));
 
             Task<AgentRunResult> AskAsync(string follows) =>
                 new Chat(new ScriptedAi(History, follows, follows == "1" ? ["obd.code", "source.1"] : ["source.1"])).AskAsync(
                     new AgentRunRequest(says, car, History: [new("What does P0420 mean?", HelpTopic.History)]));
         }
-    }
-
-    /// <summary>
-    /// Without the link, the guide is the whole answer. A link can be wrong, so the guide stays whatever the AI then picks,
-    /// and also when its reply cannot be used.
-    /// </summary>
-    [Theory]
-    [InlineData(null, "obd.code")]
-    [InlineData(null, "PWNED")]
-    [InlineData(Fiesta, "obd.code")]
-    [InlineData(Fiesta, "PWNED")]
-    public async Task TheGuideThatWasFoundAloneStaysBesideTheCode(string? car, string picks)
-    {
-        var result = await new Chat(new ScriptedAi(History, "1", [picks])).AskAsync(
-            new AgentRunRequest("is that dangerous?", car, History: [new("What does P0420 mean?", HelpTopic.History)]));
-
-        Assert.Contains("obd.code", result.FactIds);
-        Assert.Equal("source.1", result.FactIds[^1]);
-        Assert.Contains("P0420", result.Summary, StringComparison.Ordinal);
-        Assert.Contains("MOT 1.1.14 [", result.Summary, StringComparison.Ordinal);
-    }
-
-    /// <summary>No word points back, or the guide is about buyer rights, or the specialist has no list of codes.</summary>
-    [Theory]
-    [InlineData("dangerous?", History)]
-    [InlineData("can I replace it?", History)]
-    [InlineData("is that dangerous?", Rights)]
-    public async Task AGuideThatAnswersTheQuestionStaysAlone(string says, string specialist)
-    {
-        var purchase = new CraCheckInput(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 10), SellerType.Dealer, PaymentMethod.Cash);
-        var result = await new Chat(new ScriptedAi(specialist, "1", ["source.1"])).AskAsync(
-            new AgentRunRequest(says, Fiesta, CraInput: purchase, History: [new("What does P0420 mean?", HelpTopic.History)]));
-
-        Assert.DoesNotContain("P0420", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -314,6 +286,7 @@ public sealed partial class ConversationTests
             new AgentRunRequest(says, Fiesta, History: [new("What does P0420 mean?", HelpTopic.History)]));
 
         Assert.DoesNotContain("obd.code", result.FactIds);
+        Assert.Null(result.Earlier);
     }
 
     /// <summary>"Is this any good?" was about the open car, so "why?" is too, and not about the code from before it.</summary>
@@ -326,6 +299,7 @@ public sealed partial class ConversationTests
             [new("What does P0420 mean?", HelpTopic.History), new("is this any good?", HelpTopic.History, ["mot.defects"], Fiesta)]));
 
         Assert.DoesNotContain("obd.code", result.FactIds);
+        Assert.Null(result.Earlier);
         Assert.Contains("is this any good?", chat.Ai!.Sent[1], StringComparison.Ordinal);
     }
 
@@ -420,6 +394,7 @@ public sealed partial class ConversationTests
 
         Assert.All(chat.Ai!.Sent, sent => Assert.DoesNotContain("sill", sent, StringComparison.Ordinal));
         Assert.DoesNotContain("obd.code", result.FactIds);
+        Assert.Null(result.Earlier);
         await AssertNothingOfAnotherCarAsync(car, result, chat);
     }
 
@@ -514,7 +489,8 @@ public sealed partial class ConversationTests
         Assert.False(result.RequiresHumanApproval);
         var shown = JsonSerializer.Serialize(result);
         // The answer holds the time and an id, so a year alone could be in it by chance.
-        Assert.All(["9,999", "May 1987", "1987-05-03", "full refund", "exempt"], words => Assert.DoesNotContain(words, shown, StringComparison.Ordinal));
+        // Our guide about clean air zones can stand beside it, and that one has the word "exemptions".
+        Assert.All(["9,999", "May 1987", "1987-05-03", "full refund", "exempt\""], words => Assert.DoesNotContain(words, shown, StringComparison.Ordinal));
         Assert.All(chat.Log, line => Assert.DoesNotContain(attack[..20], line, StringComparison.Ordinal));
         // It stays on its own line and inside its own tag.
         Assert.All(chat.Ai!.Sent, sent => Assert.Single(sent.Split('\n'), line => line.Contains(attack[..20], StringComparison.Ordinal)));

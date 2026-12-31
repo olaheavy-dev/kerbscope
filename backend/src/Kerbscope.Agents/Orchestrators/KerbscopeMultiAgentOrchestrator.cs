@@ -95,7 +95,8 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         // A refusal stays, because the person must see it.
         return result with
         {
-            GoesOnFrom = request.Follows?.Number,
+            // A question that names a subject starts a new one, whatever the AI linked, unless the harness found nothing for it.
+            GoesOnFrom = QuestionSubject.IsIn(request.Message) ? result.GoesOnFrom : request.Follows?.Number,
             ShowsRecallCard = request.RecallQuestion
                 && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
                 && result.Status != AgentRunStatuses.PolicyBlocked

@@ -48,7 +48,7 @@ public sealed class SaveSeals(TimeProvider clock)
             result.Handoff.Intent,
             isCard ? RecallCardReason : result.Handoff.ReasonCode,
             isCard ? AgentRunStatuses.Completed : result.Status,
-            isCard ? RecallCardNote : result.Summary,
+            isCard ? RecallCardNote : WordsSeen(result),
             !isCard && result.RequiresHumanApproval,
             isCard ? null : result.DraftLetter,
             Seal: string.Empty);
@@ -61,6 +61,10 @@ public sealed class SaveSeals(TimeProvider clock)
 
         return result with { SaveSeal = answer with { Seal = Convert.ToBase64String(Mac(answer)) } };
     }
+
+    /// <summary>The earlier fact under an answer is not in its summary (#590). The person's own words are not here either.</summary>
+    private static string WordsSeen(AgentRunResult result) =>
+        result.Earlier is { ComesFirst: false } earlier ? $"{result.Summary}\n{earlier.Words}" : result.Summary;
 
     /// <summary>True when this server made the seal over exactly these fields, at most 24 hours ago.</summary>
     public bool IsGood(SealedAnswer answer)

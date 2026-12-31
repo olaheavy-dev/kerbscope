@@ -175,6 +175,8 @@ type Reply =
       /** The checked text, which can arrive before the sources. */
       early: string;
       result?: AgentRunResult;
+      /** The person's words that `result.earlier` is about. */
+      earlierQuestion?: string;
       error?: Problem;
       /** The API's reference for the error, when it sent one. */
       reference?: string;
@@ -620,7 +622,8 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
         signal,
       );
       goesOnFrom = turnOf(asked, question.plate, result.goesOnFrom);
-      outcome = replyFor(question, result);
+      const aboutTurn = turnOf(asked, question.plate, result.earlier?.number);
+      outcome = replyFor(question, result, asked.find(({ id }) => id === aboutTurn)?.question);
     } catch (error) {
       outcome = {
         kind: "ask",
@@ -1254,6 +1257,7 @@ export function ChatPage({ below, account }: { below?: ReactNode; account?: Reac
             question={reply.question.text}
             plate={reply.question.plate}
             result={reply.result}
+            earlierQuestion={reply.earlierQuestion}
             busy={busy}
             onChoose={(topic) => askAgain(turn, topic)}
             onRetry={() => askAgain(turn)}
@@ -1485,7 +1489,11 @@ const BAR_BUTTON_CLASS =
  * What to show for a result. Some results only say that details are missing, in words for the API. The API gives
  * those no seal to save them with: keep AsksForMore in backend/src/Kerbscope.Api/SaveSeals.cs the same as this.
  */
-function replyFor(question: Question, result: AgentRunResult): Reply {
+function replyFor(
+  question: Question,
+  result: AgentRunResult,
+  earlierQuestion: string | undefined,
+): Reply {
   if (result.verificationReasonCode === "missing-quote-items")
     return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
@@ -1500,5 +1508,7 @@ function replyFor(question: Question, result: AgentRunResult): Reply {
     !question.plate &&
     result.status === "EvidenceUnavailable" &&
     result.handoff.toAgentId === "mot-history-analyst";
-  return needsCar ? { kind: "which-car" } : { kind: "ask", question, early: "", result };
+  return needsCar
+    ? { kind: "which-car" }
+    : { kind: "ask", question, early: "", result, earlierQuestion };
 }
