@@ -112,6 +112,7 @@ The owner approved the main words of the ten passages, the line under the Consum
 
 - **Only for (#626).** The right to cancel a car bought online, and what a person owes who ends the finance, came first for most questions about a fault. `Only for: word, word` under the heading of a passage leaves it out unless the question has one of the words, or names the section or its Act. Regulation 29 and sections 99 and 100 have it.
 - **The full texts** have the corrections that the check against legislation.gov.uk marked as real. Two points wait for a solicitor, so no text states a rule on them: cancelling a car that is on finance, and section 75 with hire purchase.
+- **Where they show.** A typed question about rights opens the card with four questions, a private sale gets a fixed text, and the other specialists leave out law for a buyer, because they do not know the seller. So today a chat answer shows none of these words, and none of the words on complaints: only `search_uk_knowledge` gives them. No journey can reach them, so pictures and unit tests cover them. Whether the card should show the rule too is a choice for the owner.
 - **Letters.** The finance letter goes to the finance company and says to send the dealer a copy, as the approved line does.
 
 - **"Not" and spellings.** "My car is not on finance" and "I did not buy it online" do not open those rules. `OneSpelling.cs` also reads "on-line", "telephone", "canceled", "hire-purchase", "credit-card" and "6-month" as one spelling each.

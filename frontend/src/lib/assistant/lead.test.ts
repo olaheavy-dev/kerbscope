@@ -139,13 +139,8 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
       });
   });
 
-/** The first sentence of these is too long to be large, so all of the text has the usual size. */
-const TOO_LONG = ["CRA 2015 s.23", "CCR 2013 reg.29", "CCA 1974 s.99", "CCA 1974 s.100"];
-
 describe("an answer from our sources", () => {
-  it("has a large sentence, except where the first one is too long", () => {
-    const without = passages.filter(({ content }) => splitLead(content, true).lead === "");
-    expect(without.map(({ ref }) => ref).toSorted()).toEqual(TOO_LONG.toSorted());
+  it("has every passage", () => {
     expect(passages).toHaveLength(20);
   });
 
@@ -158,17 +153,13 @@ describe("an answer from our sources", () => {
   });
 
   it.each(passages)("has its source apart, and its first sentence large: $ref", (passage) => {
-    const { ref, content, line, guide } = passage;
+    const { content, line, guide } = passage;
     expect(partsOf({ summary: line, guides: [guide] })).toEqual({ parts: [], guides: [guide] });
     const { lead, rest } = splitLead(content, true);
-    if (TOO_LONG.includes(ref)) {
-      expect({ lead, rest }).toEqual({ lead: "", rest: content });
-      return;
-    }
     expect(lead).not.toBe("");
     expect(words(`${lead} ${rest}`)).toEqual(words(content));
     // One sentence: no full stop with a capital letter after it in `lead`, and a new sentence after it.
-    expect(lead).toMatch(/^[A-Z].*\.$/);
+    expect(lead).toMatch(/^[A-Z].*[.?]$/);
     expect(lead).not.toMatch(/\.\)?\s+[A-Z]/);
     expect(rest).toMatch(/^[A-Z]/);
   });
@@ -178,7 +169,7 @@ describe("an answer from our sources", () => {
     expect(short).toHaveLength(30);
     for (const text of short) {
       const { lead, rest } = splitLead(text, true);
-      expect(lead).toMatch(/^[A-Z].*\.$/);
+      expect(lead).toMatch(/^[A-Z].*[.?]$/);
       expect(words(`${lead} ${rest}`)).toEqual(words(text));
     }
   });

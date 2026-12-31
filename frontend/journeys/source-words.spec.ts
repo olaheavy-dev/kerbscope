@@ -62,12 +62,6 @@ test("a person reads the short words of the right part, and opens the full rule"
   await expect(all).toContainText("at least 1.6 mm of tread");
   await expect(all).toContainText("A cut fails the MOT");
 
-  // The right to cancel an online purchase came first here, and it says nothing about a fault (#626).
-  const fault = await ask(page, "They sold me a car with a hidden fault", "Rights");
-  await expect(fault.getByRole("link", { name: /\(CRA 2015 s\./ }).first()).toBeVisible();
-  await expect(fault).not.toContainText("completely online or by phone");
-  await expect(fault).toContainText("General information, not legal advice.");
-
   // Law for a buyer comes after four questions. An answer about a private sale needs none of them.
   const law = await ask(page, "I bought it from a private seller. My rights?", "Rights");
   await expect(law).toContainText("Consumer Rights Act 2015");
