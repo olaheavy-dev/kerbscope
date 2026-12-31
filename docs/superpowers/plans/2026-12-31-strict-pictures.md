@@ -2,16 +2,21 @@
 
 ## Measured in the Linux image (Playwright 1.66.1, 31 December 2026)
 
-934 tests passed and 50 were skipped in the first run. Each later run compared the picture tests with its pictures.
+The picture tests ran against fresh pictures made on arm64, with no pixel allowed to differ.
 
 | Comparison | Colour threshold | Result |
 | --- | --- | --- |
-| x86_64 against arm64 | 0.2 (Playwright's default) | 0 pixels differ |
+| Two runs on arm64 | 0.05 | 0 pixels differ |
+| x86_64 (emulated) against arm64 | 0.05 | 0 pixels differ |
 | Two runs on arm64 | 0 (every change of colour counts) | 3 pictures differ: 2, 24 and 100 pixels |
 | Home page with "Show me around" hidden | 0.2 | 418 pixels differ, in light, dark and on a phone |
 
-So the allowance is `maxDiffPixels: 100`, with the default threshold. It is set once, in `playwright.config.ts`. No test
-may set a share of a picture or a larger number (`pictures.test.ts`). The car part icons keep their own 0.
+So the settings are `threshold: 0.05` and `maxDiffPixels: 10`, set once in `playwright.config.ts`. Playwright's own
+threshold, 0.2, counts no pixel when the brand blue turns green or purple, or white turns pale blue. A small icon
+changes 20 pixels or more, so it fails. A change of 10 pixels or less still passes.
+
+`pictures.test.ts` holds this with Playwright's own comparison. No test may set a threshold, a share of a picture or a
+number of pixels other than 0. No project may set its own allowance.
 
 ## Changes
 
@@ -23,14 +28,15 @@ may set a share of a picture or a larger number (`pictures.test.ts`). The car pa
 
 ## Pictures remade
 
-Only the pictures that the strict comparison refused (41).
+Only the pictures that a strict comparison refused (43).
 
 - A bar lay across them (24): report cards of the red, white and black car (light, dark); card of two cars; rating;
   long answer; short answer; `/#quote`; `/#rights`.
 - Text had moved by one pixel (10): the finance windows PCP, changed, halfway reached, missed payments and no car price
   (light, dark).
 - The footer or header had gained the Guides link (6): page not found and "We could not show this page".
-- The page behind the car window had changed (1): car window, light.
+- The page behind the car window had changed (2): car window, light and dark.
+- A bar lay across the bottom edge of the card (1): the rights card on a phone.
 
 ## Checks
 

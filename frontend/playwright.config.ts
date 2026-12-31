@@ -24,11 +24,12 @@ export default defineConfig({
   ignoreSnapshots: !BROWSER_SERVER,
   // CI never writes a screenshot: a page without one fails until it is made and committed.
   updateSnapshots: CI ? "none" : "missing",
-  // A small, fixed number of pixels, so that a missing button always fails (#447). Two runs of a page in the Linux
-  // image differ by none, on x86_64 and arm64. At the strictest comparison, the most seen was 100 pixels.
+  // A small, fixed number of pixels and a strict colour threshold, so that a missing icon or an old colour fails
+  // (#447). At this threshold, two runs in the Linux image differ by no pixel, on arm64 and x86_64. Playwright's
+  // own threshold of 0.2 passes white turned pale blue. A change of 10 pixels or less still passes.
   expect: {
-    toHaveScreenshot: { maxDiffPixels: 100 },
-    toMatchSnapshot: { maxDiffPixels: 100 },
+    toHaveScreenshot: { maxDiffPixels: 10, threshold: 0.05 },
+    toMatchSnapshot: { maxDiffPixels: 10, threshold: 0.05 },
   },
   snapshotPathTemplate: "{testDir}/screenshots/{testFilePath}/{arg}-{projectName}{ext}",
   use: {

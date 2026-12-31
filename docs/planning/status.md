@@ -97,7 +97,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - **Small faults that people can see:** #544 (the finance card names a button that it does not have), #545 (the rights window says that it could not check when it is a limit), #530 (the car card scrolls sideways on a narrow phone with very large text), #488 (a follow-up loses the fault code).
 - **Server faults:** #502 (the web server uses a full core when its log is closed), #503 (one log line has no limit).
-- **Tests:** #447 (a picture test misses a small change), #490 (journeys can run on an old API build), #493 (some code ignores the clock that tests set), #237 and #319 (tests that failed now and then).
+- **Tests:** #493 (some code ignores the clock that tests set), #237 and #319 (tests that failed now and then).
 - **Epic #428, faults before launch:** the bug hunt is done (#424). Part of #423 is covered by the [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8220518714) and the [production limits plan](../superpowers/plans/2026-12-30-production-controls.md). The independent security hunt remains.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 
@@ -110,7 +110,7 @@ Take an issue that nobody has claimed, and comment first.
 - The full test run happens on GitHub, not on the owner's Mac before each push. What to run before a push is in `AGENTS.md`, under "Checks".
 - Advice, not a rule: on the owner's Mac, run one heavy job at a time (browser tests, Docker or a build), and commit often. The Mac crashed on 30 December 2026 while several ran at once, and we do not know the exact cause.
 - Merge with `tools/queue-pr.sh`. Each worktree that runs browser tests uses its own port, for example `E2E_PORT=7100` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
-- After a change to a page, make its pictures again with `--update-snapshots=all`: the 1% allowance hides small changes (#447).
+- After a change to a page, make its pictures again with `make screenshots-frontend`: it writes every picture that differs at all, also by less than a picture test allows.
 - Show the owner pictures of the options before you build a new look.
 - Made-up cars are for development and tests only. The one exception is the example on the home page. A sample plate has an I among its last three letters (#137).
 - No page links to About and Privacy yet. When the marked boxes on Privacy are filled, add the links in the footer and take away `robots`, so that search engines can find them.

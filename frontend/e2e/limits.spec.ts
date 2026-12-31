@@ -161,6 +161,8 @@ test("a rating over the limit says so under the answer", async ({ page }) => {
   const answer = page.getByRole("article", { name: "Answer" });
   await answer.getByRole("button", { name: "Yes" }).click();
 
+  // The alert makes the page taller, so it must be there before the window takes the page's height.
+  await expect(answer.getByRole("alert")).toBeVisible();
   await wholeWindow(page);
   await check(page, answer.getByRole("alert"), "rating.png", answer);
 });
