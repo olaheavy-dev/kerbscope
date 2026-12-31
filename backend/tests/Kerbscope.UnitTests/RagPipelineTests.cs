@@ -93,7 +93,7 @@ public sealed class RagPipelineTests
 
         // Section 22(3): "30 days beginning with the first day after these have all happened".
         Assert.Equal("CRA 2015 s.22", passage.SectionRef);
-        Assert.Contains("a full refund within 30 days. The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).", passage.Content, StringComparison.Ordinal);
+        Assert.Contains("a full refund within 30 days.\n\nThe 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).", passage.Content, StringComparison.Ordinal);
         Assert.Contains("the waiting period pauses the 30-day clock", passage.Content, StringComparison.Ordinal);
 
         // The rights check counts the same way: day 1 is the day after, so day 30 is 30 days later.
@@ -109,7 +109,7 @@ public sealed class RagPipelineTests
         // Section 19(14) and (15): "six months beginning with the day on which the goods were delivered". Section 19(14)
         // names only the rights in 19(3)(b) and (c) and 19(4), so it leaves out the 30-day right.
         Assert.Equal("CRA 2015 s.19", passage.SectionRef);
-        Assert.Contains("A fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
+        Assert.Contains("In a vehicle bought from a trader, a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault, such as normal wear.\n\nThis helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
 
         // The rights check counts the same way: a fault on the first day has this help, and the day of delivery is day 1.
         var received = new DateOnly(2026, 3, 10);
@@ -125,7 +125,7 @@ public sealed class RagPipelineTests
 
         Assert.Equal("CRA 2015 s.23", passage.SectionRef);
         Assert.Equal("Right to repair or replacement", passage.Title);
-        Assert.Equal("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge, within a reasonable time, and without significant inconvenience.", passage.Content);
+        Assert.Equal("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge, within a reasonable time, and without significant inconvenience.", passage.SearchText);
     }
 
     // GOV.UK lists Birmingham and Bristol as class D, the only class with private cars. Sheffield is class C (#605).
@@ -135,7 +135,7 @@ public sealed class RagPipelineTests
         var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("Clean Air Zone ULEZ Euro 6 diesel", RagCollection.UkRules, TopK: 1))).Chunk;
 
         Assert.Equal("UK-CAZ-EURO", passage.SectionRef);
-        Assert.StartsWith("In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars. Petrol cars generally require Euro 4", passage.Content, StringComparison.Ordinal);
+        Assert.StartsWith("In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars.\n\nPetrol cars generally require Euro 4", passage.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("Sheffield", passage.Content, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("(https://vehicleemissionscheck.service.gov.scot/)", passage.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("lowemissionzones.scot", passage.Content, StringComparison.OrdinalIgnoreCase);

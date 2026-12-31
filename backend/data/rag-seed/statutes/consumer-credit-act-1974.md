@@ -42,7 +42,7 @@ If you paid any part by credit card, you may also be able to claim from the card
 
 Only for: finance, financed, hp, pcp, pch, hire purchase, loan, agreement, balloon, voluntary termination, terminate, instalment, instalments, monthly payments, payments left, half, hand it back, hand back, give it back, give back, early
 
-Section 99 of the Consumer Credit Act 1974 grants a borrower the statutory right to terminate a regulated Hire Purchase or Personal Contract Purchase agreement at any time before the final payment falls due by giving written notice to the lender; the borrower must then return the vehicle. This is called Voluntary Termination.
+Section 99 of the Consumer Credit Act 1974 grants a borrower the statutory right to terminate a regulated Hire Purchase or Personal Contract Purchase agreement at any time before the final payment falls due by giving written notice to the lender; the borrower must then return the vehicle. This way to end the agreement early is called Voluntary Termination.
 
 Lenders cannot contract out of Section 99 (section 173(1)).
 

@@ -169,7 +169,8 @@ public static partial class HybridRrfRanker
     private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);
 
     private static bool IsNamed(string query, RagDocumentChunk chunk, HashSet<string> named) =>
-        NamesSection(chunk, named) || query.Contains(chunk.SectionRef, StringComparison.OrdinalIgnoreCase);
+        // The short name of the Act alone is enough, such as "What is the CCR 2013?".
+        NamesSection(chunk, named) || Tokenize(query).Contains(chunk.SectionRef.Split(' ')[0].ToLowerInvariant());
 
     private static (double Score, int MatchedTokens, bool MatchedSectionRef, bool MatchedSpecificToken) ScoreLexical(
         string rawQuery,

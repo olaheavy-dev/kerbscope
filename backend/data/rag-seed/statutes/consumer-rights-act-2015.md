@@ -27,7 +27,7 @@ A car from a dealer must be as good as a reasonable person would expect for its 
 
 ## [CRA 2015 s.19] Faults that appear within six months
 
-In a car bought from a trader, a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault, such as normal wear.
+In a vehicle bought from a trader, a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault, such as normal wear.
 
 This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.
 
@@ -85,11 +85,13 @@ If a car from a dealer is faulty, you can ask the dealer to repair or replace it
 
 ## [CRA 2015 s.24] Price reduction, final right to reject, and motor vehicle deduction
 
-If one repair or replacement fails to resolve the fault, if both are impossible, or if the trader does not do it within a reasonable time and without significant inconvenience, Section 24 entitles the consumer to either a price reduction or the final right to reject for a refund.
+If one repair or replacement fails to resolve the fault, or if the trader does not do it within a reasonable time and without significant inconvenience, Section 24 entitles the consumer to either a price reduction or the final right to reject for a refund.
 
-Unlike other goods where no deduction for use is allowed during the first six months, Section 24(10) creates a specific exception for motor vehicles: a trader may make a deduction to take account of the use that the consumer has had when a motor vehicle is rejected under the final right to reject.
+Unlike other goods where no deduction for use is allowed during the first six months, Section 24(10) creates a specific exception for motor vehicles: a trader may make a deduction for the use that the consumer has had when a motor vehicle is rejected under the final right to reject.
 
 ### More of the rule
+
+The same is true if a repair and a replacement are both impossible (section 24(5)(b)).
 
 This exception does not cover a vehicle adapted so that only one disabled person can use it (section 24(13)). Nothing is taken off for use under the 30-day right to reject (section 20(10)).
 
