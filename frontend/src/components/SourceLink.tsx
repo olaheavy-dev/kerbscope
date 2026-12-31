@@ -18,10 +18,15 @@ export function OfficialLink({ href, children }: { href: string; children: strin
 }
 
 /** A link to an official source, with its licence by name. */
-export function SourceLink({ citation }: { citation: KnowledgeCitation }) {
+export function SourceLink({
+  citation,
+  name = sourceName(citation.title, citation.sectionRef),
+}: {
+  citation: KnowledgeCitation;
+  name?: string;
+}) {
   // Our own notes have a licence that means nothing to a visitor. Their link is the official page.
   const isOurs = citation.licence === "kerbscope-curated";
-  const name = sourceName(citation.title, citation.sectionRef);
   return (
     <>
       {citation.canonicalUrl ? (

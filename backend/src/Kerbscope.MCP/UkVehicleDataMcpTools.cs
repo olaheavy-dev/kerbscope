@@ -199,7 +199,9 @@ public sealed class UkVehicleDataMcpTools(
         var boundedTopK = Math.Clamp(topK, 1, 10);
         var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
         var today = JevVerifiers.GetUkToday(timeProvider);
-        var hits = results.Select(r => new KnowledgeHitDto(
+        // When only a word such as "missing" found a passage, those below it fit the question even less.
+        var fitting = results.TakeWhile(r => query.Contains(r.Chunk.SectionRef, StringComparison.OrdinalIgnoreCase) || !ShortPart.IsOnlyAHappening(query, r.Chunk.ShortParts));
+        var hits = fitting.Select(r => new KnowledgeHitDto(
             r.Chunk.SectionRef,
             r.Chunk.Collection.ToString(),
             r.Chunk.Title,
@@ -208,7 +210,8 @@ public sealed class UkVehicleDataMcpTools(
             r.Citation,
             PassageWords.For(query, r.Chunk.ShortParts, today),
             r.Chunk.Where,
-            r.Chunk.SearchText)).ToList();
+            r.Chunk.SearchText,
+            r.Chunk.ShortParts)).ToList();
 
         return new KnowledgeSearchToolResult(query.Trim(), hits, null);
     }

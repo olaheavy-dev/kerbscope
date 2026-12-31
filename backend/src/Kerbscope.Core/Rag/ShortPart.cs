@@ -41,24 +41,61 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
     ];
 
     /// <summary>
+    /// What can happen to any part of a car. Each names a part of ours only beside its thing: "diesel with a missing exhaust"
+    /// is not about the filter.
+    /// </summary>
+    private static readonly HashSet<string> Happenings =
+        ["removed", "remove", "removing", "deleted", "delete", "missing", "gutted", "tampered", "taken off", "cut open"];
+
+    /// <summary>
     /// The parts to show, in the order of the file, which has the most dangerous one first. Some of the parts only when
     /// the question names them and nothing that we do not know. Every part otherwise, because too few words can tell a
     /// person that a dangerous car is all right.
     /// </summary>
-    public static IReadOnlyList<ShortPart> For(string question, IReadOnlyList<ShortPart> parts)
+    public static IReadOnlyList<ShortPart> For(string question, IReadOnlyList<ShortPart> parts) =>
+        Named(question, parts) is { Count: > 0 } named ? named : parts;
+
+    /// <summary>The parts that the question names. None when it also has a word that we do not know.</summary>
+    public static IReadOnlyList<ShortPart> Named(string question, IReadOnlyList<ShortPart> parts, IReadOnlySet<string>? alsoKnown = null)
     {
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(parts);
 
         var asked = Spaced(question);
-        var named = parts.Where(part => part.UseFor.Any(word => asked.Contains(Spaced(word), StringComparison.Ordinal))).ToArray();
-        // The longest first, so "cut open" goes before "cut".
-        var rest = parts.SelectMany(part => part.UseFor).Select(Spaced).OrderByDescending(word => word.Length)
-            .Aggregate(asked, (text, word) => text.Replace(word, " ", StringComparison.Ordinal).Replace(word, " ", StringComparison.Ordinal));
-        var knowsAll = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .All(word => Everyday.Contains(word) || word.All(char.IsAsciiDigit) || (word.EndsWith("mm", StringComparison.Ordinal) && word[..^2].All(char.IsAsciiDigit)));
-        return named.Length > 0 && knowsAll ? named : parts;
+        var named = parts.Where(part => part.UseFor.Any(Says)).ToArray();
+        // "My dpf is on" is a light, and no filter that somebody removed.
+        if (named.Any(part => part.UseFor.Any(Happenings.Contains)
+            && !(part.UseFor.Any(word => Says(word) && Happenings.Contains(word)) && part.UseFor.Any(word => Says(word) && !Happenings.Contains(word)))))
+        {
+            return [];
+        }
+
+        return OtherWords(asked, parts).All(word => alsoKnown?.Contains(word) == true) ? named : [];
+
+        bool Says(string word) => asked.Contains(Spaced(word), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// True when only something like "missing" ties the question to the passage, as in "my diesel is missing", which is an
+    /// engine that runs badly. A word that we do not know can be the thing, as in "catalytic converter removed".
+    /// </summary>
+    public static bool IsOnlyAHappening(string question, IReadOnlyList<ShortPart> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+
+        var asked = Spaced(question);
+        string[] said = [.. parts.SelectMany(part => part.UseFor).Where(word => asked.Contains(Spaced(word), StringComparison.Ordinal))];
+        return said.Length > 0 && said.All(Happenings.Contains) && OtherWords(asked, parts).All(word => word is "fail" or "fails" or "failure");
+    }
+
+    /// <summary>The words that are no part's own and can mean something.</summary>
+    private static IEnumerable<string> OtherWords(string asked, IReadOnlyList<ShortPart> parts) =>
+        // The longest first, so "cut open" goes before "cut".
+        parts.SelectMany(part => part.UseFor).Select(Spaced).OrderByDescending(word => word.Length)
+            .Aggregate(asked, (text, word) => text.Replace(word, " ", StringComparison.Ordinal).Replace(word, " ", StringComparison.Ordinal))
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => !Everyday.Contains(word) && !word.All(char.IsAsciiDigit)
+                && !(word.EndsWith("mm", StringComparison.Ordinal) && word[..^2].All(char.IsAsciiDigit)));
 
     /// <summary>Whole words only, with a space at each side: "cut" is not in "cute".</summary>
     private static string Spaced(string text) =>
