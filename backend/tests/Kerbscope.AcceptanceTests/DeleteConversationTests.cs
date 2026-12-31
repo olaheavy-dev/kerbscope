@@ -13,6 +13,7 @@ public sealed class DeleteConversationTests
     private const string Delete = "/v1/cases/delete-conversation";
     private const string Plate = "YP17KRI";
     private const string Other = "LD21VWI";
+    private const string Third = "MK15CLI";
     private const string NoCar = "GENERAL";
 
     private static WebApplicationFactory<Program> Server(string connectionString = "") =>
@@ -114,6 +115,37 @@ public sealed class DeleteConversationTests
         await Store(server).DeleteCarAsync("alice", Other);
         await SaveAsync(server, second, "alice", Other);
         await Store(server).DeleteCarAsync("alice", NoCar);
+    }
+
+    /// <summary>
+    /// A car that was saved before #562 has the full records and no day of a check, so it can look like an empty row.
+    /// The memory store cannot hold one: it starts empty, and all that it keeps was saved by today's code.
+    /// </summary>
+    [DatabaseStepTests.DatabaseFact]
+    public async Task OldRows_Stay_OnADatabase()
+    {
+        await using var schema = await DatabaseStepTests.Schema.MakeAsync();
+        await using var server = Server(schema.Owner);
+        using var alice = SignedIn(server);
+        var conversation = Guid.NewGuid();
+        await SaveAsync(server, conversation, "alice", Plate, Third, "");
+        await schema.RunAsync($"""
+            UPDATE vehicle_case_files SET latest_vehicle_json = '{"{}"}' WHERE registration_number = '{Third}';
+            INSERT INTO vehicle_case_files (case_id, owner_id, registration_number, latest_vehicle_json, created_at, updated_at)
+            VALUES (gen_random_uuid(), 'alice', '{Other}', '{"{}"}', now(), now()),
+                   (gen_random_uuid(), 'alice', 'OLD', NULL, now(), now()),
+                   (gen_random_uuid(), 'bob', '{Plate}', NULL, now(), now());
+            INSERT INTO vehicle_case_runs VALUES (
+                gen_random_uuid(), 'alice', '{NoCar}', 'a', 'A', 'i', 'r', 's', 'm', 's', false, NULL, now());
+            """);
+
+        await DeleteAsync(alice, conversation);
+
+        // Only YP17 KRI goes. The answer with no car that stays is from before conversations had an id.
+        Assert.Equal($"alice {NoCar}, alice {Other}, alice {Third}, alice OLD, bob {Plate}", await schema.ReadAsync(
+            "SELECT string_agg(owner_id || ' ' || registration_number, ', ' ORDER BY owner_id, registration_number COLLATE \"C\") FROM vehicle_case_files"));
+        Assert.Equal($"{NoCar} ", await schema.ReadAsync(
+            "SELECT string_agg(registration_number || ' ' || coalesce(conversation_id::text, ''), ', ') FROM vehicle_case_runs"));
     }
 
     /// <summary>My cars needs it to show and to delete one.</summary>

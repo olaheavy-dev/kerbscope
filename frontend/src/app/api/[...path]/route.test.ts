@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { SignInUnavailable } from "@/lib/signIn/neonCalls";
+import { SignInUnavailable, TooManyTries } from "@/lib/signIn/neonCalls";
 
 import { GET, POST } from "./route";
 
@@ -56,9 +56,16 @@ it("does not pass on a token that the browser sent", async () => {
   expect(sentToken()).toBeNull();
 });
 
-it("says 503, and not signed out, when Neon does not answer", async () => {
-  personToken.mockRejectedValue(new SignInUnavailable());
-  expect((await call("/api/v1/cases/delete-car")).status).toBe(503);
+it.each([
+  ["Neon does not answer", new SignInUnavailable()],
+  ["this visitor asked for too many tokens", new TooManyTries()],
+])("says 503, and not signed out, when %s", async (_, error) => {
+  personToken.mockRejectedValue(error);
+  const reply = await call("/api/v1/cases/save-car");
+  expect(reply.status).toBe(503);
+  expect((await reply.json()).detail).toBe("Sign-in is not available right now.");
+  // No cookie changes, so the person stays signed in.
+  expect(reply.headers.has("set-cookie")).toBe(false);
   expect(fetched).not.toHaveBeenCalled();
 });
 

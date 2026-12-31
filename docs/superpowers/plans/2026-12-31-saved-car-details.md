@@ -124,6 +124,7 @@ At the limit of 200 conversations we say "Delete some to save another". Without 
 | --- | --- |
 | A conversation about several cars | Its answers go from all of them, and from the answers with no car |
 | A car that then has nothing saved | It goes in the same step. A saved car stays, with no answers |
+| A car saved before #562, with the full records and no day of a check | It stays, and so does every row that the conversation never touched |
 | Another person's conversation | Never touched, and the reply is the same |
 | Answers from before the ids | They stay readable, and go with their car |
 
