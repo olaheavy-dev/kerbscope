@@ -218,6 +218,13 @@ for (const { name, file, ref, parts, hasPicture } of [
     hasPicture: true,
   },
   { name: "words-rust", file: MOT, ref: "MOT 6.1.1", parts: ["Rust on the car's structure"] },
+  {
+    name: "words-subframe",
+    file: MOT,
+    ref: "MOT 6.1.1",
+    parts: ["Rust on the car's structure", "The subframe"],
+    hasPicture: true,
+  },
   { name: "words-mounting", file: MOT, ref: "MOT Appendix A", parts: ["Rust near a mounting"] },
   {
     name: "words-filter",
@@ -340,15 +347,6 @@ test("a passage has its short words in the answer about a car", async ({ page })
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 1600 });
   await expect(answer.getByText("Read the full rule")).toBeVisible();
   await look(page, answer, "words-with-car");
-  await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
-});
-
-// Nobody has approved short words for a subframe yet.
-test("a question about a part with no short words gets the full rule", async ({ page }) => {
-  const answer = await askSource(page, passage(MOT, "MOT 6.1.1"));
-  await expect(answer).toContainText("subframe");
-  await expect(answer.getByText("Read the full rule")).toHaveCount(0);
-  await look(page, answer, "source-subframe");
   await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
 });
 
