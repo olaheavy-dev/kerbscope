@@ -1,19 +1,34 @@
 import "server-only";
 
+import { isSignInOn } from "@/lib/signIn/settings";
+
 /**
- * Who is calling, as the backend should hear it: the one function a project replaces when it
- * picks a sign-in provider (Supabase, Clerk, Auth0, its own sessions).
+ * The calls about a person's own things: saved cars and the account. Only these say who is calling. Checking a car
+ * and asking a question never do, also when the person is signed in, so they never wait for Neon.
+ */
+const PERSON_CALLS = ["/api/v1/cases", "/api/v1/account"];
+
+export const isAboutPerson = (pathname: string) =>
+  PERSON_CALLS.some((call) => pathname === call || pathname.startsWith(`${call}/`));
+
+/**
+ * Who is calling, as the backend should hear it, for the call with this address (`/api/v1/...`).
  *
- * Read the frontend's own session from the incoming request (its cookie, say), and return the
- * headers that prove the user to the backend, usually `{ Authorization: "Bearer <token>" }`.
- * Return `{}` when nobody is signed in: the backend then answers 401 on protected routes.
+ * With sign-in on, it is Neon's token for the session in the request's cookies (src/lib/signIn/neon.ts). `{}` means
+ * that nobody is signed in: the backend then answers 401 on protected routes. It throws SignInUnavailable when Neon
+ * does not answer, because "signed out" would then be wrong.
  *
- * Until then it fails closed. In production nobody is signed in. In development and tests,
+ * With sign-in off it fails closed. In production nobody is signed in. In development and tests,
  * `DEV_USER` stands in for a signed-in user through the backend's `X-Dev-User` header, which the
  * backend also ignores in production.
  */
-export async function backendCredentials(incoming: Headers): Promise<Record<string, string>> {
-  void incoming; // the request a real implementation reads its session from
+export async function backendCredentials(pathname: string): Promise<Record<string, string>> {
+  if (!isAboutPerson(pathname)) return {};
+  if (isSignInOn()) {
+    const { personToken } = await import("@/lib/signIn/neon");
+    const token = await personToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
   const devUser = process.env.DEV_USER;
   if (process.env.NODE_ENV !== "production" && devUser) {
     return { "X-Dev-User": devUser };

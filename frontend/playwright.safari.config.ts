@@ -26,6 +26,7 @@ export default defineConfig({
     "credits.spec.ts",
     "finance.spec.ts",
     "guides.spec.ts",
+    "sign-in.spec.ts",
   ],
   ignoreSnapshots: true,
   projects: [

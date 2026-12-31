@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { LogoSymbol } from "@/components/Logo";
 import { ToolLink } from "@/components/ToolLink";
@@ -21,7 +22,14 @@ function Name() {
 }
 
 /** The top of every page, with links to the other parts of the site. */
-export function SiteHeader({ page }: { page: SitePage }) {
+export function SiteHeader({
+  page,
+  account,
+}: {
+  page: SitePage;
+  /** From `accountPart`. The pages for an error and for a wrong address have none. */
+  account?: ReactNode;
+}) {
   return (
     <header className="border-border-primary bg-bg-secondary border-b">
       <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-1 px-4 py-2 min-[360px]:gap-2 sm:px-8">
@@ -37,12 +45,20 @@ export function SiteHeader({ page }: { page: SitePage }) {
         <div className="flex flex-wrap items-center min-[360px]:gap-1 sm:gap-3">
           <nav aria-label="Main" className="flex items-center">
             {page !== "home" ? (
-              // A phone has room for one link beside the name, and the name goes to the same place.
-              <Link href="/" className={`${LINK_CLASS} hidden sm:inline-flex`}>
+              // A phone has room for one link beside the name, and the name goes to the same place. Beside the account
+              // there is room for this link from 768 px.
+              <Link
+                href="/"
+                className={`${LINK_CLASS} hidden ${account ? "md:inline-flex" : "sm:inline-flex"}`}
+              >
                 Check a car
               </Link>
             ) : null}
-            <ToolLink topic="Quote" className={`${LINK_CLASS} inline-flex`}>
+            {/* On a phone the account takes this place. The link is in the footer too, and on the home page. */}
+            <ToolLink
+              topic="Quote"
+              className={`${LINK_CLASS} ${account ? "inline-flex max-sm:hidden" : "inline-flex"}`}
+            >
               Garage quote
             </ToolLink>
             <ToolLink topic="Rights" className={`${LINK_CLASS} hidden sm:inline-flex`}>
@@ -53,6 +69,7 @@ export function SiteHeader({ page }: { page: SitePage }) {
               Guides
             </Link>
           </nav>
+          {account}
           <ThemeToggle />
         </div>
       </div>

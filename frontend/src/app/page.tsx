@@ -1,3 +1,4 @@
+import { accountPart } from "@/components/account/accountPart";
 import { ChatPage } from "@/components/chat/ChatPage";
 import { FollowOneFault } from "@/components/home/FollowOneFault";
 import { HowAnswers } from "@/components/HowAnswers";
@@ -7,6 +8,7 @@ import { PAID_CHECKS_ON } from "@/lib/pricing";
 export default function Home() {
   return (
     <ChatPage
+      account={accountPart()}
       below={
         <>
           <FollowOneFault isPaidOn={PAID_CHECKS_ON} />

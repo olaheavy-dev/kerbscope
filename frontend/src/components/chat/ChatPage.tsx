@@ -298,7 +298,7 @@ function announce(turns: readonly Turn[], checking: string | null): string {
  * The home page: one conversation, where each answer is a card. What is `below` the box goes when the conversation
  * starts, and comes back with "Start again".
  */
-export function ChatPage({ below }: { below?: ReactNode }) {
+export function ChatPage({ below, account }: { below?: ReactNode; account?: ReactNode }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [car, setCar] = useState<VehicleAuditResponse | null>(null);
   const [typed, setTyped] = useState("");
@@ -1264,7 +1264,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
 
   return (
     <div className="bg-bg-primary text-text-primary flex min-h-dvh flex-col">
-      <SiteHeader page="home" />
+      <SiteHeader page="home" account={account} />
 
       {started ? (
         <section

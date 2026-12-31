@@ -108,6 +108,12 @@
   /* The shape of a Major fault in a guide, between the red of Dangerous and the amber of Minor. */
   --color-status-major: #f38744;
 
+  /* Google's own button, the same in both themes: https://developers.google.com/identity/branding-guidelines */
+  --color-google-bg: #ffffff;
+  --color-google-hover: #f2f2f2;
+  --color-google-ink: #1f1f1f;
+  --color-google-edge: #747775;
+
   /* Type and shape */
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono:

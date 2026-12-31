@@ -237,6 +237,19 @@ describe("what the privacy page says about the browser", () => {
     expect(privacy).toMatch(
       /Your browser keeps your display setting and your progress on viewing checklists, with the number plates/,
     );
-    expect(using(/sessionStorage|indexedDB|document\.cookie|\bcookies\(\)/)).toEqual([]);
+    // Sign-in has cookies, and it is off. Its one file is loaded only when it is on, as the next tests hold. The
+    // sentence about cookies must change before accounts open (#567).
+    expect(using(/sessionStorage|indexedDB|document\.cookie|\bcookies\(\)/)).toEqual([
+      "/src/lib/signIn/neon.ts",
+    ]);
+    expect(using(/@neon\/auth\//)).toEqual(["/src/lib/signIn/neon.ts"]);
+    const loading = Object.entries(sources).filter(
+      ([path, code]) => !path.includes(".test.") && /signIn\/neon"|\.\/neon"/.test(code),
+    );
+    expect(loading.length).toBeGreaterThan(5);
+    for (const [path, code] of loading) {
+      expect(code, path).not.toMatch(/from "[^"]*\/neon"/);
+      expect(code, path).toMatch(/isSignInOn\(\)|refusedCall\(/);
+    }
   });
 });

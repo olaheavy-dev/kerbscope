@@ -2,12 +2,13 @@
 // hold a number plate or words.
 import { ALLOWED_PATHS } from "@/lib/api/allowed";
 import { NOT_FOUND_PAGE, PAGES } from "@/lib/pages";
+import { SIGN_IN_PATHS } from "@/lib/signIn/paths";
 
 import { BROWSER_KINDS } from "./report";
 
 const KINDS = [...BROWSER_KINDS, "server-error", "api-failed", "api-slow"] as const;
-/** Our pages, and our calls to the API. */
-const PLACES = new Set<unknown>([...PAGES, NOT_FOUND_PAGE, ...ALLOWED_PATHS]);
+/** Our pages, our calls to the API and those for signing in. */
+const PLACES = new Set<unknown>([...PAGES, NOT_FOUND_PAGE, ...ALLOWED_PATHS, ...SIGN_IN_PATHS]);
 /** From the API, or Next.js's own number for an error on the server. */
 const REFERENCE = /^(?:[0-9a-f]{32}|\d{1,20})$/;
 const COMMIT = /^[0-9a-f]{7,40}$/;

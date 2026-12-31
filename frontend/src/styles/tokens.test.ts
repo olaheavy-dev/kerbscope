@@ -68,6 +68,9 @@ const THEME_PAIRS: Pair[] = [
   ...every(["border-secondary"], PAGE, SHAPE),
   ...BUTTON,
   ...every(["plate-ink", "plate-placeholder"], ["plate-bg"], TEXT),
+  // Google's button on our card.
+  ...every(["google-ink"], ["google-bg", "google-hover"], TEXT),
+  ["google-edge", "bg-secondary", SHAPE],
   ["logo-badge", "bg-primary", SHAPE],
   ["logo-badge", "bg-secondary", SHAPE],
   ["logo-beam", "logo-badge", SHAPE],

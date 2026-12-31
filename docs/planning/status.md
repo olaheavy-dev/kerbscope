@@ -8,8 +8,8 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 ## Start of the next session
 
-1. **Go on with batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md). Step 1 has two parts: saving a car (#559), then saving a conversation. Then steps 2 and 3.
-2. **Beside it, step 4 (the sign-in page)** can start now, with version 0.9.0 of Neon's package.
+1. **Go on with batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md). Steps 1 and 2 are done (#559, #563, #565). Step 3 (#568) checks the sign-in token, and step 4 (#567) is the sign-in page. Both are built and switched off. Next is step 5, the Save button and My cars.
+2. **Show the owner the sign-in page:** the pictures, the sentences that are new, and three limits that nobody has approved ([plan](../superpowers/plans/2026-12-31-sign-in-page.md)).
 3. **Beside it,** take a small fault from "Work for any agent".
 
 ## Open pull requests
@@ -122,7 +122,7 @@ Take an issue that nobody has claimed, and comment first.
 ## Blockers
 
 - **The public website** waits for batches 3 to 6, for infra's part of #256, and for the words that are still missing on the Privacy page.
-- **Batch 4:** steps 1 to 4 can be built. Step 5 also needs new words from the owner for the empty My cars page. Step 6 waits for choice 5, step 7 for choices 9 and 10, and a real sign-in waits for infra (the plan lists what).
+- **Batch 4:** step 5 needs new words from the owner for the empty My cars page. Step 6 waits for choice 5, step 7 for choices 9 and 10, and a real sign-in waits for infra (the plan lists what).
 - **New legal words** (#525 and #539) wait for the owner, and both issues ask for a law adviser. #483 waits for the owner. The finance check (#155) does not wait: the owner chose "Approve as they are", and no lawyer has read it.
 - **No test yet** on a physical phone, in Firefox or with a screen reader (#421).
 
@@ -131,7 +131,7 @@ Take an issue that nobody has claimed, and comment first.
 **Most useful now**
 
 - Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
-- Accounts: approve new words for the empty My cars page and a limit of 2,900 sign-in emails a month (an agent brings both). Open a free [Resend](https://resend.com) account. Answer choices [5, 9 and 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner) later. Set up sign-in with Google when the sign-in page is near.
+- Accounts: approve new words for the empty My cars page and a limit of 2,900 sign-in emails a month (an agent brings both). Look at the sign-in page, its new sentences, and its limits for one visitor: 20 emails a day and 60 calls to Neon an hour. Open a free [Resend](https://resend.com) account. Answer choices [5, 9 and 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner) later. Set up sign-in with Google when the sign-in page is near.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 

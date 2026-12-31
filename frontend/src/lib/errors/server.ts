@@ -1,5 +1,5 @@
 import { visitorCode } from "@/lib/api/visitor";
-import { NOT_FOUND_PAGE, PAGES } from "@/lib/pages";
+import { NOT_FOUND_PAGE, PAGES, withoutTwin } from "@/lib/pages";
 
 import { record } from "./log";
 
@@ -15,7 +15,7 @@ export function recordServerError(
   // fault in the route that takes the reports must not make another one.
   if (routePath.startsWith("/api/")) return;
   const digest = error instanceof Error && "digest" in error ? error.digest : undefined;
-  const route = routePath.replace(/\/page$/, "") || "/";
+  const route = withoutTwin(routePath.replace(/\/page$/, "") || "/");
   record(
     {
       kind: "server-error",
