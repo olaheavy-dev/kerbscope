@@ -29,8 +29,11 @@ public sealed partial class KerbscopeAgentHarness(
     IChatClient? chatClient = null,
     LlmOptions? llmOptions = null,
     ILogger<KerbscopeAgentHarness>? logger = null,
-    ILookupCount? lookups = null) : IKerbscopeAgentHarness
+    ILookupCount? lookups = null,
+    TimeProvider? timeProvider = null) : IKerbscopeAgentHarness
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+
     private static readonly string[] AutonomousExternalActionPhrases =
     [
         "send this email",
@@ -110,7 +113,7 @@ public sealed partial class KerbscopeAgentHarness(
                 receipts,
                 [],
                 events,
-                (type, data) => PublishAsync(new AgentRunEvent(runId, agent.Name, type, DateTimeOffset.UtcNow, data), events, onEvent, cancellationToken),
+                (type, data) => PublishAsync(new AgentRunEvent(runId, agent.Name, type, _timeProvider.GetUtcNow(), data), events, onEvent, cancellationToken),
                 "This check took too long, so it was stopped. Try again in a few minutes.",
                 "run-time-limit");
         }
@@ -152,7 +155,7 @@ public sealed partial class KerbscopeAgentHarness(
         var effectiveSet = new HashSet<string>(effectiveTools, StringComparer.Ordinal);
 
         Task EmitAsync(string eventType, IReadOnlyDictionary<string, object?> data) =>
-            PublishAsync(new AgentRunEvent(runId, agent.Name, eventType, DateTimeOffset.UtcNow, data), events, onEvent, ct);
+            PublishAsync(new AgentRunEvent(runId, agent.Name, eventType, _timeProvider.GetUtcNow(), data), events, onEvent, ct);
 
         bool CanInvokeTool(string toolName, out string? blockReason)
         {
@@ -291,7 +294,7 @@ public sealed partial class KerbscopeAgentHarness(
                 ? Invariant($"Subtotal £{quoteResult.Report!.SubtotalExVatGbp:F2} ex-VAT, VAT £{quoteResult.Report.VatAmountGbp:F2}, Total £{quoteResult.Report.TotalIncVatGbp:F2} inc-VAT (potential savings £{quoteResult.Report.PotentialSavingsIncVatGbp:F2} inc-VAT on unmatched items).")
                 : quoteResult.Error ?? "Quote verification failed.";
 
-            receipts.Add(new AgentToolReceipt("verify_quote_math", ok, summary, DateTimeOffset.UtcNow));
+            receipts.Add(new AgentToolReceipt("verify_quote_math", ok, summary, _timeProvider.GetUtcNow()));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
             {
                 ["toolName"] = "verify_quote_math",
@@ -360,7 +363,7 @@ public sealed partial class KerbscopeAgentHarness(
                 ? $"{craResult.Report!.StatutoryCitation}: {craResult.Report.Summary}"
                 : craResult.Error ?? "The buyer rights check could not run.";
 
-            receipts.Add(new AgentToolReceipt("verify_cra_eligibility", ok, summary, DateTimeOffset.UtcNow));
+            receipts.Add(new AgentToolReceipt("verify_cra_eligibility", ok, summary, _timeProvider.GetUtcNow()));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
             {
                 ["toolName"] = "verify_cra_eligibility",
@@ -405,7 +408,7 @@ public sealed partial class KerbscopeAgentHarness(
                     : dvlaResult.Error ?? "We could not find that number plate. Check it and try again.";
 
                 dvlaSummary = RecordText.Clean(dvlaSummary);
-                receipts.Add(new AgentToolReceipt("dvla_ves_lookup", dvlaResult.Found, dvlaSummary, DateTimeOffset.UtcNow));
+                receipts.Add(new AgentToolReceipt("dvla_ves_lookup", dvlaResult.Found, dvlaSummary, _timeProvider.GetUtcNow()));
                 await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
                 {
                     ["toolName"] = "dvla_ves_lookup",
@@ -449,7 +452,7 @@ public sealed partial class KerbscopeAgentHarness(
                 }
 
                 verifySummary = RecordText.Clean(verifySummary);
-                receipts.Add(new AgentToolReceipt("verify_mileage_and_ulez", verifyResult.Found, verifySummary, DateTimeOffset.UtcNow));
+                receipts.Add(new AgentToolReceipt("verify_mileage_and_ulez", verifyResult.Found, verifySummary, _timeProvider.GetUtcNow()));
                 await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
                 {
                     ["toolName"] = "verify_mileage_and_ulez",
@@ -480,7 +483,7 @@ public sealed partial class KerbscopeAgentHarness(
                         ? string.Join(" ", AnswerFacts.FromMot(motResult.Profile, motResult.Source).Select(f => f.Text))
                         : motResult.Error ?? "MOT history unavailable for this registration.";
 
-                    receipts.Add(new AgentToolReceipt("dvsa_mot_history", motResult.Found, motSummary, DateTimeOffset.UtcNow));
+                    receipts.Add(new AgentToolReceipt("dvsa_mot_history", motResult.Found, motSummary, _timeProvider.GetUtcNow()));
                     await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
                     {
                         ["toolName"] = "dvsa_mot_history",
@@ -574,7 +577,7 @@ public sealed partial class KerbscopeAgentHarness(
                 ? $"OBD {obdResult.Entry.Code} ({obdResult.Entry.StandardSource}): {obdResult.Entry.Description}."
                 : obdResult.Error ?? $"OBD code {codes[0]} not found.";
 
-            receipts.Add(new AgentToolReceipt("lookup_obd_code", obdResult.Found, obdSummary, DateTimeOffset.UtcNow));
+            receipts.Add(new AgentToolReceipt("lookup_obd_code", obdResult.Found, obdSummary, _timeProvider.GetUtcNow()));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
             {
                 ["toolName"] = "lookup_obd_code",
@@ -617,7 +620,7 @@ public sealed partial class KerbscopeAgentHarness(
                     ? "Buyer rights sources were left out because the seller is not known."
                     : "No matching source found for this question.";
 
-            receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, DateTimeOffset.UtcNow));
+            receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, _timeProvider.GetUtcNow()));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
             {
                 ["toolName"] = "search_uk_knowledge",
@@ -753,7 +756,7 @@ public sealed partial class KerbscopeAgentHarness(
             verification.ReasonCode)
         {
             FactIds = [.. shown.Select(fact => fact.Id)],
-            Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(), letterReady),
+            Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
             UnusableReply = unusableReply
         };
     }
