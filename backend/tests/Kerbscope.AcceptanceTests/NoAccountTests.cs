@@ -55,6 +55,12 @@ public sealed class NoAccountTests
             return Task.CompletedTask;
         }
 
+        public Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(DeleteConversationAsync));
+            return Task.CompletedTask;
+        }
+
         public Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default)
         {
             Calls.Enqueue(nameof(DeleteAllAsync));
@@ -152,6 +158,9 @@ public sealed class NoAccountTests
 
         using var conversation = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { answers = Array.Empty<object>() });
 
+        using var deleteOne = await client.PostAsJsonAsync("/v1/cases/delete-conversation", new { conversationId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, deleteOne.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, conversation.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, save.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);

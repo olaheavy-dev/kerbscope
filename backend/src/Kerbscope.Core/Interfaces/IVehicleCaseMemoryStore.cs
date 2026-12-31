@@ -15,7 +15,13 @@ public sealed record VehicleCaseRunRecord(
     string Summary,
     bool RequiresHumanApproval,
     string? DraftLetter,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>
+    /// The conversation that a saved run is in, set by the store. Null in one from before conversations had an id.
+    /// </summary>
+    public Guid? ConversationId { get; init; }
+}
 
 public sealed record VehicleCaseFileRecord(
     Guid CaseId,
@@ -184,6 +190,12 @@ public interface IVehicleCaseMemoryStore
     /// happens when the person has no such car.
     /// </summary>
     Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes the person's answers of one conversation, under every car. A car of it that then has nothing saved goes
+    /// too. A saved car stays, and so does every row that the conversation was never in. Nothing happens when the person has no such conversation.
+    /// </summary>
+    Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default);
 
     Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default);
 }

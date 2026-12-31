@@ -70,6 +70,11 @@ public static class CaseSaving
     /// <summary>The seals of a conversation are old, or something in it was changed.</summary>
     public static IResult AnswersNotOurs() => Refused(TooOldOrChanged, AnswersRefused);
 
+    public static IResult ConversationIsRequired() => Results.ValidationProblem(new Dictionary<string, string[]>
+    {
+        [nameof(SaveConversationRequest.ConversationId)] = ["Send the id of the conversation."]
+    });
+
     private static IResult Refused(string words, string code) =>
         Results.Json(new SaveRefusal(words, code), statusCode: StatusCodes.Status409Conflict);
 

@@ -316,6 +316,7 @@ public sealed partial class DatabaseStepTests
             var car = (await store.GetCaseAsync("owner", plate))!;
             Assert.Equal(("FORD", new DateOnly(2026, 12, 30), 1), (car.Make, car.CheckedOn, car.RunCount));
             Assert.Equal((null, null, null), (car.Colour, car.BodyArchetype, car.ShortAnswer));
+            Assert.Null(Assert.Single(car.Runs).ConversationId);
         }
 
         // An answer with no conversation is in none, so it takes no room from the new ones.
@@ -360,10 +361,14 @@ public sealed partial class DatabaseStepTests
         await cases.SaveConversationAsync(Guid.NewGuid(), [run]);
         Assert.Single((await cases.GetCaseAsync("owner", "AA19 AAA"))!.Runs);
         Assert.Single((await cases.ListSavedAsync("owner")).Cars);
-        // The runs go with their car by the foreign key, which needs no right of the app's role on them.
+        // The runs go with their car by the foreign key.
         await cases.DeleteCarAsync("owner", "AA19 AAA");
         Assert.Equal("0", await schema.ReadAsync("SELECT (SELECT count(*) FROM vehicle_case_files) + (SELECT count(*) FROM vehicle_case_runs)"));
         await cases.SaveConversationAsync(Guid.NewGuid(), [run]);
+        var conversation = Guid.NewGuid();
+        await cases.SaveConversationAsync(conversation, [run with { RunId = Guid.NewGuid() }]);
+        await cases.DeleteConversationAsync("owner", conversation);
+        Assert.Equal("1", await schema.ReadAsync("SELECT count(*) FROM vehicle_case_runs"));
         await cases.DeleteAllAsync("owner");
         Assert.Equal("0", await schema.ReadAsync("SELECT (SELECT count(*) FROM vehicle_case_files) + (SELECT count(*) FROM vehicle_case_runs)"));
 
@@ -374,7 +379,7 @@ public sealed partial class DatabaseStepTests
                      "DROP TABLE answer_ratings",
                      "TRUNCATE ai_spend_days",
                      "DELETE FROM ai_spend_days",
-                     "DELETE FROM vehicle_case_runs",
+                     "TRUNCATE vehicle_case_runs",
                      "UPDATE vehicle_case_runs SET status = 'x'",
                      "DELETE FROM \"__EFMigrationsHistory\""
                  ])
@@ -400,6 +405,10 @@ public sealed partial class DatabaseStepTests
         // The right that a release for deleting needs before it starts (#565).
         await schema.RunAsync($"REVOKE DELETE ON vehicle_case_files FROM {schema.Role}");
         AssertStops(app, "may not DELETE vehicle_case_files");
+
+        // And the one for deleting one conversation (#587).
+        await schema.RunAsync($"REVOKE DELETE ON vehicle_case_runs FROM {schema.Role}");
+        AssertStops(app, "may not DELETE vehicle_case_runs");
 
         await schema.RunAsync($"REVOKE USAGE ON SCHEMA {schema.Name} FROM {schema.Role}");
         AssertStops(app, $"this database role may not use the schema {schema.Name}");

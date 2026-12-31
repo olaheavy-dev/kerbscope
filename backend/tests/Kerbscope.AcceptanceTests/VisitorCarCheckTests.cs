@@ -38,7 +38,7 @@ public sealed class VisitorCarCheckTests
         "/v1/verifiers/quote-check", "/v1/verifiers/cra-window", "/v1/knowledge/search", "/v1/mcp/status",
         "/v1/assistant/harness", "/v1/assistant/agents", "/v1/assistant/ratings", "/v1/cases/list",
         "/v1/cases/open-car", "/v1/cases/no-car", "/v1/cases/delete-car", "/v1/cases/delete-no-car", "/v1/cases/delete-all",
-        "/v1/cases/save-conversation", "/v1/finance/check"
+        "/v1/cases/delete-conversation", "/v1/cases/save-conversation", "/v1/finance/check"
     ];
 
     /// <summary>The tools of /mcp that take a number plate.</summary>
