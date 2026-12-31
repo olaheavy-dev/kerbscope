@@ -112,7 +112,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
                 var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
                 var keyReg = string.IsNullOrWhiteSpace(reg) ? SavedCases.NoCar : reg;
                 var entry = GetOrAdd(owner, keyReg, run.CreatedAt, now);
-                entry.Runs.Add(run with { OwnerId = owner, RegistrationNumber = keyReg });
+                entry.Runs.Add(run with { OwnerId = owner, RegistrationNumber = keyReg, ConversationId = conversationId });
                 entry.UpdatedAt = now;
             }
         }
@@ -189,6 +189,30 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         lock (_gate)
         {
             Remove(key);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        var owner = ownerId.Trim();
+        lock (_gate)
+        {
+            foreach (var (key, entry) in _cases.Where(pair => pair.Value.OwnerId == owner).ToArray())
+            {
+                foreach (var run in entry.Runs.Where(run => run.ConversationId == conversationId).ToArray())
+                {
+                    entry.Runs.Remove(run);
+                    _conversations.Remove(run.RunId);
+                }
+
+                if (entry.Car is null && entry.Runs.Count == 0)
+                {
+                    Remove(key);
+                }
+            }
         }
 
         return Task.CompletedTask;

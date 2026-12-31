@@ -207,6 +207,29 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public async Task DeleteConversationAsync(string ownerId, Guid conversationId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        var owner = ownerId.Trim();
+
+        await using var db = await _database.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockAsync(db, owner, cancellationToken);
+        var deleted = await db.CaseRuns
+            .Where(run => run.OwnerId == owner && run.ConversationId == conversationId)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (deleted > 0)
+        {
+            // The rows that only this conversation held, for its cars and for the answers with no car.
+            IQueryable<CaseRunRow> left = db.CaseRuns;
+            await db.CaseFiles
+                .Where(file => file.OwnerId == owner && file.CheckedOn == null
+                    && !left.Any(run => run.OwnerId == file.OwnerId && run.RegistrationNumber == file.RegistrationNumber))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     public async Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
@@ -297,7 +320,10 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 .. runs.Select(row => new VehicleCaseRunRecord(
                     row.RunId, row.OwnerId, row.RegistrationNumber, row.AgentId, row.AgentName, row.Intent,
                     row.ReasonCode, row.Status, row.UserMessage, row.Summary, row.RequiresHumanApproval,
-                    row.DraftLetter, row.CreatedAt))
+                    row.DraftLetter, row.CreatedAt)
+                {
+                    ConversationId = row.ConversationId
+                })
             ])
         {
             RunCount = count

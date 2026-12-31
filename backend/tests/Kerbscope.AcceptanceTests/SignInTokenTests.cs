@@ -450,7 +450,7 @@ public sealed class SignInTokenTests : IAsyncLifetime
         var calls = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(call => call.RoutePattern.RawText!.StartsWith("/v1/cases/", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(8, calls.Count);
+        Assert.Equal(9, calls.Count);
         foreach (var call in calls)
         {
             Assert.NotNull(call.Metadata.GetMetadata<Api.VisitorLimit>());

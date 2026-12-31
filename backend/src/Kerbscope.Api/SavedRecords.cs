@@ -85,6 +85,13 @@ public static class SavedRecords
     public static Task<IResult> DeleteNoCarAsync(IVehicleCaseMemoryStore store, string ownerId, ILogger logger, CancellationToken ct) =>
         DeleteAsync(limit => store.DeleteCarAsync(ownerId, SavedCases.NoCar, limit), logger, ct);
 
+    /// <summary>The same reply whether the person has such a conversation or not.</summary>
+    public static Task<IResult> DeleteConversationAsync(
+        IVehicleCaseMemoryStore store, string ownerId, Guid? conversationId, ILogger logger, CancellationToken ct) =>
+        conversationId is { } id && id != Guid.Empty
+            ? DeleteAsync(limit => store.DeleteConversationAsync(ownerId, id, limit), logger, ct)
+            : Task.FromResult(CaseSaving.ConversationIsRequired());
+
     public static Task<IResult> DeleteAllAsync(IVehicleCaseMemoryStore store, string ownerId, ILogger logger, CancellationToken ct) =>
         DeleteAsync(limit => store.DeleteAllAsync(ownerId, limit), logger, ct);
 
@@ -122,7 +129,7 @@ public static class SavedRecords
     private static IReadOnlyList<SavedAnswerItem> Answers(VehicleCaseFileRecord? file) =>
     [
         .. (file?.Runs ?? []).Select(run => new SavedAnswerItem(
-            run.UserMessage, run.Summary, run.AgentName, run.ReasonCode, run.Status, run.RequiresHumanApproval,
+            run.ConversationId, run.UserMessage, run.Summary, run.AgentName, run.ReasonCode, run.Status, run.RequiresHumanApproval,
             run.DraftLetter, run.CreatedAt))
     ];
 

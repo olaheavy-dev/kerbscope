@@ -79,8 +79,14 @@ public sealed partial class DatabaseAccessTests
             ? store.SaveCarAsync("owner", Car("AA19AAA"), cancellationToken: ct)
             : store.SaveConversationAsync(Guid.NewGuid(), [Run("AA19AAA"), Run("")], ct);
 
-    private static Task DeleteAsync(PostgresVehicleCaseMemoryStore store, string what, CancellationToken ct = default) =>
-        what == "one" ? store.DeleteCarAsync("owner", "AA19 AAA", ct) : store.DeleteAllAsync("owner", ct);
+    private static readonly Guid Talk = Guid.NewGuid();
+
+    private static Task DeleteAsync(PostgresVehicleCaseMemoryStore store, string what, CancellationToken ct = default) => what switch
+    {
+        "one" => store.DeleteCarAsync("owner", "AA19 AAA", ct),
+        "talk" => store.DeleteConversationAsync("owner", Talk, ct),
+        _ => store.DeleteAllAsync("owner", ct)
+    };
 
     [DatabaseTheory]
     [InlineData("car", "one", true)]
@@ -120,9 +126,42 @@ public sealed partial class DatabaseAccessTests
             Assert.Equal(expected, (cars, answers));
         });
 
+    /// <summary>The conversation is about two cars, and one of them is being saved, or it is getting one more answer.</summary>
+    [DatabaseTheory]
+    [InlineData("car", true, 1, 0)]
+    [InlineData("car", false, 1, 0)]
+    [InlineData("answer", true, 0, 0)]
+    [InlineData("answer", false, 1, 1)]
+    public Task ASaveAndADeleteOfOneConversation_TakeTurns(string save, bool saveFirst, long cars, long answers) =>
+        WithTablesAsync(async (admin, database, schema) =>
+        {
+            var pause = new PauseAfterLock();
+            await using var first = new PostgresVehicleCaseMemoryStore(database, pause);
+            await using var second = new PostgresVehicleCaseMemoryStore(database);
+            await second.SaveConversationAsync(Talk, [Run("AA19AAA"), Run("BB19BBI")]);
+            pause.IsOn = true;
+
+            Task Save(PostgresVehicleCaseMemoryStore store) => save == "car"
+                ? store.SaveCarAsync("owner", Car("AA19AAA"))
+                : store.SaveConversationAsync(Talk, [Run("AA19AAA")]);
+
+            var earlier = saveFirst ? Save(first) : DeleteAsync(first, "talk");
+            await pause.Locked;
+            var later = saveFirst ? DeleteAsync(second, "talk") : Save(second);
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            Assert.False(later.IsCompleted, "The later one did not wait for the earlier one.");
+            pause.GoOn();
+            await Task.WhenAll(earlier, later);
+
+            Assert.Equal(
+                (cars, answers),
+                (await RowsAsync(admin, schema, "vehicle_case_files"), await RowsAsync(admin, schema, "vehicle_case_runs")));
+        });
+
     /// <summary>The caller's time limit also ends the wait for the lock, and then nothing has changed.</summary>
     [DatabaseTheory]
     [InlineData("one")]
+    [InlineData("talk")]
     [InlineData("all")]
     public Task ADeleteThatWaitsTooLong_Ends_AndDeletesNothing(string delete) =>
         WithTablesAsync(async (admin, database, schema) =>
@@ -130,7 +169,7 @@ public sealed partial class DatabaseAccessTests
             var pause = new PauseAfterLock();
             await using var first = new PostgresVehicleCaseMemoryStore(database, pause);
             await using var second = new PostgresVehicleCaseMemoryStore(database);
-            await second.SaveConversationAsync(Guid.NewGuid(), [Run("AA19AAA")]);
+            await second.SaveConversationAsync(Talk, [Run("AA19AAA")]);
             pause.IsOn = true;
             var held = SaveAsync(first, "car");
             await pause.Locked;

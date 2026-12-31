@@ -90,7 +90,7 @@ The gain is in the pages, which a database that has just started reads from the 
 
 ## Before the release
 
-The migration adds four columns and one index, and removes nothing. The app's role needs no new right, because its rights are for whole tables.
+The migration adds four columns and one index, and removes nothing. The app's role needs no new right for them, because its rights are for whole tables. Deleting one conversation needs one (below).
 
 **Going back to the release before this one.** That release does not know the short answer, the colour or the body shape. When it saves a car again, it writes a new check and leaves the old short answer beside it. Today nobody can sign in, so this harms nothing. Once accounts are open, empty the old answers before the newer release starts again, as the role that owns the tables:
 
@@ -113,3 +113,20 @@ The cars then show no short answer until they are saved again.
 | The number of commands for each call | `DatabaseAccessTests` |
 
 No page uses this yet, so the journey test comes with #586.
+
+## Delete one conversation (#587)
+
+At the limit of 200 conversations we say "Delete some to save another". Without this call, that could cost a person a saved car.
+
+`POST /v1/cases/delete-conversation` with `{ "conversationId": "<a UUID>" }` answers 204, also when the person has no such conversation. No id, or one that is not a UUID, gets 400. A delete that fails gets 503 with "Could not delete just now. Try again." Each answer in `open-car` and `no-car` now has a `conversationId`, which is `null` in an answer from before #584.
+
+| Point | Choice |
+| --- | --- |
+| A conversation about several cars | Its answers go from all of them, and from the answers with no car |
+| A car that then has nothing saved | It goes in the same step. A saved car stays, with no answers |
+| Another person's conversation | Never touched, and the reply is the same |
+| Answers from before the ids | They stay readable, and go with their car |
+
+**Before the release:** the app's role needs one new right, or the server does not start: `GRANT DELETE ON public.vehicle_case_runs TO <app_role>;` ([The app's role](../../DATABASE.md#the-apps-role)). Until now it could not delete an answer by itself, only a car with its answers.
+
+**Tests:** `DeleteConversationTests` (both stores), `SaveAndDeleteTests` (a save and a delete that overlap, in both orders), `DatabaseStepTests` (the right), `SaveFailureTests`, `NoAccountTests`.

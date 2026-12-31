@@ -18,6 +18,7 @@ public sealed class SavedListTests
     private const string DeleteCar = "/v1/cases/delete-car";
     private const string DeleteNoCar = "/v1/cases/delete-no-car";
     private const string DeleteAll = "/v1/cases/delete-all";
+    private const string DeleteConversation = "/v1/cases/delete-conversation";
 
     private static WebApplicationFactory<Program> Server() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
@@ -129,7 +130,7 @@ public sealed class SavedListTests
             opened.GetProperty("car").GetProperty("savedAnswers").GetInt32()));
         var answer = Assert.Single(opened.GetProperty("answers").EnumerateArray());
         Assert.Equal(
-            ["agentName", "answer", "askedAt", "draftLetter", "question", "reasonCode", "requiresHumanApproval", "status"],
+            ["agentName", "answer", "askedAt", "conversationId", "draftLetter", "question", "reasonCode", "requiresHumanApproval", "status"],
             Names(answer));
         Assert.Equal(
             ("Check the MOT history", seal.GetProperty("summary").GetString(), seal.GetProperty("madeAt").GetDateTimeOffset()),
@@ -291,6 +292,7 @@ public sealed class SavedListTests
     [InlineData("POST", DeleteCar)]
     [InlineData("POST", DeleteNoCar)]
     [InlineData("POST", DeleteAll)]
+    [InlineData("POST", DeleteConversation)]
     public async Task WithNoSignIn_EveryCallIsRefused_AndNothingIsDeleted(string method, string path)
     {
         await using var server = Server();
@@ -388,6 +390,8 @@ public sealed class SavedListTests
     [InlineData(DeleteCar, "application/x-www-form-urlencoded")]
     [InlineData(DeleteNoCar, "text/plain")]
     [InlineData(DeleteNoCar, "application/x-www-form-urlencoded")]
+    [InlineData(DeleteConversation, "text/plain")]
+    [InlineData(DeleteConversation, "application/x-www-form-urlencoded")]
     [InlineData(DeleteAll, "text/plain")]
     [InlineData(DeleteAll, "application/x-www-form-urlencoded")]
     public async Task ADeleteThatIsNotJson_IsRefused_AndDeletesNothing(string path, string type)

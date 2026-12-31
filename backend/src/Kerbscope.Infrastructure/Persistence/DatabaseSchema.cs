@@ -26,7 +26,7 @@ public static class DatabaseSchema
         ("answer_ratings", ["SELECT", "INSERT", "UPDATE", "DELETE"]),
         ("answer_rating_days", ["SELECT", "INSERT", "UPDATE", "DELETE"]),
         ("vehicle_case_files", ["SELECT", "INSERT", "UPDATE", "DELETE"]),
-        ("vehicle_case_runs", ["SELECT", "INSERT"])
+        ("vehicle_case_runs", ["SELECT", "INSERT", "DELETE"])
     ];
 
     /// <summary>
