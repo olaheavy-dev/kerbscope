@@ -78,12 +78,13 @@ The owner approved these words on 31 December 2026 ("Use them all (Recommended)"
 - **More spellings.** `OneSpelling.cs` now also reads "ULEZ", "LEZ", "CAZ" and the full names of the zones as one name, "euro6" as "euro 6", "cat-n" as "category n", "road-tax", "ombudsmen", and "complain" as "complaint". `EachWayToWriteANameFindsThePassage` makes the questions.
 - **Two texts for search.** The sentence about the Congestion Charge is now in the part that search reads, and a question about a "dealership", "dealers" or a "total loss" reads as "dealer" and "write-off", so a question with these words finds its passage.
 
-Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 35. These of the 478 questions change:
+Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 35. A list of 5,386 short questions, made from the words of the passages, that find something on `main` was run too: 19 now find nothing, and all are chance pairs, such as "cat never". These of the 478 questions change:
 
 | Question | Before | Now |
 | --- | --- | --- |
 | ok back to the first one, does it meet ulez? | s.24 | zones, s.24 (better) |
 | Will I be stung by ULEZ in this one? | nothing | zones (better) |
+| Does it meet euro 6 | nothing | zones (better) |
 | Is this electric car exempt from the ULEZ charge? | tax, zones | zones, tax (better) |
 | back to the cat s thing, does that show on the MOT | 5.2.3, 1.1.14 | write-offs, 5.2.3 (better) |
 | The dealer ignores my complaint, who do I go to next? | nothing | complaints (better) |

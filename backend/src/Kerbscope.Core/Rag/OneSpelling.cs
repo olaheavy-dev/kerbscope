@@ -56,6 +56,12 @@ internal static partial class OneSpelling
 
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
+    /// <summary>
+    /// A person's own words. Only here "dealership" is "dealer": the note on buying online has "dealership" in its text, and it
+    /// must not answer each question about a dealer.
+    /// </summary>
+    public static string OfQuestion(string text) => Dealer().Replace(Of(text), "dealer");
+
     public static string Of(string text)
     {
         text = Subframe().Replace(text, "subframe");
@@ -66,7 +72,6 @@ internal static partial class OneSpelling
         text = Rust().Replace(text, "corrosion");
         text = CleanAirZone().IsMatch(text) ? $"{text} cleanair zone" : text;
         text = Euro().Replace(text, "euro");
-        text = Dealer().Replace(text, "dealer");
         text = Category().Replace(text, "category ");
         text = RoadTax().Replace(text, "road tax");
         text = Ombudsmen().Replace(text, "ombudsman");
