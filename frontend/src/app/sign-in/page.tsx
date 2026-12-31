@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import picture from "@/assets/signin-hero.webp";
+import { withAccount } from "@/components/account/accountPart";
+import { HeaderAccount } from "@/components/account/HeaderAccount";
 import { SignInForm } from "@/components/account/SignInForm";
 import { PAGE_WIDTH_CLASS, PageFrame } from "@/components/PageParts";
 import { returnPath, returnState } from "@/lib/signIn/paths";
@@ -17,7 +19,7 @@ export const metadata: Metadata = {
 // Made for each request, so that its scripts carry the nonce of its policy (src/lib/csp.ts).
 export const instant = false;
 
-export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
+async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   await connection();
   if (!isSignInOn()) notFound();
   const asked = await searchParams;
@@ -53,3 +55,5 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
     </PageFrame>
   );
 }
+
+export default withAccount(SignInPage, <HeaderAccount />);

@@ -72,10 +72,10 @@ describe("CSP_CONNECT_SRC", () => {
 });
 
 describe("nonce paths", () => {
-  it("cover the path and everything under it, and nothing that only starts the same", () => {
+  it("are whole addresses, and nothing under them", () => {
     const paths = ["/account"];
     expect(usesNonce("/account", paths)).toBe(true);
-    expect(usesNonce("/account/billing", paths)).toBe(true);
+    expect(usesNonce("/account/billing", paths)).toBe(false);
     expect(usesNonce("/accounts", paths)).toBe(false);
     expect(usesNonce("/", paths)).toBe(false);
   });

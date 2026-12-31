@@ -12,6 +12,7 @@ import { forgetForTests as forgetErrors } from "@/lib/errors/log";
 
 import { forgetForTests as forgetEmails } from "./emailLimits";
 import { signedInEmail } from "./neon";
+import { forgetForTests as forgetTries, MOST_OPEN, openCalls } from "./neonCalls";
 import { forgetForTests as forgetTokens } from "./tokens";
 
 // The real package and our own routes, against the stand-in for Neon. Each `Browser` has its own cookies, as Next.js
@@ -19,7 +20,11 @@ import { forgetForTests as forgetTokens } from "./tokens";
 
 const SITE = "https://www.example.com";
 const request = vi.hoisted(() => ({ store: undefined as unknown }));
-const jars = new AsyncLocalStorage<{ cookies: Map<string, string>; headers: Headers }>();
+const jars = new AsyncLocalStorage<{
+  cookies: Map<string, string>;
+  headers: Headers;
+  lives: { challenge?: number };
+}>();
 request.store = jars;
 
 // Outside Next.js there is no request to wait for.
@@ -38,6 +43,7 @@ vi.mock("next/headers", () => {
           expect(options?.secure).toBe(true);
           if (options?.maxAge === 0) cookies.delete(name);
           else cookies.set(name, value);
+          if (name.endsWith("session_challenge")) now().lives.challenge = options?.maxAge;
         },
       };
     },
@@ -61,6 +67,7 @@ beforeEach(async () => {
   vi.stubEnv("NEON_AUTH_COOKIE_SECRET", "only-for-these-tests-0123456789abcdef");
   forgetTokens();
   forgetEmails();
+  forgetTries();
   forgetErrors();
   printed = "";
   for (const stream of [process.stdout, process.stderr])
@@ -85,9 +92,13 @@ afterEach(() => {
 
 class Browser {
   cookies = new Map<string, string>();
+  lives: { challenge?: number } = {};
 
   run<Value>(work: () => Promise<Value>, headers: Record<string, string> = {}) {
-    return jars.run({ cookies: this.cookies, headers: new Headers(headers) }, work);
+    return jars.run(
+      { cookies: this.cookies, lives: this.lives, headers: new Headers(headers) },
+      work,
+    );
   }
 
   post(
@@ -170,7 +181,7 @@ describe("an email link", () => {
   it("does not sign in another browser that gets the link", async () => {
     await new Browser().post(askEmail, { email: "alex@example.com" });
     const other = new Browser();
-    expect(await other.follow(neon.emails[0]!.link)).toBe(`${SITE}/sign-in?state=other-browser`);
+    expect(await other.follow(neon.emails[0]!.link)).toBe(`${SITE}/sign-in?state=unusable`);
     expect(await other.email()).toBeUndefined();
 
     // Also when that browser asked for a link of its own.
@@ -178,6 +189,30 @@ describe("an email link", () => {
     await other.post(askEmail, { email: "sam@example.com" });
     expect(await other.follow(neon.emails[1]!.link)).toBe(`${SITE}/sign-in?state=expired`);
     expect(await other.email()).toBeUndefined();
+  });
+
+  it("says the same when the cookie of the link has ended", async () => {
+    neon.state.challengeSeconds = 60;
+    const browser = new Browser();
+    await browser.post(askEmail, { email: "alex@example.com" });
+    // The life that Neon gives the cookie is the one that the browser gets.
+    expect(browser.lives.challenge).toBe(60);
+    browser.cookies.delete("__Secure-neon-auth.session_challenge");
+    expect(await browser.follow(neon.emails[0]!.link)).toBe(`${SITE}/sign-in?state=unusable`);
+  });
+
+  it("counts an address that Neon says is wrong for the visitor", async () => {
+    neon.state.invalid = ["odd@example.com"];
+    const browser = new Browser();
+    for (let at = 0; at < 10; at++)
+      expect(await stateOf(await browser.post(askEmail, { email: "odd@example.com" }))).toEqual([
+        400,
+        "wrong-email",
+      ]);
+    expect(await stateOf(await browser.post(askEmail, { email: "sam@example.com" }))).toEqual([
+      429,
+      "limit-hour",
+    ]);
   });
 
   it("gives the same reply for an address that Neon refuses", async () => {
@@ -306,6 +341,22 @@ describe("the token", () => {
     expect(claims(await browser.credentials()).email).toBe("sam@example.com");
   });
 
+  it("is forgotten also when a call about saved cars came while Neon ended the session", async () => {
+    const browser = new Browser();
+    await browser.signIn("alex@example.com");
+    const old = new Browser();
+    old.cookies = new Map(browser.cookies);
+    let goOn = () => {};
+    const until = new Promise<void>((done) => (goOn = done));
+    neon.state.slow = { call: "POST /sign-out", until };
+    const signingOut = browser.post(askSignOut);
+    await expect.poll(() => neon.calls).toContain("POST /sign-out");
+    expect(claims(await old.credentials()).email).toBe("alex@example.com");
+    goOn();
+    await signingOut;
+    expect(await old.credentials()).toEqual({});
+  });
+
   it("ends the sign-in here when the session has ended at Neon", async () => {
     const browser = new Browser();
     await browser.signIn("alex@example.com");
@@ -348,6 +399,34 @@ describe("when Neon does not answer", () => {
     expect(printed).toContain('"place":"/api/auth/email","status":503');
   });
 
+  it("closes the connection when the time is over", async () => {
+    hang();
+    const ask = new Browser().post(askGoogle);
+    vi.useRealTimers();
+    await expect.poll(neon.hanging).toBe(1);
+    // The real time limit, so this test takes as long as a person would wait.
+    expect(await stateOf(await ask)).toEqual([503, "unavailable"]);
+    await expect.poll(neon.hanging).toBe(0);
+    expect(openCalls()).toBe(0);
+  }, 15_000);
+
+  it("keeps few calls open at once, and refuses the next one at once", async () => {
+    neon.state.mode = "hang";
+    const from = (at: number) => ({ origin: SITE, "x-forwarded-for": `198.51.100.${at}` });
+    const waiting = Array.from({ length: MOST_OPEN }, (_, at) =>
+      new Browser().post(askGoogle, {}, from(at)),
+    );
+    await expect.poll(neon.hanging).toBe(MOST_OPEN);
+    expect(await stateOf(await new Browser().post(askGoogle, {}, from(99)))).toEqual([
+      503,
+      "unavailable",
+    ]);
+    expect(neon.calls).toHaveLength(MOST_OPEN);
+    neon.stop();
+    for (const reply of await Promise.all(waiting)) expect(reply.status).toBe(503);
+    expect(openCalls()).toBe(0);
+  });
+
   it("still shows who is signed in, without a call", async () => {
     const browser = new Browser();
     await browser.signIn("alex@example.com");
@@ -382,6 +461,26 @@ describe("when Neon does not answer", () => {
       `${SITE}/sign-in?state=unavailable`,
     );
     expect(await browser.email()).toBeUndefined();
+  });
+});
+
+describe("a visitor with too many tries", () => {
+  it("is told so for Google and at the end of a sign-in, can still sign out, and stops nobody else", async () => {
+    vi.stubEnv("SIGN_IN_CALLS_PER_VISITOR_HOUR", "3");
+    const browser = new Browser();
+    await browser.signIn("alex@example.com");
+    expect((await browser.post(askGoogle)).status).toBe(200);
+    const before = neon.calls.length;
+    expect(await stateOf(await browser.post(askGoogle))).toEqual([429, "limit-tries"]);
+    browser.cookies.set("__Secure-neon-auth.session_challenge", "x");
+    const end = `${SITE}/sign-in/finish?way=email&neon_auth_session_verifier=x`;
+    expect(await browser.finish(end)).toBe(`${SITE}/sign-in?state=limit-tries`);
+    await expect(browser.credentials()).rejects.toThrow();
+    expect((await browser.post(askSignOut)).status).toBe(204);
+    expect(browser.cookies.size).toBe(0);
+    expect(neon.calls).toHaveLength(before);
+    const other = { origin: SITE, "x-forwarded-for": "198.51.100.7" };
+    expect((await new Browser().post(askGoogle, {}, other)).status).toBe(200);
   });
 });
 

@@ -27,11 +27,11 @@ export function SiteHeader({
   account,
 }: {
   page: SitePage;
-  /** `HeaderAccount`, which only the server can draw. The page for an error has none. */
+  /** From `accountPart`. The pages for an error and for a wrong address have none. */
   account?: ReactNode;
 }) {
   return (
-    <header className="group/header border-border-primary bg-bg-secondary border-b">
+    <header className="border-border-primary bg-bg-secondary border-b">
       <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-1 px-4 py-2 min-[360px]:gap-2 sm:px-8">
         {page === "home" ? (
           <span className={NAME_CLASS}>
@@ -53,7 +53,7 @@ export function SiteHeader({
             {/* On a phone the account takes this place. The link is in the footer too, and on the home page. */}
             <ToolLink
               topic="Quote"
-              className={`${LINK_CLASS} inline-flex max-sm:group-has-[[data-account]]/header:hidden`}
+              className={`${LINK_CLASS} ${account ? "inline-flex max-sm:hidden" : "inline-flex"}`}
             >
               Garage quote
             </ToolLink>

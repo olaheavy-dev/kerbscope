@@ -28,7 +28,8 @@ describe("the proxy", () => {
   });
 
   it("gives a nonce page a fresh nonce, in the response and in the request Next.js renders", () => {
-    const first = proxy(new NextRequest("http://app.test/account/billing"));
+    vi.stubEnv("SIGN_IN", "on");
+    const first = proxy(new NextRequest("http://app.test/account"));
     const second = proxy(new NextRequest("http://app.test/account"));
     const nonce = policyOf(first).match(/'nonce-([^']+)'/)?.[1];
     expect(nonce).toBeTruthy();
@@ -44,33 +45,60 @@ describe("the proxy", () => {
     );
   });
 
-  it("lets a browser keep a page for Back, but not the page of a person who is signed in", () => {
-    const cacheOf = (cookie = "") =>
-      proxy(new NextRequest("http://app.test/", { headers: cookie ? { cookie } : {} })).headers.get(
-        "cache-control",
-      );
-    expect(cacheOf("a=b")).toBe("private, no-cache");
-    vi.stubEnv("SIGN_IN", "on");
-    expect(cacheOf()).toBe("private, no-cache");
-    expect(cacheOf("a=b")).toBeNull();
-  });
+  describe("the account in the header", () => {
+    const sent = (path: string, cookie = "") =>
+      proxy(new NextRequest(`http://app.test${path}`, { headers: cookie ? { cookie } : {} }));
+    const shownFor = (path: string) => {
+      const address = sent(path).headers.get("x-middleware-rewrite");
+      return address ? new URL(address).pathname : path;
+    };
 
-  describe("the sign-in page", () => {
-    const sent = (path: string) => proxy(new NextRequest(`http://app.test${path}`));
+    it("changes no page, file or header while sign-in is off", () => {
+      for (const path of ["/", "/about", "/chat", "/guides", "/icon.svg", "/health/live"]) {
+        expect(shownFor(path)).toBe(path);
+        expect([...sent(path, "a=b").headers.keys()].sort()).toEqual([
+          "content-security-policy",
+          "x-middleware-next",
+        ]);
+      }
+    });
+
+    it("shows a page's twin while sign-in is on, and leaves the rest as it is", () => {
+      vi.stubEnv("SIGN_IN", "on");
+      expect(shownFor("/")).toBe("/with-account");
+      expect(shownFor("/chat")).toBe("/with-account");
+      expect(shownFor("/guides/is-my-garage-bill-right")).toBe(
+        "/with-account/guides/is-my-garage-bill-right",
+      );
+      for (const path of ["/icon.svg", "/licences.txt", "/health/live", "/sign-in", "/no-page"]) {
+        expect(shownFor(path)).toBe(path);
+        expect(sent(path).headers.get("cache-control")).toBeNull();
+      }
+    });
+
+    it("lets a browser keep a page for Back, but not the page of a person who is signed in", () => {
+      vi.stubEnv("SIGN_IN", "on");
+      expect(sent("/").headers.get("cache-control")).toBe("private, no-cache");
+      expect(sent("/", "a=b").headers.get("cache-control")).toBeNull();
+    });
+
+    it("has no twin at its own address while sign-in is off, and changes it no more while it is on", () => {
+      const twins = ["/with-account", "/with-account/about"];
+      for (const path of twins) expect(shownFor(path)).toBe("/_no-such-page");
+      vi.stubEnv("SIGN_IN", "on");
+      for (const path of twins) {
+        expect(shownFor(path)).toBe(path);
+        expect(sent(path).headers.get("cache-control")).toBe("private, no-cache");
+      }
+    });
 
     it.each(["/sign-in", "/sign-in?to=%2Fguides", "/sign-in/finish?way=email"])(
-      "is an address that is not there while sign-in is off: %s",
+      "says that %s is not there while sign-in is off",
       (path) => {
-        const rewritten = new URL(sent(path).headers.get("x-middleware-rewrite")!).pathname;
-        expect(rewritten).toBe("/_sign-in-is-off");
+        expect(shownFor(path)).toBe("/_no-such-page");
         expect(policyOf(sent(path))).toBe(policyOf(sent("/a-page-that-does-not-exist")));
       },
     );
-
-    it("is itself, with a policy of its own, when sign-in is on", () => {
-      vi.stubEnv("SIGN_IN", "on");
-      expect(sent("/sign-in").headers.get("x-middleware-rewrite")).toBeNull();
-    });
   });
 
   it.each(["/", "/courses/42", "/apiary", "/account"])("runs for the page %s", (url) => {
@@ -84,9 +112,9 @@ describe("the proxy", () => {
     },
   );
 
-  it("skips prefetches", () => {
+  it("runs for prefetches, which must bring the page that a press then shows", () => {
     const headers = { "next-router-prefetch": "1" };
-    expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(false);
+    expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(true);
   });
 
   // No code here has a server action, and Next.js prints the header's value when it cannot find one.

@@ -5,6 +5,7 @@ import { readSmall } from "@/lib/api/readSmall";
 import { visitorCode } from "@/lib/api/visitor";
 import { record } from "@/lib/errors/log";
 
+import { TooManyTries } from "./neonCalls";
 import type { AskState } from "./paths";
 import { isFromOurPage } from "./sameSite";
 import { isSignInOn, signInSettings } from "./settings";
@@ -17,6 +18,7 @@ const STATUS: Record<AskState, number> = {
   "wrong-email": 400,
   "limit-hour": 429,
   "limit-day": 429,
+  "limit-tries": 429,
   unavailable: 503,
 };
 
@@ -39,6 +41,13 @@ export async function readCall(request: Request): Promise<Record<string, unknown
   } catch {
     return {};
   }
+}
+
+/** What to say when a call to Neon did not work. A limit is no fault, so it has no line in the log. */
+export function answerFailure(error: unknown, place: string, headers: Headers) {
+  if (error instanceof TooManyTries) return answer("limit-tries");
+  recordUnavailable(place, headers);
+  return answer("unavailable");
 }
 
 /** One line in our own log when Neon could not be used. It never says for whom. */

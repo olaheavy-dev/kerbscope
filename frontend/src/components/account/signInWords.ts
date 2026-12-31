@@ -31,20 +31,27 @@ export const NOTICES: Record<NoticeName, Notice> = {
     title: "Google sign-in did not finish",
     line: "Nothing was changed. You can try Google again or use an email link instead.",
   },
-  "other-browser": {
+  // Its cookie is missing. We cannot know whether the time is over or the browser is another one.
+  unusable: {
     tone: "warning",
-    title: "This link was opened in a different browser",
-    line: "A link works only in the browser that asked for it. Enter your email to get a new one here.",
+    title: "This link cannot be used in this browser",
+    line: "It may have expired, or you asked for it in another browser. Enter your email to get a new one here.",
   },
+  // Somebody else can have asked for this address, so it does not say who did.
   "limit-hour": {
     tone: "calm",
-    title: "You have reached the limit for sign-in links",
-    line: "Open the newest link in your inbox, continue with Google, or try again in an hour.",
+    title: "We cannot send another sign-in link yet",
+    line: "If you have a link that you asked for in this browser, open it. You can also continue with Google, or try again in an hour.",
   },
   "limit-day": {
     tone: "calm",
     title: "We cannot send more sign-in links today",
     line: "Continue with Google, or try again tomorrow.",
+  },
+  "limit-tries": {
+    tone: "calm",
+    title: "Too many tries",
+    line: "Try again in an hour. You can still check a car without an account.",
   },
   unavailable: {
     tone: "warning",

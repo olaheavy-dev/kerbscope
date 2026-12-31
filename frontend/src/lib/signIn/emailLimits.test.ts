@@ -2,7 +2,7 @@
 import { emailAddress } from "./emailAddress";
 import { countEmail, forgetForTests } from "./emailLimits";
 
-const LIMITS = { addressHour: 3, visitorHour: 10, day: 100 };
+const LIMITS = { addressHour: 3, visitorHour: 10, visitorDay: 20, day: 100 };
 const START = 1_800_000_000_000;
 const HOUR = 3_600_000;
 const ask = (address: string, visitor: string, at = START) =>
@@ -51,12 +51,22 @@ describe("the limits on sign-in emails", () => {
     expect(limitOf(countEmail("another@example.com", undefined, LIMITS, START))).toBe("limit-hour");
   });
 
-  it("does not count one that is taken back", () => {
-    for (let at = 0; at < 5; at++) {
-      const answer = ask("alex@example.com", "a");
+  it("sends 20 a day for one visitor, however slowly they ask", () => {
+    for (let at = 0; at < 20; at++)
+      expect(limitOf(ask(`person${at}@example.com`, "a", START + at * HOUR))).toBe("sent");
+    expect(limitOf(ask("another@example.com", "a", START + 20 * HOUR))).toBe("limit-day");
+    expect(limitOf(ask("another@example.com", "b", START + 20 * HOUR))).toBe("sent");
+  });
+
+  it("counts an address that Neon refuses for the visitor, and not for the address or the day", () => {
+    const limits = { ...LIMITS, day: 1 };
+    for (let at = 0; at < 10; at++) {
+      const answer = countEmail("alex@example.com", "a", limits, START);
       expect(limitOf(answer)).toBe("sent");
-      if ("takeBack" in answer) answer.takeBack();
+      if ("noEmail" in answer) answer.noEmail();
     }
+    expect(limitOf(countEmail("alex@example.com", "a", limits, START))).toBe("limit-hour");
+    expect(limitOf(countEmail("alex@example.com", "b", limits, START))).toBe("sent");
   });
 });
 

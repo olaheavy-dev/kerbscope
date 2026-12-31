@@ -28,9 +28,10 @@ export function returnPath(wanted: unknown): string {
 /** What the sign-in page says when a person comes back without being signed in. The address holds only this word. */
 export const RETURN_STATES = [
   "expired",
-  "other-browser",
+  "unusable",
   "google-cancelled",
   "google-failed",
+  "limit-tries",
   "unavailable",
 ] as const;
 export type ReturnState = (typeof RETURN_STATES)[number];
@@ -39,4 +40,5 @@ export const returnState = (word: unknown): ReturnState | undefined =>
   RETURN_STATES.find((state) => state === word);
 
 /** What our server answers when a person asks for an email link or for Google. */
-export type AskState = "sent" | "wrong-email" | "limit-hour" | "limit-day" | "unavailable";
+export type AskState =
+  "sent" | "wrong-email" | "limit-hour" | "limit-day" | "limit-tries" | "unavailable";

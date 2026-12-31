@@ -23,7 +23,7 @@ describe("the settings of signing in", () => {
       siteOrigin: "https://www.example.com",
       neonUrl: "https://auth.example.com/db/auth",
       cookieSecret: "x".repeat(32),
-      limits: { addressHour: 3, visitorHour: 10, day: 100 },
+      limits: { addressHour: 3, visitorHour: 10, visitorDay: 20, day: 100, callsHour: 60 },
     });
     expect(signInSettings({ ...GOOD, SIGN_IN_EMAILS_PER_DAY: "50" }).limits.day).toBe(50);
   });

@@ -5,11 +5,14 @@ type Env = Record<string, string | undefined>;
 
 export const isSignInOn = (env: Env = process.env) => env.SIGN_IN === "on";
 
-/** The owner's figures of 30 December 2026 (docs/superpowers/plans/2026-12-30-accounts.md, choice 8). */
-const EMAIL_LIMITS = {
+/** The first three are the owner's figures of 30 December 2026 (docs/superpowers/plans/2026-12-30-accounts.md, choice 8). */
+const LIMITS = {
   SIGN_IN_EMAILS_PER_ADDRESS_HOUR: 3,
   SIGN_IN_EMAILS_PER_VISITOR_HOUR: 10,
   SIGN_IN_EMAILS_PER_DAY: 100,
+  // Ours, and not approved by the owner yet: one visitor's emails in a day, and calls to Neon in an hour.
+  SIGN_IN_EMAILS_PER_VISITOR_DAY: 20,
+  SIGN_IN_CALLS_PER_VISITOR_HOUR: 60,
 } as const;
 
 export type SignInSettings = {
@@ -17,7 +20,13 @@ export type SignInSettings = {
   siteOrigin: string;
   neonUrl: string;
   cookieSecret: string;
-  limits: { addressHour: number; visitorHour: number; day: number };
+  limits: {
+    addressHour: number;
+    visitorHour: number;
+    visitorDay: number;
+    day: number;
+    callsHour: number;
+  };
 };
 
 const LEAST_SECRET = 32;
@@ -40,9 +49,9 @@ function read(env: Env): { settings: SignInSettings; wrong: string[] } {
   if (!neon) wrong.push("NEON_AUTH_BASE_URL");
   const cookieSecret = env.NEON_AUTH_COOKIE_SECRET ?? "";
   if (cookieSecret.length < LEAST_SECRET) wrong.push("NEON_AUTH_COOKIE_SECRET");
-  const limit = (name: keyof typeof EMAIL_LIMITS) => {
+  const limit = (name: keyof typeof LIMITS) => {
     const value = env[name];
-    if (!value) return EMAIL_LIMITS[name];
+    if (!value) return LIMITS[name];
     if (!/^[1-9]\d{0,5}$/.test(value)) wrong.push(name);
     return Number(value);
   };
@@ -54,7 +63,9 @@ function read(env: Env): { settings: SignInSettings; wrong: string[] } {
       limits: {
         addressHour: limit("SIGN_IN_EMAILS_PER_ADDRESS_HOUR"),
         visitorHour: limit("SIGN_IN_EMAILS_PER_VISITOR_HOUR"),
+        visitorDay: limit("SIGN_IN_EMAILS_PER_VISITOR_DAY"),
         day: limit("SIGN_IN_EMAILS_PER_DAY"),
+        callsHour: limit("SIGN_IN_CALLS_PER_VISITOR_HOUR"),
       },
     },
     wrong,

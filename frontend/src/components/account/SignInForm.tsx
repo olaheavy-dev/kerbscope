@@ -4,6 +4,7 @@ import {
   type FormEvent,
   type ReactNode,
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -33,11 +34,13 @@ function NoticeBox({
   tone,
   icon,
   title,
+  titleId,
   children,
 }: {
   tone: Notice["tone"];
   icon: ReactNode;
   title: string;
+  titleId?: string;
   children: ReactNode;
 }) {
   return (
@@ -46,7 +49,9 @@ function NoticeBox({
         {icon}
       </span>
       <div className="min-w-0">
-        <p className="text-text-primary text-base font-bold">{title}</p>
+        <p id={titleId} className="text-text-primary text-base font-bold">
+          {title}
+        </p>
         <div className="text-text-primary mt-1 flex flex-col gap-2 text-base leading-normal">
           {children}
         </div>
@@ -80,10 +85,12 @@ const noAnswer = (): NoticeName => (navigator.onLine ? "unavailable" : "offline"
 
 /** Google, or an email link. The address that a person types is never put in the page's address. */
 export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: ReturnState }) {
+  const id = useId();
   const [busy, setBusy] = useState<"email" | "google">();
   const [notice, setNotice] = useState<NoticeName | undefined>(arrivedWith);
   const [sentTo, setSentTo] = useState<string>();
   const inputRef = useRef<HTMLInputElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const sentRef = useRef<HTMLDivElement>(null);
   /** After "Send a new link", the field has this address again, and the focus. */
   const [goesBackWith, setGoesBackWith] = useState<string>();
@@ -98,6 +105,12 @@ export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: Retu
     if (sentTo) sentRef.current?.focus();
     else if (goesBackWith) inputRef.current?.focus();
   }, [sentTo, goesBackWith]);
+
+  // The focus goes to a message, so that it is read out, also when it is there as the page loads. A pressed button
+  // is off while we wait and loses the focus, so without this the next Tab would start at the top of the page.
+  useEffect(() => {
+    if (notice && notice !== "wrong-email") noticeRef.current?.focus();
+  }, [notice]);
 
   // Back from Google's page, the browser can show this page as it was left.
   useEffect(() => {
@@ -137,13 +150,13 @@ export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: Retu
     setBusy("google");
     setNotice(undefined);
     try {
-      const { url } = await post(SIGN_IN_CALLS.google, { to });
-      if (url) {
+      const answer = await post(SIGN_IN_CALLS.google, { to });
+      if (answer.url) {
         // It stays busy until the browser has gone there.
-        window.location.assign(url);
+        window.location.assign(answer.url);
         return;
       }
-      setNotice("unavailable");
+      setNotice(answer.state === "limit-tries" ? answer.state : "unavailable");
     } catch {
       setNotice(noAnswer());
     }
@@ -183,17 +196,31 @@ export function SignInForm({ to, arrivedWith }: { to: string; arrivedWith?: Retu
 
   const isWrong = notice === "wrong-email";
   const box = notice ? (
-    <NoticeBox tone={NOTICES[notice].tone} icon={iconOf(notice)} title={NOTICES[notice].title}>
-      <p>{NOTICES[notice].line}</p>
+    <NoticeBox
+      tone={NOTICES[notice].tone}
+      icon={iconOf(notice)}
+      title={NOTICES[notice].title}
+      titleId={`${id}-title`}
+    >
+      <p id={`${id}-line`}>{NOTICES[notice].line}</p>
     </NoticeBox>
   ) : null;
-  const wantsNewLink = arrivedWith === "expired" || arrivedWith === "other-browser";
+  const wantsNewLink = arrivedWith === "expired" || arrivedWith === "unusable";
 
   return (
     <div key="ask" className="flex flex-col gap-4">
-      <div role="alert" className="empty:hidden">
-        {isWrong ? null : box}
-      </div>
+      {box && !isWrong ? (
+        <div
+          ref={noticeRef}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby={`${id}-title`}
+          aria-describedby={`${id}-line`}
+          className="rounded-md outline-none"
+        >
+          {box}
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={goToGoogle}

@@ -2,11 +2,13 @@
 
 import { usePathname } from "next/navigation";
 
+import { withoutTwin } from "@/lib/pages";
 import { returnPath, SIGN_IN_PAGE } from "@/lib/signIn/paths";
 
 /** To the sign-in page, which comes back to this page afterwards. */
 export function SignInLink() {
-  const pathname = usePathname();
+  // On the server it is the address after src/proxy.ts, and in the browser the one that the person sees.
+  const pathname = withoutTwin(usePathname());
   const to = returnPath(pathname);
   return (
     // The browser loads this page itself, and not Next.js: the page has a stricter policy for scripts, and a browser

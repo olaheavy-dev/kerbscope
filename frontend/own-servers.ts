@@ -62,7 +62,10 @@ export async function startWeb(settings: Settings | ((origin: string) => Setting
   const env = typeof settings === "function" ? settings(`http://127.0.0.1:${port}`) : settings;
   const web = startOwn(["node", ".next/standalone/server.js"], {
     PORT: String(port),
-    HOSTNAME: "127.0.0.1",
+    // Next.js calls this computer "localhost" in an address. With 127.0.0.1 here, a rewrite in src/proxy.ts looks
+    // like another website, and the request goes through the server twice. With 0.0.0.0, as in production, it does not.
+    HOSTNAME: "localhost",
+    NODE_OPTIONS: "--dns-result-order=ipv4first",
     NEXT_TELEMETRY_DISABLED: "1",
     ...env,
   });

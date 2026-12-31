@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { type Context, ROOT_CONTEXT, SpanKind, TraceFlags, trace } from "@opentelemetry/api";
 import { AlwaysOnSampler, SamplingDecision } from "@opentelemetry/sdk-trace-base";
 import type { ReadableSpan, Span } from "@opentelemetry/sdk-trace-base";
-import { PAGES } from "./pages";
+import { PAGES, TWIN_PAGES } from "./pages";
 import { KeepOurPaths, keepOurPaths, SkipHealthChecks, telemetryConfig } from "./telemetry";
 import { plainPlate } from "./vehicles/plate";
 
@@ -86,7 +86,7 @@ describe("telemetry", () => {
     expect(pages.length).toBeGreaterThan(3);
     // The lines about errors name a page only from this list.
     // "/chat" is the home page with a conversation (#526), so no file has it.
-    expect([...PAGES].sort()).toEqual([...pages, "/chat"].sort());
+    expect([...PAGES, ...TWIN_PAGES].sort()).toEqual([...pages, "/chat"].sort());
     for (const page of pages) expect(keepOurPaths(page)).toBe(page);
   });
 

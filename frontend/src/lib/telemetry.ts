@@ -21,7 +21,7 @@ import {
 import type { Configuration } from "@vercel/otel";
 
 import { ALLOWED_PATHS } from "@/lib/api/allowed";
-import { NOT_FOUND_PAGE, PAGES } from "@/lib/pages";
+import { NOT_FOUND_PAGE, PAGES, TWIN_PAGES } from "@/lib/pages";
 import { SIGN_IN_PATHS } from "@/lib/signIn/paths";
 
 type Env = Record<string, string | undefined>;
@@ -50,6 +50,7 @@ export class SkipHealthChecks implements Sampler {
 // Next.js names its work by, and the calls that pages make, at this server and at the API.
 const OUR_PATHS = new Set([
   ...PAGES,
+  ...TWIN_PAGES,
   NOT_FOUND_PAGE,
   "/compare",
   "/pricing",

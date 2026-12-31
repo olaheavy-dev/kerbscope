@@ -25,6 +25,7 @@ export async function startNeon() {
   const emails: { to: string; link: string }[] = [];
   /** Every call from our web server, as "POST /sign-in/magic-link". */
   const calls: string[] = [];
+  let hanging = 0;
   const links = new Map<string, Link>();
   const verifiers = new Map<string, { email: string; challenge: string }>();
   const sessions = new Map<string, Session>();
@@ -34,6 +35,12 @@ export async function startNeon() {
     /** Emails that it refuses, as for a person who may not sign in. */
     refused: [] as string[],
     person: "sam@example.com",
+    /** The life of the cookie that a link needs. We do not know the real one. */
+    challengeSeconds: LINK_MS / 1_000,
+    /** A call that is answered only after this, such as "POST /sign-out". */
+    slow: undefined as { call: string; until: Promise<void> } | undefined,
+    /** Addresses that it says are not addresses. */
+    invalid: [] as string[],
   };
 
   const cookie = (name: string, value: string, seconds: number) =>
@@ -115,7 +122,7 @@ export async function startNeon() {
       wrong: body.errorCallbackURL!,
       ends: Date.now() + LINK_MS,
     });
-    return { code, set: [cookie("session_challenge", challenge, LINK_MS / 1_000)] };
+    return { code, set: [cookie("session_challenge", challenge, state.challengeSeconds)] };
   }
 
   const { server, port } = await listen(async (request, reply) => {
@@ -127,13 +134,24 @@ export async function startNeon() {
     // The browser goes to these two itself.
     const isBrowser = path === "/magic-link/verify" || path.startsWith("/google");
     if (!isBrowser) calls.push(call);
-    if (state.mode === "hang") return;
+    if (state.mode === "hang") {
+      hanging += 1;
+      reply.on("close", () => (hanging -= 1));
+      return;
+    }
+    if (state.slow?.call === call) await state.slow.until;
     if (typeof state.mode === "number")
       return json(reply, state.mode, { message: "broken", code: "BROKEN" });
     const body = text ? (JSON.parse(text) as Record<string, string>) : {};
 
     switch (call) {
       case "POST /sign-in/magic-link": {
+        if (state.invalid.includes(body.email!))
+          return json(reply, 400, {
+            // Better Auth 1.7's own words.
+            message: "[body.email] Invalid email address",
+            code: "VALIDATION_ERROR",
+          });
         if (state.refused.includes(body.email!))
           return json(reply, 400, { message: "refused", code: "USER_REFUSED" });
         const { code, set } = newLink(body, body.email!);
@@ -216,6 +234,8 @@ export async function startNeon() {
     url: `${origin}/auth`,
     emails,
     calls,
+    /** Calls that wait for an answer and whose connection is still there. */
+    hanging: () => hanging,
     state,
     /** As when 15 minutes have gone by. */
     endLinks: () => links.forEach((link) => (link.ends = 0)),

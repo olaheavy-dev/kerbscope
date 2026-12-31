@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { HeaderAccount } from "@/components/account/HeaderAccount";
+import { accountPart } from "@/components/account/accountPart";
 import { ChevronDownIcon } from "@/components/Icons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -16,7 +16,7 @@ export const SECTION_TITLE_CLASS =
 export function PageFrame({ children }: { children: ReactNode }) {
   return (
     <div className="bg-bg-primary text-text-primary flex min-h-dvh flex-col">
-      <SiteHeader page="other" account={<HeaderAccount />} />
+      <SiteHeader page="other" account={accountPart()} />
       <main className="flex-1">{children}</main>
       <SiteFooter />
     </div>

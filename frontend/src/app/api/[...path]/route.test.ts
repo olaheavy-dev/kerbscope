@@ -1,15 +1,12 @@
 // @vitest-environment node
-import { SignInUnavailable } from "@/lib/signIn/neon";
+import { SignInUnavailable } from "@/lib/signIn/neonCalls";
 
 import { GET, POST } from "./route";
 
 // Which calls say who is signed in, and what happens to the others while Neon does not answer (#567).
 
 const personToken = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>());
-vi.mock("@/lib/signIn/neon", () => ({
-  personToken,
-  SignInUnavailable: class extends Error {},
-}));
+vi.mock("@/lib/signIn/neon", () => ({ personToken }));
 // Step 5 adds the calls about saved cars to the list. Until then the list refuses them, so it is open here.
 vi.mock("@/lib/api/allowed", async (original) => ({
   ...(await original()),

@@ -47,15 +47,22 @@ it("asks for a real address without a call, beside the field", () => {
   expect(field()).toHaveAccessibleDescription(/Enter a valid email address.*Check for a missing @/);
 });
 
-it.each(["limit-hour", "limit-day", "unavailable"] as const)("shows %s", async (state) => {
-  render(<SignInForm to="/" />);
-  reply({ state }, 429);
-  type("alex@example.com");
-  press("Send sign-in link");
-  expect(await screen.findByText(NOTICES[state].title)).toBeVisible();
-  expect(field()).toHaveValue("alex@example.com");
-  expect(screen.getByRole("button", { name: "Send sign-in link" })).toBeEnabled();
-});
+it.each(["limit-hour", "limit-day", "limit-tries", "unavailable"] as const)(
+  "shows %s",
+  async (state) => {
+    render(<SignInForm to="/" />);
+    reply({ state }, 429);
+    type("alex@example.com");
+    press("Send sign-in link");
+    expect(await screen.findByText(NOTICES[state].title)).toBeVisible();
+    // Read out, and the next Tab goes on from here.
+    const message = screen.getByRole("group", { name: NOTICES[state].title });
+    expect(message).toHaveFocus();
+    expect(message).toHaveAccessibleDescription(NOTICES[state].line);
+    expect(field()).toHaveValue("alex@example.com");
+    expect(screen.getByRole("button", { name: "Send sign-in link" })).toBeEnabled();
+  },
+);
 
 it.each([
   [false, "You are offline"],
@@ -72,6 +79,13 @@ it.each([
   expect(await screen.findByText(title)).toBeVisible();
 });
 
+it("says so when Google was tried too often", async () => {
+  render(<SignInForm to="/" />);
+  reply({ state: "limit-tries" }, 429);
+  press("Continue with Google");
+  expect(await screen.findByRole("group", { name: NOTICES["limit-tries"].title })).toHaveFocus();
+});
+
 it("lets nobody press twice while it waits, and is ready again after Back from Google", async () => {
   fetched.mockReturnValue(new Promise(() => {}));
   render(<SignInForm to="/" />);
@@ -86,11 +100,11 @@ it("lets nobody press twice while it waits, and is ready again after Back from G
 
 it("says why a person came back, and offers a new link when the old one is no use", () => {
   const { unmount } = render(<SignInForm to="/" arrivedWith="expired" />);
-  expect(screen.getAllByRole("alert")[0]).toHaveTextContent(NOTICES.expired.title);
+  expect(screen.getByRole("group", { name: NOTICES.expired.title })).toHaveFocus();
   expect(screen.getByRole("button", { name: "Send a new link" })).toBeVisible();
   unmount();
   render(<SignInForm to="/" arrivedWith="google-cancelled" />);
-  expect(screen.getAllByRole("alert")[0]).toHaveTextContent(NOTICES["google-cancelled"].title);
+  expect(screen.getByRole("group", { name: NOTICES["google-cancelled"].title })).toHaveFocus();
   expect(screen.getByRole("button", { name: "Send sign-in link" })).toBeVisible();
 });
 

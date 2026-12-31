@@ -10,6 +10,7 @@
 2. The link goes to Neon, and Neon sends the browser to `/sign-in/finish` with a word that is good once. It works only together with a cookie that this browser got in step 1. So a link works only in the browser that asked for it.
 3. Our server swaps the word for a session, keeps it in cookies that no script can read, and sends the browser to the page where the person was. That page can only be one from `src/lib/pages.ts`.
 4. The header reads our own signed cookie. No page waits for Neon.
+   Each page has a twin in `src/app/with-account`: the same page with the account in its header. `src/proxy.ts` shows the twin only while sign-in is on. With sign-in off, the ordinary page is made once and kept, as before. The pages for a wrong address and for an error have no account in their header.
 5. A call about saved cars or the account gets a token from Neon. We keep it until one minute before it ends, under a code of that session. No other call gets one.
 
 Google works the same way from step 2.
@@ -17,6 +18,8 @@ Google works the same way from step 2.
 | Part | File in `frontend/` |
 | --- | --- |
 | The one file that uses `@neon/auth` | `src/lib/signIn/neon.ts` |
+| Limits on calls to Neon | `src/lib/signIn/neonCalls.ts` |
+| Pages with the account in their header | `src/app/with-account/`, `src/components/account/accountPart.tsx` |
 | Settings, limits, return page | `src/lib/signIn/` |
 | Who is calling, for the API | `src/lib/auth.ts` |
 | Page, form and account menu | `src/app/sign-in/`, `src/components/account/` |
@@ -35,6 +38,10 @@ All are for the web service. With `SIGN_IN` on, the server does not start when o
 | `SIGN_IN_EMAILS_PER_ADDRESS_HOUR` | Emails to one address in an hour | No | 3 |
 | `SIGN_IN_EMAILS_PER_VISITOR_HOUR` | Emails for one visitor in an hour | No | 10 |
 | `SIGN_IN_EMAILS_PER_DAY` | Emails in all in 24 hours | No | 100 |
+| `SIGN_IN_EMAILS_PER_VISITOR_DAY` | Emails for one visitor in 24 hours. **Not approved by the owner** | No | 20 |
+| `SIGN_IN_CALLS_PER_VISITOR_HOUR` | Calls to Neon for one visitor in an hour: Google, links, the end of a sign-in, tokens, sign-out. **Not approved by the owner** | No | 60 |
+
+Two more limits are in the code: 20 calls to Neon open at once, and 8 seconds for each call. After that we close the connection.
 
 `compose.production.yaml` does not have them yet. They come with step 7.
 
@@ -58,12 +65,18 @@ No test here talks to Neon, Google or an email service. Before accounts open, tr
 - An email link and Google from start to finish, on a phone and a laptop, with Safari too. Our tests cannot do Safari, because it takes a secure cookie only over https.
 - A link that is opened in another browser. Neon's pages do not describe this for email links.
 - A used link and an old link. We expect `error=INVALID_TOKEN` in the address.
-- Many people at once. Neon may count all our visitors as one, because it sees only our server. Better Auth's own limit for email links is 5 a minute. Over it, the page says that sign-in is not available.
+- How long the cookie from step 1 lives. If it is shorter than 15 minutes, a link stops working before the email says so, and the page then says that the link cannot be used in this browser.
+- Mail services that open links to check them. The link is good once, so a check could use it up before the person does. Try addresses at Outlook or Microsoft 365, Gmail and a company.
+- An address with a wrong form that passes our own check. We expect `VALIDATION_ERROR` with "Invalid email address".
+- **Ask Neon, and try:** many people at once. Neon may count all our visitors as one, because it sees only our server. In Better Auth's code, the limit for each caller is 3 calls in 10 seconds for every address that starts with `/sign-in`, and the part for email links has 5 a minute of its own. Neon's pages do not say which limits it uses, or how to name our visitor. Over a limit, our page says that sign-in is not available.
 
 ## Known limits
 
 - The counts of emails are in the server's memory. A restart sets them to zero, and a second web server would have its own.
-- With sign-in off, a page loads no more JavaScript, but its HTML is about 7 kB larger when compressed. The header is made on each request, so that one build serves every environment.
+- At 10 an hour, one visitor (one internet address) could use up the 100 emails of a day in 10 hours. With 20 a day for each visitor it takes five visitors. Then nobody can get a link until the next day, and Google still works.
+- A stranger can ask for a person's 3 emails of an hour. The person then has to wait or use Google, because a link works only in the browser that asked for it.
+- A visitor who is over the limit of calls signs out here at once, but Neon does not hear of it. The session there goes on until it ends, and this browser no longer has its secret.
+- While sign-in is on, each page is made for each request, and is larger.
 - After sign-out on one device, a token that the API already has works until it ends, at most 15 minutes.
 
 ## Not here

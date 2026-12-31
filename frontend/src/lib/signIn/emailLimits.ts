@@ -7,10 +7,10 @@ import type { SignInSettings } from "./settings";
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
+/** `address` is empty when no email went out, because Neon refused the address. */
 type Sent = { at: number; address: string; visitor: string };
 
 const key = randomBytes(32);
-/** At most as many as the limit for the day, because an email that is refused is not in it. */
 let sent: Sent[] = [];
 
 export function forgetForTests() {
@@ -25,24 +25,27 @@ function inboxOf(address: string): string {
   return isGmail ? `${plain.replaceAll(".", "")}@gmail.com` : `${plain}@${domain}`;
 }
 
-/** Counts an email and gives a way to take it back, or says which limit is reached. */
+/** Counts an email, or says which limit is reached. `noEmail` is for an address that Neon refuses. */
 export function countEmail(
   address: string,
   visitor = "shared",
-  limits: SignInSettings["limits"],
+  limits: Omit<SignInSettings["limits"], "callsHour">,
   now = Date.now(),
-): { limit: "limit-hour" | "limit-day" } | { takeBack: () => void } {
+): { limit: "limit-hour" | "limit-day" } | { noEmail: () => void } {
   // Also when the server's clock was put back.
   sent = sent.filter(({ at }) => at <= now && now - at < DAY_MS);
-  if (sent.length >= limits.day) return { limit: "limit-day" };
+  const theirs = sent.filter((one) => one.visitor === visitor);
+  if (sent.filter((one) => one.address).length >= limits.day || theirs.length >= limits.visitorDay)
+    return { limit: "limit-day" };
   const code = createHmac("sha256", key).update(inboxOf(address)).digest("hex");
-  const lately = sent.filter(({ at }) => now - at < HOUR_MS);
+  const isRecent = ({ at }: Sent) => now - at < HOUR_MS;
   if (
-    lately.filter((one) => one.address === code).length >= limits.addressHour ||
-    lately.filter((one) => one.visitor === visitor).length >= limits.visitorHour
+    sent.filter((one) => one.address === code && isRecent(one)).length >= limits.addressHour ||
+    theirs.filter(isRecent).length >= limits.visitorHour
   )
     return { limit: "limit-hour" };
   const one = { at: now, address: code, visitor };
   sent.push(one);
-  return { takeBack: () => void (sent = sent.filter((other) => other !== one)) };
+  // It still counts for the visitor, who could otherwise go on without end.
+  return { noEmail: () => void (one.address = "") };
 }

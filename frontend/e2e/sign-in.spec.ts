@@ -13,6 +13,12 @@ const LONG_PERSON = "alexandria.featherstonehaugh.the.third@a-rather-long-domain
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** Safari takes a secure cookie only over https, and these tests have none. A person checks it before accounts open. */
 const ONLY_HTTPS = "no secure cookie without https";
+/** What these files had before accounts. */
+const FILES = [
+  ["/icon.svg", "public, max-age=0, must-revalidate"],
+  ["/licences.txt", "public, max-age=0"],
+  ["/health/live", "s-maxage=31536000"],
+] as const;
 const WIDTHS = [360, 390, 768, 1024, 1440, 1920];
 
 let neon: Awaited<ReturnType<typeof startNeon>>;
@@ -150,6 +156,38 @@ test.describe("with sign-in on", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 
+  test("the header stays right when a person goes from page to page", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === "webkit", ONLY_HTTPS);
+    const wrong: string[] = [];
+    page.on("console", (line) => line.type() === "error" && wrong.push(line.text()));
+    page.on("pageerror", (error) => wrong.push(error.message));
+    await page.goto(`${site}/guides`);
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      /to=%2Fguides$/,
+    );
+    await signIn(page);
+    const account = button(page, `Account, ${PERSON}`);
+    await expect(account).toBeVisible();
+    // Next.js fetches these before the press, and shows them without a new load.
+    await page.evaluate(() => Object.assign(window, { isSameLoad: true }));
+    const guides = page.getByRole("contentinfo").getByRole("link", { name: "Guides" });
+    await guides.click();
+    await expect(page).toHaveURL(`${site}/guides`);
+    await expect(account).toBeVisible();
+    await page.locator("main").getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/guides\/./);
+    await expect(account).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(`${site}/guides`);
+    await expect(account).toBeVisible();
+    expect(await page.evaluate(() => "isSameLoad" in window)).toBe(true);
+    expect(wrong).toEqual([]);
+  });
+
   test("a signed-in person has no use for the sign-in page", async ({ page, browserName }) => {
     test.skip(browserName === "webkit", ONLY_HTTPS);
     await signIn(page, LONG_PERSON);
@@ -184,6 +222,20 @@ test.describe("with sign-in on", () => {
     await look(page, "expired");
   });
 
+  test("a link whose cookie has ended says so", async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", ONLY_HTTPS);
+    neon.state.challengeSeconds = 1;
+    await page.goto(`${site}/sign-in`);
+    await askForLink(page);
+    await expect(page.getByText("Check your email")).toBeVisible();
+    await expect.poll(() => page.context().cookies()).toEqual([]);
+    await page.goto(neon.emails[0]!.link);
+    const message = page.getByRole("group", { name: "This link cannot be used in this browser" });
+    await expect(message).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(button(page, "Continue with Google")).toBeFocused();
+  });
+
   test("a link in another browser says so", async ({ page, browserName }) => {
     test.skip(browserName === "webkit", ONLY_HTTPS);
     await page.goto(`${site}/sign-in`);
@@ -191,8 +243,8 @@ test.describe("with sign-in on", () => {
     await expect(page.getByText("Check your email")).toBeVisible();
     await page.context().clearCookies();
     await page.goto(neon.emails[0]!.link);
-    await expect(page.getByText("This link was opened in a different browser")).toBeVisible();
-    await look(page, "other-browser");
+    await expect(page.getByText("This link cannot be used in this browser")).toBeVisible();
+    await look(page, "unusable");
   });
 
   test("a wrong address is told beside the field", async ({ page }) => {
@@ -223,7 +275,7 @@ test.describe("with sign-in on", () => {
     for (let at = 0; at < 3; at++) expect((await post(PERSON)).status()).toBe(200);
     await page.goto(`${site}/sign-in`);
     await askForLink(page);
-    await expect(page.getByText("You have reached the limit for sign-in links")).toBeVisible();
+    await expect(page.getByText("We cannot send another sign-in link yet")).toBeVisible();
     await look(page, "limit-hour");
     for (const name of ["sam", "kim"]) await post(`${name}@example.com`);
     await button(page, "Send sign-in link").click();
@@ -309,10 +361,18 @@ test.describe("with sign-in on", () => {
 });
 
 test.describe("with sign-in off", () => {
-  test("a page may still be kept for Back, with the chat on it", async ({ request }) => {
-    const cache = async (path: string) => (await request.get(path)).headers()["cache-control"];
-    expect(await cache("/")).toBe("private, no-cache");
-    expect(await cache("/about")).toBe("private, no-cache");
+  test("a page is made once and can be kept, as it was before accounts", async ({ request }) => {
+    for (const path of ["/", "/about", "/privacy", "/guides", "/guides/is-my-garage-bill-right"]) {
+      const response = await request.get(path);
+      const headers = response.headers();
+      expect(headers["cache-control"], path).toBe("s-maxage=31536000");
+      expect(headers["x-nextjs-prerender"], path).toContain("1");
+      expect(headers.etag, path).toBeTruthy();
+      const again = await request.get(path, { headers: { "if-none-match": headers.etag! } });
+      expect(again.status(), path).toBe(304);
+    }
+    for (const [path, cache] of FILES)
+      expect((await request.get(path)).headers()["cache-control"], path).toBe(cache);
   });
 
   test("no page has a Sign in button, a cookie, or an address for it", async ({
@@ -326,7 +386,7 @@ test.describe("with sign-in off", () => {
       await expect(page.locator("[data-account]")).toHaveCount(0);
     }
     const missing = await request.get("/a-page-that-does-not-exist");
-    for (const path of ["/sign-in", "/sign-in/finish?way=email"]) {
+    for (const path of ["/sign-in", "/sign-in/finish?way=email", "/with-account/about"]) {
       const response = await request.get(path);
       expect(response.status()).toBe(404);
       expect(response.headers()["content-security-policy"]).toBe(

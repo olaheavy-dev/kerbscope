@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 
 import { HeaderAccount } from "./HeaderAccount";
 
-vi.unmock("@/components/account/HeaderAccount");
 const signedInEmail = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>());
 const loaded = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/signIn/neon", () => {
@@ -10,7 +9,7 @@ vi.mock("@/lib/signIn/neon", () => {
   return { signedInEmail };
 });
 vi.mock("next/server", () => ({ connection: async () => {} }));
-let pathname = "/guides";
+let pathname = "/with-account/guides";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
 /** The part inside <Suspense>, as the server draws it. */

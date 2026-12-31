@@ -15,23 +15,21 @@ import {
   validateSessionData,
 } from "@neon/auth/server";
 import { createNeonAuth, type NeonAuth } from "@neon/auth/next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
+import { visitorCode } from "@/lib/api/visitor";
+
+import { callNeon, SignInUnavailable, TooManyTries } from "./neonCalls";
 import { FINISH_PATH, type ReturnState } from "./paths";
 import { signInSettings } from "./settings";
 import { forgetToken, tokenFor } from "./tokens";
 
-/** The package has no time limit of its own. A person waits for this one. */
-export const PATIENCE_MS = 8_000;
 /**
  * How long the package may show who is signed in from its own signed cookie, without a question to Neon. It ends
  * with the session in any case, so a long time here means that no page ever waits for Neon. This cookie only shows a
  * name in the header: what a person may see or change hangs on the token, which Neon gives only for a live session.
  */
 const SHOW_FOR_SECONDS = 400 * 24 * 3_600;
-
-/** Neon did not answer, or answered with a fault of its own. */
-export class SignInUnavailable extends Error {}
 
 let made: { from: string; auth: NeonAuth } | undefined;
 
@@ -55,24 +53,15 @@ type Answer<Data> = {
   error: { status?: number; code?: string } | null;
 };
 
-/** The answer of a call, or SignInUnavailable when Neon is slow, away or broken. */
-async function ask<Data>(call: Promise<unknown>): Promise<Answer<Data>> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_, refuse) => {
-    timer = setTimeout(() => refuse(new SignInUnavailable()), PATIENCE_MS);
-  });
-  try {
-    const answer = (await Promise.race([call, late])) as Answer<Data>;
-    const status = answer.error?.status ?? 200;
-    // 429: Neon counts all our visitors as one, because it sees our server's address.
-    if (answer.error && (status >= 500 || status === 429)) throw new SignInUnavailable();
-    return answer;
-  } catch (error) {
-    // Never the package's own error: it can hold an address.
-    throw error instanceof SignInUnavailable ? error : new SignInUnavailable();
-  } finally {
-    clearTimeout(timer);
-  }
+/** The answer of a call. It throws when Neon is slow, away or broken, or when this visitor asked too often. */
+async function ask<Data>(call: () => Promise<unknown>): Promise<Answer<Data>> {
+  const { callsHour } = signInSettings().limits;
+  const visitor = visitorCode(await headers());
+  const answer = (await callNeon(visitor, callsHour, call)) as Answer<Data>;
+  const status = answer.error?.status ?? 200;
+  // 429: Neon can count all our visitors as one, because it sees our server's address.
+  if (answer.error && (status >= 500 || status === 429)) throw new SignInUnavailable();
+  return answer;
 }
 
 /**
@@ -106,7 +95,7 @@ const OUR_FAULTS = [401, 403, 404];
  */
 export async function sendLink(email: string, to: string): Promise<boolean> {
   const address = finishAddress("email", to);
-  const { error } = await ask(
+  const { error } = await ask(() =>
     (neon().signIn as unknown as EmailLink).magicLink({
       email,
       callbackURL: address,
@@ -116,13 +105,14 @@ export async function sendLink(email: string, to: string): Promise<boolean> {
   if (!error) return true;
   if (OUR_FAULTS.includes(error.status ?? 0) || /ORIGIN|CALLBACK/.test(error.code ?? ""))
     throw new SignInUnavailable();
-  return error.code !== "VALIDATION_ERROR";
+  // Better Auth says VALIDATION_ERROR, and the package makes this of it.
+  return error.code !== "email_address_invalid";
 }
 
 /** The address of Google's page, where the browser goes next. */
 export async function googleAddress(to: string): Promise<string> {
   const address = finishAddress("google", to);
-  const { data } = await ask<{ url?: string }>(
+  const { data } = await ask<{ url?: string }>(() =>
     neon().signIn.social({
       provider: "google",
       callbackURL: address,
@@ -147,18 +137,18 @@ export async function finishSignIn(from: URLSearchParams): Promise<ReturnState |
   const verifier = from.get("neon_auth_session_verifier");
   if (!verifier) return failed;
   const jar = await cookies();
-  if (!jar.has(CHALLENGE_COOKIE)) return isGoogle ? failed : "other-browser";
+  if (!jar.has(CHALLENGE_COOKIE)) return isGoogle ? failed : "unusable";
 
   const old = jar.get(SESSION_COOKIE)?.value;
   try {
-    const { data } = await ask<{ session?: unknown }>(
+    const { data } = await ask<{ session?: unknown }>(() =>
       neon().getSession({
         query: { neon_auth_session_verifier: verifier, disableCookieCache: "true" },
       } as object),
     );
     if (!data?.session) return failed;
-  } catch {
-    return "unavailable";
+  } catch (error) {
+    return error instanceof TooManyTries ? "limit-tries" : "unavailable";
   }
   if (old) forgetToken(old);
   // The package asks Neon twice, and says nothing when only the second fails. Then nobody would seem signed in.
@@ -182,7 +172,9 @@ export async function personToken(): Promise<string | undefined> {
   const session = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!session) return;
   return tokenFor(session, async () => {
-    const { data, error } = await ask<{ token?: string }>((neon() as unknown as TokenCall).token());
+    const { data, error } = await ask<{ token?: string }>(() =>
+      (neon() as unknown as TokenCall).token(),
+    );
     // The session has ended at Neon, so the header must not go on showing a name.
     if (error?.status === 401) await clearCookies();
     return data?.token || undefined;
@@ -194,7 +186,9 @@ export async function signOut() {
   const session = (await cookies()).get(SESSION_COOKIE)?.value;
   if (session) {
     forgetToken(session);
-    await ask(neon().signOut()).catch(() => {});
+    await ask(() => neon().signOut()).catch(() => {});
+    // Again: a call about saved cars in between got a new token while the session still lived.
+    forgetToken(session);
   }
   await clearCookies();
 }

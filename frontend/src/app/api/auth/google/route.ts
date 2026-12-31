@@ -1,5 +1,5 @@
 // Gives the address of Google's sign-in page (#567). The page goes there itself.
-import { answer, readCall, recordUnavailable, refusedCall } from "@/lib/signIn/handle";
+import { answerFailure, readCall, refusedCall } from "@/lib/signIn/handle";
 import { returnPath, SIGN_IN_CALLS } from "@/lib/signIn/paths";
 
 export async function POST(request: Request) {
@@ -10,8 +10,7 @@ export async function POST(request: Request) {
   try {
     const url = await googleAddress(returnPath(to));
     return Response.json({ url }, { headers: { "cache-control": "no-store" } });
-  } catch {
-    recordUnavailable(SIGN_IN_CALLS.google, request.headers);
-    return answer("unavailable");
+  } catch (error) {
+    return answerFailure(error, SIGN_IN_CALLS.google, request.headers);
   }
 }

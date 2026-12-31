@@ -2,7 +2,7 @@
 import { visitorCode } from "@/lib/api/visitor";
 import { emailAddress } from "@/lib/signIn/emailAddress";
 import { countEmail } from "@/lib/signIn/emailLimits";
-import { answer, readCall, recordUnavailable, refusedCall } from "@/lib/signIn/handle";
+import { answer, answerFailure, readCall, refusedCall } from "@/lib/signIn/handle";
 import { returnPath, SIGN_IN_CALLS } from "@/lib/signIn/paths";
 import { signInSettings } from "@/lib/signIn/settings";
 
@@ -17,11 +17,10 @@ export async function POST(request: Request) {
   const { sendLink } = await import("@/lib/signIn/neon");
   try {
     if (await sendLink(address, returnPath(to))) return answer("sent");
-    counted.takeBack();
+    counted.noEmail();
     return answer("wrong-email");
-  } catch {
+  } catch (error) {
     // It stays counted: when Neon is only slow, the email can still go out.
-    recordUnavailable(SIGN_IN_CALLS.email, request.headers);
-    return answer("unavailable");
+    return answerFailure(error, SIGN_IN_CALLS.email, request.headers);
   }
 }

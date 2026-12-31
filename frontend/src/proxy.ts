@@ -3,6 +3,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { connectOrigins, contentSecurityPolicy, usesNonce } from "@/lib/csp";
+import { isTwin, twinOf } from "@/lib/pages";
 import { FINISH_PATH, SIGN_IN_PAGE } from "@/lib/signIn/paths";
 import { isSignInOn } from "@/lib/signIn/settings";
 
@@ -18,18 +19,22 @@ export function proxy(request: NextRequest) {
     // Read per request, like API_BASE_URL, so one build serves every environment.
     connectSrc: connectOrigins(process.env.CSP_CONNECT_SRC),
   };
-  // Without its setting the sign-in page is an address like any other wrong one: the same page, status and policy.
-  if (!isSignInOn() && [SIGN_IN_PAGE, FINISH_PATH].includes(request.nextUrl.pathname)) {
-    const response = NextResponse.rewrite(new URL("/_sign-in-is-off", request.url));
+  const { pathname } = request.nextUrl;
+  const isOn = isSignInOn();
+  const twin = isOn ? twinOf(pathname) : undefined;
+  if (!isOn || !usesNonce(pathname)) {
+    // Without its setting the sign-in page is an address like any other wrong one: the same page, status and policy.
+    // The twins too. With the setting they stay reachable: a server that listens on 127.0.0.1 sends a rewrite to
+    // itself as a new request, which comes through here again.
+    const isMissing = !isOn && (isTwin(pathname) || [SIGN_IN_PAGE, FINISH_PATH].includes(pathname));
+    const other = isMissing ? "/_no-such-page" : twin;
+    const response = other
+      ? NextResponse.rewrite(new URL(other, request.url))
+      : NextResponse.next();
     response.headers.set(CSP, contentSecurityPolicy(options));
-    return response;
-  }
-  if (!usesNonce(request.nextUrl.pathname)) {
-    const response = NextResponse.next();
-    response.headers.set(CSP, contentSecurityPolicy(options));
-    // The header asks on each request who is signed in, so Next.js marks each page "no-store". A browser may then
-    // not bring the page back with Back, and a chat would be lost. Only a person with our cookies needs that mark.
-    if (!isSignInOn() || request.cookies.size === 0)
+    // Next.js marks a page that is made for each request "no-store". A browser may then not bring it back with Back,
+    // and a chat would be lost. Only a person with our cookies needs that mark.
+    if ((twin || (isOn && isTwin(pathname))) && request.cookies.size === 0)
       response.headers.set("cache-control", "private, no-cache");
     return response;
   }
@@ -48,12 +53,9 @@ export const config = {
     // Every address, the API's too, when the request names a server action.
     { source: "/:path*", has: [{ type: "header", key: "next-action" }] },
     {
-      // Pages only: not the API proxy, build assets or prefetches (which aren't documents).
+      // Pages only: not the API proxy or build assets. Prefetches too: Next.js fetches a page before a press on its
+      // link, and while sign-in is on that must be the same page that the press then shows.
       source: "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
     },
   ],
 };

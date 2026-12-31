@@ -24,11 +24,11 @@ import { THEME_SCRIPT } from "@/lib/theme";
  */
 const THEME_HASH = `'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'`;
 
-/** Path prefixes whose pages get the nonce policy, e.g. ["/account"]. */
+/** The pages that get the nonce policy, each by its whole address. */
 export const NONCE_PATHS: readonly string[] = ["/sign-in"];
 
 export function usesNonce(pathname: string, paths: readonly string[] = NONCE_PATHS): boolean {
-  return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return paths.includes(pathname);
 }
 
 // An origin a page may fetch from, as CSP_CONNECT_SRC lists them: scheme, host, optional port.
