@@ -105,7 +105,7 @@ internal sealed class NeonKeyList(string address, IHttpClientFactory clients, Ti
         // The age counts from the question: Neon can remove a key while its answer is on the way.
         var askedAt = clock.GetTimestamp();
         OpenIdConnectConfiguration? found = null;
-        string? problem = null;
+        string? problem;
         try
         {
             found = ReadKeys(await FetchAsync());
