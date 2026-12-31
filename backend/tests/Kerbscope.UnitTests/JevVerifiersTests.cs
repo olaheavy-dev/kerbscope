@@ -154,7 +154,7 @@ public sealed class JevVerifiersTests
         Assert.Equal(0, report.DaysRemainingInCurrentWindow);
         Assert.DoesNotContain("21 days remaining", report.Summary, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("window ended on 2026-01-31", report.Summary, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("presumed present at sale", report.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fault is presumed present on the day of delivery and the dealer must repair or replace at their expense.", report.Summary, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider

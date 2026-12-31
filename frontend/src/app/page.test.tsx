@@ -2462,7 +2462,7 @@ describe("the conversation", () => {
 
 describe("a question that is not about used cars", () => {
   const OFF_TOPIC =
-    "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
+    "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter.";
   const GREETING = "Enter a number plate, or ask a question about a used car.";
   const offTopic = () => Response.json({ ...RUN, status: "OffTopic", summary: OFF_TOPIC });
   const press = (name: string) => fireEvent.click(within(lastTurn()).getByRole("button", { name }));
@@ -2472,7 +2472,7 @@ describe("a question that is not about used cars", () => {
     await screen.findByText(OFF_TOPIC, { selector: "article p" });
   }
 
-  it("shows our reply and the four topics, with no facts or sources", async () => {
+  it("shows our reply and five buttons, with no facts or sources", async () => {
     mockAnswers([offTopic]);
     render(<Home />);
     await askPizza();
@@ -2481,7 +2481,13 @@ describe("a question that is not about used cars", () => {
       within(reply)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Car history and MOT", "A garage quote", "Your rights", "Write a letter"]);
+    ).toEqual([
+      "Car history and MOT",
+      "A garage quote",
+      "Finance offer",
+      "Your rights",
+      "Write a letter",
+    ]);
     expect(within(reply).queryByRole("heading")).toBeNull();
     expect(within(reply).queryByText("How Kerbscope worked this out")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(OFF_TOPIC);
@@ -2489,6 +2495,7 @@ describe("a question that is not about used cars", () => {
 
   it.each([
     ["A garage quote", "Garage quote"],
+    ["Finance offer", "Finance check"],
     ["Your rights", "Your rights"],
     ["Write a letter", "Answer"],
   ])("%s opens its tool, and never sends the question again", async (button, card) => {
@@ -2547,7 +2554,7 @@ describe("a question that is not about used cars", () => {
     expect(new Set(read).size).toBe(2);
   });
 
-  it("answers a greeting with the sentence and four buttons, which ask nothing", async () => {
+  it("answers a greeting with the sentence and five buttons, which ask nothing", async () => {
     const calls = mockAnswers([
       () => Response.json({ ...RUN, status: "Greeting", summary: GREETING }),
     ]);
@@ -2555,12 +2562,14 @@ describe("a question that is not about used cars", () => {
     say("thanks!");
     await screen.findByText(GREETING, { selector: "article p" });
     const reply = within(lastTurn()).getByRole("article", { name: "Answer" });
-    expect(within(reply).getAllByRole("button")).toHaveLength(4);
+    expect(within(reply).getAllByRole("button")).toHaveLength(5);
     expect(reply.querySelector("[data-drawing]")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("status")).toHaveTextContent(GREETING);
     const before = calls.mock.calls.length;
     fireEvent.click(within(reply).getByRole("button", { name: "Your rights" }));
     expect(screen.getByRole("article", { name: "Your rights" })).toBeInTheDocument();
+    fireEvent.click(within(reply).getByRole("button", { name: "Finance offer" }));
+    expect(screen.getByRole("article", { name: "Finance check" })).toBeInTheDocument();
     expect(calls.mock.calls).toHaveLength(before);
   });
 });

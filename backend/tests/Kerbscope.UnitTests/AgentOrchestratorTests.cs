@@ -91,7 +91,7 @@ public sealed class AgentOrchestratorTests
 
     [Theory]
     [InlineData("off-topic", "OffTopic",
-        "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.")]
+        "We can only help with used cars. You can ask about a car's MOT, a garage quote, a finance offer, your rights or a letter.")]
     [InlineData("greeting", "Greeting",
         "Enter a number plate, or ask a question about a used car.")]
     public async Task Orchestrator_RepliesInOurOwnWords_AndChecksNothing(string id, string status, string words)
@@ -540,6 +540,24 @@ public sealed class AgentOrchestratorTests
         Assert.DoesNotContain("burden of proof", run.DraftLetter);
         AssertNoTierNames(run.DraftLetter);
         AssertNoTierNames(run.Summary);
+    }
+
+    [Fact]
+    public async Task Orchestrator_LetterCountsSixMonthsFromTheDayOfDelivery()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            "Draft a letter to the dealer",
+            DealerLetter: true,
+            CraInput: new CraCheckInput(new DateOnly(2026, 8, 1), new DateOnly(2026, 10, 15), SellerType.Dealer, PaymentMethod.Cash)));
+
+        // The owner approved the first sentence on 31 December 2026 (#593). Section 19(14) counts from delivery, and 19(14) and (15) have the exceptions.
+        Assert.Contains(
+            "The fault appeared within six months of the day of delivery, so the law treats it as present when the vehicle was delivered, unless it is shown that it was not or this does not fit the kind of fault. I am asking you to repair or replace the vehicle at no cost to me under Consumer Rights Act 2015 s.19 & s.23.",
+            run.DraftLetter,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("six months of purchase", run.DraftLetter, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

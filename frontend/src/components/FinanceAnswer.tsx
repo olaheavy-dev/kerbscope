@@ -21,6 +21,7 @@ import {
   DIFFERENT,
   FAILED,
   halfwayRule,
+  paidSoFar,
   isAbove,
   LOSE_THE_RIGHT,
   NOT_ADVICE,
@@ -148,7 +149,7 @@ function Road({ report }: { report: FinanceReport }) {
   const total = Number(totalPayableGbp);
   // Only a place in the picture. No figure on the page comes from it.
   const at = total > 0 ? Math.min(100, (paid / total) * 100) : 0;
-  const words = `${isAbove(earlyEnd.paymentsMade) ? "Paid so far" : "After the deposit"}: ${formatGbp(paid)}`;
+  const words = paidSoFar(report);
   return (
     <div
       role="img"

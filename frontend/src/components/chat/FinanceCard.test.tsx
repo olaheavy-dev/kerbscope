@@ -56,6 +56,54 @@ async function answer({ typed, report }: State) {
   await inWindow().findByText("How the total is made");
 }
 
+describe("the drawings", () => {
+  const start = () => document.querySelector("article > div > [data-drawing]");
+  const road = () => document.querySelector("[data-road]");
+  const all = (name: string) => [...document.querySelectorAll<HTMLElement>(`[${name}]`)];
+
+  it("shows the signs only while the form is empty", () => {
+    render(<FinanceCard number={1} />);
+    expect(start()).toHaveAttribute("aria-hidden", "true");
+    expect(road()).toBeNull();
+    press("Type in the figures");
+    type({ Deposit: "2,000" });
+    expect(start()).toBeNull();
+    type({ Deposit: "" });
+    expect(start()).not.toBeNull();
+  });
+
+  it("draws the answer as a road that a screen reader skips, and that adds no words", async () => {
+    await answer(STATES["missed-payments"]);
+    expect(start()).toBeNull();
+    expect(road()).toHaveAttribute("aria-hidden", "true");
+    expect(road()).toHaveTextContent(/^$/);
+    expect(all("data-stretch").map(({ dataset }) => dataset.stretch)).toEqual([
+      "deposit",
+      "monthly",
+      "end",
+    ]);
+    // 22 payments of 48 are made. The two that were missed are not paid.
+    expect(all("data-paid").map(({ style }) => Math.round(parseFloat(style.width)))).toEqual([
+      100, 46, 0,
+    ]);
+  });
+
+  it("has no road for a wait, a wrong figure or a failure", async () => {
+    fail({});
+    render(<FinanceCard number={1} />);
+    press("Type in the figures");
+    type(PCP_TYPED);
+    press(CHECK);
+    await waitFor(() => expect(cardText()).toContain("We could not check the figures"));
+    expect(start()).toBeNull();
+    expect(road()).toBeNull();
+    type({ Deposit: "-1" });
+    press(CHECK);
+    await waitFor(() => expect(cardText()).toContain("It cannot be right"));
+    expect(road()).toBeNull();
+  });
+});
+
 describe("where the figures come from", () => {
   // Figures that no sum can give: none follows from what was typed, or from another one.
   const odd = (seed: number): FinanceReport => {
@@ -264,6 +312,12 @@ describe("each answer", () => {
     expect(green.map(({ textContent }) => textContent)).toEqual(titles);
   });
 
+  it("says one payment, not one payments", async () => {
+    await answer({ typed: PCP_TYPED, report: { ...PCP, numberOfPayments: 1 } });
+    expect(screen.getAllByText("1 payment of £295").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^1 payments/)).toBeNull();
+  });
+
   it("says when the deposit reaches half, and when no monthly payment does", async () => {
     const half = (reachedWithPayment: number | null, shortAfterAllPaymentsGbp = 0) => ({
       ...PCP,
@@ -280,6 +334,31 @@ describe("each answer", () => {
     expect(answerText()).toContain(
       "The deposit and all 48 monthly payments stop £1,250.50 before it.",
     );
+  });
+
+  it("says one monthly payment, when it does not reach half", async () => {
+    const halfway = { amountGbp: 9000, reachedWithPayment: null, shortAfterAllPaymentsGbp: 1250.5 };
+    await answer({ typed: PCP_TYPED, report: { ...PCP, numberOfPayments: 1, halfway } });
+    expect(cardText()).toContain("£1,250.50 more than the deposit and the monthly payment");
+    expect(answerText()).toContain("The deposit and the monthly payment stop £1,250.50 before it.");
+    expect(cardText() + answerText()).not.toMatch(/1 (monthly )?payments/);
+  });
+
+  it.each([
+    ["halfway-reached", "£11,645"],
+    ["missed-payments", "£8,990"],
+    ["all-paid", "£16,620"],
+  ] as const)("says on the card how much is paid, as in the window: %s", async (name, paid) => {
+    await answer(STATES[name]);
+    const words = `Paid so far: ${paid}`;
+    expect(cardText()).toMatch(new RegExp(`Halfway point £[\\d,]+ ${words} Reached`));
+    expect(dialog()).toHaveTextContent(words);
+  });
+
+  it("adds nothing to the card before the first payment", async () => {
+    await answer(STATES.pcp);
+    expect(dialog()).toHaveTextContent("After the deposit: £2,500");
+    expect(cardText()).not.toMatch(/Paid so far|After the deposit/);
   });
 
   it("says below, or the same, for a total that is not above the cash price", async () => {

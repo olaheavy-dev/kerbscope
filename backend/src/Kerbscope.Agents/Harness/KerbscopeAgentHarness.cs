@@ -905,7 +905,7 @@ public sealed partial class KerbscopeAgentHarness(
         CraTier.ShortTermRightToReject =>
             $"I am writing to reject the vehicle and to ask for a full refund under {report.StatutoryCitation}.",
         CraTier.SixMonthRepairOrReplace =>
-            $"The fault was reported within six months of purchase, so it is presumed to have been present when the vehicle was delivered unless you can show otherwise. I am asking you to repair or replace the vehicle at no cost to me under {report.StatutoryCitation}.",
+            $"The fault appeared within six months of the day of delivery, so the law treats it as present when the vehicle was delivered, unless it is shown that it was not or this does not fit the kind of fault. I am asking you to repair or replace the vehicle at no cost to me under {report.StatutoryCitation}.",
         CraTier.BeyondSixMonths =>
             "I believe the fault was present when the vehicle was delivered, and my evidence is: [describe your evidence, for example an independent inspection report]. I am asking you to repair or replace the vehicle at no cost to me under Consumer Rights Act 2015 s.19 & s.23.",
         _ => throw new InvalidOperationException($"No dealer letter exists for tier '{report.Tier}'.")
