@@ -155,7 +155,7 @@ public sealed class McpToolsTests
         var tyre = (await dataTools.SearchUkKnowledgeAsync("There is a bulge in my tyre", topK: 1)).Hits.Single();
         var law = (await dataTools.SearchUkKnowledgeAsync("What does section 22 say?", topK: 1)).Hits.Single();
 
-        Assert.StartsWith("A lump, bulge or tear is Dangerous", tyre.ShortWords, StringComparison.Ordinal);
+        Assert.StartsWith("A lump, bulge or tear is Dangerous", Assert.Single(tyre.ShortWords!).Words, StringComparison.Ordinal);
         Assert.StartsWith("DVSA MOT Inspection Manual Section 5.2.3", tyre.Content, StringComparison.Ordinal);
         Assert.Null(law.ShortWords);
     }

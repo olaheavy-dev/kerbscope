@@ -263,8 +263,8 @@ public static partial class AnswerFacts
     ];
 
     private static AnswerFact FromPassage(string id, KnowledgeHitDto hit) =>
-        // On one line, because each fact that the AI reads is one line.
-        new(id, $"{hit.SectionRef} [{hit.Citation.Licence}] ({hit.Title}): {hit.Content.Replace("\n\n", " ", StringComparison.Ordinal)}", AlwaysShow: false)
+        // The AI only chooses, so it reads what search read, on one line. The end of a long rule would cost more on each call.
+        new(id, $"{hit.SectionRef} [{hit.Citation.Licence}] ({hit.Title}): {hit.SearchText ?? hit.Content}", AlwaysShow: false)
         {
             Guide = GuidePassage.From(id, hit)
         };

@@ -27,7 +27,8 @@ public sealed record ObdMotEvidenceDto(
     string SectionRef,
     string Title,
     string Content,
-    RagCitation Citation);
+    RagCitation Citation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Where);
 
 public sealed record ObdLookupToolResult(
     bool Found,
@@ -36,8 +37,9 @@ public sealed record ObdLookupToolResult(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error);
 
 /// <param name="ShortWords">
-/// The part of the passage that the question is about, in short words that a person approved. Null when it has none.
+/// The parts of the passage that the question can be about, in short words that a person approved. Null when one has none.
 /// </param>
+/// <param name="SearchText">The part of the content that search reads. Only for our own AI, so other apps do not get it twice.</param>
 /// <param name="Where">Where in the UK the passage applies, when that is not all of it.</param>
 public sealed record KnowledgeHitDto(
     string SectionRef,
@@ -46,8 +48,9 @@ public sealed record KnowledgeHitDto(
     string Content,
     double Score,
     RagCitation Citation,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ShortWords,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Where = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<PassageWords>? ShortWords,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Where = null,
+    [property: JsonIgnore] string? SearchText = null);
 
 public sealed record KnowledgeSearchToolResult(
     string Query,

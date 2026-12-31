@@ -15,26 +15,34 @@ const LONG =
   "The dealer pays for the repair, also for the parts and the work.\n" +
   "Write down what is wrong, e.g. The noise and the day that you first heard it, and keep the messages.";
 
-/** A passage of our own sources, as the API sends it (GuidePassage.cs), with the short words of one of its parts. */
-function passage(file: string, ref: string, part = 0) {
+/** A passage of our own sources, as the API sends it (GuidePassage.cs), with the short words of some of its parts. */
+function passage(file: string, ref: string, ...names: string[]) {
   const text = readFileSync(join(__dirname, "../../backend/data/rag-seed", file), "utf8");
   const [, canonicalUrl = "", licence = ""] =
     /^canonical_url: (.+)\nlicence: (.+)$/m.exec(text) ?? [];
   const where = /^where: (.+)$/m.exec(text)?.[1] ?? null;
   const section = text.split(/^## /m).find((words) => words.startsWith(`[${ref}]`))!;
   const [heading = ""] = section.split("\n");
-  const [content = "", ...short] = section
-    .slice(heading.length)
-    .split(/^### In short: .+$/m)
-    .map((words) => words.replace(/^\s*Use for: .+$/m, "").trim());
+  const [content = "", ...short] = section.slice(heading.length).split(/^### In short: /m);
+  const parts = short.map((part) => {
+    const [title = "", ...lines] = part.split("\n");
+    const words = lines.filter((line) => !line.startsWith("Use for: "));
+    return { title, words: words.join("\n").trim() };
+  });
+  const isShort = names.length > 0;
+  const words = isShort
+    ? names.map((name) => {
+        const { title, words } = parts.find((part) => part.title === name)!;
+        return { title: names.length > 1 ? title : null, words };
+      })
+    : [{ title: null, words: content.trim().replace(/\n+### More of the rule\n+/, "\n\n") }];
   const title = heading.slice(ref.length + 3);
-  const words = short[part] ?? content;
   return {
-    summary: `${ref} (${title}), Open Government Licence v3.0: ${words}`,
+    summary: `${ref} (${title}), Open Government Licence v3.0: ${words.map((part) => part.words).join(" ")}`,
     guide: {
       factId: "source.1",
       words,
-      fullText: short.length > 0 ? content.replace(/\n+### More of the rule\n+/, "\n\n") : null,
+      fullText: isShort ? content.trim().replace(/\n+### More of the rule\n+/, "\n\n") : null,
       where,
       citation: { sectionRef: ref, title, canonicalUrl, licence },
     },
@@ -160,18 +168,19 @@ async function askSource(page: Page, { summary, guide }: ReturnType<typeof passa
 
 const MOT = "mot-manual/dvsa-mot-defects.md";
 const TYRES = "mot-manual/dvsa-mot-tyres.md";
-for (const { name, file, ref, part, hasPicture } of [
-  { name: "words-discs", file: MOT, ref: "MOT 1.1.14", part: 0, hasPicture: true },
-  { name: "words-tread", file: TYRES, ref: "MOT 5.2.3", part: 0, hasPicture: true },
-  { name: "words-lumps", file: TYRES, ref: "MOT 5.2.3", part: 1 },
-  { name: "words-cuts", file: TYRES, ref: "MOT 5.2.3", part: 2 },
-  { name: "words-rust", file: MOT, ref: "MOT 6.1.1", part: 0 },
-  { name: "words-mounting", file: MOT, ref: "MOT Appendix A", part: 0 },
-  { name: "words-filter", file: MOT, ref: "MOT 8.2.2", part: 0, hasPicture: true },
-  { name: "words-smoke", file: MOT, ref: "MOT 8.2.2", part: 1 },
+const LUMPS = "Lumps, bulges and tears";
+for (const { name, file, ref, parts, hasPicture } of [
+  { name: "words-discs", file: MOT, ref: "MOT 1.1.14", parts: ["Brake discs and drums"], hasPicture: true },
+  { name: "words-tread", file: TYRES, ref: "MOT 5.2.3", parts: ["Tyre tread"], hasPicture: true },
+  { name: "words-lumps", file: TYRES, ref: "MOT 5.2.3", parts: [LUMPS] },
+  { name: "words-tyre", file: TYRES, ref: "MOT 5.2.3", parts: [LUMPS, "Tyre tread", "Cuts in a tyre"], hasPicture: true },
+  { name: "words-rust", file: MOT, ref: "MOT 6.1.1", parts: ["Rust on the car's structure"] },
+  { name: "words-mounting", file: MOT, ref: "MOT Appendix A", parts: ["Rust near a mounting"] },
+  { name: "words-filter", file: MOT, ref: "MOT 8.2.2", parts: ["The diesel filter"], hasPicture: true },
+  { name: "words-diesel", file: MOT, ref: "MOT 8.2.2", parts: ["Diesel smoke", "The diesel filter"] },
 ])
   test(`short words come first, and the full rule is one tap away: ${name}`, async ({ page }) => {
-    const source = passage(file, ref, part);
+    const source = passage(file, ref, ...parts);
     const answer = await askSource(page, source);
     const row = answer.getByText("Read the full rule");
     await expect(row).toBeVisible();
@@ -186,12 +195,14 @@ for (const { name, file, ref, part, hasPicture } of [
     if (hasPicture) await look(page, answer, `${name}-open`);
     await atEachSize(page, async (at) => {
       expect((await row.locator("..").boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
+      const nation = answer.getByRole("link", { name: /Northern Ireland/ });
+      expect((await nation.boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
       await expectNoSidewaysScroll(page, at);
     });
   });
 
 test("a passage has its short words in the answer about a car", async ({ page }) => {
-  const { summary, guide } = passage(TYRES, "MOT 5.2.3", 1);
+  const { summary, guide } = passage(TYRES, "MOT 5.2.3", LUMPS);
   const line = { tone: "neutral", title: null, items: [] };
   const answer = await ask(page, summary, "Completed", "mot-history-analyst", {
     guides: [guide],
@@ -215,6 +226,15 @@ test("a passage has its short words in the answer about a car", async ({ page })
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 1600 });
   await expect(answer.getByText("Read the full rule")).toBeVisible();
   await look(page, answer, "words-with-car");
+  await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
+});
+
+// Nobody has approved short words for a subframe yet.
+test("a question about a part with no short words gets the full rule", async ({ page }) => {
+  const answer = await askSource(page, passage(MOT, "MOT 6.1.1"));
+  await expect(answer).toContainText("subframe");
+  await expect(answer.getByText("Read the full rule")).toHaveCount(0);
+  await look(page, answer, "source-subframe");
   await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
 });
 

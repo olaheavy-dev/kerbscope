@@ -9,9 +9,10 @@ namespace Kerbscope.Core.Rag;
 /// Structure-aware Markdown chunker that splits Kerbscope RAG seed documents by
 /// section headings ("## [SECTION_REF] Title") so statutory clauses and MOT
 /// inspection items remain intact rather than being severed at fixed token counts.
-/// "### More of the rule" begins the end of the full text, which people and the AI read and search does not.
-/// "### In short: Name" begins a part in short words. Every part after the first has a line "Use for: word, word",
-/// which says when to show it.
+/// "### More of the rule" begins the end of the full text. People read it, and search and the AI do not.
+/// "### In short: Name" begins a part in short words. When there is more than one, each has a line "Use for: word, word"
+/// with the words that name its subject, and the most dangerous one is first. A part with no other line has no approved
+/// words yet, so a question about it gets the full text.
 /// </summary>
 public static partial class MarkdownRagChunker
 {
@@ -60,15 +61,17 @@ public static partial class MarkdownRagChunker
                 return;
             }
 
-            var searchText = currentBody.ToString().Trim();
+            // Search and the AI read one line. A person reads the paragraphs.
+            var text = currentBody.ToString().Trim();
+            var searchText = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             if (searchText.Length == 0)
             {
                 return;
             }
 
-            var content = $"{searchText}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
+            var content = $"{text}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
 
-            var parts = shortParts.Select((part, i) => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isFirst: i == 0)).ToArray();
+            var parts = shortParts.Select(part => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isOnly: shortParts.Count == 1)).ToArray();
             var shortText = string.Concat(parts.Select(p => $"|{p.Title}|{string.Join(',', p.UseFor)}|{p.Words}"));
             var hash = ComputeSha256($"{sourceId}|{currentRef}|{currentTitle}|{content}{shortText}");
             chunks.Add(new RagDocumentChunk(
@@ -124,7 +127,7 @@ public static partial class MarkdownRagChunker
         return chunks;
     }
 
-    private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isFirst)
+    private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isOnly)
     {
         var lines = body.Split('\n').Select(line => line.Trim()).ToArray();
         string[] useFor =
@@ -134,17 +137,12 @@ public static partial class MarkdownRagChunker
                 .SelectMany(line => line[UseForLabel.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         ];
         var words = string.Join('\n', lines.Where(line => !line.StartsWith(UseForLabel, StringComparison.Ordinal))).Trim();
-        if (words.Length == 0)
+        if (useFor.Length == 0 && (words.Length == 0 || !isOnly))
         {
-            throw new FormatException($"The short words '{title}' of '{sectionRef}' are empty.");
+            throw new FormatException($"The short words '{title}' of '{sectionRef}' need words, and a line '{UseForLabel}' when the passage has more than one part.");
         }
 
-        if (!isFirst && useFor.Length == 0)
-        {
-            throw new FormatException($"The short words '{title}' of '{sectionRef}' need a line '{UseForLabel}', or nothing ever shows them.");
-        }
-
-        return new ShortPart(title, useFor, words);
+        return new ShortPart(title, useFor, words.Length == 0 ? null : words);
     }
 
     private static (Dictionary<string, string> Metadata, int BodyStartIndex) ParseFrontmatter(string[] lines)

@@ -9,7 +9,7 @@ const REST =
   "That is in the main grooves, across the middle three quarters of the tread and all the way round. Less is Dangerous.";
 const TYRE: GuidePassage = {
   factId: "source.1",
-  words: `A car's tyres need at least 1.6 mm of tread. ${REST}`,
+  words: [{ title: null, words: `A car's tyres need at least 1.6 mm of tread. ${REST}` }],
   fullText:
     "Section 5.2.3 requires at least 1.6 mm (see the [GOV.UK note](https://www.gov.uk/note)). It is a Dangerous defect.",
   where: "For England. [Northern Ireland differs.](https://www.nidirect.gov.uk/mot)",
@@ -22,7 +22,9 @@ const TYRE: GuidePassage = {
 };
 const LAW: GuidePassage = {
   factId: "source.1",
-  words: "Section 22 gives a short-term right to reject. It ends after 30 days.",
+  words: [
+    { title: null, words: "Section 22 gives a short-term right to reject. It ends after 30 days." },
+  ],
   fullText: null,
   where: null,
   citation: {
@@ -35,7 +37,7 @@ const LAW: GuidePassage = {
 const OTHER = { ...TYRE.citation, sectionRef: "MOT 1.1.14", title: "Brake discs" };
 const NOT_ADVICE = "General information, not legal advice.";
 const lineOf = ({ citation: { sectionRef, title }, words }: GuidePassage) =>
-  `${sectionRef} (${title}), Open Government Licence v3.0: ${words}`;
+  `${sectionRef} (${title}), Open Government Licence v3.0: ${words.map((part) => part.words).join(" ")}`;
 
 function answer(guides: GuidePassage[], change: Partial<AgentRunResult> = {}) {
   const result = {
@@ -89,6 +91,22 @@ describe("a passage of our sources", () => {
     expect(card).not.toHaveTextContent("Where this comes from");
   });
 
+  it("gives each part its own heading when the question can be about several", () => {
+    const words = [
+      { title: "Lumps", words: "A lump is Dangerous." },
+      { title: "Tread", words: "It needs 1.6 mm." },
+    ];
+    const card = answer([{ ...TYRE, words }]);
+    expect(
+      within(card)
+        .getAllByRole("heading", { level: 3 })
+        .slice(0, 2)
+        .map((heading) => heading.textContent),
+    ).toEqual(["Lumps", "Tread"]);
+    expect(card.querySelector("p.font-semibold")).toBeNull();
+    expect(within(card).getAllByText("Read the full rule")).toHaveLength(1);
+  });
+
   it("says where in the UK it applies, with a link", () => {
     const card = answer([TYRE]);
     expect(card).toHaveTextContent("For England. Northern Ireland differs.");
@@ -120,7 +138,7 @@ describe("a passage of our sources", () => {
   it("has a large sentence only when it comes first", () => {
     const card = answer([TYRE], { summary: `P0420 is a code.\n${lineOf(TYRE)}` });
     expect(within(card).getByText("P0420 is a code.")).toHaveClass("font-semibold");
-    expect(within(card).getByText(TYRE.words)).not.toHaveClass("font-semibold");
+    expect(within(card).getByText(TYRE.words[0]!.words)).not.toHaveClass("font-semibold");
   });
 
   it("is in the answer about a car too, beside the other sources", () => {
@@ -137,7 +155,7 @@ describe("a passage of our sources", () => {
       },
     });
     const records = within(card).getByRole("list", { name: "What the records say" });
-    expect(records).toHaveTextContent(TYRE.words);
+    expect(records).toHaveTextContent(TYRE.words[0]!.words);
     expect(records).not.toHaveTextContent("v3.0:");
     expect(rowIn(records)).not.toHaveAttribute("open");
     expect(card).toHaveTextContent("Brake discs (MOT 1.1.14)");

@@ -15,6 +15,7 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
   // Each link gives two parts more, its words and its address: text, words, address, text.
   const parts = text.split(LINK);
   return (
+    // The padding of a link makes it easy to press, and moves no line.
     <p className={className}>
       {parts.map((part, index) =>
         index % 3 === 0 ? (
@@ -25,7 +26,7 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
             href={parts[index + 1]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-text-link underline underline-offset-2"
+            className="text-text-link py-3 underline underline-offset-2"
           >
             {part}
           </a>
@@ -43,10 +44,26 @@ export function GuideText({
   /** Its first sentence is large, when nothing stands before it on the panel. */
   isFirst?: boolean;
 }) {
-  const { lead, rest } = isFirst ? splitLead(words, true) : { lead: "", rest: words };
+  const [first] = words;
+  // Several parts are equal, so each has its own small heading and none has a large sentence.
+  const { lead, rest } =
+    isFirst && first && words.length === 1
+      ? splitLead(first.words, true)
+      : { lead: "", rest: first?.words ?? "" };
   return (
     <div className="flex min-w-0 flex-col gap-2 break-words">
-      {lead ? <LeadWords>{lead}</LeadWords> : null} {rest ? <Words text={rest} /> : null}
+      {words.length > 1 ? (
+        words.map(({ title, words: part }) => (
+          <section key={title}>
+            <h3 className="text-text-primary text-base font-bold">{title}</h3>
+            <Words text={part} />
+          </section>
+        ))
+      ) : (
+        <>
+          {lead ? <LeadWords>{lead}</LeadWords> : null} {rest ? <Words text={rest} /> : null}
+        </>
+      )}
       {fullText ? (
         <details className="border-border-primary bg-bg-primary group mt-2 min-w-0 rounded-md border">
           <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold [&::-webkit-details-marker]:hidden">
@@ -60,7 +77,7 @@ export function GuideText({
         </details>
       ) : null}
       {where ? (
-        <Words text={where} className="text-text-secondary max-w-[68ch] text-sm leading-relaxed" />
+        <Words text={where} className="text-text-secondary mt-1 max-w-[68ch] text-sm leading-relaxed" />
       ) : null}
       <div className="text-sm">
         <SourceLink citation={citation} />

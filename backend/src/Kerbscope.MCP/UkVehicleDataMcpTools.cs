@@ -149,8 +149,9 @@ public sealed class UkVehicleDataMcpTools(
                 motEvidence = new ObdMotEvidenceDto(
                     exactHit.Chunk.SectionRef,
                     exactHit.Chunk.Title,
-                    exactHit.Chunk.Content,
-                    exactHit.Citation);
+                    PassageWords.WithoutMarkdown(exactHit.Chunk.Content),
+                    exactHit.Citation,
+                    exactHit.Chunk.Where is { } where ? PassageWords.WithoutMarkdown(where) : null);
             }
         }
 
@@ -185,8 +186,9 @@ public sealed class UkVehicleDataMcpTools(
             r.Chunk.Content,
             r.Score,
             r.Citation,
-            ShortPart.For(query, r.Chunk.ShortParts)?.Words,
-            r.Chunk.Where)).ToList();
+            PassageWords.For(query, r.Chunk.ShortParts),
+            r.Chunk.Where,
+            r.Chunk.SearchText)).ToList();
 
         return new KnowledgeSearchToolResult(query.Trim(), hits, null);
     }

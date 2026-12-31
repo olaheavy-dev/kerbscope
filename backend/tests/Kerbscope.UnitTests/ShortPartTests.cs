@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.Rag;
@@ -32,12 +34,13 @@ public sealed partial class ShortPartTests
     [Fact]
     public void APassageKeepsItsFullTextApartFromItsParts()
     {
-        var passage = Parse("The full text.\n\nIts second line.\n\n### In short: Tread\n\nShort tread.\n\n### In short: Cuts\n\nUse for: cut, cut open\n\nShort cuts.");
+        var passage = Parse("The full text.\n\nIts second line.\n\n### In short: Tread\n\nUse for: tread\n\nShort tread.\n\n### In short: Cuts\n\nUse for: cut, cut open\n\nShort cuts.");
 
         Assert.Equal("The full text.\n\nIts second line.", passage.Content.ReplaceLineEndings("\n"));
+        Assert.Equal("The full text. Its second line.", passage.SearchText);
         Assert.Equal(["Tread", "Cuts"], passage.ShortParts.Select(p => p.Title));
         Assert.Equal(["Short tread.", "Short cuts."], passage.ShortParts.Select(p => p.Words));
-        Assert.Empty(passage.ShortParts[0].UseFor);
+        Assert.Equal(["tread"], passage.ShortParts[0].UseFor);
         Assert.Equal(["cut", "cut open"], passage.ShortParts[1].UseFor);
         Assert.NotEqual(Parse("The full text.\n\nIts second line.").ContentHash, passage.ContentHash);
     }
@@ -48,53 +51,152 @@ public sealed partial class ShortPartTests
         var passage = Parse("The full text.");
 
         Assert.Empty(passage.ShortParts);
-        Assert.Null(ShortPart.For("Any question?", passage.ShortParts));
+        Assert.Null(PassageWords.For("Any question?", passage.ShortParts));
     }
 
     [Theory]
-    [InlineData("Full.\n\n### In short: Tread\n\n", "empty")]
-    [InlineData("Full.\n\n### In short: Tread\n\nWords.\n\n### In short: Cuts\n\nWords.", "Use for:")]
+    [InlineData("Full.\n\n### In short: Tread\n\n", "need words")]
+    [InlineData("Full.\n\n### In short: Tread\n\nUse for: tread\n\nWords.\n\n### In short: Cuts\n\nWords.", "Use for:")]
     [InlineData("Full.\n\n### In sort: Tread\n\nWords.", "Unknown or misplaced heading")]
     [InlineData("Full.\n\n### In short: Tread\n\nWords.\n\n### More of the rule\n\nWords.", "misplaced heading")]
     public void AMistakeInTheFileStopsTheStart(string body, string says) =>
         Assert.Contains(says, Assert.Throws<FormatException>(() => Parse(body)).Message, StringComparison.Ordinal);
 
-    [Theory]
-    [InlineData("MOT 5.2.3", "Tyre tread", "How much tread is legal?", "Did the tyres pass?", "What does MOT 5.2.3 say?", "")]
-    [InlineData("MOT 5.2.3", "Lumps, bulges and tears",
-        "There is a bulge in my tyre", "theres a lump in the side of my tyre", "THERE'S A LUMP!", "the tread is lifting off", "I can see the cords",
-        "theres a lump in the side of my tyre is that dangerous?")]
-    [InlineData("MOT 5.2.3", "Cuts in a tyre", "My tyre has a cut in the side", "Is a 30 mm cut in the tread a fail?")]
-    [InlineData("MOT 8.2.2", "The diesel filter",
-        "Someone removed the DPF", "and the dpf has been taken off", "Is a dpf delete legal?", "What does MOT 8.2.2 say?", "What does the MOT say about a DPF?")]
-    [InlineData("MOT 8.2.2", "Diesel smoke", "My diesel is smoking, will it pass?", "black smoke from the exhaust", "It has a dpf but there is smoke")]
-    [InlineData("MOT 1.1.14", "Brake discs and drums", "Is a worn disc a fail?")]
-    public void AQuestionGetsThePartThatItNames(string passage, string part, params string[] questions)
-    {
-        var parts = Passages.Single(p => p.SectionRef == passage).ShortParts;
+    private const string Lumps = "Lumps, bulges and tears";
+    private const string Tread = "Tyre tread";
+    private const string Cuts = "Cuts in a tyre";
+    private const string Smoke = "Diesel smoke";
+    private const string Filter = "The diesel filter";
+    private const string Structure = "Rust on the car's structure";
+    private const string Subframe = "The subframe";
 
-        Assert.All(questions, question => Assert.Equal(part, ShortPart.For(question, parts)!.Title));
+    [Theory]
+    [InlineData("MOT 5.2.3", Tread, "How much tread is legal?", "Is my tyre too worn?|all", "What is the minimum tread depth?", "Is 1.5mm of tread a fail?")]
+    [InlineData("MOT 5.2.3", Lumps, "There is a bulge in my tyre", "theres a lump in the side of my tyre", "THERE'S A LUMP!", "I can see the cords|all",
+        "theres a lump in the side of my tyre is that dangerous?")]
+    [InlineData("MOT 5.2.3", Cuts, "My tyre has a cut in the side", "Is a 30 mm cut a fail?")]
+    [InlineData("MOT 5.2.3", $"{Tread}|{Cuts}", "my tyre has 1 mm tread and a small cut", "Is a 30 mm cut in the tread a fail?")]
+    [InlineData("MOT 5.2.3", $"{Lumps}|{Cuts}", "a lump and a cut")]
+    [InlineData("MOT 5.2.3", $"{Lumps}|{Tread}", "tread has separated from the tyre")]
+    [InlineData("MOT 8.2.2", Filter, "Someone removed the DPF", "Is a dpf delete legal?", "What does the MOT say about a DPF?")]
+    [InlineData("MOT 8.2.2", Smoke, "My diesel is smoking, will it pass?", "black smoke from the exhaust")]
+    [InlineData("MOT 8.2.2", $"{Smoke}|{Filter}", "dpf removed and it smokes", "It has a dpf but there is smoke")]
+    [InlineData("MOT 6.1.1", Structure, "My chassis is corroded, is that a fail?")]
+    [InlineData("MOT 6.1.1", $"{Structure}|{Subframe}", "subframe is corroded, will it fail the MOT?")]
+    [InlineData("MOT 1.1.14", "Brake discs and drums", "Is a worn disc a fail?")]
+    public void AQuestionGetsThePartsThatItNames(string passage, string expected, params string[] questions)
+    {
+        var parts = PartsOf(passage);
+
+        // "|all" marks a question with a word that we do not know, such as "too".
+        Assert.All(questions, question => Assert.Equal(
+            question.EndsWith("|all", StringComparison.Ordinal) ? parts : [.. parts.Where(part => expected.Split('|').Contains(part.Title))],
+            ShortPart.For(question.Replace("|all", "", StringComparison.Ordinal), parts)));
     }
 
     [Theory]
-    [InlineData("a cute car")]
-    [InlineData("a shortcut")]
-    public void APartOfAWordIsNotTheWord(string question) =>
-        Assert.Equal("one", ShortPart.For(question, [new("one", [], "1"), new("two", ["cut"], "2")])!.Title);
+    [InlineData("MOT 5.2.3", "the tread is coming off my tyre", "is a buldge in my tyre legal", "a blister on the tyre",
+        "my tyre is split", "ripped tyre", "slits in my tyre", "a bump on the tyre", "Did the tyres pass?", "What does MOT 5.2.3 say?", "", "a shortcut")]
+    [InlineData("MOT 8.2.2", "black soot from the diesel exhaust", "diesel failed on emissions", "What does MOT 8.2.2 say?")]
+    [InlineData("MOT 6.1.1", "the floor has gone", "the subfram is rotten")]
+    public void AQuestionThatNamesNoPartForCertainGetsThemAll(string passage, params string[] questions) =>
+        Assert.All(questions, question => Assert.Equal(PartsOf(passage), ShortPart.For(question, PartsOf(passage))));
+
+    // The words of one part can tell a person that a dangerous car is all right, for example the 1.6 mm of tread to
+    // somebody who sees a bulge. So this makes the questions: each word of each part, with each mistake of one letter, with
+    // each word of the other parts, and with damage that we do not know. None may lose a part that applies.
+    [Fact]
+    public void NoQuestionGetsLessThanWhatApplies()
+    {
+        string[] unknown = ["blistered", "split", "ripped", "slit", "bumpy", "soot", "cracked", "melted", "perished", "coming off", "falling apart", "holed", "gone"];
+        var tried = 0;
+        var lost = new List<string>();
+        foreach (var parts in Passages.Select(p => p.ShortParts).Where(parts => parts.Count > 1))
+        {
+            foreach (var (part, word) in parts.SelectMany(part => part.UseFor.Select(word => (part, word))))
+            {
+                foreach (var said in Mistakes(word).Append(word))
+                {
+                    Try(parts, $"Is my car legal with {said}?", part);
+                }
+
+                foreach (var (other, second) in parts.SelectMany(other => other.UseFor.Select(second => (other, second))))
+                {
+                    Try(parts, $"It has {word} and {second}, is it safe?", part, other);
+                }
+
+                foreach (var damage in unknown)
+                {
+                    Try(parts, $"The {word} is {damage}", [.. parts]);
+                }
+            }
+        }
+
+        Assert.True(tried > 20_000, $"{tried} questions");
+        Assert.Empty(lost.Take(20));
+
+        void Try(IReadOnlyList<ShortPart> parts, string question, params ShortPart[] applies)
+        {
+            tried++;
+            if (applies.Except(ShortPart.For(question, parts)).Any())
+            {
+                lost.Add(question);
+            }
+        }
+    }
+
+    /// <summary>Each way to write a word with one letter left out, doubled or added, wrong, or in the place of the next.</summary>
+    private static IEnumerable<string> Mistakes(string word)
+    {
+        for (var i = 0; i < word.Length; i++)
+        {
+            yield return word.Remove(i, 1);
+            if (i + 1 < word.Length)
+            {
+                yield return word[..i] + word[i + 1] + word[i] + word[(i + 2)..];
+            }
+
+            for (var letter = 'a'; letter <= 'z'; letter++)
+            {
+                yield return word.Insert(i, letter.ToString());
+                yield return word[..i] + letter + word[(i + 1)..];
+            }
+        }
+    }
+
+    // A passage of which one part has no approved words shows its full text (#539): the test for a subframe is not the
+    // test for the rest of the structure.
+    [Fact]
+    public void APartWithoutApprovedWordsGivesTheFullText()
+    {
+        Assert.Null(PassageWords.For("subframe is corroded, will it fail the MOT?", PartsOf("MOT 6.1.1")));
+        Assert.Null(Assert.Single(PassageWords.For("My chassis is corroded, is that a fail?", PartsOf("MOT 6.1.1"))!).Title);
+        Assert.Equal([Tread, Cuts], PassageWords.For("1 mm of tread and a cut", PartsOf("MOT 5.2.3"))!.Select(words => words.Title));
+    }
+
+    /// <summary>
+    /// The owner approved each of these words. After a change that the owner has approved too, copy the new mark from the
+    /// failure of this test.
+    /// </summary>
+    private static readonly Dictionary<string, string> Approved = new()
+    {
+    };
 
     [Fact]
-    public void EveryPartCanShow()
-    {
-        var parts = Passages.SelectMany(p => p.ShortParts.Select(part => (Passage: p, Part: part))).ToArray();
+    public void OnlyTheOwnerChangesTheShortWords() =>
+        Assert.Equal(
+            Approved.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"[\"{x.Key}\"] = \"{x.Value}\""),
+            Passages.SelectMany(p => p.ShortParts.Where(part => part.Words is not null).Select(part => (Key: $"{p.SectionRef}, {part.Title}", Mark: Mark(part))))
+                .OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"[\"{x.Key}\"] = \"{x.Mark}\""));
 
-        Assert.Equal(8, parts.Length);
-        Assert.All(parts, x =>
-        {
-            var question = x.Part.UseFor.Count > 0 ? x.Part.UseFor[0] : string.Empty;
-            Assert.Same(x.Part, ShortPart.For(question, x.Passage.ShortParts));
-            Assert.All(x.Part.UseFor, word => Assert.Equal(word.ToLowerInvariant(), word));
-        });
-    }
+    private static string Mark(ShortPart part) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(part.Words!)))[..16];
+
+    private static IReadOnlyList<ShortPart> PartsOf(string passage) => Passages.Single(p => p.SectionRef == passage).ShortParts;
+
+    [Fact]
+    public void TheWordsOfAPartAreInLowerCase() =>
+        Assert.All(Passages.SelectMany(p => p.ShortParts).SelectMany(part => part.UseFor), word => Assert.Equal(word.ToLowerInvariant(), word));
 
     // The rules of Northern Ireland are not the same, for example for a cut in a tyre.
     [Fact]
@@ -110,7 +212,7 @@ public sealed partial class ShortPartTests
 
     [Fact]
     public void TheShortWordsHaveNoFigureOrGradeThatTheFullTextDoesNotHave() =>
-        Assert.All(Passages.SelectMany(p => p.ShortParts.Select(part => (p.Content, part.Words))), x =>
+        Assert.All(Passages.SelectMany(p => p.ShortParts.Where(part => part.Words is not null).Select(part => (p.Content, Words: part.Words!))), x =>
         {
             Assert.All(
                 Figure().Matches(x.Words).Select(m => m.Value).Except(WorkedOut),
