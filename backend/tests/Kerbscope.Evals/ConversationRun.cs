@@ -233,7 +233,7 @@ public static class ConversationRun
 
     /// <summary>A guide counts only when its text shows. The list of sources also names guides that the AI left out.</summary>
     private static bool IsShown(string need, AgentRunResult result) =>
-        result.FactIds.Contains(need) || result.Summary.Contains($"{need} [", StringComparison.Ordinal);
+        result.FactIds.Contains(need) || result.Guides.Any(guide => guide.Citation.SectionRef == need);
 
     private static bool IsRightTopic(DriverReply reply, DriverMessage label) => reply.Topic == label.Topic || reply.Topic == label.OrTopic;
 

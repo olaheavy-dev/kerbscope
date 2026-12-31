@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { GuidePassage } from "@/lib/vehicles/auditClient";
+
 import { partsOf, splitLead } from "./lead";
 
 // Many answers made from parts that are easy to cut in the wrong place. We know where each sentence ends, because
@@ -100,40 +102,56 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
       .split(/^## /m)
       .slice(1)
       .map((section) => {
-        const [, ref, title, content] = /^\[([^\]]+)\]\s+(.+)\n([^]+)$/.exec(section)!;
-        return { source: `${ref} [${licence}] (${title}):`, content: content!.trim() };
+        const [, ref, title, body] = /^\[([^\]]+)\]\s+(.+)\n([^]+)$/.exec(section)!;
+        const [full, ...parts] = body!.split(/^### In short: .+$/m);
+        const short = parts.map((part) => part.replace(/^\s*Use for: .+$/m, "").trim());
+        // What the page shows first: the short words, when somebody has approved them.
+        const content = short[0] ?? full!.trim();
+        const guide = {
+          factId: "source.1",
+          fullText: null,
+          where: null,
+          citation: {
+            sectionRef: ref!,
+            title: title!,
+            canonicalUrl: "https://example.test",
+            licence: licence!,
+          },
+        };
+        return {
+          ref: ref!,
+          content,
+          short,
+          guide: { ...guide, words: content } satisfies GuidePassage,
+          // As GuidePassage.cs writes it.
+          line: `${ref} (${title})${licence === "OGL-3.0" ? ", Open Government Licence v3.0" : ""}: ${content}`,
+        };
       });
   });
 
 /** The first sentence of these is too long to be large, so all of the text has the usual size. */
-const TOO_LONG = [
-  "MOT 5.2.3",
-  "CRA 2015 s.23",
-  "CCR 2013 reg.29",
-  "CCA 1974 s.99",
-  "CCA 1974 s.100",
-];
+const TOO_LONG = ["CRA 2015 s.23", "CCR 2013 reg.29", "CCA 1974 s.99", "CCA 1974 s.100"];
 
 describe("an answer from our sources", () => {
   it("has a large sentence, except where the first one is too long", () => {
     const without = passages.filter(({ content }) => splitLead(content, true).lead === "");
-    expect(without.map(({ source }) => source.split(" [")[0]).toSorted()).toEqual(
-      TOO_LONG.toSorted(),
-    );
+    expect(without.map(({ ref }) => ref).toSorted()).toEqual(TOO_LONG.toSorted());
     expect(passages).toHaveLength(20);
   });
 
   it("is in the forms that this page knows", () => {
     const facts = csharp("Kerbscope.Agents/Harness/AnswerFacts.cs");
-    expect(facts).toContain('$"{p.SectionRef} [{p.Licence}] ({p.Title}): {p.Content}"');
+    expect(csharp("Kerbscope.Agents/Harness/GuidePassage.cs")).toContain(
+      '$"{Citation.SectionRef} ({Citation.Title}){(Citation.Licence == "OGL-3.0" ? ", Open Government Licence v3.0" : "")}: {Words} {Where}"',
+    );
     expect(facts).toContain('$"{report.StatutoryCitation}: {report.Summary}"');
   });
 
-  it.each(passages)("has its source apart, and its first sentence large: $source", (passage) => {
-    const { source, content } = passage;
-    expect(partsOf(`${source} ${content}`)).toEqual([{ source, text: content }]);
+  it.each(passages)("has its source apart, and its first sentence large: $ref", (passage) => {
+    const { ref, content, line, guide } = passage;
+    expect(partsOf({ summary: line, guides: [guide] })).toEqual({ parts: [], guides: [guide] });
     const { lead, rest } = splitLead(content, true);
-    if (TOO_LONG.some((ref) => source.startsWith(`${ref} [`))) {
+    if (TOO_LONG.includes(ref)) {
       expect({ lead, rest }).toEqual({ lead: "", rest: content });
       return;
     }
@@ -143,6 +161,16 @@ describe("an answer from our sources", () => {
     expect(lead).toMatch(/^[A-Z].*\.$/);
     expect(lead).not.toMatch(/\.\)?\s+[A-Z]/);
     expect(rest).toMatch(/^[A-Z]/);
+  });
+
+  it("has short words with a large first sentence", () => {
+    const short = passages.flatMap((passage) => passage.short);
+    expect(short).toHaveLength(8);
+    for (const text of short) {
+      const { lead, rest } = splitLead(text, true);
+      expect(lead).toMatch(/^[A-Z].*\.$/);
+      expect(words(`${lead} ${rest}`)).toEqual(words(text));
+    }
   });
 
   it("has a source for each time limit of the rights check", () => {
@@ -155,22 +183,26 @@ describe("an answer from our sources", () => {
         "Day 20 of 30: Short-term right to reject for a full refund is active (10 days remaining until 2090-07-10).";
       const rest =
         "Under CRA 2015 s.22, the 30-day period pauses while the dealer carries out a repair or replacement.";
-      expect(partsOf(`${citation}: ${text} ${rest}`)).toEqual([
+      expect(partsOf({ summary: `${citation}: ${text} ${rest}` }).parts).toEqual([
         { source: `${citation}:`, text: `${text} ${rest}` },
       ]);
       expect(splitLead(`${text} ${rest}`, true)).toEqual({ lead: text, rest });
     }
   });
 
-  it("begins a new part at each source, and leaves other words alone", () => {
+  it("puts the checked facts before the passages, and loses no words", () => {
     const [one, two] = passages as [(typeof passages)[0], (typeof passages)[0]];
-    const summary = `Keep the messages.\n${one.source} ${one.content}\n${two.source} ${two.content}`;
-    expect(partsOf(summary)).toEqual([
-      { text: "Keep the messages." },
-      { source: one.source, text: one.content },
-      { source: two.source, text: two.content },
-    ]);
-    for (const text of ["Note: ask the dealer (soon): it helps.", "One.\n\nTwo."])
-      expect(partsOf(text)).toEqual([{ text }]);
+    const guides = [one.guide, two.guide];
+    expect(partsOf({ summary: `Keep it.\nAsk now.\n${one.line}\n${two.line}`, guides })).toEqual({
+      parts: [{ text: "Keep it.\nAsk now." }],
+      guides,
+    });
+    // The page and the API can be of two versions for a moment.
+    expect(partsOf({ summary: "Other words.", guides })).toEqual({
+      parts: [{ text: "Other words." }],
+      guides: [],
+    });
+    for (const text of ["Note: ask the dealer (soon): it helps.", "One.\n\nTwo.", one.line])
+      expect(partsOf({ summary: text })).toEqual({ parts: [{ text }], guides: [] });
   });
 });

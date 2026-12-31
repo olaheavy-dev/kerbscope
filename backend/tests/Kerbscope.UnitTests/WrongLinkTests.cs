@@ -43,7 +43,7 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
     private static readonly string[] MayGetTheCode =
     [
         "and is that expensive to fix?", "can I get it repaired?", "is it dangerous?", "is it expensive?", "is that dangerous?",
-        "is that likely?", "is this any good?", "is this dangerous to drive?", "so is it dangerous?"
+        "is that likely?", "is this dangerous to drive?", "so is it dangerous?"
     ];
 
     /// <summary>
@@ -158,7 +158,7 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
             && linked.FactIds.Contains("source.1")
             && alone.Lines.All(linked.Lines.Contains)
             && linked.Lines.Except(alone.Lines).All(line => line.Contains(code.Value, StringComparison.OrdinalIgnoreCase)
-                || line.StartsWith($"{alone.Guides[0]} [", StringComparison.Ordinal))
+                || line.StartsWith($"{alone.Guides[0]} (", StringComparison.Ordinal))
             // Nothing that the AI could pick from is gone. The code's line is the only new one. Alone, one guide and nothing
             // else is not offered at all, because there is nothing to choose, so here it is the guide that the answer had.
             && alone.Offered.All(linked.Offered.Contains)

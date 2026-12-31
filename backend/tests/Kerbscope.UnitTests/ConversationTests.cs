@@ -286,7 +286,7 @@ public sealed partial class ConversationTests
         Assert.Contains("obd.code", result.FactIds);
         Assert.Equal("source.1", result.FactIds[^1]);
         Assert.Contains("P0420", result.Summary, StringComparison.Ordinal);
-        Assert.Contains("MOT 1.1.14 [", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("MOT 1.1.14 (", result.Summary, StringComparison.Ordinal);
     }
 
     /// <summary>No word points back, or the guide is about buyer rights, or the specialist has no list of codes.</summary>

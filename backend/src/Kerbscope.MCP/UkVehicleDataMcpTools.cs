@@ -184,7 +184,9 @@ public sealed class UkVehicleDataMcpTools(
             r.Chunk.Title,
             r.Chunk.Content,
             r.Score,
-            r.Citation)).ToList();
+            r.Citation,
+            ShortPart.For(query, r.Chunk.ShortParts)?.Words,
+            r.Chunk.Where)).ToList();
 
         return new KnowledgeSearchToolResult(query.Trim(), hits, null);
     }

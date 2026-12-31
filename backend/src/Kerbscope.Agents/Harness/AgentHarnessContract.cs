@@ -176,6 +176,9 @@ public sealed record AgentRunResult(
     /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
     public IReadOnlyList<string> FactIds { get; init; } = [];
 
+    /// <summary>The passages that <see cref="Summary"/> shows, for the page to draw with the full text behind them (#539).</summary>
+    public IReadOnlyList<GuidePassage> Guides { get; init; } = [];
+
     /// <summary>
     /// The number, from 1, of the question in <see cref="AgentRunRequest.History"/> that says what this one was about. Null
     /// when this one says so itself, or started something new. The page sends it back with its later questions, so that

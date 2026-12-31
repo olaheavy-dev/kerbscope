@@ -425,6 +425,7 @@ export interface components {
             /** @default deterministic-tool-summary */
             verificationReasonCode: string;
             factIds?: string[];
+            guides?: components["schemas"]["GuidePassage"][];
             /** Format: int32 */
             goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
@@ -638,6 +639,13 @@ export interface components {
             paymentsMade?: null | number | string;
             /** Format: double */
             paymentsMissed?: null | number | string;
+        };
+        GuidePassage: {
+            factId: string;
+            words: string;
+            fullText: null | string;
+            where: null | string;
+            citation: components["schemas"]["RagCitation"];
         };
         HalfwayPoint: {
             /** Format: double */

@@ -15,13 +15,30 @@ const LONG =
   "The dealer pays for the repair, also for the parts and the work.\n" +
   "Write down what is wrong, e.g. The noise and the day that you first heard it, and keep the messages.";
 
-/** A passage of our own sources, in the form of the API (AnswerFacts.cs). */
-function passage(file: string, ref: string) {
+/** A passage of our own sources, as the API sends it (GuidePassage.cs), with the short words of one of its parts. */
+function passage(file: string, ref: string, part = 0) {
   const text = readFileSync(join(__dirname, "../../backend/data/rag-seed", file), "utf8");
-  const licence = /^licence: (.+)$/m.exec(text)![1];
-  const section = text.split(/^## /m).find((part) => part.startsWith(`[${ref}]`))!;
-  const [heading = "", ...content] = section.split("\n");
-  return `${ref} [${licence}] (${heading.slice(ref.length + 3)}): ${content.join("\n").trim()}`;
+  const [, canonicalUrl = "", licence = ""] =
+    /^canonical_url: (.+)\nlicence: (.+)$/m.exec(text) ?? [];
+  const where = /^where: (.+)$/m.exec(text)?.[1] ?? null;
+  const section = text.split(/^## /m).find((words) => words.startsWith(`[${ref}]`))!;
+  const [heading = ""] = section.split("\n");
+  const [content = "", ...short] = section
+    .slice(heading.length)
+    .split(/^### In short: .+$/m)
+    .map((words) => words.replace(/^\s*Use for: .+$/m, "").trim());
+  const title = heading.slice(ref.length + 3);
+  const words = short[part] ?? content;
+  return {
+    summary: `${ref} (${title}), Open Government Licence v3.0: ${words}`,
+    guide: {
+      factId: "source.1",
+      words,
+      fullText: short.length > 0 ? content.replace(/\n+### More of the rule\n+/, "\n\n") : null,
+      where,
+      citation: { sectionRef: ref, title, canonicalUrl, licence },
+    },
+  };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -63,6 +80,7 @@ async function ask(
   summary: string,
   status = "Completed",
   toAgentId = "consumer-rights-specialist",
+  change: object = {},
 ) {
   await page.route("**/api/v1/assistant/stream", (route) =>
     route.fulfill({
@@ -84,6 +102,7 @@ async function ask(
         approvalNote: null,
         events: [],
         factIds: [],
+        ...change,
       },
     }),
   );
@@ -91,7 +110,7 @@ async function ask(
   await page.getByLabel(/number plate$/).fill("What are my rights?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const answer = page.getByRole("article", { name: "Answer" });
-  await expect(answer).toContainText(summary.split("\n")[0]!);
+  await expect(answer.getByText("How Kerbscope worked this out")).toBeVisible();
   return answer;
 }
 
@@ -125,18 +144,87 @@ test("a long answer has only its first sentence large", async ({ page }) => {
   await expect(answer.locator("> .bg-accent-soft")).toHaveCSS("border-top-width", "1px");
 });
 
-for (const { name, file, ref, agent, isTooLong } of [
+async function askSource(page: Page, { summary, guide }: ReturnType<typeof passage>) {
+  const isLaw = guide.citation.sectionRef.startsWith("C");
+  const agent = isLaw ? "consumer-rights-specialist" : "mot-history-analyst";
+  const answer = await ask(page, summary, "Completed", agent, {
+    guides: [guide],
+    factIds: [guide.factId],
+    // Search always finds one more.
+    citations: [guide.citation, { ...guide.citation, sectionRef: "MOT 0", title: "Not used" }],
+  });
+  // High enough that the bars of the page cover nothing of the picture.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1600 });
+  return answer;
+}
+
+const MOT = "mot-manual/dvsa-mot-defects.md";
+const TYRES = "mot-manual/dvsa-mot-tyres.md";
+for (const { name, file, ref, part, hasPicture } of [
+  { name: "words-discs", file: MOT, ref: "MOT 1.1.14", part: 0, hasPicture: true },
+  { name: "words-tread", file: TYRES, ref: "MOT 5.2.3", part: 0, hasPicture: true },
+  { name: "words-lumps", file: TYRES, ref: "MOT 5.2.3", part: 1 },
+  { name: "words-cuts", file: TYRES, ref: "MOT 5.2.3", part: 2 },
+  { name: "words-rust", file: MOT, ref: "MOT 6.1.1", part: 0 },
+  { name: "words-mounting", file: MOT, ref: "MOT Appendix A", part: 0 },
+  { name: "words-filter", file: MOT, ref: "MOT 8.2.2", part: 0, hasPicture: true },
+  { name: "words-smoke", file: MOT, ref: "MOT 8.2.2", part: 1 },
+])
+  test(`short words come first, and the full rule is one tap away: ${name}`, async ({ page }) => {
+    const source = passage(file, ref, part);
+    const answer = await askSource(page, source);
+    const row = answer.getByText("Read the full rule");
+    await expect(row).toBeVisible();
+    await expect(answer.locator("details p").first()).toBeHidden();
+    await expect(answer).not.toContainText("Not used");
+    await expect(answer).not.toContainText("OGL-3.0");
+    if (hasPicture) await look(page, answer, name);
+
+    // From the keyboard too.
+    await row.locator("..").press("Enter");
+    await expect(answer.locator("details p").first()).toBeVisible();
+    if (hasPicture) await look(page, answer, `${name}-open`);
+    await atEachSize(page, async (at) => {
+      expect((await row.locator("..").boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
+      await expectNoSidewaysScroll(page, at);
+    });
+  });
+
+test("a passage has its short words in the answer about a car", async ({ page }) => {
+  const { summary, guide } = passage(TYRES, "MOT 5.2.3", 1);
+  const line = { tone: "neutral", title: null, items: [] };
+  const answer = await ask(page, summary, "Completed", "mot-history-analyst", {
+    guides: [guide],
+    factIds: ["mot.latest", guide.factId],
+    citations: [guide.citation],
+    card: {
+      intro: null,
+      car: {
+        registrationNumber: "YP17 KRI",
+        yearOfManufacture: 2017,
+        make: "FORD",
+        model: "FIESTA",
+      },
+      lines: [
+        { ...line, id: "mot.latest", tone: "clear", title: "Passed its last MOT", text: null },
+        { ...line, id: guide.factId, text: summary },
+      ],
+      sources: null,
+    },
+  });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1600 });
+  await expect(answer.getByText("Read the full rule")).toBeVisible();
+  await look(page, answer, "words-with-car");
+  await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
+});
+
+// Nobody has approved short words for these yet.
+for (const { name, file, ref, isTooLong } of [
   { name: "source-law", file: "statutes/consumer-rights-act-2015.md", ref: "CRA 2015 s.22" },
   {
     name: "source-six-months",
     file: "statutes/consumer-rights-act-2015.md",
     ref: "CRA 2015 s.19",
-  },
-  {
-    name: "source-mot",
-    file: "mot-manual/dvsa-mot-defects.md",
-    ref: "MOT 1.1.14",
-    agent: "mot-history-analyst",
   },
   // Its first sentence is too long to be large.
   {
@@ -146,18 +234,21 @@ for (const { name, file, ref, agent, isTooLong } of [
     isTooLong: true,
   },
 ])
-  test(`an answer from our sources has its source in a small line: ${ref}`, async ({ page }) => {
-    const answer = await ask(page, passage(file, ref), "Completed", agent);
-    const [source, ...text] = await sizes(answer);
-    expect(source).toBe(14);
+  test(`a law shows all its words, its link, and that it is not advice: ${ref}`, async ({
+    page,
+  }) => {
+    const answer = await askSource(page, passage(file, ref));
+    const text = await answer
+      .locator("> .bg-accent-soft p")
+      .evaluateAll((words) => words.map((word) => parseFloat(getComputedStyle(word).fontSize)));
     if (isTooLong) expect(text).toEqual([16]);
     else {
       expect(text).toEqual([expect.any(Number), 16]);
       expect(text[0]).toBeGreaterThan(16);
     }
-    // High enough that the bars of the page cover nothing of the picture.
-    await page.setViewportSize({ width: page.viewportSize()!.width, height: 1400 });
-    await look(page, answer.locator("> .bg-accent-soft"), name);
+    await expect(answer.getByText("General information, not legal advice.")).toBeVisible();
+    await expect(answer.getByText("Read the full rule")).toHaveCount(0);
+    await look(page, answer, name);
     await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
   });
 

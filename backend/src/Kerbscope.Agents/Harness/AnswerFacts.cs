@@ -1,11 +1,20 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Kerbscope.Core.Models;
+using Kerbscope.MCP;
 
 namespace Kerbscope.Agents.Harness;
 
 /// <summary>One checked fact: a fixed id, a sentence written by our code, and whether it must be shown.</summary>
-public sealed record AnswerFact(string Id, string Text, bool AlwaysShow);
+/// <param name="Text">What the AI reads.</param>
+public sealed record AnswerFact(string Id, string Text, bool AlwaysShow)
+{
+    /// <summary>Set when the fact is a passage of our sources.</summary>
+    public GuidePassage? Guide { get; init; }
+
+    /// <summary>What the person reads. The AI reads all of a passage, and the person first reads its short words.</summary>
+    public string Shown => Guide?.Sentence ?? Text;
+}
 
 /// <summary>
 /// Turns tool results into the sentences an answer is built from. The AI only chooses ids, so every
@@ -248,14 +257,17 @@ public static partial class AnswerFacts
         JoinRecorded(" ", [lookupSentence, .. notChecked.Select(code => $"Fault code {code} was not checked.")]),
         AlwaysShow: true);
 
-    public static IReadOnlyList<AnswerFact> FromPassages(
-        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)> passages) =>
+    public static IReadOnlyList<AnswerFact> FromPassages(IReadOnlyList<KnowledgeHitDto> passages) =>
     [
-        .. passages.Take(MaxPassages).Select((p, i) => new AnswerFact(
-            Invariant($"{SourcePrefix}{i + 1}"),
-            $"{p.SectionRef} [{p.Licence}] ({p.Title}): {p.Content}",
-            AlwaysShow: false))
+        .. passages.Take(MaxPassages).Select((p, i) => FromPassage(Invariant($"{SourcePrefix}{i + 1}"), p))
     ];
+
+    private static AnswerFact FromPassage(string id, KnowledgeHitDto hit) =>
+        // On one line, because each fact that the AI reads is one line.
+        new(id, $"{hit.SectionRef} [{hit.Citation.Licence}] ({hit.Title}): {hit.Content.Replace("\n\n", " ", StringComparison.Ordinal)}", AlwaysShow: false)
+        {
+            Guide = GuidePassage.From(id, hit)
+        };
 
     /// <summary>
     /// Every item more serious than a minor or an advisory is listed. Minor items and advisories only

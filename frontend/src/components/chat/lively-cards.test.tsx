@@ -149,24 +149,6 @@ describe("an answer in words", () => {
     expect(rest).not.toHaveClass("font-semibold");
   });
 
-  it("puts each source in a small line, and only the first text has a large sentence", () => {
-    const source = "CRA 2015 s.9 [OGL-3.0] (Satisfactory quality of goods):";
-    const other = "CRA 2015 s.23 [OGL-3.0] (Right to repair):";
-    const summary = `${source} ${FIRST} ${REST}\n${other} ${FIRST} ${FIRST}`;
-    answer({ summary });
-    const [from, lead, rest, from2, rest2] = panel()!.querySelectorAll("p");
-    expect(from!.textContent).toBe(source);
-    expect(from).toHaveClass("text-sm");
-    expect(lead!.textContent).toBe(FIRST);
-    expect(rest!.textContent).toBe(REST);
-    expect(from2!.textContent).toBe(other);
-    expect(rest2!.textContent).toBe(`${FIRST} ${FIRST}`);
-    expect(rest2).not.toHaveClass("font-semibold");
-    // Copied or read out, it is the API's text.
-    const said = [...panel()!.childNodes].slice(1).map((node) => node.textContent);
-    expect(said.join("").trim().split(/\s+/)).toEqual(summary.split(/\s+/));
-  });
-
   it("is all in the usual size when the first sentence is not certain", () => {
     const summary = `Some faults, e.g. Rust near a mounting, come back. ${FIRST} ${FIRST}`;
     answer({ summary });

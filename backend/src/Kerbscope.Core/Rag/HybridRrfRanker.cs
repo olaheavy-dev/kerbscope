@@ -107,7 +107,7 @@ public static partial class HybridRrfRanker
             .ToList();
 
         var semanticScored = corpus
-            .Select((chunk, idx) => (Index: idx, Score: CosineSimilarity(queryTrigrams, BuildTrigramVector($"{chunk.SectionRef} {chunk.Title} {chunk.Content}"))))
+            .Select((chunk, idx) => (Index: idx, Score: CosineSimilarity(queryTrigrams, BuildTrigramVector($"{chunk.SectionRef} {chunk.Title} {chunk.SearchText}"))))
             .OrderByDescending(x => x.Score)
             .ThenBy(x => x.Index)
             .ToList();
@@ -176,7 +176,7 @@ public static partial class HybridRrfRanker
 
         var sectionTokens = Tokenize(chunk.SectionRef).ToHashSet(StringComparer.Ordinal);
         var titleTokens = Tokenize(chunk.Title).ToHashSet(StringComparer.Ordinal);
-        var contentTokens = Tokenize(chunk.Content).ToHashSet(StringComparer.Ordinal);
+        var contentTokens = Tokenize(chunk.SearchText).ToHashSet(StringComparer.Ordinal);
 
         double score = 0;
         var matchedTokens = 0;

@@ -35,13 +35,19 @@ public sealed record ObdLookupToolResult(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ObdMotEvidenceDto? MotEvidence,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error);
 
+/// <param name="ShortWords">
+/// The part of the passage that the question is about, in short words that a person approved. Null when it has none.
+/// </param>
+/// <param name="Where">Where in the UK the passage applies, when that is not all of it.</param>
 public sealed record KnowledgeHitDto(
     string SectionRef,
     string Collection,
     string Title,
     string Content,
     double Score,
-    RagCitation Citation);
+    RagCitation Citation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ShortWords,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Where = null);
 
 public sealed record KnowledgeSearchToolResult(
     string Query,

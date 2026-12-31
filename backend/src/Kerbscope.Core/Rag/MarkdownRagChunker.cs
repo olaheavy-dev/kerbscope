@@ -9,11 +9,20 @@ namespace Kerbscope.Core.Rag;
 /// Structure-aware Markdown chunker that splits Kerbscope RAG seed documents by
 /// section headings ("## [SECTION_REF] Title") so statutory clauses and MOT
 /// inspection items remain intact rather than being severed at fixed token counts.
+/// "### More of the rule" begins the end of the full text, which people and the AI read and search does not.
+/// "### In short: Name" begins a part in short words. Every part after the first has a line "Use for: word, word",
+/// which says when to show it.
 /// </summary>
 public static partial class MarkdownRagChunker
 {
     [GeneratedRegex(@"^##\s+\[(?<ref>[^\]]+)\]\s+(?<title>.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex SectionHeadingRegex();
+
+    [GeneratedRegex(@"^###\s+In short:\s+(?<title>.+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex ShortHeadingRegex();
+
+    private const string MoreHeading = "### More of the rule";
+    private const string UseForLabel = "Use for:";
 
     public static IReadOnlyList<RagDocumentChunk> ParseDocument(string markdown)
     {
@@ -41,6 +50,8 @@ public static partial class MarkdownRagChunker
         string? currentRef = null;
         string? currentTitle = null;
         var currentBody = new StringBuilder();
+        StringBuilder? moreBody = null;
+        var shortParts = new List<(string Title, StringBuilder Body)>();
 
         void FlushCurrent()
         {
@@ -49,13 +60,17 @@ public static partial class MarkdownRagChunker
                 return;
             }
 
-            var content = currentBody.ToString().Trim();
-            if (content.Length == 0)
+            var searchText = currentBody.ToString().Trim();
+            if (searchText.Length == 0)
             {
                 return;
             }
 
-            var hash = ComputeSha256($"{sourceId}|{currentRef}|{currentTitle}|{content}");
+            var content = $"{searchText}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
+
+            var parts = shortParts.Select((part, i) => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isFirst: i == 0)).ToArray();
+            var shortText = string.Concat(parts.Select(p => $"|{p.Title}|{string.Join(',', p.UseFor)}|{p.Words}"));
+            var hash = ComputeSha256($"{sourceId}|{currentRef}|{currentTitle}|{content}{shortText}");
             chunks.Add(new RagDocumentChunk(
                 SourceId: sourceId,
                 Collection: collection,
@@ -65,7 +80,12 @@ public static partial class MarkdownRagChunker
                 CanonicalUrl: canonicalUrl,
                 Licence: licence,
                 EffectiveDate: effectiveDate,
-                ContentHash: hash));
+                ContentHash: hash)
+            {
+                SearchText = searchText,
+                Where = metadata.GetValueOrDefault("where"),
+                ShortParts = parts
+            });
         }
 
         for (var i = bodyStartIndex; i < lines.Length; i++)
@@ -78,15 +98,53 @@ public static partial class MarkdownRagChunker
                 currentRef = match.Groups["ref"].Value.Trim();
                 currentTitle = match.Groups["title"].Value.Trim();
                 currentBody.Clear();
+                shortParts.Clear();
+                moreBody = null;
+            }
+            else if (currentRef is not null && ShortHeadingRegex().Match(line) is { Success: true } shortHeading)
+            {
+                shortParts.Add((shortHeading.Groups["title"].Value.Trim(), new StringBuilder()));
+            }
+            else if (line.TrimEnd() == MoreHeading && moreBody is null && shortParts.Count == 0)
+            {
+                moreBody = new StringBuilder();
+            }
+            else if (line.StartsWith("###", StringComparison.Ordinal))
+            {
+                // A mistyped heading would show in the full rule.
+                throw new FormatException($"Unknown or misplaced heading '{line}' in source '{sourceId}'. Expected '{MoreHeading}', then '### In short: Name'.");
             }
             else if (currentRef is not null)
             {
-                currentBody.AppendLine(line);
+                (shortParts.Count > 0 ? shortParts[^1].Body : moreBody ?? currentBody).AppendLine(line);
             }
         }
 
         FlushCurrent();
         return chunks;
+    }
+
+    private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isFirst)
+    {
+        var lines = body.Split('\n').Select(line => line.Trim()).ToArray();
+        string[] useFor =
+        [
+            .. lines
+                .Where(line => line.StartsWith(UseForLabel, StringComparison.Ordinal))
+                .SelectMany(line => line[UseForLabel.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        ];
+        var words = string.Join('\n', lines.Where(line => !line.StartsWith(UseForLabel, StringComparison.Ordinal))).Trim();
+        if (words.Length == 0)
+        {
+            throw new FormatException($"The short words '{title}' of '{sectionRef}' are empty.");
+        }
+
+        if (!isFirst && useFor.Length == 0)
+        {
+            throw new FormatException($"The short words '{title}' of '{sectionRef}' need a line '{UseForLabel}', or nothing ever shows them.");
+        }
+
+        return new ShortPart(title, useFor, words);
     }
 
     private static (Dictionary<string, string> Metadata, int BodyStartIndex) ParseFrontmatter(string[] lines)
