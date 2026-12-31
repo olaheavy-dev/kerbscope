@@ -98,8 +98,14 @@ public static partial class HybridRrfRanker
         var namesCategoryS = CategorySRegex().IsMatch(query);
         var queryTokens = Tokenize(OneSpelling.OfQuestion(query)).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
         var named = NamedReferences(query);
-        var matchableTokens = MatchableTokens(query, queryTokens, named);
+        // These help to find a passage, but they are not words of the question, so they do not count as such below.
+        var also = OneSpelling.AlsoAsks(query);
+        var matchableTokens = MatchableTokens(query, queryTokens, named).Concat(Tokenize(also)).Distinct(StringComparer.Ordinal).ToList();
         var queryTrigrams = BuildTrigramVector(OneSpelling.OfQuestion(query));
+
+        var notDenied = DenialRegex().Replace(query, " ");
+        var asked = $"{notDenied} {OneSpelling.AlsoAsks(notDenied)}";
+        var onlySecond = new HashSet<RagDocumentChunk>();
 
         var lexicalScored = corpus
             .Select((chunk, idx) =>
@@ -132,7 +138,7 @@ public static partial class HybridRrfRanker
         var lexicalMatchByIndex = lexicalScored.ToDictionary(x => x.Index, x => x);
         var semanticScoreByIndex = semanticScored.ToDictionary(x => x.Index, x => x.Score);
 
-        return corpus
+        var hits = corpus
             .Select((chunk, idx) =>
             {
                 var lexRank = lexicalRanks[idx];
@@ -147,8 +153,14 @@ public static partial class HybridRrfRanker
                      lex.MatchedSpecificToken &&
                      ((tokenCoverage >= 0.5 && lex.Score >= MinimumLexicalScore) || tokenCoverage >= 1.0));
                 // A right for one situation only, such as a car bought online, must not answer a question about a fault (#626).
-                var mayAnswer = chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(DenialRegex().Replace(query, " "), chunk.OnlyFor) || IsNamed(query, chunk, named);
+                var isAbout = chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(asked, chunk.OnlyFor) || IsNamed(query, chunk, named);
+                var mayAnswer = isAbout || ShortPart.HasOneOf(asked, chunk.SecondFor);
                 var hasSignal = mayAnswer && (hasLexicalSignal || semScore >= MinimumSemanticOnlyScore);
+                if (hasSignal && !isAbout)
+                {
+                    onlySecond.Add(chunk);
+                }
+
                 var rrf = hasSignal ? ComputeRrfScore(lexRank, semRank, rrfK) : 0.0;
 
                 return new RagSearchHit(
@@ -167,8 +179,26 @@ public static partial class HybridRrfRanker
             .OrderByDescending(h => NamesSection(h.Chunk, named))
             .ThenByDescending(h => h.Score)
             .ThenBy(h => h.LexicalRank)
-            .Take(topK)
             .ToList();
+
+        // "Delivery" and "no fault" do not say how the person bought the car. So such a rule comes straight after the first
+        // rule of law. It comes alone only when the person wants to return the car and no other rule fits.
+        var seconds = hits.Where(h => onlySecond.Contains(h.Chunk)).ToList();
+        hits.RemoveAll(h => onlySecond.Contains(h.Chunk));
+        if (hits.Count > 0 ? hits[0].Chunk.Collection == RagCollection.Statutes : ShortPart.HasOneOf(asked, ["return"]))
+        {
+            hits.InsertRange(Math.Min(1, hits.Count), seconds);
+        }
+
+        // The chat shows two. The 14 days of a car bought at a distance end before every other right, so they are one of them.
+        if (ShortPart.HasOneOf(asked, ["at a distance"]) && hits.FindIndex(h => h.Chunk.SecondFor.Count > 0) is > 1 and var late)
+        {
+            var note = hits[late];
+            hits.RemoveAt(late);
+            hits.Insert(1, note);
+        }
+
+        return hits.Take(topK).ToList();
     }
 
     private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);

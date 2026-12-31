@@ -58,7 +58,7 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\bcomplain(?:s|ed|ing|ts)?\b", Options)]
     private static partial Regex Complain();
 
-    [GeneratedRegex(@"\b(?:tele)?phoned?\b", Options)]
+    [GeneratedRegex(@"\btelephone\b", Options)]
     private static partial Regex Phone();
 
     [GeneratedRegex(@"\bon[\s-]line\b", Options)]
@@ -88,6 +88,50 @@ internal static partial class OneSpelling
     /// question about a dealer.
     /// </summary>
     public static string OfQuestion(string text) => Dealer().Replace(TotalLoss().Replace(Of(text), "insurer writeoff"), "dealer");
+
+    /// <summary>Words of our passages for what a question describes in other words, such as "cancel" for "changed my mind".</summary>
+    public static string AlsoAsks(string text)
+    {
+        text = Of(text);
+        string?[] also =
+        [
+            GiveBack().IsMatch(text) ? Early().IsMatch(text) && !ContractHire().IsMatch(text) ? "terminate" : "return" : null,
+            ChangedMind().IsMatch(text) ? "cancel" : null,
+            HomeDelivery().IsMatch(text) ? "distance delivery" : null,
+            BoughtAtADistance().IsMatch(text) ? "at a distance online" : null
+        ];
+        return string.Join(' ', also.Where(words => words is not null));
+    }
+
+    // Personal contract hire is a lease. The right to end a hire purchase agreement early does not cover it.
+    [GeneratedRegex(@"\b(?:pch|contract[\s-]+hire|leas(?:e|ed|ing))\b", Options)]
+    private static partial Regex ContractHire();
+
+    [GeneratedRegex(@"\bearly\b", Options)]
+    private static partial Regex Early();
+
+    [GeneratedRegex(@"\bhome[\s-]+delivery\b|\bdelivered\s+to\s+(?:my|our)\s+(?:home|house|door|address)\b", Options)]
+    private static partial Regex HomeDelivery();
+
+    [GeneratedRegex(@"\b(?:hand|handed|handing|give|gave|giving|send|sending)\s+(?!me\b|us\b)(?:\w+\s+){0,4}back\b", Options)]
+    private static partial Regex GiveBack();
+
+    [GeneratedRegex(@"\bchang(?:e|ed|ing)\s+(?:(?:my|our)\s+)?minds?\b", Options)]
+    private static partial Regex ChangedMind();
+
+    private const string Buying = @"\b(?:buy|buying|bought|order|ordered|ordering|purchased?|pay|paying|paid|deposit|reserved?)\b";
+
+    private const string Channel = @"(?:by|over|on|via|through|using|with|from|in)\s+(?:(?:the|a|an|my|their|his|her|dealer['’]?s?)\s+){0,2}(?:phone|app|website)\b";
+
+    // A way to buy, not a word: people also phone a dealer about a fault, and see a car online before they visit. So a phone,
+    // an app or a website counts only beside a word about buying, with no new clause between them.
+    [GeneratedRegex(
+        @"(?<!\b(?:saw|seen|see|found|find|advert|advertised|listed|looked|looking|reviews?)\s+(?:\w+\s+){0,4})\b(?:online|internet)\b" +
+        @"|\bunseen\b|\bwithout\s+(?:\w+\s+){0,2}(?:seeing|viewing|visiting|seen|viewed|visited)\b" +
+        @"|\bdistance[\s-]+(?:sales?|sell(?:ing|er)?|contracts?|buying|purchases?)\b|\bat\s+a\s+distance\b" +
+        "|" + Buying + @"(?:\s+(?!(?:and|but|then|so|when|after|is|was|he|she|they|dealer|said|says|told)\b)[\w£,.]+){0,6}?\s+" + Channel +
+        "|" + Channel + @"[\s,]+(?:(?:i|we|have|had|just)\s+){0,3}" + Buying, Options)]
+    private static partial Regex BoughtAtADistance();
 
     public static string Of(string text)
     {

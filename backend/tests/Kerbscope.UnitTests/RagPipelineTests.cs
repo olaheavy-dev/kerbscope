@@ -246,6 +246,94 @@ public sealed class RagPipelineTests
         Assert.Equal(expected, hits[0].Chunk.SectionRef);
     }
 
+    private static readonly string[] FaultWords = ["faulty", "a fault", "engine failed", "gearbox gone", "broke down", "reject it", "refund for a fault"];
+
+    public static TheoryData<string> WaysToBuyAtADistance =>
+    [
+        "bought online", "bought on-line", "bought on the internet", "bought over the phone", "bought a used car by phone", "ordered by telephone",
+        "paid on the website", "bought through an app", "over the phone I bought a car", "bought unseen", "bought without seeing it", "bought without viewing it",
+        "distance sale"
+    ];
+
+    // The 14 days end before every other right, so a person who can have them must see them.
+    [Theory]
+    [MemberData(nameof(WaysToBuyAtADistance))]
+    [InlineData("home delivery car")]
+    [InlineData("delivered to my home")]
+    public async Task EachWayToBuyAtADistanceFindsThe14Days(string way)
+    {
+        var store = CreateSeedStore();
+        foreach (var wish in (string[])["changed my mind", "changed mind", "return", "return it", "cancel", "can I cancel", "want to give it back"])
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest($"{way} {wish}", TopK: 2));
+            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), $"{way} {wish}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(WaysToBuyAtADistance))]
+    public async Task AFaultInACarBoughtAtADistanceStillFindsThe14Days(string way)
+    {
+        var store = CreateSeedStore();
+        foreach (var fault in FaultWords)
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest($"{way} {fault}", TopK: 2));
+            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), $"{way} {fault}");
+        }
+    }
+
+    // People phone a dealer about a fault, and see a car online before they visit. Those words say nothing about how they bought it.
+    [Theory]
+    [InlineData("i phoned the dealer")]
+    [InlineData("dealer not answering phone")]
+    [InlineData("the dealer said on the telephone")]
+    [InlineData("bought it and spoke to the dealer on the phone")]
+    [InlineData("the app says")]
+    [InlineData("the dealer's website says")]
+    [InlineData("saw the car online")]
+    [InlineData("the dealership")]
+    [InlineData("the buyer")]
+    [InlineData("stopping distance")]
+    [InlineData("cooling system")]
+    [InlineData("delivery")]
+    [InlineData("the day after delivery")]
+    [InlineData("home delivery")]
+    [InlineData("14 days after")]
+    [InlineData("no fault found")]
+    public async Task AWordOfTheOnlineNoteDoesNotHideTheRulesOnFaults(string words)
+    {
+        var store = CreateSeedStore();
+        foreach (var question in FaultWords.SelectMany(fault => new[] { $"{words} {fault}", $"{fault} {words}" }))
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 2));
+            Assert.True(hits.Count == 0 || hits[0].Chunk.SectionRef != "CCR 2013 reg.29", question);
+        }
+    }
+
+    [Theory]
+    [InlineData("i phoned the dealer to reject the car")]
+    [InlineData("dealer won't pick up the phone faulty car")]
+    [InlineData("home delivery car faulty engine")]
+    [InlineData("faulty car on delivery")]
+    [InlineData("gearbox gone the day after home delivery")]
+    public async Task TheThirtyDaysComeFirstForAFaultyCar(string question) =>
+        Assert.Equal("CRA 2015 s.22", (await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)))[0].Chunk.SectionRef);
+
+    [Theory]
+    [InlineData("return car no fault", "CCR 2013 reg.29")]
+    [InlineData("home delivery car return", "CCR 2013 reg.29")]
+    [InlineData("how do i hand back my pcp car", "CCA 1974 s.99")]
+    [InlineData("Can I hand my PCP car back early?", "CCA 1974 s.99")]
+    public async Task ARuleThatIsNotTheOnlyOneIsStillThere(string question, string expected) =>
+        Assert.Contains(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef == expected);
+
+    [Theory]
+    [InlineData("end my pch early")]
+    [InlineData("can I hand my pch car back early")]
+    [InlineData("my car is on pch, how much do I owe")]
+    public async Task ContractHireIsNoHirePurchase(string question) =>
+        Assert.DoesNotContain(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef is "CCA 1974 s.99" or "CCA 1974 s.100");
+
     [Theory]
     [InlineData("What do CRA 22 and 24 say?")]
     [InlineData("What do CRA s22 and s24 say?")]

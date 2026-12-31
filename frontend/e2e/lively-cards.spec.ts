@@ -25,7 +25,7 @@ function passage(file: string, ref: string, ...names: string[]) {
   const [heading = ""] = section.split("\n");
   const [content = "", ...short] = section
     .slice(heading.length)
-    .replace(/^Only for: .+$/m, "")
+    .replace(/^(Only|Second) for: .+$/gm, "")
     .split(/^### In short: /m);
   const parts = short.map((part) => {
     const [title = "", ...lines] = part.split("\n");

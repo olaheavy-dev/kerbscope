@@ -36,6 +36,11 @@ public sealed record RagDocumentChunk(
     /// </summary>
     public IReadOnlyList<string> OnlyFor { get; init; } = [];
 
+    /// <summary>
+    /// With one of these words and none of <see cref="OnlyFor"/>, the passage can come second, after another rule of law.
+    /// </summary>
+    public IReadOnlyList<string> SecondFor { get; init; } = [];
+
     /// <summary>Where in the UK the passage applies, from "where:" at the top of its file. It can hold a Markdown link.</summary>
     public string? Where { get; init; }
 

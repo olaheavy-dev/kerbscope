@@ -10,6 +10,7 @@ namespace Kerbscope.Core.Rag;
 /// section headings ("## [SECTION_REF] Title") so statutory clauses and MOT
 /// inspection items remain intact rather than being severed at fixed token counts.
 /// A line "Only for: word, word" under a heading keeps search from giving the passage to a question about something else.
+/// "Second for: word, word" lets it come after another rule of law.
 /// "### More of the rule" begins the end of the full text. People read it, and search and the AI do not.
 /// "### In short: Name" begins a part in short words. When there is more than one, each has a line "Use for: word, word"
 /// with the words that name its subject, and the most dangerous one is first. A part with no other line has no approved
@@ -28,6 +29,7 @@ public static partial class MarkdownRagChunker
     private const string MoreHeading = "### More of the rule";
     private const string UseForLabel = "Use for:";
     private const string OnlyForLabel = "Only for:";
+    private const string SecondForLabel = "Second for:";
 
     [GeneratedRegex(@"^(?<label>Use for|Until (?<day>\d{4}-\d{2}-\d{2})|Link|Free advice): *(?<value>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex LabelledLineRegex();
@@ -63,6 +65,7 @@ public static partial class MarkdownRagChunker
         var currentBody = new StringBuilder();
         StringBuilder? moreBody = null;
         IReadOnlyList<string> onlyFor = [];
+        IReadOnlyList<string> secondFor = [];
         var shortParts = new List<(string Title, StringBuilder Body)>();
 
         void FlushCurrent()
@@ -104,7 +107,8 @@ public static partial class MarkdownRagChunker
                 SearchText = searchText,
                 Where = metadata.GetValueOrDefault("where"),
                 ShortParts = parts,
-                OnlyFor = onlyFor
+                OnlyFor = onlyFor,
+                SecondFor = secondFor
             });
         }
 
@@ -121,6 +125,7 @@ public static partial class MarkdownRagChunker
                 shortParts.Clear();
                 moreBody = null;
                 onlyFor = [];
+                secondFor = [];
             }
             else if (currentRef is not null && ShortHeadingRegex().Match(line) is { Success: true } shortHeading)
             {
@@ -133,6 +138,10 @@ public static partial class MarkdownRagChunker
             else if (currentRef is not null && line.StartsWith(OnlyForLabel, StringComparison.Ordinal))
             {
                 onlyFor = SplitWords(line[OnlyForLabel.Length..]);
+            }
+            else if (currentRef is not null && line.StartsWith(SecondForLabel, StringComparison.Ordinal))
+            {
+                secondFor = SplitWords(line[SecondForLabel.Length..]);
             }
             else if (line.StartsWith("###", StringComparison.Ordinal))
             {

@@ -40,7 +40,7 @@ If you paid any part by credit card, you may also be able to claim from the card
 
 ## [CCA 1974 s.99] Right to Voluntary Termination on HP and PCP
 
-Only for: finance, financed, hp, pcp, pch, hire purchase, loan, agreement, balloon, voluntary, vt, terminate, terminated, terminating, termination, borrower, lender, arrears, instalment, instalments, monthly payments, payments left, half, hand it back, hand back, give it back, give back, early
+Only for: finance, financed, hp, pcp, hire purchase, loan, agreement, balloon, voluntary, vt, terminate, terminated, terminating, termination, borrower, lender, arrears, instalment, instalments, monthly payments, payments left, half
 
 Section 99 of the Consumer Credit Act 1974 grants a borrower the statutory right to terminate a regulated Hire Purchase or Personal Contract Purchase agreement at any time before the final payment falls due by giving written notice to the lender; the borrower must then return the vehicle. This way to end the agreement early is called Voluntary Termination.
 
@@ -58,7 +58,7 @@ If the car is faulty, check your other rights first: ending the finance early do
 
 ## [CCA 1974 s.100] What a borrower may owe on Voluntary Termination: up to half, plus damage and any arrears above half
 
-Only for: finance, financed, hp, pcp, pch, hire purchase, loan, agreement, balloon, voluntary, vt, terminate, terminated, terminating, termination, borrower, lender, arrears, instalment, instalments, monthly payments, payments left, half, amount payable, total amount
+Only for: finance, financed, hp, pcp, hire purchase, loan, agreement, balloon, voluntary, vt, terminate, terminated, terminating, termination, borrower, lender, arrears, instalment, instalments, monthly payments, payments left, half, amount payable, total amount
 
 Under Section 100(1), a borrower's additional termination payment on Voluntary Termination is capped at the amount needed (if any) to bring total sums paid and sums already due immediately before termination up to 50% of the Total Amount Payable shown on the regulated credit agreement (including deposit, instalments, interest, fees (but not penalties or damages for a breach, section 189(1)), and any optional final balloon payment on a PCP), unless the agreement sets a smaller payment or none.
 
