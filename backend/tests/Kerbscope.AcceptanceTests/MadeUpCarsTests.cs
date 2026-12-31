@@ -134,7 +134,7 @@ public sealed class MadeUpCarsTests
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", "anyone");
 
-        Assert.Equal(expected, (await client.GetAsync("/v1/cases/status")).StatusCode);
+        Assert.Equal(expected, (await client.GetAsync("/v1/cases/list")).StatusCode);
     }
 
     [Fact]

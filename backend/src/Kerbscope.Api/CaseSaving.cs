@@ -98,27 +98,32 @@ public static class CaseSaving
     private static string? Recorded(string value) =>
         string.IsNullOrWhiteSpace(value) || value.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ? null : value;
 
+    public static Task<T?> TrySaveAsync<T>(Func<CancellationToken, Task<T>> save, ILogger logger, CancellationToken ct)
+        where T : class =>
+        // "May", because the database can finish the write after we stop waiting.
+        TryAsync(
+            save,
+            (kind, state) => logger.LogError("Something may not have been saved ({ExceptionType} {SqlState}).", kind, state),
+            ct);
+
     /// <summary>
-    /// The save's result, or null when it did not work in time. Only the kind of error is logged, because its text
+    /// The call's result, or null when it did not work in time. Only the kind of error is logged, because its text
     /// can hold a number plate or a question.
     /// </summary>
-    public static async Task<T?> TrySaveAsync<T>(Func<CancellationToken, Task<T>> save, ILogger logger, CancellationToken ct)
+    public static async Task<T?> TryAsync<T>(
+        Func<CancellationToken, Task<T>> call, Action<string, string?> log, CancellationToken ct)
         where T : class
     {
         try
         {
             // A frozen database can take a minute to react to the token, so the wait has its own limit.
-            return await RunAsync(save, ct).WaitAsync(LongestWait, ct);
+            return await RunAsync(call, ct).WaitAsync(LongestWait, ct);
         }
         catch (Exception error)
         {
-            // After a cancel, only the cancel goes on. The save's own error can hold private text.
+            // After a cancel, only the cancel goes on. The call's own error can hold private text.
             ct.ThrowIfCancellationRequested();
-            // "May", because the database can finish the write after we stop waiting.
-            logger.LogError(
-                "Something may not have been saved ({ExceptionType} {SqlState}).",
-                error.GetType().Name,
-                (error as DbException)?.SqlState);
+            log(error.GetType().Name, (error as DbException)?.SqlState);
             return null;
         }
     }

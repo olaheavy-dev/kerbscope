@@ -3,6 +3,7 @@ using Kerbscope.Core.Verifiers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Kerbscope.Infrastructure.Persistence;
 
@@ -12,8 +13,9 @@ namespace Kerbscope.Infrastructure.Persistence;
 /// </summary>
 public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IAsyncDisposable, IDisposable
 {
-    // A car is checked a few times and not hundreds, so this only stops a list from having no end.
-    private const int MostRuns = 200;
+    // The first number of the two that name a person's lock. The lock of migrate uses one long number, and
+    // PostgreSQL keeps the two kinds apart, so they can never be the same lock.
+    private const int OwnerLocks = 1;
 
     private readonly string _connectionString;
     private readonly PooledDbContextFactory<KerbscopeDbContext> _database;
@@ -44,6 +46,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         var now = DateTimeOffset.UtcNow;
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockAsync(db, [trimmedOwner], cancellationToken);
         var caseId = Guid.NewGuid();
         // After an outage only a fuller save stays. A row with no checked_on holds no saved car yet: a saved
         // conversation made it. A save that was made without DVSA too is replaced.
@@ -72,6 +75,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
             cancellationToken);
         if (written > 0)
         {
+            await transaction.CommitAsync(cancellationToken);
             return new SaveCarResult(car with { RegistrationNumber = reg }, KeptEarlier: false);
         }
 
@@ -82,6 +86,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 row.RegistrationNumber, row.VehicleSource!, row.MotSource!, row.Make, row.Model,
                 row.MotExpiryDate, row.CheckedOn!.Value))
             .SingleAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new SaveCarResult(kept, KeptEarlier: true);
     }
 
@@ -99,7 +104,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         var ids = runs.Select(run => run.RunId).ToArray();
         var owners = runs.Select(run => run.OwnerId.Trim()).ToArray();
         var cars = runs.Select(run => JevVerifiers.NormaliseRegistration(run.RegistrationNumber))
-            .Select(reg => string.IsNullOrWhiteSpace(reg) ? "GENERAL" : reg)
+            .Select(reg => string.IsNullOrWhiteSpace(reg) ? SavedCases.NoCar : reg)
             .ToArray();
         var agentIds = runs.Select(run => run.AgentId).ToArray();
         var agentNames = runs.Select(run => run.AgentName).ToArray();
@@ -115,8 +120,8 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         var now = DateTimeOffset.UtcNow;
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
-        // One statement, so all of it is saved or none. PostgreSQL adds the runs first and then the cars, because
-        // nothing reads "car". Each comes in one order, so two saves at once cannot lock each other out. A run that is
+        await using var transaction = await LockAsync(db, owners, cancellationToken);
+        // One statement, so all of it is saved or none. The person's lock makes two saves take turns. A run that is
         // saved already stays, which "Add" with SaveChanges cannot say.
         await db.Database.ExecuteSqlAsync(
             $"""
@@ -132,7 +137,6 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 -- A car moves to the top of the list only for an answer that was not saved before.
                 WHERE NOT EXISTS (SELECT 1 FROM vehicle_case_runs AS saved WHERE saved.run_id = run.run_id)
                 GROUP BY owner_id, registration_number
-                ORDER BY owner_id, registration_number
                 ON CONFLICT (owner_id, registration_number) DO UPDATE SET
                     updated_at = GREATEST(vehicle_case_files.updated_at, EXCLUDED.updated_at)
             )
@@ -141,10 +145,54 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 status, user_message, summary, requires_human_approval, draft_letter, created_at
             )
             SELECT * FROM run
-            ORDER BY run_id
             ON CONFLICT (run_id) DO NOTHING;
             """,
             cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        var owner = ownerId.Trim();
+        var reg = JevVerifiers.NormaliseRegistration(registrationNumber);
+
+        await using var db = await _database.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockAsync(db, [owner], cancellationToken);
+        // Its runs go with it, by the foreign key.
+        await db.CaseFiles
+            .Where(row => row.OwnerId == owner && row.RegistrationNumber == reg)
+            .ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        var owner = ownerId.Trim();
+
+        await using var db = await _database.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockAsync(db, [owner], cancellationToken);
+        await db.CaseFiles.Where(row => row.OwnerId == owner).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Every write of a person's saved records starts here, so a save and a delete take turns and the later one wins.
+    /// The lock ends with the transaction. It is taken before the write, which then sees all that an earlier one did.
+    /// </summary>
+    private static async Task<IDbContextTransaction> LockAsync(
+        KerbscopeDbContext db, string[] owners, CancellationToken cancellationToken)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // In one order, when a list has more than one person.
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            SELECT pg_advisory_xact_lock({OwnerLocks}, hashtext(owner_id))
+            FROM (SELECT DISTINCT owner_id FROM unnest({owners}) AS o(owner_id) ORDER BY owner_id) AS people
+            """,
+            cancellationToken);
+        return transaction;
     }
 
     public async Task<VehicleCaseFileRecord?> GetCaseAsync(
@@ -186,9 +234,13 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
             .AsNoTracking()
             .Where(row => row.OwnerId == ownerId && row.RegistrationNumber == reg)
             .OrderByDescending(row => row.CreatedAt)
-            .Take(MostRuns)
+            .Take(VehicleCaseFileRecord.MostRuns)
             .ToListAsync(cancellationToken);
         runs.Reverse();
+        // Only a full read can have left some out, so only then are they counted.
+        var count = runs.Count < VehicleCaseFileRecord.MostRuns
+            ? runs.Count
+            : await db.CaseRuns.CountAsync(row => row.OwnerId == ownerId && row.RegistrationNumber == reg, cancellationToken);
 
         return new VehicleCaseFileRecord(
             file.CaseId,
@@ -207,30 +259,29 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                     row.RunId, row.OwnerId, row.RegistrationNumber, row.AgentId, row.AgentName, row.Intent,
                     row.ReasonCode, row.Status, row.UserMessage, row.Summary, row.RequiresHumanApproval,
                     row.DraftLetter, row.CreatedAt))
-            ]);
+            ])
+        {
+            RunCount = count
+        };
     }
 
-    public async Task<IReadOnlyList<VehicleCaseSummaryRecord>> ListRecentCasesAsync(
-        string ownerId,
-        int limit = 25,
-        CancellationToken cancellationToken = default)
+    public async Task<SavedCases> ListSavedAsync(string ownerId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(ownerId))
         {
-            return [];
+            return new SavedCases([], HasMore: false, AnswersWithNoCar: 0);
         }
-
-        var bounded = Math.Clamp(limit, 1, 50);
 
         var owner = ownerId.Trim();
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
         // A query of its own inside the select, so the count is a part of the one statement.
         IQueryable<CaseRunRow> allRuns = db.CaseRuns;
-        return await db.CaseFiles
+        // One more than the list holds, which says whether there are older ones.
+        var cars = await db.CaseFiles
             .AsNoTracking()
-            .Where(file => file.OwnerId == owner)
+            .Where(file => file.OwnerId == owner && file.RegistrationNumber != SavedCases.NoCar)
             .OrderByDescending(file => file.UpdatedAt)
-            .Take(bounded)
+            .Take(SavedCases.MostCars + 1)
             .Select(file => new VehicleCaseSummaryRecord(
                 file.CaseId,
                 file.OwnerId,
@@ -244,6 +295,10 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 file.MotExpiryDate,
                 file.CheckedOn))
             .ToListAsync(cancellationToken);
+        var withNoCar = await db.CaseRuns
+            .CountAsync(run => run.OwnerId == owner && run.RegistrationNumber == SavedCases.NoCar, cancellationToken);
+
+        return new SavedCases([.. cars.Take(SavedCases.MostCars)], cars.Count > SavedCases.MostCars, withNoCar);
     }
 
     public ValueTask DisposeAsync()

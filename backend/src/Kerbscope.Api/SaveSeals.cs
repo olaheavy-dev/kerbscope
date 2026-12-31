@@ -20,7 +20,7 @@ public sealed class SaveSeals(TimeProvider clock)
     private const string RecallCardReason = "recall-card";
 
     /// <summary>As many as the plate box takes (maxLength in PlateInput.tsx), which no plate needs.</summary>
-    private const int LongestPlate = 10;
+    public const int LongestPlate = 10;
 
     private static readonly TimeSpan LongestGood = TimeSpan.FromHours(24);
 

@@ -77,7 +77,7 @@ public sealed class ScopeApiTests
         Assert.Empty(result.GetProperty("citations").EnumerateArray());
         Assert.Equal(1, ai.Calls);
 
-        using var lookup = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = "YP17 KRI" });
+        using var lookup = await client.PostAsJsonAsync("/v1/cases/open-car", new { registrationNumber = "YP17 KRI" });
         Assert.Equal(HttpStatusCode.NotFound, lookup.StatusCode);
     }
 }

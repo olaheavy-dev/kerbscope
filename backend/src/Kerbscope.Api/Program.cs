@@ -319,6 +319,21 @@ if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = _ => Task.CompletedTask });
 
 app.MapDefaultEndpoints();
+// What a person saved must not stay in a browser or a cache. Here, so it holds for every status, also for one that
+// comes before the endpoint runs.
+app.Use((context, next) =>
+{
+    if (context.GetEndpoint()?.Metadata.GetMetadata<NotKept>() is not null)
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+
+    return next(context);
+});
 app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
@@ -648,59 +663,70 @@ app.MapPost("/v1/cases/save-conversation", async (
     .WithMetadata(new VisitorLimit(VisitorAction.Save), BodyLimits.Conversation)
     .Produces(StatusCodes.Status204NoContent);
 
-app.MapGet("/v1/cases/status", async (
+// What a person saved (#565). A number plate comes only in a body, and never in an address.
+app.MapGet("/v1/cases/list", async (
     HttpContext httpContext,
     IVehicleCaseMemoryStore caseStore,
     IHostEnvironment env,
     CancellationToken ct) =>
-{
-    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    if (ownerId is null)
-    {
-        return Results.Unauthorized();
-    }
+    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+        ? await SavedRecords.ListAsync(caseStore, ownerId, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("ListSavedCars").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<SavedCarsResponse>();
 
-    var recent = await caseStore.ListRecentCasesAsync(ownerId, limit: 25, ct);
-    return Results.Ok(new
-    {
-        storageMode = caseStore.StorageMode,
-        recentCaseCount = recent.Count
-    });
-}).WithName("CaseMemoryStatus");
-
-app.MapPost("/v1/cases/lookup", async (
+app.MapPost("/v1/cases/open-car", async (
     HttpContext httpContext,
     VehicleAuditRequest req,
     IVehicleCaseMemoryStore caseStore,
     IHostEnvironment env,
     CancellationToken ct) =>
-{
-    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    if (ownerId is null)
-    {
-        return Results.Unauthorized();
-    }
+    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+        ? await SavedRecords.OpenCarAsync(caseStore, ownerId, req.RegistrationNumber, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("OpenSavedCar").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<OpenCarResponse>();
 
-    if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
-    {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.RegistrationNumber)] = ["A UK vehicle registration number is required."]
-        });
-    }
+app.MapGet("/v1/cases/no-car", async (
+    HttpContext httpContext,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+        ? await SavedRecords.OpenNoCarAsync(caseStore, ownerId, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("OpenSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save), new NotKept()).Produces<SavedAnswersResponse>();
 
-    var record = await caseStore.GetCaseAsync(ownerId, req.RegistrationNumber, ct);
-    if (record is null)
-    {
-        return Results.NotFound(new { error = "No persisted case file found for that registration." });
-    }
+app.MapPost("/v1/cases/delete-car", async (
+    HttpContext httpContext,
+    VehicleAuditRequest req,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+        ? await SavedRecords.DeleteCarAsync(caseStore, ownerId, req.RegistrationNumber, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("DeleteSavedCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
 
-    return Results.Ok(new
-    {
-        storageMode = caseStore.StorageMode,
-        caseFile = record
-    });
-}).WithName("LookupCaseFile");
+app.MapPost("/v1/cases/delete-no-car", async (
+    HttpContext httpContext,
+    NoFields _,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+        ? await SavedRecords.DeleteNoCarAsync(caseStore, ownerId, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("DeleteSavedAnswersWithNoCar").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
+
+app.MapPost("/v1/cases/delete-all", async (
+    HttpContext httpContext,
+    NoFields _,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+    ResolveAuthenticatedOwnerId(httpContext, env) is { } ownerId
+        ? await SavedRecords.DeleteAllAsync(caseStore, ownerId, app.Logger, ct)
+        : Results.Unauthorized())
+    .WithName("DeleteAllSaved").WithMetadata(new VisitorLimit(VisitorAction.Save)).Produces(StatusCodes.Status204NoContent);
 
 if (mcpEndpointOn)
 {

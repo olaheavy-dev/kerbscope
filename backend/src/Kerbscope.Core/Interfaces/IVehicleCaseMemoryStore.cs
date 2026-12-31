@@ -27,7 +27,14 @@ public sealed record VehicleCaseFileRecord(
     DateOnly? CheckedOn,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<VehicleCaseRunRecord> Runs);
+    IReadOnlyList<VehicleCaseRunRecord> Runs)
+{
+    /// <summary>The most runs that a read of one car gives: the newest.</summary>
+    public const int MostRuns = 200;
+
+    /// <summary>All the saved runs, which can be more than <see cref="Runs"/>.</summary>
+    public int RunCount { get; init; }
+}
 
 public sealed record VehicleCaseSummaryRecord(
     Guid CaseId,
@@ -41,6 +48,16 @@ public sealed record VehicleCaseSummaryRecord(
     string? Model,
     DateOnly? MotExpiryDate,
     DateOnly? CheckedOn);
+
+/// <param name="Cars">The newest first. One with no <c>CheckedOn</c> holds only a saved conversation.</param>
+/// <param name="HasMore">True when older cars are saved too.</param>
+public sealed record SavedCases(IReadOnlyList<VehicleCaseSummaryRecord> Cars, bool HasMore, int AnswersWithNoCar)
+{
+    public const int MostCars = 50;
+
+    /// <summary>Stands in place of a number plate for the answers about no car.</summary>
+    public const string NoCar = "GENERAL";
+}
 
 /// <summary>
 /// Our short result of one check, which a saved car keeps until the person deletes it. It never holds the
@@ -92,8 +109,14 @@ public interface IVehicleCaseMemoryStore
         string registrationNumber,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<VehicleCaseSummaryRecord>> ListRecentCasesAsync(
-        string ownerId,
-        int limit = 25,
-        CancellationToken cancellationToken = default);
+    /// <summary>The newest saved cars, and how many answers with no car there are.</summary>
+    Task<SavedCases> ListSavedAsync(string ownerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes one car with its answers. <see cref="SavedCases.NoCar"/> deletes the answers with no car. Nothing
+    /// happens when the person has no such car.
+    /// </summary>
+    Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default);
+
+    Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default);
 }

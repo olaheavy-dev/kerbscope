@@ -318,7 +318,13 @@ public sealed partial class DatabaseStepTests
         await cases.AppendAgentRunsAsync([run]);
         await cases.AppendAgentRunsAsync([run]);
         Assert.Single((await cases.GetCaseAsync("owner", "AA19 AAA"))!.Runs);
-        Assert.Single(await cases.ListRecentCasesAsync("owner"));
+        Assert.Single((await cases.ListSavedAsync("owner")).Cars);
+        // The runs go with their car by the foreign key, which needs no right of the app's role on them.
+        await cases.DeleteCarAsync("owner", "AA19 AAA");
+        Assert.Equal("0", await schema.ReadAsync("SELECT (SELECT count(*) FROM vehicle_case_files) + (SELECT count(*) FROM vehicle_case_runs)"));
+        await cases.AppendAgentRunsAsync([run]);
+        await cases.DeleteAllAsync("owner");
+        Assert.Equal("0", await schema.ReadAsync("SELECT (SELECT count(*) FROM vehicle_case_files) + (SELECT count(*) FROM vehicle_case_runs)"));
 
         foreach (var forbidden in (string[])
                  [
@@ -327,7 +333,7 @@ public sealed partial class DatabaseStepTests
                      "DROP TABLE answer_ratings",
                      "TRUNCATE ai_spend_days",
                      "DELETE FROM ai_spend_days",
-                     "DELETE FROM vehicle_case_files",
+                     "DELETE FROM vehicle_case_runs",
                      "UPDATE vehicle_case_runs SET status = 'x'",
                      "DELETE FROM \"__EFMigrationsHistory\""
                  ])
@@ -350,6 +356,9 @@ public sealed partial class DatabaseStepTests
         var app = await schema.MakeAppRoleAsync();
         await schema.RunAsync($"REVOKE UPDATE ON answer_ratings FROM {schema.Role}");
         AssertStops(app, "may not UPDATE answer_ratings");
+        // The right that a release for deleting needs before it starts (#565).
+        await schema.RunAsync($"REVOKE DELETE ON vehicle_case_files FROM {schema.Role}");
+        AssertStops(app, "may not DELETE vehicle_case_files");
 
         await schema.RunAsync($"REVOKE USAGE ON SCHEMA {schema.Name} FROM {schema.Role}");
         AssertStops(app, $"this database role may not use the schema {schema.Name}");
@@ -567,7 +576,7 @@ public sealed partial class DatabaseStepTests
         var runs = (await store.GetCaseAsync("owner", "AA19AAA"))!.Runs;
 
         Assert.Equal(Enumerable.Range(5, 200).Select(i => $"{i}"), runs.Select(run => run.UserMessage));
-        Assert.Equal(205, Assert.Single(await store.ListRecentCasesAsync("owner")).RunCount);
+        Assert.Equal(205, Assert.Single((await store.ListSavedAsync("owner")).Cars).RunCount);
     }
 
     [DatabaseFact]

@@ -170,7 +170,7 @@ public sealed partial class DatabaseAccessTests
             Assert.Equal(
                 ("mock", "FORD", "FIESTA", new DateOnly(2027, 3, 13), new DateOnly(2026, 12, 22)),
                 (read.MotSource, read.Make, read.Model, read.MotExpiryDate, read.CheckedOn));
-            var summary = Assert.Single(await cases.ListRecentCasesAsync("owner"));
+            var summary = Assert.Single((await cases.ListSavedAsync("owner")).Cars);
             Assert.Equal(("FORD", read.MotExpiryDate, read.CheckedOn), (summary.Make, summary.MotExpiryDate, summary.CheckedOn));
 
             await using var records = admin.CreateCommand(
@@ -214,7 +214,8 @@ public sealed partial class DatabaseAccessTests
             // PostgreSQL cannot keep the null letter, so the last run fails the statement.
             await Assert.ThrowsAsync<PostgresException>(
                 () => cases.AppendAgentRunsAsync([first, general, Run("LD21VWI") with { Summary = "\0" }]));
-            Assert.Empty(await cases.ListRecentCasesAsync("owner"));
+            var nothing = await cases.ListSavedAsync("owner");
+            Assert.Equal((0, 0), (nothing.Cars.Count, nothing.AnswersWithNoCar));
 
             var before = DateTimeOffset.UtcNow.AddSeconds(-1);
             await cases.AppendAgentRunsAsync([later, general, first]);
@@ -245,7 +246,7 @@ public sealed partial class DatabaseAccessTests
             }
 
             Assert.Equal(200, (await cases.GetCaseAsync("owner", "MK15CLI"))!.Runs.Count);
-            Assert.Equal(5_000, (await cases.ListRecentCasesAsync("owner")).Single(c => c.RegistrationNumber == "MK15CLI").RunCount);
+            Assert.Equal(5_000, ((await cases.ListSavedAsync("owner")).Cars).Single(c => c.RegistrationNumber == "MK15CLI").RunCount);
         }
         finally
         {
@@ -301,14 +302,18 @@ public sealed partial class DatabaseAccessTests
                 await cases.AppendAgentRunsAsync([Run(plate), Run(plate)]);
             }
 
-            // One statement saves. When an earlier save stays, a second one reads it.
-            await Sends(1, () => cases.SaveCarAsync("owner", Car("AA19AAA")));
-            await Sends(2, () => cases.SaveCarAsync("owner", Car("AA19AAA"), keepSavedCheck: true));
+            // Each write takes the person's lock first. One statement then saves. When an earlier save stays, one more
+            // reads it.
+            await Sends(2, () => cases.SaveCarAsync("owner", Car("AA19AAA")));
+            await Sends(3, () => cases.SaveCarAsync("owner", Car("AA19AAA"), keepSavedCheck: true));
             // One statement, however many runs and cars.
-            await Sends(1, () => cases.AppendAgentRunsAsync([Run("AA19AAA"), Run("BB19BBI"), Run("")]));
+            await Sends(2, () => cases.AppendAgentRunsAsync([Run("AA19AAA"), Run("BB19BBI"), Run("")]));
             await Sends(2, () => cases.GetCaseAsync("owner", "AA19AAA"));
             await Sends(1, () => cases.GetCaseAsync("owner", "ZZ19ZZI"));
-            await Sends(1, async () => Assert.Equal(4, (await cases.ListRecentCasesAsync("owner")).Count));
+            // The cars, and the answers with no car.
+            await Sends(2, async () => Assert.Equal(3, (await cases.ListSavedAsync("owner")).Cars.Count));
+            await Sends(2, () => cases.DeleteCarAsync("owner", "AA19AAA"));
+            await Sends(2, () => cases.DeleteAllAsync("owner"));
         }
         finally
         {

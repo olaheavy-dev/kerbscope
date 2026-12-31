@@ -32,11 +32,19 @@ GRANT USAGE ON SCHEMA public TO <app_role>;
 GRANT SELECT ON public."__EFMigrationsHistory" TO <app_role>;
 GRANT SELECT, INSERT, UPDATE ON public.ai_spend_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.answer_ratings, public.answer_rating_days TO <app_role>;
-GRANT SELECT, INSERT, UPDATE ON public.vehicle_case_files TO <app_role>;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.vehicle_case_files TO <app_role>;
 GRANT SELECT, INSERT ON public.vehicle_case_runs TO <app_role>;
 ```
 
 On Neon, make this role with SQL as above. A role made in Neon's console or API gets the `neon_superuser` rights, which are far more than these ([Neon: manage roles](https://neon.com/docs/manage/roles)).
+
+**A database that already runs needs one right more, before the release that brings deleting (#565).** Run this as the role that owns the tables, and only then release. A server without the right stops at its start and names it. The earlier release works with the right too.
+
+```sql
+GRANT DELETE ON public.vehicle_case_files TO <app_role>;
+```
+
+`vehicle_case_runs` needs no right to delete: its rows go with their car by the foreign key.
 
 The ratings report (`make ratings`) reads `answer_ratings`, so it works with this role.
 
@@ -46,7 +54,7 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 - A read uses `AsNoTracking`, asks only for the columns that it needs, and every list has a limit.
 - One statement does one job. No query runs in a loop: a test counts the commands of each store call.
 - Cancellation tokens are passed on. Nothing is tried again by itself, because a second try could count money or a rating twice.
-- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, `AppendAgentRunsAsync` took the place of `AppendAgentRunAsync` and saves a whole list with one statement, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
+- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, `AppendAgentRunsAsync` took the place of `AppendAgentRunAsync` and saves a whole list with one statement, each write of saved records takes the person's lock before its statement, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
 - A new query gets its plan read with `EXPLAIN` on enough rows. An index comes by a migration, when the plan shows the need.
 
 ### What a saved car keeps
@@ -62,6 +70,12 @@ A conversation is saved only when a signed-in person asks, with `POST /v1/cases/
 The server saves only its own words. Each result that may be saved carries a `saveSeal`: the fields to keep and an HMAC-SHA256 over them. The key is made when the server starts and is only in its memory, so a seal ends after 24 hours, or sooner when the server restarts. With more than one server at a time, they will need one shared key.
 
 A call takes 1 to 10 answers and at most 64 KB. Answers have no fixed length, so long ones reach 64 KB before there are 10, and a call that is too large answers 413 and saves nothing. One wrong or old seal saves none of them, and the call answers 409. Saving the same answer again changes nothing. A seal names no person, so the id of a saved run is made from the answer's id and the person's: another person gets a copy of their own. A save that fails or takes more than 5 seconds answers 503. The car's row takes the time of the save, so it is at the top of the list, and each run keeps the time of its question.
+
+### Listing, opening and deleting
+
+A signed-in person reads and deletes their own records, and nobody else's (#565). `GET /v1/cases/list` gives the newest 50 cars with our short result, whether older ones exist, and how many answers with no car are saved. A car with only a saved conversation is in the list too, with no day of a check. `POST /v1/cases/open-car` gives one car with its newest 200 answers, and `GET /v1/cases/no-car` the newest 200 with no car. Both also give how many answers are saved in all (`savedAnswers`) and whether older ones are left out (`hasMore`). No cache may keep what these three calls reply (`Cache-Control: no-store`). `POST /v1/cases/delete-car` with a plate, and `delete-no-car` and `delete-all` with `{}`, delete, and answer 204 also when there was nothing to delete. A number plate comes only in a body. A call that fails or takes more than 5 seconds answers 503.
+
+Every save and delete first takes a PostgreSQL advisory lock for that person, and holds it to the end of its transaction. So they take turns, and the later one wins. The lock is named by two numbers, and the lock of `migrate` by one, which PostgreSQL keeps apart.
 
 ### Limits and indexes
 

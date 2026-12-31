@@ -260,14 +260,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/cases/status": {
+    "/v1/cases/list": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["CaseMemoryStatus"];
+        get: operations["ListSavedCars"];
         put?: never;
         post?: never;
         delete?: never;
@@ -276,7 +276,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/cases/lookup": {
+    "/v1/cases/open-car": {
         parameters: {
             query?: never;
             header?: never;
@@ -285,7 +285,71 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["LookupCaseFile"];
+        post: operations["OpenSavedCar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/no-car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpenSavedAnswersWithNoCar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/delete-car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteSavedCar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/delete-no-car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteSavedAnswersWithNoCar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/delete-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteAllSaved"];
         delete?: never;
         options?: never;
         head?: never;
@@ -629,6 +693,12 @@ export interface components {
             /** Format: date-time */
             completedAtUtc?: null | string;
         };
+        NoFields: Record<string, never>;
+        OpenCarResponse: {
+            car: components["schemas"]["SavedCarItem"];
+            answers: components["schemas"]["SavedAnswerItem"][];
+            hasMore: boolean;
+        };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
         PrintedTotalComparison: {
@@ -712,6 +782,40 @@ export interface components {
         };
         SaveConversationRequest: {
             answers: components["schemas"]["SealedAnswer"][];
+        };
+        SavedAnswerItem: {
+            question: string;
+            answer: string;
+            agentName: string;
+            reasonCode: string;
+            status: string;
+            requiresHumanApproval: boolean;
+            draftLetter: null | string;
+            /** Format: date-time */
+            askedAt: string;
+        };
+        SavedAnswersResponse: {
+            answers: components["schemas"]["SavedAnswerItem"][];
+            /** Format: int32 */
+            savedAnswers: number | string;
+            hasMore: boolean;
+        };
+        SavedCarItem: {
+            registrationNumber: string;
+            make: null | string;
+            model: null | string;
+            /** Format: date */
+            motExpiryDate: null | string;
+            /** Format: date */
+            checkedOn: null | string;
+            /** Format: int32 */
+            savedAnswers: number | string;
+        };
+        SavedCarsResponse: {
+            cars: components["schemas"]["SavedCarItem"][];
+            hasMore: boolean;
+            /** Format: int32 */
+            answersWithNoCar: number | string;
         };
         SealedAnswer: {
             /** Format: date-time */
@@ -1171,7 +1275,7 @@ export interface operations {
             };
         };
     };
-    CaseMemoryStatus: {
+    ListSavedCars: {
         parameters: {
             query?: never;
             header?: never;
@@ -1185,11 +1289,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SavedCarsResponse"];
+                };
             };
         };
     };
-    LookupCaseFile: {
+    OpenSavedCar: {
         parameters: {
             query?: never;
             header?: never;
@@ -1204,6 +1310,94 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenCarResponse"];
+                };
+            };
+        };
+    };
+    OpenSavedAnswersWithNoCar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAnswersResponse"];
+                };
+            };
+        };
+    };
+    DeleteSavedCar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleAuditRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteSavedAnswersWithNoCar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoFields"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteAllSaved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoFields"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

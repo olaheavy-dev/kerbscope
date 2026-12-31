@@ -42,11 +42,22 @@ public sealed class NoAccountTests
             return Task.FromResult<VehicleCaseFileRecord?>(null);
         }
 
-        public Task<IReadOnlyList<VehicleCaseSummaryRecord>> ListRecentCasesAsync(
-            string ownerId, int limit = 25, CancellationToken cancellationToken = default)
+        public Task<SavedCases> ListSavedAsync(string ownerId, CancellationToken cancellationToken = default)
         {
-            Calls.Enqueue(nameof(ListRecentCasesAsync));
-            return Task.FromResult<IReadOnlyList<VehicleCaseSummaryRecord>>([]);
+            Calls.Enqueue(nameof(ListSavedAsync));
+            return Task.FromResult(new SavedCases([], false, 0));
+        }
+
+        public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(DeleteCarAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(DeleteAllAsync));
+            return Task.CompletedTask;
         }
     }
 
@@ -133,16 +144,18 @@ public sealed class NoAccountTests
         await using var server = Live(store);
         using var client = Visitor(server, testUser);
 
-        using var status = await client.GetAsync("/v1/cases/status");
-        using var lookup = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = Plate });
+        using var list = await client.GetAsync("/v1/cases/list");
+        using var open = await client.PostAsJsonAsync("/v1/cases/open-car", new { registrationNumber = Plate });
+        using var delete = await client.PostAsJsonAsync("/v1/cases/delete-all", new { });
         using var save = await client.PostAsJsonAsync("/v1/cases/save-car", new { registrationNumber = Plate });
 
         using var conversation = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { answers = Array.Empty<object>() });
 
         Assert.Equal(HttpStatusCode.Unauthorized, conversation.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, save.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, status.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, lookup.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, open.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, delete.StatusCode);
         Assert.Empty(store.Calls);
     }
 

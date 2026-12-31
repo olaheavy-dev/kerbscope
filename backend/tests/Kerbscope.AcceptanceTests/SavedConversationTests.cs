@@ -135,8 +135,11 @@ public sealed class SavedConversationTests
         WebApplicationFactory<Program> server, string plate = Plate, string driver = Driver) =>
         await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().GetCaseAsync(driver, plate);
 
-    private static async Task AssertNothingSavedAsync(WebApplicationFactory<Program> server) =>
-        Assert.Empty(await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().ListRecentCasesAsync(Driver));
+    private static async Task AssertNothingSavedAsync(WebApplicationFactory<Program> server)
+    {
+        var saved = await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().ListSavedAsync(Driver);
+        Assert.Equal((0, 0), (saved.Cars.Count, saved.AnswersWithNoCar));
+    }
 
     private static object History(string message = "Check the MOT history", string? plate = Plate) =>
         new { message, registrationNumber = plate, topic = "History" };

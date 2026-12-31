@@ -59,8 +59,9 @@ public enum VisitorAction
     Question,
     Rating,
     /// <summary>
-    /// Saving a car. It has the limits on how fast, and no daily refusal of its own: a car that is kept in
-    /// memory is free, and a new lookup counts as a car check (<see cref="VisitorLookups"/>).
+    /// Saving, listing, opening and deleting what a person keeps. It has the limits on how fast, and no daily
+    /// refusal of its own. A save of a car that needs a new lookup counts as a car check
+    /// (<see cref="VisitorLookups"/>).
     /// </summary>
     Save
 }
