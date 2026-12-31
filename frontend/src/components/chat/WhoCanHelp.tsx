@@ -35,6 +35,9 @@ import type { PaymentMethod } from "@/lib/rights/rightsForm";
 
 type Icon = ComponentType<{ className?: string }>;
 
+// With very large letters on a phone, this panel is narrower than 12rem. Its edges and icons are then smaller, so that
+// the words have the room (#572). At the usual size of text, no phone from 320 px makes it that narrow.
+
 /** Where an MOT was done. It decides the office and the time limit, wherever the person lives now. */
 const TEST_PLACES = ["England, Scotland or Wales", "Northern Ireland"] as const;
 
@@ -66,7 +69,7 @@ export function WhoCanHelp({
 
   const body =
     about === "seller" ? (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4 p-4 @max-[12rem]:p-1.5">
         <ul>
           <Entry
             Icon={ChatIcon}
@@ -107,7 +110,7 @@ export function WhoCanHelp({
         ) : null}
       </div>
     ) : (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4 p-4 @max-[12rem]:p-1.5">
         <Choice
           legend="Where was the MOT done?"
           options={TEST_PLACES}
@@ -186,9 +189,9 @@ export function WhoCanHelp({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="border-border-primary bg-bg-primary min-w-0 overflow-hidden rounded-md border"
+      className="border-border-primary bg-bg-primary @container min-w-0 overflow-hidden rounded-md border"
     >
-      <div className="bg-accent-soft flex items-center gap-3 px-4 py-3">
+      <div className="bg-accent-soft flex items-center gap-3 px-4 py-3 @max-[12rem]:px-1.5">
         <PersonIcon className="text-text-primary h-6 w-6 shrink-0" />
         <h3 id={`${id}-title`} className="text-text-primary text-lg leading-snug font-bold">
           Talk to a person
@@ -227,7 +230,7 @@ function Choice<Place extends string>({
         {options.map((option) => (
           <label
             key={option}
-            className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover has-checked:border-accent-primary has-checked:bg-accent-soft flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm leading-tight font-semibold"
+            className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover has-checked:border-accent-primary has-checked:bg-accent-soft flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm leading-tight font-semibold @max-[12rem]:px-1.5"
           >
             <input
               type="radio"
@@ -247,10 +250,13 @@ function Choice<Place extends string>({
 /** A row of one line that opens with a tap. */
 function Disclosure({ Icon, title, children }: { Icon: Icon; title: string; children: ReactNode }) {
   return (
-    <details className="border-border-primary bg-bg-primary group min-w-0 rounded-md border">
-      <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold [&::-webkit-details-marker]:hidden">
+    <details className="border-border-primary bg-bg-primary group @container min-w-0 rounded-md border">
+      <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold @max-[12rem]:flex-wrap @max-[12rem]:gap-1.5 @max-[12rem]:px-1 [&::-webkit-details-marker]:hidden">
         <Icon className="text-accent-primary h-5 w-5 shrink-0" />
-        <span className="min-w-0 flex-1 break-words">{title}</span>
+        {/* Below the two icons when it is narrow. */}
+        <span className="min-w-0 flex-1 break-words @max-[12rem]:order-last @max-[12rem]:basis-full">
+          {title}
+        </span>
         <ChevronDownIcon className="text-text-secondary ml-auto h-5 w-5 shrink-0 group-open:rotate-180" />
       </summary>
       <div className="border-border-primary border-t">{children}</div>
@@ -276,7 +282,7 @@ function Row({
   return (
     <li>
       <Disclosure Icon={Icon} title={title}>
-        <div className="flex flex-col items-start gap-3 p-4">
+        <div className="flex flex-col items-start gap-3 p-4 @max-[12rem]:px-0.5 @max-[12rem]:py-2">
           <p id={id} className={TEXT_CLASS}>
             {text}
           </p>
@@ -286,6 +292,9 @@ function Row({
     </li>
   );
 }
+
+const NARROW_LINK_CLASS =
+  "@max-[12rem]:max-w-full @max-[12rem]:rounded-2xl @max-[12rem]:px-1 @max-[12rem]:py-2 @max-[12rem]:[&_svg]:hidden";
 
 function ContactLinks({
   contact,
@@ -304,7 +313,7 @@ function ContactLinks({
         target="_blank"
         rel="noopener noreferrer"
         aria-describedby={describedBy}
-        className={`${CHIP_CLASS} py-2`}
+        className={`${CHIP_CLASS} py-2 ${NARROW_LINK_CLASS}`}
       >
         {action ? `${action} on ${contact.name}` : contact.name}
         <LinkOutIcon />
@@ -313,7 +322,7 @@ function ContactLinks({
         <a
           href={`tel:${contact.phone.replaceAll(" ", "")}`}
           aria-label={`${contact.phone}, ${contact.name}`}
-          className={CHIP_CLASS}
+          className={`${CHIP_CLASS} ${NARROW_LINK_CLASS}`}
         >
           <PhoneIcon />
           {contact.phone}
@@ -346,9 +355,9 @@ function Entry({
   // On a phone the words and the links take the whole width. Wider, they line up beside the icon.
   const wide = "col-span-2 min-w-0 sm:col-span-1 sm:col-start-2";
   return (
-    <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-2 sm:gap-y-0">
-      <span className="bg-bg-tertiary text-text-primary grid h-10 w-10 place-items-center rounded-md sm:row-span-4">
-        <Icon className="h-5 w-5" />
+    <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-2 sm:gap-y-0 @max-[12rem]:gap-x-1.5">
+      <span className="bg-bg-tertiary text-text-primary grid h-10 w-10 place-items-center rounded-md sm:row-span-4 @max-[12rem]:h-5 @max-[12rem]:w-5">
+        <Icon className="h-5 w-5 @max-[12rem]:h-3 @max-[12rem]:w-3" />
       </span>
       {title ? (
         <>
