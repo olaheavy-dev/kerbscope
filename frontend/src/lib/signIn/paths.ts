@@ -41,4 +41,10 @@ export const returnState = (word: unknown): ReturnState | undefined =>
 
 /** What our server answers when a person asks for an email link or for Google. */
 export type AskState =
-  "sent" | "wrong-email" | "limit-hour" | "limit-day" | "limit-tries" | "unavailable";
+  | "sent"
+  | "wrong-email"
+  | "limit-hour"
+  | "limit-day"
+  | "limit-month"
+  | "limit-tries"
+  | "unavailable";

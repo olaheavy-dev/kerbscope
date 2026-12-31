@@ -36,7 +36,16 @@ test.describe("with sign-in on", () => {
       incoming.on("data", (part: Buffer) => (traces += part.toString("latin1")));
       incoming.on("end", () => reply.writeHead(200).end());
     });
-    web = await startWeb((origin) => ({
+    web = await startSite();
+    site = `http://127.0.0.1:${web.port}`;
+    await page.route("**/api/v1/vehicles/sample-cars", (route) =>
+      route.fulfill({ json: { plates: [] } }),
+    );
+    await page.clock.setFixedTime(new Date());
+  });
+
+  async function startSite(more: Record<string, string> = {}) {
+    const started = await startWeb((origin) => ({
       SIGN_IN: "on",
       SITE_ORIGIN: origin,
       NEON_AUTH_BASE_URL: neon.url,
@@ -44,14 +53,11 @@ test.describe("with sign-in on", () => {
       SIGN_IN_EMAILS_PER_DAY: "5",
       OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${collector.port}`,
       OTEL_BSP_SCHEDULE_DELAY: "100",
+      ...more,
     }));
-    site = `http://127.0.0.1:${web.port}`;
-    await expect.poll(() => send(web.port, "/sign-in").catch(() => 0)).toBe(200);
-    await page.route("**/api/v1/vehicles/sample-cars", (route) =>
-      route.fulfill({ json: { plates: [] } }),
-    );
-    await page.clock.setFixedTime(new Date());
-  });
+    await expect.poll(() => send(started.port, "/sign-in").catch(() => 0)).toBe(200);
+    return started;
+  }
 
   test.afterEach(() => {
     const printed = web.output();
@@ -282,6 +288,23 @@ test.describe("with sign-in on", () => {
     await expect(page.getByText("We cannot send more sign-in links today")).toBeVisible();
     await look(page, "limit-day");
     expect(neon.emails).toHaveLength(5);
+  });
+
+  test("the limit for a month, and Google after it", async ({ page, browserName }) => {
+    web.stop();
+    web = await startSite({ SIGN_IN_EMAILS_PER_MONTH: "1" });
+    site = `http://127.0.0.1:${web.port}`;
+    await page.goto(`${site}/sign-in`);
+    await askForLink(page);
+    await button(page, "Send a new link").click();
+    await askForLink(page, "kim@example.com");
+    await expect(page.getByText("Email sign-in is not available until next month")).toBeVisible();
+    await look(page, "limit-month");
+    expect(neon.emails).toHaveLength(1);
+    if (browserName === "webkit") return; // ONLY_HTTPS
+    await button(page, "Continue with Google").click();
+    await page.getByRole("link", { name: /^Continue as/ }).click();
+    await expect(button(page, "Account, sam@example.com")).toBeVisible();
   });
 
   test("Neon away, and the browser offline", async ({ page }) => {

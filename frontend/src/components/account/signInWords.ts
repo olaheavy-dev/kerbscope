@@ -9,7 +9,7 @@ export type Notice = {
 
 export type NoticeName = Exclude<AskState | ReturnState, "sent"> | "offline";
 
-/** The first three are the approved words of #211. The owner still has to see the others (#567). */
+/** The first three are the approved words of #211. The owner approved the others on 31 December 2026 (#567). */
 export const NOTICES: Record<NoticeName, Notice> = {
   expired: {
     tone: "warning",
@@ -48,6 +48,11 @@ export const NOTICES: Record<NoticeName, Notice> = {
     title: "We cannot send more sign-in links today",
     line: "Continue with Google, or try again tomorrow.",
   },
+  "limit-month": {
+    tone: "calm",
+    title: "Email sign-in is not available until next month",
+    line: "Continue with Google. You can still check a car without an account.",
+  },
   "limit-tries": {
     tone: "calm",
     title: "Too many tries",
@@ -65,7 +70,10 @@ export const NOTICES: Record<NoticeName, Notice> = {
   },
 };
 
-/** The first sentence is approved. The rest replaces "to return straight to YP17 KRI", which comes with Save. */
+/**
+ * Approved: the first sentence with #211, the rest on 31 December 2026. The words "to return straight to YP17 KRI"
+ * come with Save.
+ */
 export const SENT = {
   title: "Check your email",
   before: "We sent a one-time sign-in link to ",

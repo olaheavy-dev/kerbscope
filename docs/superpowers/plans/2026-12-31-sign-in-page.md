@@ -2,7 +2,7 @@
 
 **Goal:** a person can sign in and out, and nobody has to. It is step 4 of [the accounts plan](2026-12-30-accounts.md) and issue #567. It stays off until step 7.
 
-**Design:** [direction A](../../design-review/2026-review/sign-in/NOTES.md) (#211). **Decided by the owner:** Neon's sign-in, `@neon/auth` 0.9.0 on our web server, no passwords, a page of its own, links that last 15 minutes, and the three limits below.
+**Design:** [direction A](../../design-review/2026-review/sign-in/NOTES.md) (#211). **Decided by the owner:** Neon's sign-in, `@neon/auth` 0.9.0 on our web server, no passwords, a page of its own, links that last 15 minutes, the sentences on the page, and the limits below.
 
 ## How it works
 
@@ -38,10 +38,12 @@ All are for the web service. With `SIGN_IN` on, the server does not start when o
 | `SIGN_IN_EMAILS_PER_ADDRESS_HOUR` | Emails to one address in an hour | No | 3 |
 | `SIGN_IN_EMAILS_PER_VISITOR_HOUR` | Emails for one visitor in an hour | No | 10 |
 | `SIGN_IN_EMAILS_PER_DAY` | Emails in all in 24 hours | No | 100 |
-| `SIGN_IN_EMAILS_PER_VISITOR_DAY` | Emails for one visitor in 24 hours. **Not approved by the owner** | No | 20 |
-| `SIGN_IN_CALLS_PER_VISITOR_HOUR` | Calls to Neon for one visitor in an hour: Google, links, the end of a sign-in, tokens, sign-out. **Not approved by the owner** | No | 60 |
+| `SIGN_IN_EMAILS_PER_MONTH` | Emails in all in a calendar month (UTC) | No | 2900 |
+| `SIGN_IN_EMAILS_PER_VISITOR_DAY` | Emails for one visitor in 24 hours | No | 20 |
+| `SIGN_IN_CALLS_PER_VISITOR_HOUR` | Calls to Neon for one visitor in an hour: Google, links, the end of a sign-in, sign-out | No | 60 |
+| `SIGN_IN_TOKENS_PER_VISITOR_HOUR` | New tokens for one visitor in an hour. They count towards nothing else | No | 300 |
 
-More limits are in the code: 20 calls to Neon open at once, at most 8 of them for one visitor, and 8 seconds for each call. After that we close the connection.
+More limits are in the code, for all calls to Neon together, also those for tokens: 20 open at once, at most 8 of them for one visitor, and 8 seconds for each call. After that we close the connection.
 
 `compose.production.yaml` does not have them yet. They come with step 7.
 
@@ -72,11 +74,14 @@ No test here talks to Neon, Google or an email service. Before accounts open, tr
 
 ## Known limits
 
-- The counts of emails are in the server's memory. A restart sets them to zero, and a second web server would have its own.
+- The counts of emails are in the server's memory. A restart or a new release sets them to zero, also the count of the month, and a second web server would have its own. So more than 2,900 emails can go out in a month with a restart. Then Resend's own free limit of 3,000 is the last stop ([the accounts plan](2026-12-30-accounts.md#limits-62) says what that means).
+- A server clock that is put past the end of a month and back also sets the count of the month to zero.
+- Over the limit of the month, the page says "Email sign-in is not available until next month" and "Continue with Google. You can still check a car without an account." The owner chose these words on 31 December 2026: "Mention checking a car".
+- An email that we never asked Neon for counts for nothing: the visitor had too many tries, or too many calls were open. When Neon is slow or fails, the email stays counted, because it can still go out.
 - At 10 an hour, one visitor (one internet address) could use up the 100 emails of a day in 10 hours. With 20 a day for each visitor it takes five visitors. Then nobody can get a link until the next day, and Google still works.
 - A stranger can ask for a person's 3 emails of an hour. The person then has to wait or use Google, because a link works only in the browser that asked for it.
 - A visitor who is over the limit of calls signs out here at once, but Neon does not hear of it. The session there goes on until it ends, and this browser no longer has its secret.
-- A call for a token counts towards the 60 an hour too. About 15 signed-in people behind one internet address could use them up, and saved cars then do not open. Step 5 decides this, when saved cars use tokens.
+- One session needs at most 5 new tokens in an hour, because we use each for 14 of its 15 minutes. So the 300 are enough for 60 people behind one internet address who all use saved cars for the whole hour. This holds only while Neon answers: a call that fails counts too, and the next call about saved cars asks again. Over it, a call about saved cars gets a 503 with "Sign-in is not available right now." The person stays signed in, a token that we still have goes on working, and there is room again within the hour.
 - While sign-in is on, each page is made for each request, and is larger.
 - After sign-out on one device, a token that the API already has works until it ends, at most 15 minutes.
 
@@ -89,8 +94,8 @@ My cars and its link in the header, Save, and the line about going back to a car
 | What | Where |
 | --- | --- |
 | Return page, with tricky addresses | `src/lib/signIn/paths.test.ts` |
-| Limits and email addresses | `src/lib/signIn/emailLimits.test.ts` |
-| The real package against the stand-in: links, Google, tokens of several people at once, sign-out, Neon away, calls from another website, nothing about a person in the log | `src/lib/signIn/neon.test.ts` |
+| Limits, the change of the month, and email addresses | `src/lib/signIn/emailLimits.test.ts` |
+| The real package against the stand-in: links, Google, tokens of several people at once, the limits on calls and on tokens, sign-out, Neon away, calls from another website, nothing about a person in the log | `src/lib/signIn/neon.test.ts` |
 | Which calls carry a token | `src/lib/auth.test.ts`, `src/app/api/[...path]/route.test.ts` |
 | Each state in a browser, with pictures, and what "off" means | `e2e/sign-in.spec.ts` |
 | Signing in and out, and checking a car without it while Neon is away (YP17 KRI) | `journeys/accounts.spec.ts` |
