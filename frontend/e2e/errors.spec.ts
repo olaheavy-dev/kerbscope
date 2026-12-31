@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
 
 import { freePort, listen, send, startWeb } from "../own-servers";
 import { car } from "../src/lib/reportCard/testing/cars";
@@ -298,6 +299,41 @@ test("a log that cannot be written stops no page", async ({}, info) => {
   } finally {
     web.stop();
     api.server.close();
+  }
+});
+
+/** Writes how much processor time the server has used, in microseconds, to CPU_FILE, ten times a second. */
+const METER = `import { renameSync, writeFileSync } from "node:fs";
+setInterval(() => {
+  const { user, system } = process.cpuUsage();
+  // A write empties the file first, so the figure goes to another file, which then takes the name.
+  writeFileSync(process.env.CPU_FILE + ".new", String(user + system));
+  renameSync(process.env.CPU_FILE + ".new", process.env.CPU_FILE);
+}, 100).unref();`;
+
+test("a log that nobody reads costs no processor time", async ({}, info) => {
+  test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
+  test.setTimeout(90_000);
+  const file = info.outputPath("cpu");
+  const web = await startWeb({
+    // Nothing answers there, so the proxy writes about each call.
+    API_BASE_URL: `http://127.0.0.1:${await freePort()}`,
+    NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(METER)}`,
+    CPU_FILE: file,
+  });
+  const used = async () => Number(await readFile(file, "utf8")) / 1_000_000;
+  try {
+    await expect.poll(() => send(web.port, "/privacy").catch(() => 0), patient).toBe(200);
+    web.closeOutput();
+    expect(await send(web.port, "/api/v1/vehicles/sample-cars")).toBe(502);
+    expect(await send(web.port, "/privacy")).toBe(200);
+    const before = await used();
+    await new Promise((done) => setTimeout(done, 10_000));
+    expect((await used()) - before).toBeLessThan(1);
+    // A server that has stopped uses no processor time either.
+    expect(await send(web.port, "/privacy")).toBe(200);
+  } finally {
+    web.stop();
   }
 });
 

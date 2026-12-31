@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { sep } from "node:path";
 
 import { isEntryLine } from "@/lib/errors/entry";
+import { writeQuietly } from "@/lib/write-quietly";
 
 export const HIDDEN =
   "A message is hidden here, because it can hold an address. Use `next dev` to see it.";
@@ -75,10 +76,11 @@ export function guardConsole(server = process, target = console) {
     [server.stderr, ["error", "warn", "trace"]],
   ] as const) {
     const write = stream.write.bind(stream) as (...parts: unknown[]) => boolean;
+    const print = (...parts: unknown[]) => writeQuietly(stream, write, ...parts);
     for (const method of methods) {
-      target[method] = (...parts: unknown[]) => void write(`${safe(parts)}\n`);
+      target[method] = (...parts: unknown[]) => void print(`${safe(parts)}\n`);
     }
-    stream.write = (text: unknown, ...rest: unknown[]) => write(`${safe([text])}\n`, ...rest);
+    stream.write = (text: unknown, ...rest: unknown[]) => print(`${safe([text])}\n`, ...rest);
   }
   // Node.js prints its own warnings past the console, and one about a bad address holds it.
   server.removeAllListeners("warning").on("warning", (warning) => target.warn(warning));
