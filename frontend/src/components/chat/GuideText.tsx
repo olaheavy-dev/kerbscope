@@ -28,7 +28,7 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
             href={parts[index + 1]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-text-link py-3 underline underline-offset-2"
+            className="text-text-link py-3.5 underline underline-offset-2"
           >
             {part}
           </a>

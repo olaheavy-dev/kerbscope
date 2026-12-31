@@ -152,7 +152,7 @@ describe("an answer from our sources", () => {
   it("is in the forms that this page knows", () => {
     const facts = csharp("Kerbscope.Agents/Harness/AnswerFacts.cs");
     expect(csharp("Kerbscope.Agents/Harness/GuidePassage.cs")).toContain(
-      '$"{Citation.SectionRef} ({Citation.Title}){(Citation.Licence == "OGL-3.0" ? ", Open Government Licence v3.0" : "")}: {Words} {Where}"',
+      '$"{Citation.SectionRef} ({Citation.Title}){(Citation.Licence == "OGL-3.0" ? ", Open Government Licence v3.0" : "")}: {OnOneLine} {Where}"',
     );
     expect(facts).toContain('$"{report.StatutoryCitation}: {report.Summary}"');
   });

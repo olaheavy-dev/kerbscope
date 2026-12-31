@@ -642,12 +642,10 @@ export interface components {
         };
         GuidePassage: {
             factId: string;
-            words: string;
+            words: components["schemas"]["PassageWords"][];
             fullText: null | string;
             where: null | string;
             citation: components["schemas"]["RagCitation"];
-            links: components["schemas"]["PassageLink"][];
-            freeAdvice: null | string;
         };
         HalfwayPoint: {
             /** Format: double */
@@ -729,9 +727,9 @@ export interface components {
             answers: components["schemas"]["SavedAnswerItem"][];
             hasMore: boolean;
         };
-        PassageLink: {
-            name: string;
-            url: string;
+        PassageWords: {
+            title: null | string;
+            words: string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";

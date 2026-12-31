@@ -46,18 +46,18 @@ A long passage has more everyday words, such as "car", "drive" and "its", and th
 
 ## Tests
 
-- Unit: `ShortPartTests` (the form, the choice, and that no figure or grade is only in the short words), `AnswerFactsTests`, `FactAnswerHarnessTests`, `McpToolsTests`.
+- Unit: `ShortPartTests` (the form; the choice, with a generated test of each word with each mistake of one letter, of pairs and of unknown damage; that no figure or grade is only in the short words; and a mark for each approved text, so nobody changes one by accident), `AnswerFactsTests`, `FactAnswerHarnessTests`, `McpToolsTests`.
 - Page: `GuideText.test.tsx`, `lead.test.ts`; pictures in `e2e/lively-cards.spec.ts`, closed and open, for phone and laptop, light and dark.
-- Journey: `journeys/source-words.spec.ts` asks the real API about tyre tread, a bulge, a removed filter and a private sale. It needs no sample car. The journeys run with no AI, so the test adds the topic that the AI would choose. With no AI, an answer about a car shows only its records, so `FactAnswerHarnessTests` and the pictures cover a passage in that answer.
+- Journey: `journeys/source-words.spec.ts` asks the real API about tyre tread, a bulge, a removed filter, a blister (which gets every part), a zone and a private sale. It needs no sample car. The journeys run with no AI, so the test adds the topic that the AI would choose. With no AI, an answer about a car shows only its records, so `FactAnswerHarnessTests` and the pictures cover a passage in that answer.
 
 ## Part 2: zones, write-offs, tax, garage quotes and complaints
 
-The owner approved these words on 31 December 2026 ("Use them all (Recommended)", and "Words and amounts (Recommended)" for tax). The five passages have ten parts.
+The owner approved these words on 31 December 2026 ("Use them all (Recommended)", and "Words and amounts (Recommended)" for tax). The five passages have ten parts. The part about central London has only its own sentence, and shows with the zones.
 
-- **An amount with a last day.** `Until 2027-03-31:` holds the sentence with the tax amounts. From 1 April 2027, UK time, the code leaves it out, and the other words stay. **Each March**, read the [new rates](https://www.gov.uk/vehicle-tax-rate-tables) and change `uk-rules/vehicle-tax-ved.md`. The file says so at its top, and `SearchUkKnowledge_StopsTheTaxAmountsAfterTheirLastDay` tests the change of day.
-- **Next pages.** `Link:` gives the three checkers of the zones, and the page about finance commission.
+- **An amount with a last day.** `Until 2027-03-31:` holds the sentence with the tax amounts. From 1 April 2027, UK time, the code leaves it out, and the other words stay. When both parts about tax show, it shows once. **Each March**, read the [new rates](https://www.gov.uk/vehicle-tax-rate-tables) and change `uk-rules/vehicle-tax-ved.md`. The file says so at its top, and `SearchUkKnowledge_StopsTheTaxAmountsAfterTheirLastDay` tests the change of day.
+- **Next pages.** `Link:` gives the three checkers of the zones, and the Financial Ombudsman Service. The page about finance commission is a link in its sentence.
 - **Free advice.** `Free advice:` shows the consumer service of every nation from `contacts.ts`, because we do not know where the person lives and never guess.
-- **Official pages.** The two playbooks are now two files, so each has its own official link in place of a file of ours. The part about finance has the page of the Financial Ombudsman Service. Their number and our own licence name do not show, because they mean nothing to a visitor.
+- **Official pages.** The two playbooks are now two files, so each has its own official link in place of a file of ours. Their number and our own licence name do not show, because they mean nothing to a visitor.
 - **One legal claim corrected.** The reasonable price comes from section 51 of the Consumer Rights Act 2015, and not from the Service and Repair Code.
 
 Search, against part 1: 37 of 49 in the first two, as before, and 35 first, from 34. Eleven of the 478 questions change:
