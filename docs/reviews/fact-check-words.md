@@ -1,6 +1,6 @@
 # Fact check: every statement that a visitor can read
 
-Checked on 31 December 2026 against the live local build on `http://127.0.0.1:7400` (with made-up sample cars and no paid AI calls) and the official sources below. This is a check against the sources, not legal advice.
+Checked on 31 December 2026 against the local build (with made-up sample cars and no paid AI calls) and the official sources below. This is a check against the sources, not legal advice.
 
 ## Summary
 
