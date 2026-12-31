@@ -1,4 +1,6 @@
+using Kerbscope.Core.Models;
 using Kerbscope.Core.Rag;
+using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.Rag;
 
 namespace Kerbscope.UnitTests;
@@ -83,6 +85,44 @@ public sealed class RagPipelineTests
         // The manual does not say when you may drive. GOV.UK does, so the sentence names it.
         Assert.Contains("The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.", brakes.Content, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task TheReturnPassageCountsThirtyDaysFromWhenBothHaveHappened()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 22", TopK: 1))).Chunk;
+
+        // Section 22(3): "30 days beginning with the first day after these have all happened".
+        Assert.Equal("CRA 2015 s.22", passage.SectionRef);
+        Assert.Contains("a full refund within 30 days. The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).", passage.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("delivery or transfer of ownership", passage.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("the waiting period pauses the 30-day clock", passage.Content, StringComparison.Ordinal);
+
+        // The rights check counts the same way: day 1 is the day after, so day 30 is 30 days later.
+        var received = new DateOnly(2026, 3, 10);
+        Assert.Equal(received.AddDays(30), CheckDealerSale(received, received).LastDayToReject);
+    }
+
+    [Fact]
+    public async Task TheRepairPassageCountsSixMonthsFromTheDayOfDelivery()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("CRA 23", TopK: 1))).Chunk;
+
+        // Section 19(14) and (15): "six months beginning with the day on which the goods were delivered". Section 19(14)
+        // names only the rights in 19(3)(b) and (c) and 19(4), so it leaves out the 30-day right.
+        Assert.Equal("CRA 2015 s.23", passage.SectionRef);
+        Assert.Contains("Under Section 19(14) and (15), a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("after 30 days", passage.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge", passage.Content, StringComparison.Ordinal);
+
+        // The rights check counts the same way: a fault on the first day has this help, and the day of delivery is day 1.
+        var received = new DateOnly(2026, 3, 10);
+        var report = CheckDealerSale(received, received.AddDays(60));
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
+        Assert.Equal(new DateOnly(2026, 9, 9), report.LastDayOfSixMonths);
+    }
+
+    private static CraEligibilityReport CheckDealerSale(DateOnly received, DateOnly today) =>
+        JevVerifiers.VerifyCraEligibility(received, received, SellerType.Dealer, PaymentMethod.Cash, today);
 
     [Fact]
     public async Task Section611LeavesPrescribedAreasToAppendixA()
