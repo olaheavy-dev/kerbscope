@@ -28,7 +28,7 @@ All that the question finds alone stays. The first guide always shows beside the
 
 `make evals-conversations-paid` sends 9 conversations, 59 messages, through both AI steps as the page does. `Data/conversations/whole.json` holds them, with the topic, the link and the needed facts of each message. An AI wrote the messages and the labels before any AI answered them. No person has checked them yet.
 
-The report counts right topics, right links by the AI, lost subjects, mistaken links that reached an answer, and needed facts that did not show. A guide counts only when its text shows. An error that stays after a second try makes the run not valid. `KERBSCOPE_PAID_EVALS` now names one make target, so `make evals` or `make check` cannot start a paid set.
+The report counts right topics, right links by the AI, lost subjects, mistaken links that reached an answer, and needed facts that did not show. A guide counts only when its text shows. An error that stays after a second try makes the run not valid. `KERBSCOPE_PAID_EVALS` now names one make target, so `make evals` or `make check` does not start a paid set, unless you export a target's name yourself.
 
 ### Price
 
@@ -70,7 +70,7 @@ A better AI cannot repair any of this. It is the price of the rule that a wrong 
 ### What the run does not test
 
 - **Rights and letters.** The run sends no purchase details, so a rights question gets "Kerbscope needs the purchase date" and a letter is the neutral draft. Only their topics and links are scored, never their facts. Adding the details needs new labels for who sold the car, so it is not part of this change.
-- **A slow AI.** A message that takes too long twice counts as failed and the run goes on. After 3 of them, the next one makes the run not valid.
+- **A slow AI.** A message that takes too long twice counts as wrong and the run goes on. The report counts these apart. Only those that depend on the link count as failed below, and when only they cross a mark, the report gives no advice. After 3 of them, the next one makes the run not valid.
 
 ## What comes next, in this order
 
@@ -79,7 +79,7 @@ A better AI cannot repair any of this. It is the price of the rule that a wrong 
 3. **The paid run, on that design.** It then measures mostly how often the real AI links wrongly. A paid run of today's code would mostly measure our own word list, which we know already for free. The 1.7p and the 10p are for today's requests, so work the price out again first.
 4. **Query rewriting, only if step 3 still fails too often.** Rewriting means that the AI turns "is that dangerous?" into "is fault code P0420 dangerous?" before we search. It would run on this same set, so that the two compare, and we would keep it only when fewer messages fail and no more links are mistaken.
 
-"Too often" needs a number. A message **fails** when it depends on the link and does not show all that it needs, when it used the wrong earlier message, or when it took too long twice. The proposal, of the 11 that depend on the link, which **the owner decides**:
+"Too often" needs a number. A message **fails** when it depends on the link and does not show all that it needs, or when it used the wrong earlier message. The proposal, of the 11 that depend on the link, which **the owner decides**:
 
 | Failed | What it means |
 | --- | --- |

@@ -203,8 +203,41 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
 
         Assert.True(run.IsValid);
         Assert.Equal(slow, Set.Single(c => c.Name == run.Replies.Single(r => r.TimedOut).Conversation).Messages[0].Says);
-        Assert.Equal((1, without.Failed + 1, without.RightTopics - 1), (score.TimedOut, score.Failed, score.RightTopics));
+        Assert.Equal((1, without.RightTopics - 1), (score.TimedOut, score.RightTopics));
+        // It starts a subject of its own, so it says nothing about the link: not a failure, and not a right link.
+        Assert.Equal((0, without.Failed), (score.TimedOutAtStake, score.Failed));
+        Assert.Equal(without.RightLinks - 1, score.RightLinks);
     }
+
+    /// <summary>A slow service is no reason to try rewriting.</summary>
+    [Theory]
+    [InlineData("cheers", 0, 0, "good enough")]
+    [InlineData("is that dangerous", 1, 1, "good enough")]
+    [InlineData("could I drive it home 60 miles like that|is that dangerous", 3, 3, "no advice")]
+    public void Timeouts_NeverDecideAboutRewriting(string slow, int atStake, int failed, string says)
+    {
+        string[] words = slow.Split('|');
+        // The first of the two "is that dangerous" only, when it stands alone.
+        DriverReply[] replies = [.. Set.SelectMany(chat => chat.Messages.Select((message, index) =>
+            words.Contains(message.Says) && (words.Length > 1 || chat == Set[0])
+                ? new DriverReply(chat.Name, index + 1, "timed out", 0, 0, message.Needs, TimedOut: true)
+                : new DriverReply(chat.Name, index + 1, message.Topic, message.Follows ?? 0, message.Follows ?? 0, [])))];
+
+        var score = ConversationRun.Score(Set, replies);
+
+        Assert.Equal((atStake, failed), (score.TimedOutAtStake, score.Failed));
+        Assert.Equal(59 - score.TimedOut, score.RightLinks);
+        Assert.Equal(0, score.Lost);
+        Assert.Contains(says, ConversationRun.Advice(score), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(3, 1, "no advice")]
+    [InlineData(2, 1, "no advice")]
+    [InlineData(4, 1, "too many")]
+    [InlineData(1, 1, "good enough")]
+    public void AdviceThatOnlyTheTimeoutsChange_IsNotGiven(int failed, int timedOut, string says) =>
+        Assert.Contains(says, ConversationRun.Advice(new(59, 59, 59, 28, 0, 0, 0, 42, 0, 11, failed, timedOut, timedOut, 28)), StringComparison.Ordinal);
 
     /// <summary>The list of sources also names a guide that the AI left out. The person does not read its text.</summary>
     [Fact]
@@ -290,7 +323,7 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
     [InlineData(3, "too many")]
     [InlineData(11, "too many")]
     public void TheProposedRule(int failed, string says) =>
-        Assert.Contains(says, ConversationRun.Advice(new(59, 59, 59, 28, 0, 0, 0, 39, 0, 11, failed, 0, 28)), StringComparison.Ordinal);
+        Assert.Contains(says, ConversationRun.Advice(new(59, 59, 59, 28, 0, 0, 0, 42, 0, 11, failed, 0, 0, 28)), StringComparison.Ordinal);
 
     /// <summary>Makes the choices in the labels, one message after the other, unless a test says otherwise.</summary>
     private sealed class StandInAi(IReadOnlyList<DriverConversation>? set = null) : IChatClient

@@ -51,10 +51,12 @@ public sealed record ConversationRunResult(IReadOnlyList<DriverReply> Replies, i
 /// <param name="LostByOurCode">Those of them that the AI linked right.</param>
 /// <param name="Mistaken">Messages for which the app used an earlier message about something else.</param>
 /// <param name="AtStake">Follow-ups that need a fault code or a guide. The others need nothing, or only the records of the open car.</param>
-/// <param name="Failed">Those of them whose answer does not show all that it needs, every message with a mistaken link, and every one that timed out.</param>
+/// <param name="Failed">Those of them whose answer does not show all that it needs, and every message with a mistaken link.</param>
+/// <param name="TimedOut">Messages that took too long twice. They count as wrong, never as a right or a lost link.</param>
+/// <param name="TimedOutAtStake">Those of them that depend on the link, so they are in <paramref name="Failed"/> too.</param>
 public sealed record ConversationScore(
     int Messages, int RightTopics, int RightLinks, int FollowUps, int Lost, int LostByOurCode, int Mistaken, int Needed, int MissingFacts,
-    int AtStake, int Failed, int TimedOut, int RightFollowUpLinks);
+    int AtStake, int Failed, int TimedOut, int TimedOutAtStake, int RightFollowUpLinks);
 
 /// <summary>Whole conversations through both AI steps, as the page has them (#283). It stops at its own limit.</summary>
 public static class ConversationRun
@@ -160,11 +162,11 @@ public static class ConversationRun
     {
         var rows = replies.Select(reply => (Reply: reply, conversations.Single(c => c.Name == reply.Conversation).Messages)).ToList();
         var followUps = rows.Where(row => Label(row).NeedsLink).ToList();
-        var lost = followUps.Where(row => IsLost(row.Reply, row.Messages)).ToList();
+        var lost = followUps.Where(row => !row.Reply.TimedOut && IsLost(row.Reply, row.Messages)).ToList();
         return new(
             rows.Count,
             rows.Count(row => IsRightTopic(row.Reply, Label(row))),
-            rows.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)),
+            rows.Count(row => !row.Reply.TimedOut && IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)),
             followUps.Count,
             lost.Count,
             lost.Count(row => row.Reply.Linked != 0 && IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)),
@@ -172,8 +174,9 @@ public static class ConversationRun
             rows.Sum(row => Label(row).Needs.Count),
             rows.Sum(row => row.Reply.Missing.Count),
             followUps.Count(row => Label(row).IsAtStake),
-            rows.Count(row => row.Reply.TimedOut || IsMistaken(row.Reply, row.Messages) || (Label(row).IsAtStake && row.Reply.Missing.Count > 0)),
+            rows.Count(row => IsMistaken(row.Reply, row.Messages) || (Label(row).IsAtStake && row.Reply.Missing.Count > 0)),
             rows.Count(row => row.Reply.TimedOut),
+            rows.Count(row => row.Reply.TimedOut && Label(row).IsAtStake),
             followUps.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)));
 
         static DriverMessage Label((DriverReply Reply, IReadOnlyList<DriverMessage> Messages) row) => row.Messages[row.Reply.Number - 1];
@@ -190,8 +193,8 @@ public static class ConversationRun
             string?[] wrong =
             [
                 IsRightTopic(reply, label) ? null : $"topic {reply.Topic}, not {label.Topic}",
-                IsRight(reply.Linked, reply.Number, messages) ? null : $"the AI linked {reply.Linked}, not {label.Follows ?? 0}",
-                label.NeedsLink && IsLost(reply, messages) ? "lost the subject" : null,
+                reply.TimedOut || IsRight(reply.Linked, reply.Number, messages) ? null : $"the AI linked {reply.Linked}, not {label.Follows ?? 0}",
+                !reply.TimedOut && label.NeedsLink && IsLost(reply, messages) ? "lost the subject" : null,
                 IsMistaken(reply, messages) ? $"used message {reply.Used}" : null,
                 reply.Missing.Count == 0 ? null : $"does not show {string.Join(", ", reply.Missing)}"
             ];
@@ -208,17 +211,25 @@ public static class ConversationRun
         report.Add($"Lost subjects: {score.Lost} of {score.FollowUps} follow-ups. The AI linked {score.LostByOurCode} of them right, and our code did not use the link.");
         report.Add($"Mistaken links that reached an answer: {score.Mistaken}.");
         report.Add($"Needed facts that did not show: {score.MissingFacts} of {score.Needed}.");
-        report.Add($"Messages that took too long twice: {score.TimedOut}.");
+        report.Add($"Messages that took too long twice: {score.TimedOut}, and {score.TimedOutAtStake} of them depend on the link.");
         report.Add($"Failed: {score.Failed}. {score.AtStake} follow-ups depend on the link.");
         report.Add($"RESULT: {Advice(score)}");
         return new(report, null);
     }
 
     /// <summary>The proposed rule. The owner decides it before a run.</summary>
-    public static string Advice(ConversationScore score) =>
-        score.Failed <= score.AtStake * GoodEnough ? "good enough. No rewriting."
-        : score.Failed >= score.AtStake * TryRewriting ? "too many fail. Try rewriting, on this same set."
-        : "in between. Read the wrong ones and ask the owner.";
+    public static string Advice(ConversationScore score)
+    {
+        var advice = For(score.Failed);
+        return advice == For(score.Failed - score.TimedOutAtStake)
+            ? advice
+            : "no advice. Only the messages that took too long cross a mark, and they say nothing about the link.";
+
+        string For(int failed) =>
+            failed <= score.AtStake * GoodEnough ? "good enough. No rewriting."
+            : failed >= score.AtStake * TryRewriting ? "too many fail. Try rewriting, on this same set."
+            : "in between. Read the wrong ones and ask the owner.";
+    }
 
     /// <summary>A guide counts only when its text shows. The list of sources also names guides that the AI left out.</summary>
     private static bool IsShown(string need, AgentRunResult result) =>
