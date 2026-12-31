@@ -38,6 +38,22 @@ public sealed partial class HarnessClockTests
         Assert.Contains(ranOut ? $"It ran out on {date}." : $"Valid until {date}.", latest.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>23:30 UTC in British Summer Time is already the next day in the UK.</summary>
+    [Fact]
+    public async Task TheCard_TakesTheDayInTheUk_NotTheUtcDay()
+    {
+        const string car = "LD21 VWI";
+        var records = new MockVehicleDataProvider(RecordsClock);
+        var lastDay = (await records.LookupVehicleAsync(car))!.MotExpiryDate!.Value;
+        Assert.Equal((4, 4), (lastDay.Month, lastDay.Day));
+        var now = new DateTimeOffset(lastDay, new TimeOnly(23, 30), TimeSpan.Zero);
+
+        var result = await RunAsync(records, new FixedClock(now), car);
+
+        var latest = Assert.Single(result.Card!.Lines, line => line.Id == "mot.latest");
+        Assert.Contains("It ran out on 4 April", latest.Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task EventsAndToolReceipts_CarryTheTimeOfTheClock()
     {
@@ -65,13 +81,15 @@ public sealed partial class HarnessClockTests
             .ToList();
 
         Assert.Contains(files, file => file.EndsWith("KerbscopeAgentHarness.cs", StringComparison.Ordinal));
-        Assert.DoesNotContain(files, file => OwnClock().IsMatch(File.ReadAllText(file)));
+        // The one use that may stay: the constructor's clock for a caller that gives none.
+        Assert.DoesNotContain(files, file => OwnClock().IsMatch(
+            File.ReadAllText(file).Replace("timeProvider ?? TimeProvider.System;", string.Empty, StringComparison.Ordinal)));
     }
 
-    [GeneratedRegex(@"\bDateTime(Offset)?\.(UtcNow|Now|Today)\b|\bGetUkToday\(\s*\)")]
+    [GeneratedRegex(@"\bDateTime(Offset)?\.(UtcNow|Now|Today)\b|\bTimeProvider\.System\b|\bGetUkToday\(\s*(\w+\s*:\s*)?(null|default)?\s*\)")]
     private static partial Regex OwnClock();
 
-    private static async Task<AgentRunResult> RunAsync(MockVehicleDataProvider records, TimeProvider clock)
+    private static async Task<AgentRunResult> RunAsync(MockVehicleDataProvider records, TimeProvider clock, string car = Car)
     {
         var dvlaOptions = new DvlaVesOptions();
         var dvsaOptions = new DvsaMotOptions();
@@ -88,6 +106,6 @@ public sealed partial class HarnessClockTests
         var orchestrator = new KerbscopeMultiAgentOrchestrator(
             multiAgentOptions, new SpecialistChooser(multiAgentOptions, harnessOptions), harness);
 
-        return await orchestrator.RunAsync(new AgentRunRequest("What is its MOT history?", RegistrationNumber: Car, Topic: HelpTopic.History));
+        return await orchestrator.RunAsync(new AgentRunRequest("What is its MOT history?", RegistrationNumber: car, Topic: HelpTopic.History));
     }
 }
