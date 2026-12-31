@@ -313,9 +313,12 @@ test.describe("with sign-in on", () => {
     await askForLink(page);
     await expect(button(page, "Sending...")).toBeDisabled();
     await look(page, "sending");
+    expect(neon.hanging()).toBe(1);
     await expect(page.getByText("Sign-in is not available right now")).toBeVisible({
       timeout: 12_000,
     });
+    // The call has really ended, also in the production build, where Next.js puts its own `fetch` around ours.
+    await expect.poll(neon.hanging).toBe(0);
   });
 
   test("signing out works in every tab, and the next person sees only their own", async ({

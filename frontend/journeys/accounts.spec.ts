@@ -74,6 +74,7 @@ test("a person checks a car from start to finish, is never asked to sign in, and
   await card.getByRole("button", { name: /^View details/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign in to save cars" })).toHaveCount(0);
-  expect(new URL(page.url()).pathname).toBe("/");
+  // The chat's own address (src/lib/chat/useChatStep.ts), and not the sign-in page.
+  expect(new URL(page.url()).pathname).toBe("/chat");
   expect(neon.calls).toEqual([]);
 });
