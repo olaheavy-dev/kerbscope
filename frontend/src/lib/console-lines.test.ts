@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { EventEmitter } from "node:events";
+import { Writable } from "node:stream";
 
 import { guardConsole, HIDDEN, safe } from "./console-lines";
 import { plainPlate } from "./vehicles/plate";
@@ -138,23 +139,61 @@ it.each<[string, () => unknown]>([
   expect(performance.now() - start).toBeLessThan(50);
 });
 
+/** A stream of the server, with no more than the guard uses. */
+const stream = () =>
+  Object.assign(new EventEmitter(), {
+    write: vi.fn<(...parts: unknown[]) => boolean>(() => true),
+  });
+
 it("guards the console, both streams, and Node's own warnings", () => {
-  const stream = () => ({ write: vi.fn<(...parts: unknown[]) => boolean>(() => true) });
   const [stdout, stderr, target] = [stream(), stream(), {} as Console];
   const [out, err] = [stdout.write, stderr.write];
   const server = Object.assign(new EventEmitter(), { stdout, stderr });
   const nodesOwn = vi.fn();
   server.on("warning", nodesOwn);
   guardConsole(server as unknown as NodeJS.Process, target);
-  const done = () => {};
+  const done = vi.fn();
 
   target.log(PLATE);
   target.error(PLATE);
   expect(stdout.write(PLATE, "utf8", done)).toBe(true);
   server.emit("warning", fault({}));
 
-  expect(out.mock.calls).toEqual([[`${HIDDEN}\n`], [`${HIDDEN}\n`, "utf8", done]]);
-  expect(err.mock.calls[0]).toEqual([`${HIDDEN}\n`]);
+  expect(out.mock.calls.map(([text, encoding]) => [text, encoding])).toEqual([
+    [`${HIDDEN}\n`, undefined],
+    [`${HIDDEN}\n`, "utf8"],
+  ]);
+  // The caller's own callback still hears how its write went.
+  (out.mock.calls[1]![2] as (error: null) => void)(null);
+  expect(done).toHaveBeenCalledWith(null);
+  expect(err.mock.calls[0]![0]).toBe(`${HIDDEN}\n`);
   expect(err.mock.calls[1]![0]).toMatch(HERE);
   expect(nodesOwn).not.toHaveBeenCalled();
+});
+
+it("gives no error when nobody reads the log, whoever writes to it", async () => {
+  // As a closed pipe does: the error comes after the write, and without a listener Next.js logs it without end.
+  const closed = () =>
+    new Writable({
+      write: (_part, _encoding, done) => void setImmediate(done, new Error("EPIPE")),
+    });
+  const [stdout, stderr, target] = [closed(), closed(), {} as Console];
+  const server = Object.assign(new EventEmitter(), { stdout, stderr });
+  guardConsole(server as unknown as NodeJS.Process, target);
+  const unheard = vi.fn();
+  process.on("uncaughtException", unheard);
+  try {
+    for (const write of [
+      () => target.log(PLATE),
+      () => target.error(PLATE),
+      () => void stdout.write(PLATE),
+      () => void stderr.write(PLATE),
+    ]) {
+      write();
+      await new Promise((done) => setTimeout(done, 20));
+    }
+  } finally {
+    process.off("uncaughtException", unheard);
+  }
+  expect(unheard).not.toHaveBeenCalled();
 });
