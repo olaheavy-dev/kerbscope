@@ -626,6 +626,39 @@ public sealed class FactAnswerHarnessTests
         Assert.Equal("MOT 1.1.14", Assert.Single(result.Citations).SectionRef);
     }
 
+    private const string NotInNorthernIreland =
+        "These rules are for England, Scotland and Wales. Northern Ireland has different MOT rules.";
+
+    // The AI reads all of a passage and only chooses it. The person reads the approved short words of the part (#539).
+    [Theory]
+    [InlineData("How much tread must a tyre have?", null, "A car's tyres need at least 1.6 mm of tread.")]
+    [InlineData("There is a bulge in the side of the tyre", null, "A lump, bulge or tear is Dangerous")]
+    [InlineData("There is a bulge in the side of the tyre", "YP17 KRI", "A lump, bulge or tear is Dangerous")]
+    public async Task APassageShowsItsShortWordsAndTheAiReadsTheRule(string message, string? plate, string begins)
+    {
+        var ai = StubChatClient.Returning("""{"facts":["source.1"]}""");
+
+        var (result, _) = await RunAsync(ai, new AgentRunRequest(message, plate, Topic: HelpTopic.History));
+
+        var guide = Assert.Single(result.Guides);
+        Assert.Equal("source.1", guide.FactId);
+        var words = Assert.Single(guide.Words).Words;
+        Assert.StartsWith(begins, words, StringComparison.Ordinal);
+        Assert.StartsWith("DVSA MOT Inspection Manual Section 5.2.3", guide.FullText, StringComparison.Ordinal);
+        Assert.Contains($"MOT 5.2.3 ({guide.Citation.Title}), Open Government Licence v3.0: {words} {NotInNorthernIreland}", result.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain(guide.FullText!, result.Summary, StringComparison.Ordinal);
+        Assert.Equal(plate is not null, result.Card is not null);
+        // One fact leaves nothing to choose, so the AI is asked only when there are facts of a car too.
+        Assert.Equal(plate is null ? 0 : 1, ai.CallCount);
+        if (plate is not null)
+        {
+            // Not the end of the rule, which would cost more on each call.
+            var read = guide.FullText![..guide.FullText!.IndexOf("\n\nThe tread is measured", StringComparison.Ordinal)].Replace("\n\n", " ", StringComparison.Ordinal);
+            Assert.Contains($"[OGL-3.0] ({guide.Citation.Title}): {read}", ai.Prompt, StringComparison.Ordinal);
+            Assert.DoesNotContain(words, ai.Prompt, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task SourcesDoNotShowWhenTheAiFails()
     {

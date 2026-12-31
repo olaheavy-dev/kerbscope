@@ -1,3 +1,5 @@
+import type { AgentRunResult, GuidePassage } from "@/lib/vehicles/auditClient";
+
 /** So many letters fit in a few lines of larger text on a phone. Our own choice. */
 const SHORT = 160;
 const LONGEST_LEAD = 200;
@@ -5,11 +7,10 @@ const LONGEST_LEAD = 200;
 const LONGEST_FROM_SOURCE = 260;
 
 /**
- * The two forms of a source that the API writes before its text, in AnswerFacts.cs: "MOT 1.1.14 [OGL-3.0] (Brake
- * discs): ..." for a passage, and "Consumer Rights Act 2015 s.22: ..." for the rights window. lead.test.ts reads that
- * file and our source passages, so a new form there fails.
+ * The source that the API writes before the rights window, in AnswerFacts.cs: "Consumer Rights Act 2015 s.22: ...".
+ * lead.test.ts reads that file, so a new form there fails.
  */
-const SOURCE = /^(?:[^[\]\n]+ \[[^\]\n]+\] \([^\n]*?\):|Consumer Rights Act 2015 s\.[^:\n]*:) /;
+const SOURCE = /^Consumer Rights Act 2015 s\.[^:\n]*: /;
 
 /** Short forms of three letters or more. One or two letters before a full stop are never the end for us, unless they are a word that is no short form. */
 const SHORT_FORMS = new Set(
@@ -88,15 +89,25 @@ export interface AnswerPart {
   text: string;
 }
 
-/** The parts of an answer in words. The API writes one fact on each line, and a source begins a new part. */
-export function partsOf(answer: string): AnswerPart[] {
+/**
+ * An answer in words. The API writes its checked facts first, one on each line, and then one line for each passage of
+ * our sources, which it also sends apart in `guides`.
+ */
+export function partsOf({ summary, guides = [] }: Pick<AgentRunResult, "summary" | "guides">): {
+  parts: AnswerPart[];
+  guides: GuidePassage[];
+} {
+  const first = guides[0]?.citation;
+  const at = first ? summary.indexOf(`${first.sectionRef} (${first.title})`) : -1;
+  // Words that the page cannot tell apart stay together, so that none are lost.
+  const facts = at < 0 ? summary : summary.slice(0, at).trimEnd();
   const parts: AnswerPart[] = [];
-  for (const line of answer.split("\n")) {
+  for (const line of facts ? facts.split("\n") : []) {
     const source = SOURCE.exec(line)?.[0];
     const last = parts.at(-1);
     if (source) parts.push({ source: source.trimEnd(), text: line.slice(source.length) });
     else if (last) last.text += `\n${line}`;
     else parts.push({ text: line });
   }
-  return parts;
+  return { parts, guides: at < 0 ? [] : guides };
 }

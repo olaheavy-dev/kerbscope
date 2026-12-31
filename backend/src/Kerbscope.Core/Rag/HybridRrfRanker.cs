@@ -50,7 +50,7 @@ public static partial class HybridRrfRanker
 
     private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
     {
-        "a", "about", "an", "and", "are", "as", "at", "be", "best", "by",
+        "a", "about", "an", "and", "any", "are", "as", "at", "be", "best", "by",
         "can", "could", "did", "do", "does", "for", "from", "get", "good",
         "got", "has", "have", "how", "i", "if", "in", "into", "is", "it",
         "just", "know", "many", "may", "me", "might", "much", "must", "my",
@@ -91,10 +91,10 @@ public static partial class HybridRrfRanker
         // number matches nothing, though it still counts as a word of the question.
         // A lone "s" is the write-off category in "Cat S". Anywhere else it is left over from "dealer's" or "s 75".
         var namesCategoryS = CategorySRegex().IsMatch(query);
-        var queryTokens = Tokenize(query).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
+        var queryTokens = Tokenize(OneSpelling.Of(query)).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
         var named = NamedReferences(query);
         var matchableTokens = MatchableTokens(query, queryTokens, named);
-        var queryTrigrams = BuildTrigramVector(query);
+        var queryTrigrams = BuildTrigramVector(OneSpelling.Of(query));
 
         var lexicalScored = corpus
             .Select((chunk, idx) =>
@@ -107,7 +107,7 @@ public static partial class HybridRrfRanker
             .ToList();
 
         var semanticScored = corpus
-            .Select((chunk, idx) => (Index: idx, Score: CosineSimilarity(queryTrigrams, BuildTrigramVector($"{chunk.SectionRef} {chunk.Title} {chunk.Content}"))))
+            .Select((chunk, idx) => (Index: idx, Score: CosineSimilarity(queryTrigrams, BuildTrigramVector(OneSpelling.Of($"{chunk.SectionRef} {chunk.Title} {chunk.SearchText}")))))
             .OrderByDescending(x => x.Score)
             .ThenBy(x => x.Index)
             .ToList();
@@ -175,8 +175,8 @@ public static partial class HybridRrfRanker
         }
 
         var sectionTokens = Tokenize(chunk.SectionRef).ToHashSet(StringComparer.Ordinal);
-        var titleTokens = Tokenize(chunk.Title).ToHashSet(StringComparer.Ordinal);
-        var contentTokens = Tokenize(chunk.Content).ToHashSet(StringComparer.Ordinal);
+        var titleTokens = Tokenize(OneSpelling.Of(chunk.Title)).ToHashSet(StringComparer.Ordinal);
+        var contentTokens = Tokenize(OneSpelling.Of(chunk.SearchText)).ToHashSet(StringComparer.Ordinal);
 
         double score = 0;
         var matchedTokens = 0;

@@ -122,5 +122,5 @@ public static class FactSelection
             : "unknown id that is not one of ours";
 
     /// <summary>One fact per line, so the pages must keep line breaks.</summary>
-    public static string Join(IReadOnlyList<AnswerFact> facts) => string.Join("\n", facts.Select(f => f.Text));
+    public static string Join(IReadOnlyList<AnswerFact> facts) => string.Join("\n", facts.Select(f => f.Shown));
 }

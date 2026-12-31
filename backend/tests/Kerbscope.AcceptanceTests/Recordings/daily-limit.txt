@@ -4,7 +4,7 @@
 == What the page gets
 200
 event: final-result
-data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Orchestrator","toAgentId":"","intent":"choose-topic","reasonCode":"no-specialist-chosen"},"status":"TopicNeeded","summary":"What do you need help with? Send the question again with \u0022topic\u0022 set to one of: History, Quote, Rights, Letter.","effectiveTools":[],"toolReceipts":[],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":false,"verificationReasonCode":"no-specialist-chosen","factIds":[],"goesOnFrom":null,"card":null,"showsRecallCard":false}
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Orchestrator","toAgentId":"","intent":"choose-topic","reasonCode":"no-specialist-chosen"},"status":"TopicNeeded","summary":"What do you need help with? Send the question again with \u0022topic\u0022 set to one of: History, Quote, Rights, Letter.","effectiveTools":[],"toolReceipts":[],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":false,"verificationReasonCode":"no-specialist-chosen","factIds":[],"guides":[],"goesOnFrom":null,"card":null,"showsRecallCard":false}
 
 == The records of the AI calls
 choose-specialist, type=generation, model.name=claude-haiku-5-5, cost_details={"total":0}, metadata.instructions_version=1, metadata.cost_pounds=0, metadata.result=daily_limit

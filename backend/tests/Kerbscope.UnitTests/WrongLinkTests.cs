@@ -43,17 +43,17 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
     private static readonly string[] MayGetTheCode =
     [
         "and is that expensive to fix?", "can I get it repaired?", "is it dangerous?", "is it expensive?", "is that dangerous?",
-        "is that likely?", "is this any good?", "is this dangerous to drive?", "so is it dangerous?"
+        "is that likely?", "is this dangerous to drive?", "so is it dangerous?"
     ];
 
     /// <summary>
-    /// The older exemption (#63), written out for the same reason: 16 questions of all our sets match no guide and have no
+    /// The older exemption (#63), written out for the same reason: 18 questions of all our sets match no guide and have no
     /// code, so a link may change their whole answer but for the facts of the open car. All name no subject.
     /// </summary>
     private static readonly string[] MatchNoGuide =
     [
         "What needs fixing before it can pass?", "can I still drive with it?", "hi", "how long do I have?", "how much is it?",
-        "is it an easy fix?", "is it legal?", "is it safe to drive?", "is that bad?", "is that code serious?", "is that serious?",
+        "is it an easy fix?", "is it any good?", "is it legal?", "is it safe to drive?", "is that bad?", "is that code serious?", "is that serious?", "is this any good?",
         "should i go for it??", "thanks", "what causes that?", "what do you mean by that other thing", "why?"
     ];
 
@@ -158,7 +158,7 @@ public sealed class WrongLinkTests(ITestOutputHelper output)
             && linked.FactIds.Contains("source.1")
             && alone.Lines.All(linked.Lines.Contains)
             && linked.Lines.Except(alone.Lines).All(line => line.Contains(code.Value, StringComparison.OrdinalIgnoreCase)
-                || line.StartsWith($"{alone.Guides[0]} [", StringComparison.Ordinal))
+                || line.StartsWith($"{alone.Guides[0]} (", StringComparison.Ordinal))
             // Nothing that the AI could pick from is gone. The code's line is the only new one. Alone, one guide and nothing
             // else is not offered at all, because there is nothing to choose, so here it is the guide that the answer had.
             && alone.Offered.All(linked.Offered.Contains)

@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 
 import { PANEL_CLASS } from "@/components/chat/cardClasses";
+import { GuideText } from "@/components/chat/GuideText";
 import {
   CalendarCheckIcon,
   CarIcon,
@@ -13,6 +14,7 @@ import {
 } from "@/components/Icons";
 import { PartIcon } from "@/components/PartIcon";
 import type { AnswerCard, AnswerLine } from "@/lib/assistant/answerCard";
+import type { GuidePassage } from "@/lib/vehicles/auditClient";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
 const LINE_ICON: Record<string, ComponentType<{ className?: string }>> = {
@@ -38,7 +40,7 @@ const toneOf = (tone: string): AnswerTone =>
   Object.hasOwn(ICON_CLASS, tone) ? (tone as AnswerTone) : "neutral";
 
 /** The facts of an answer about a car: one line each, with an icon, and where they come from once. */
-export function CarAnswer({ card }: { card: AnswerCard }) {
+export function CarAnswer({ card, guides = [] }: { card: AnswerCard; guides?: GuidePassage[] }) {
   return (
     <>
       {card.intro ? (
@@ -46,7 +48,7 @@ export function CarAnswer({ card }: { card: AnswerCard }) {
       ) : null}
       <ul aria-label="What the records say" className="flex flex-col gap-4">
         {card.lines.map((line) => (
-          <Line key={line.id} line={line} />
+          <Line key={line.id} line={line} guide={guides.find(({ factId }) => factId === line.id)} />
         ))}
       </ul>
       {card.sources ? (
@@ -69,11 +71,18 @@ function Graded({ words }: { words: string }) {
   );
 }
 
-function Line({ line: { id, tone, title, text, items } }: { line: AnswerLine }) {
+function Line({
+  line: { id, tone, title, text, items },
+  guide,
+}: {
+  line: AnswerLine;
+  /** The passage that this line shows, with its full text and its link. */
+  guide?: GuidePassage;
+}) {
   const Icon = LINE_ICON[id] ?? RecordIcon;
   const look = toneOf(tone);
   // One short line sits level with its icon.
-  const isOneLine = !title || (!text && items.length === 0);
+  const isOneLine = !guide && (!title || (!text && items.length === 0));
   return (
     <li className="flex min-w-0 gap-3">
       <span
@@ -101,7 +110,9 @@ function Line({ line: { id, tone, title, text, items } }: { line: AnswerLine }) 
             ))}
           </ul>
         ) : null}
-        {text ? (
+        {guide ? (
+          <GuideText guide={guide} />
+        ) : text ? (
           <p
             className={`leading-relaxed ${title ? "text-text-secondary mt-0.5" : "text-text-primary"}`}
           >

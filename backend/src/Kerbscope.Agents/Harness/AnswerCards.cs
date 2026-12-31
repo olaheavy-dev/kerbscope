@@ -110,7 +110,7 @@ public static partial class AnswerCards
                 : [Line(fact.Id, AnswerTones.Neutral, "Mileage at the MOT tests", $"{string.Join(", and ", FirstAndLast())}.")],
             AnswerFacts.MotLatest => LatestTest(),
             AnswerFacts.MotDefects => [Items()],
-            _ => [Line(fact.Id, AnswerTones.Neutral, null, fact.Text)]
+            _ => [Line(fact.Id, AnswerTones.Neutral, null, fact.Shown)]
         };
 
         /// <summary>Each source once. Only a record that is not live says so.</summary>

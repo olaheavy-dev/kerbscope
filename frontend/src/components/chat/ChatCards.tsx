@@ -10,6 +10,7 @@ import {
 } from "@/components/chat/cardClasses";
 import { againName, ErrorBox, LimitBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
+import { GuideText, LeadWords, WORDS_CLASS } from "@/components/chat/GuideText";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
@@ -125,7 +126,7 @@ export function AssistantAnswer({
             ) : null}
           </div>
           {card ? (
-            <CarAnswer card={card} />
+            <CarAnswer card={card} guides={result.guides} />
           ) : (
             <p className="text-text-primary max-w-[68ch] text-base leading-relaxed break-words whitespace-pre-line">
               {result.summary}
@@ -146,6 +147,9 @@ export function AssistantAnswer({
           </p>
         </div>
       ) : null}
+      {isFromLaw(result) ? (
+        <p className="text-text-secondary text-sm">General information, not legal advice.</p>
+      ) : null}
       <AnswerDetails result={result} />
       {result.status === "EvidenceUnavailable" ? (
         <RetryButton busy={busy} onRetry={onRetry} />
@@ -156,21 +160,28 @@ export function AssistantAnswer({
   );
 }
 
+/**
+ * An answer that names an Act. The API sends one of these sources only when the answer is about a buyer's rights: it
+ * leaves the law out of the answers about a car's records or a quote.
+ */
+const isFromLaw = ({ status, citations }: AgentRunResult) =>
+  status === "Completed" &&
+  citations.some(({ canonicalUrl }) => canonicalUrl.startsWith("https://www.legislation.gov.uk/"));
+
 const SourceLine = ({ children }: { children: string }) => (
   <p className="text-text-secondary max-w-[68ch] text-sm">{children}</p>
 );
-const PLAIN_WORDS_CLASS =
-  "text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line";
 
 /**
- * An answer in words on a blue panel: its first sentence large, and the rest in the usual size. A source stands in a
- * small line before its text.
+ * An answer in words on a blue panel: its first sentence large, and the rest in the usual size. The passages of our
+ * sources come last, each with its link.
  */
 function WordsPanel({ result, plate }: { result: AgentRunResult; plate?: string }) {
   const topic = answerTopic(result);
   const Icon = topic ? TOPIC_ICON[topic] : null;
-  const [first, ...others] = partsOf(result.summary);
-  const { lead, rest } = splitLead(first!.text, first!.source !== undefined);
+  const { parts, guides } = partsOf(result);
+  const [first, ...others] = parts;
+  const { lead, rest } = splitLead(first?.text ?? "", first?.source !== undefined);
   return (
     <div
       className={`flex flex-col gap-2 rounded-md p-4 break-words sm:p-5 forced-colors:border ${RIGHT_PANEL_CLASS}`}
@@ -182,19 +193,17 @@ function WordsPanel({ result, plate }: { result: AgentRunResult; plate?: string 
         </h2>
         {plate ? <p className="text-text-secondary text-sm">About {plate}</p> : null}
       </div>
-      {first!.source ? <SourceLine>{first!.source}</SourceLine> : null}{" "}
-      {lead ? (
-        <p className="text-text-primary max-w-[60ch] text-lg leading-normal font-semibold text-pretty sm:text-xl sm:leading-normal">
-          {lead}
-        </p>
-      ) : null}{" "}
-      {rest ? <p className={PLAIN_WORDS_CLASS}>{rest}</p> : null}
+      {first?.source ? <SourceLine>{first.source}</SourceLine> : null}{" "}
+      {lead ? <LeadWords>{lead}</LeadWords> : null}{" "}
+      {rest ? <p className={WORDS_CLASS}>{rest}</p> : null}
       {others.map(({ source, text }) => (
         <Fragment key={source}>
           {" "}
-          {source ? <SourceLine>{source}</SourceLine> : null}{" "}
-          <p className={PLAIN_WORDS_CLASS}>{text}</p>
+          {source ? <SourceLine>{source}</SourceLine> : null} <p className={WORDS_CLASS}>{text}</p>
         </Fragment>
+      ))}
+      {guides.map((guide, index) => (
+        <GuideText key={guide.factId} guide={guide} isFirst={!first && index === 0} />
       ))}
     </div>
   );
