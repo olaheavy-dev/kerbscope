@@ -32,6 +32,9 @@ public sealed partial class ConversationTests
     private static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
+    /// <summary>Keeps marks such as ' as they are, so that a sentence in a card can be found.</summary>
+    private static readonly JsonSerializerOptions Plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     private static readonly Conversation[] Set = JsonSerializer.Deserialize<Conversation[]>(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "conversations.json")), Json)!;
 
@@ -104,6 +107,50 @@ public sealed partial class ConversationTests
             // The page keeps which question it was, because the list that it sends moves on.
             int? Mark() => result.GoesOnFrom is { } from ? asked.IndexOf(kept[from - 1]) + 1 : null;
             asked.Add(new EarlierQuestion(message.Says, TopicOf(result), result.FactIds, message.Car, Mark()));
+        }
+    }
+
+    public static TheoryData<string, string> TwoCars()
+    {
+        var pairs = new TheoryData<string, string>();
+        foreach (var first in MockVehicleDataProvider.SamplePlates)
+        {
+            foreach (var second in MockVehicleDataProvider.SamplePlates.Where(plate => plate != first))
+            {
+                pairs.Add(first, second);
+            }
+        }
+
+        return pairs;
+    }
+
+    /// <summary>
+    /// Every sample car after every other one. The AI links the question about the other car each time. The answer, its card,
+    /// its sources and all that the AI is sent are the ones of a chat in which nobody named the other car.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TwoCars))]
+    public async Task AChatAboutOneCarChangesNothingAboutAnother(string first, string second)
+    {
+        EarlierQuestion about = new("What does P0420 mean, and is the sill bad?", HelpTopic.History, ["obd.code", "mot.defects"], first);
+        EarlierQuestion own = new("Are the brakes worn?", HelpTopic.History, ["mot.defects"], second);
+        foreach (var says in new[] { "is that dangerous?", "is it bad?", "what about the mileage?", "is it taxed?" })
+        {
+            // A change of car, then a return to a car that the chat had before.
+            Assert.Equal(await AllOfAsync(says, "1"), await AllOfAsync(says, "1", about));
+            Assert.Equal(await AllOfAsync(says, "1", own), await AllOfAsync(says, "1", own, about));
+        }
+
+        async Task<string> AllOfAsync(string says, string link, params EarlierQuestion[] earlier)
+        {
+            var chat = new Chat(new ScriptedAi(History, link, ["mot.latest"]));
+            var result = await chat.AskAsync(new AgentRunRequest(says, second, History: earlier));
+            await AssertNothingOfAnotherCarAsync(second, result, chat);
+            return JsonSerializer.Serialize(new
+            {
+                result.Status, result.Summary, result.FactIds, result.Card, result.Citations, result.GoesOnFrom,
+                Receipts = result.ToolReceipts.Select(r => r.Summary), chat.Ai!.Sent
+            });
         }
     }
 
@@ -575,7 +622,8 @@ public sealed partial class ConversationTests
             others.AddRange(await LinesAsync(other));
         }
 
-        var shown = string.Join('\n', [result.Summary, result.DraftLetter, .. result.ToolReceipts.Select(r => r.Summary), .. chat.Ai?.Sent ?? []]);
+        var card = JsonSerializer.Serialize(result.Card, Plain);
+        var shown = string.Join('\n', [result.Summary, result.DraftLetter, card, .. result.ToolReceipts.Select(r => r.Summary), .. chat.Ai?.Sent ?? []]);
         Assert.NotEmpty(others);
         Assert.All(others.Except(own), line => Assert.DoesNotContain(line, shown, StringComparison.Ordinal));
     }
