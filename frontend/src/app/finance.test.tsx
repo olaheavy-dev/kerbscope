@@ -81,8 +81,8 @@ it("never sends a finance question to the assistant with a later question", asyn
   await say("Can I get out of my PCP early?");
   await say("Is that serious?");
   expect(sent).toHaveLength(2);
-  expect(sent[1]).toContain("P0420");
-  expect(sent[1]).not.toContain("PCP");
+  // "That" can be the finance, so the question before it is not sent either (#590).
+  expect(sent[1]).not.toMatch(/PCP|P0420/);
 });
 
 it("opens it in a chat about a car too", async () => {
