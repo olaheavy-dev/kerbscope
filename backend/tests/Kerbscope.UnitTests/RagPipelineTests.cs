@@ -128,6 +128,30 @@ public sealed class RagPipelineTests
         Assert.Equal("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge, within a reasonable time, and without significant inconvenience.", passage.Content);
     }
 
+    // GOV.UK lists Birmingham and Bristol as class D, the only class with private cars. Sheffield is class C (#605).
+    [Fact]
+    public async Task TheZonePassageNamesOnlyTheZonesThatChargePrivateCars()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("Clean Air Zone ULEZ Euro 6 diesel", RagCollection.UkRules, TopK: 1))).Chunk;
+
+        Assert.Equal("UK-CAZ-EURO", passage.SectionRef);
+        Assert.StartsWith("In England, only the Birmingham and Bristol Clean Air Zones charge private cars. London's Ultra Low Emission Zone (ULEZ) and the Scottish Low Emission Zones (Glasgow, Edinburgh, Dundee and Aberdeen) also have emissions rules for private cars. Petrol cars generally require Euro 4", passage.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sheffield", passage.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("(`https://vehicleemissionscheck.service.gov.scot/`)", passage.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("lowemissionzones.scot", passage.Content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // GOV.UK says nothing about how long a mark stays, the price of the car, or repair cost and market value (#606).
+    [Fact]
+    public async Task TheWriteOffPassageSaysOnlyWhatGovUkSaysAboutCategoriesSAndN()
+    {
+        var passage = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("Category S structural insurance write-off", RagCollection.UkRules, TopK: 1))).Chunk;
+
+        Assert.Equal("UK-WRITEOFF-CAT", passage.SectionRef);
+        Assert.EndsWith("must never return to UK roads. Category S can be repaired after structural damage, and Category N after damage that is not structural. Either can be used again if it is repaired to a roadworthy condition. DVLA records Category S in the log book (V5C).", passage.Content, StringComparison.Ordinal);
+        Assert.All(["market value", "permanently", "resale"], old => Assert.DoesNotContain(old, passage.Content, StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public void NoPassageOfTheActCountsTheDaysInTheOldWay()
     {

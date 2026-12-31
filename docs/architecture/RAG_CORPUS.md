@@ -42,7 +42,7 @@ Every external source in this corpus is public, authoritative, and published und
 - **Source:** GOV.UK Content API guidance pages and DVLA reference tables
 - **Licence:** Open Government Licence v3.0 (plus standard UK insurance industry category definitions)
 - **Scope:**
-  - **Clean Air Zones (CAZ) and ULEZ:** Euro 4 petrol and Euro 6 diesel compliance rules across London ULEZ, Birmingham, Bristol, Sheffield, and Scottish Low Emission Zones.
+  - **Clean Air Zones (CAZ) and ULEZ:** Euro 4 petrol and Euro 6 diesel compliance rules across London ULEZ, the Birmingham and Bristol Clean Air Zones (the only two in England that charge private cars), and the Scottish Low Emission Zones.
   - **Vehicle Excise Duty (VED):** Form V149 tax bands, post-April 2017 flat standard rate, the £40,000 list-price supplement, and EV VED rules.
   - **Written-off vehicle categories and DVLA admin:** Category A, B, S (structural), and N (non-structural) definitions, V5C logbook checks, and SORN rules.
 
