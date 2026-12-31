@@ -149,8 +149,9 @@ public sealed class UkVehicleDataMcpTools(
                 motEvidence = new ObdMotEvidenceDto(
                     exactHit.Chunk.SectionRef,
                     exactHit.Chunk.Title,
-                    exactHit.Chunk.Content,
-                    exactHit.Citation);
+                    PassageWords.WithoutMarkdown(exactHit.Chunk.Content),
+                    exactHit.Citation,
+                    exactHit.Chunk.Where is { } where ? PassageWords.WithoutMarkdown(where) : null);
             }
         }
 
@@ -166,9 +167,27 @@ public sealed class UkVehicleDataMcpTools(
         OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Run grounded hybrid RRF retrieval over Kerbscope's OGL 3.0 UK automotive corpus (Consumer Rights Act 2015, DVSA MOT Inspection Manual, ULEZ/CAZ rules, and Motor Ombudsman codes) with exact citations.")]
-    public async Task<KnowledgeSearchToolResult> SearchUkKnowledgeAsync(
+    public async Task<KnowledgeSearchToolResult> SearchForOtherAgentsAsync(
         [Description("Focused UK automotive question or search query.")] string query,
         [Description("Number of grounded passages to return, from 1 through 10.")] int topK = 3,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await SearchUkKnowledgeAsync(query, topK, cancellationToken);
+        return result with { Hits = [.. result.Hits.Select(WithoutMarkdown)] };
+    }
+
+    /// <summary>Another program shows no Markdown, so it gets each address in brackets. Our page makes links of it.</summary>
+    private static KnowledgeHitDto WithoutMarkdown(KnowledgeHitDto hit) => hit with
+    {
+        Content = PassageWords.WithoutMarkdown(hit.Content),
+        Where = hit.Where is { } where ? PassageWords.WithoutMarkdown(where) : null,
+        ShortWords = hit.ShortWords?.Select(part => part with { Words = PassageWords.WithoutMarkdown(part.Words) }).ToArray()
+    };
+
+    /// <summary>The same search for our own chat, with its Markdown links.</summary>
+    public async Task<KnowledgeSearchToolResult> SearchUkKnowledgeAsync(
+        string query,
+        int topK = 3,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -184,7 +203,10 @@ public sealed class UkVehicleDataMcpTools(
             r.Chunk.Title,
             r.Chunk.Content,
             r.Score,
-            r.Citation)).ToList();
+            r.Citation,
+            PassageWords.For(query, r.Chunk.ShortParts),
+            r.Chunk.Where,
+            r.Chunk.SearchText)).ToList();
 
         return new KnowledgeSearchToolResult(query.Trim(), hits, null);
     }

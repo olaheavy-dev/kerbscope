@@ -425,6 +425,7 @@ export interface components {
             /** @default deterministic-tool-summary */
             verificationReasonCode: string;
             factIds?: string[];
+            guides?: components["schemas"]["GuidePassage"][];
             /** Format: int32 */
             goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
@@ -639,6 +640,13 @@ export interface components {
             /** Format: double */
             paymentsMissed?: null | number | string;
         };
+        GuidePassage: {
+            factId: string;
+            words: components["schemas"]["PassageWords"][];
+            fullText: null | string;
+            where: null | string;
+            citation: components["schemas"]["RagCitation"];
+        };
         HalfwayPoint: {
             /** Format: double */
             amountGbp: number | string;
@@ -718,6 +726,10 @@ export interface components {
             car: components["schemas"]["SavedCarItem"];
             answers: components["schemas"]["SavedAnswerItem"][];
             hasMore: boolean;
+        };
+        PassageWords: {
+            title: null | string;
+            words: string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";

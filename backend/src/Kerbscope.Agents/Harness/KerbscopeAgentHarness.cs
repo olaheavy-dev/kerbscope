@@ -260,7 +260,7 @@ public sealed partial class KerbscopeAgentHarness(
 
         // Checked facts come from tool results. Every sentence in the answer is written by our code.
         var facts = new List<AnswerFact>();
-        var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)>();
+        var retrievedPassages = new List<KnowledgeHitDto>();
         CraEligibilityReport? verifiedCraReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
         // What the answer's card is drawn from.
@@ -643,7 +643,7 @@ public sealed partial class KerbscopeAgentHarness(
 
             foreach (var hit in kbResult.Hits)
             {
-                retrievedPassages.Add((hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl, hit.Citation.Licence));
+                retrievedPassages.Add(hit);
                 if (!citations.Any(c => string.Equals(c.SectionRef, hit.Citation.SectionRef, StringComparison.Ordinal)))
                 {
                     citations.Add(hit.Citation);
@@ -780,6 +780,7 @@ public sealed partial class KerbscopeAgentHarness(
             verification.ReasonCode)
         {
             FactIds = [.. shown.Select(fact => fact.Id)],
+            Guides = [.. shown.Select(fact => fact.Guide).OfType<GuidePassage>()],
             Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
             UnusableReply = unusableReply
         };

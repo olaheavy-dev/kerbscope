@@ -147,7 +147,7 @@ public sealed partial class AnswerCardsMatchSummaryTests
         AnswerFacts.MotLatest => [.. LatestTest(records, ids)],
         AnswerFacts.MotDefects => NoItems(records.Profile!),
         // The card gives these sentences as they are.
-        "quote.totals" or "rights.window" or "rights.lender" or "obd.code" or "source.1" or "source.2" => [("neutral", [fact.Text])],
+        "quote.totals" or "rights.window" or "rights.lender" or "obd.code" or "source.1" or "source.2" => [("neutral", [fact.Shown])],
         _ => null
     };
 
@@ -591,7 +591,11 @@ public sealed partial class AnswerCardsMatchSummaryTests
         var (records, _) = Records(Test(2026, "PASSED", 9));
         var quote = AnswerFacts.FromQuote(new QuoteMathReport(100m, 20m, 120m, 50m, 60m));
         var code = AnswerFacts.FromObd("P0420 is about the catalyst.", "P9999");
-        var passages = AnswerFacts.FromPassages([("s.9", "Quality", "The goods must be good.", "u", "OGL"), ("s.20", "Reject", "The time is 30 days.", "u", "OGL")]);
+        var passages = AnswerFacts.FromPassages(
+        [
+            AnswerFactsTests.Hit("s.9", "Statutes", "Quality", "The goods must be good."),
+            AnswerFactsTests.Hit("s.20", "Statutes", "Reject", "The time is 30 days.")
+        ]);
         foreach (var payment in Enum.GetValues<PaymentMethod>())
         foreach (var liability in Enum.GetValues<CreditCardLiability>())
         {
