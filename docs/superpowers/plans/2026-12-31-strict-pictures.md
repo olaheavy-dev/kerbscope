@@ -12,8 +12,8 @@ The picture tests ran against fresh pictures made on arm64, with no pixel allowe
 | Home page with "Show me around" hidden | 0.2 | 418 pixels differ, in light, dark and on a phone |
 
 So the settings are `threshold: 0.05` and `maxDiffPixels: 10`, set once in `playwright.config.ts`. Playwright's own
-threshold, 0.2, counts no pixel when the brand blue turns green or purple, or white turns pale blue. A small icon
-changes 20 pixels or more, so it fails. A change of 10 pixels or less still passes.
+threshold, 0.2, counts no pixel when the brand blue turns green or purple, or white turns pale blue. The smallest
+icon that we measured changes 12 pixels, so it fails. A change of 10 pixels or less still passes.
 
 `pictures.test.ts` holds this with Playwright's own comparison. No test may set a threshold, a share of a picture or a
 number of pixels other than 0. No project may set its own allowance.
