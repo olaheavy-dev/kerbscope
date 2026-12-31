@@ -13,6 +13,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
+import { LimitLine } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
 import { IconTile } from "@/components/IconTile";
@@ -39,10 +40,18 @@ import {
 } from "@/lib/rights/rightsForm";
 import { todayInUk } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
+import { limitOf } from "@/lib/vehicles/limits";
 
 const FAILED = "We could not check your dates just now. They are still here. Try again.";
 const STOPPED = "This check stopped when you left this page.";
 const REFUSED = "We could not use these dates. Check them, and check the date on your device.";
+
+/** A limit for a short time, in the API's own words. One for the day names another check, so it gets ours, as any other refusal does. */
+function reasonFrom(error: unknown, status: number): string {
+  const reason = (error as { error?: unknown } | undefined)?.error;
+  if (typeof reason === "string" && limitOf(reason)?.kind === "busy") return reason;
+  return status === 400 ? REFUSED : FAILED;
+}
 
 const SELLERS: { value: SellerType; label: string; hint?: string; info?: ReactNode }[] = [
   {
@@ -172,6 +181,7 @@ export function RightsTool({
   const [failure, setFailure] = useState<string | null>(null);
   /** From the API, when it sent one with the failure. */
   const [reference, setReference] = useState<string>();
+  const limit = failure ? limitOf(failure) : null;
   const [checking, setChecking] = useState(false);
   /** The person opened the questions again. The answer stays until one of them changes. */
   const [isEditing, setIsEditing] = useState(false);
@@ -306,7 +316,7 @@ export function RightsTool({
       if (running.current !== run) return;
       if (data) setChecked({ seller, report: data, received, noticed: fault, payment, today });
       else {
-        setFailure(response.status === 400 ? REFUSED : FAILED);
+        setFailure(reasonFrom(error, response.status));
         setReference(referenceOf(error));
       }
     } catch {
@@ -381,7 +391,8 @@ export function RightsTool({
                   />
                 </>
               )}
-              {failure ? (
+              {limit ? <LimitLine limit={limit} /> : null}
+              {failure && !limit ? (
                 <p role="alert" className="text-status-danger text-base font-medium">
                   {failure}
                 </p>

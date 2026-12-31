@@ -252,7 +252,7 @@ export function FinanceCard({ number }: { number: number }) {
               title="Your finance check"
               text={isAbove(missed) ? `With ${plural(missed, "missed payment")}` : undefined}
             />
-            {view.isChanged ? <ChangedNotice /> : null}
+            {view.isChanged ? <ChangedNotice isOnCard /> : null}
             <div
               className={`text-text-primary flex flex-col gap-1 rounded-md p-4 sm:px-5 ${PANEL_CLASS.neutral}`}
             >

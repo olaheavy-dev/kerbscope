@@ -17,9 +17,16 @@ public sealed class LiveDvlaVesClient : IDvlaVesClient
 
     private readonly ILogger? _logger;
 
-    public LiveDvlaVesClient(HttpClient httpClient, DvlaVesOptions options, ILogger<LiveDvlaVesClient>? logger = null)
+    private readonly TimeProvider _clock;
+
+    public LiveDvlaVesClient(
+        HttpClient httpClient,
+        DvlaVesOptions options,
+        ILogger<LiveDvlaVesClient>? logger = null,
+        TimeProvider? clock = null)
     {
         _logger = logger;
+        _clock = clock ?? TimeProvider.System;
         _httpClient = httpClient;
         _options = options;
     }
@@ -43,7 +50,7 @@ public sealed class LiveDvlaVesClient : IDvlaVesClient
         };
         request.Headers.Add("x-api-key", _options.EffectiveApiKey);
 
-        var dto = await GovUkRequest.ReadAsync<DvlaVesResponseDto>("DVLA", token => _httpClient.SendAsync(request, token), _logger, ct);
+        var dto = await GovUkRequest.ReadAsync<DvlaVesResponseDto>("DVLA", token => _httpClient.SendAsync(request, token), _logger, _clock, ct);
         return dto?.ToDomain();
     }
 }

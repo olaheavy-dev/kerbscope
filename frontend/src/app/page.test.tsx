@@ -578,7 +578,9 @@ describe("the car result", () => {
     expect(details.getByText(/^Why did DVLA issue a new logbook on/)).toBeInTheDocument();
 
     fireEvent.click(details.getByRole("button", { name: "Checklist" }));
-    const vin = details.getByRole("checkbox", { name: "The VIN on the car matches the logbook." });
+    const vin = details.getByRole("checkbox", {
+      name: "The VIN and the engine number match the logbook.",
+    });
     fireEvent.click(vin);
     expect(vin).toBeChecked();
     // Closing takes a step out of the browser's history, a moment later.
@@ -592,7 +594,7 @@ describe("the car result", () => {
     await close();
     fireEvent.click(within(card).getByRole("button", { name: "View details (7)" }));
     expect(
-      details.getByRole("checkbox", { name: "The VIN on the car matches the logbook." }),
+      details.getByRole("checkbox", { name: "The VIN and the engine number match the logbook." }),
     ).toBeChecked();
     await close();
     expect(fetchMock.mock.calls.flat().join()).not.toContain("viewing");

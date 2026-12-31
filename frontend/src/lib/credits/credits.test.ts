@@ -184,6 +184,37 @@ it("every picture has a source, or a note that AI made it", () => {
     expect(sources.length > 0 || /AI picture generator/.test(changes ?? ""), id).toBe(true);
 });
 
+/** The source files that a page shows, through every import of our own. */
+function shownBy(page: string): Set<string> {
+  const seen = new Set<string>();
+  const read = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    if (!/\.tsx?$/.test(file)) return;
+    for (const [, from] of readFileSync(file, "utf8").matchAll(/from "(@\/[^"]+|\.\.?\/[^"]+)"/g)) {
+      const path = from!.startsWith("@/") ? join(SRC, from!.slice(2)) : join(dirname(file), from!);
+      const found = [path, `${path}.ts`, `${path}.tsx`].find((each) => FILES.includes(each));
+      if (found) read(found);
+    }
+  };
+  read(join(SRC, page));
+  return seen;
+}
+
+it("names the pages that show the pictures made for a page", () => {
+  const pictures = ["pricing-hero", "privacy-hero", "signin-hero"];
+  // The pages in "with-account" are the same ones again, for when sign-in is on.
+  const pages = FILES.filter((file) => basename(file) === "page.tsx")
+    .map((file) => relative(join(SRC, "app"), file))
+    .filter((page) => !page.startsWith("with-account/"));
+  const uses = pictures.map((picture) =>
+    pages.filter((page) => shownBy(join("app", page)).has(join(SRC, "assets", `${picture}.webp`))),
+  );
+  // Nobody sees the sign-in page until sign-in is switched on. Then the name needs that page too.
+  expect(uses).toEqual([["page.tsx"], ["privacy/page.tsx"], ["sign-in/page.tsx"]]);
+  expect(creditOf("page-pictures")!.name).toBe("Home and privacy pages");
+});
+
 it("says that an AI picture generator was used, and names no AI company", () => {
   const words = JSON.stringify(CREDIT_GROUPS);
   expect(readFileSync(join(SRC, "assets/LICENCE.md"), "utf8")).toMatch(/image generator/);

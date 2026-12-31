@@ -148,7 +148,8 @@ public sealed partial class DatabaseAccessTests
         {
             var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
-            await using var cases = new PostgresVehicleCaseMemoryStore(database);
+            var clock = new CaseClock();
+            await using var cases = new PostgresVehicleCaseMemoryStore(database) { Clock = clock };
             await cases.SaveConversationAsync(Guid.NewGuid(), [Run("YP17KRI")]);
 
             // A row that the last release saved, with the full records of DVLA and DVSA.
@@ -157,7 +158,9 @@ public sealed partial class DatabaseAccessTests
             await old.ExecuteNonQueryAsync();
 
             // The row of a saved conversation holds no car yet, so even a save without DVSA fills it.
+            clock.Now = clock.Now.AddMinutes(1);
             var first = await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable", MotExpiryDate = null }, keepSavedCheck: true);
+            Assert.Equal(clock.Now, (await cases.GetCaseAsync("owner", "YP17 KRI"))!.UpdatedAt);
             // Neither of the two was made with DVSA, so the newer one replaces the older one.
             var newer = await cases.SaveCarAsync(
                 "owner", Car("YP17 KRI") with { MotSource = "unavailable", CheckedOn = new DateOnly(2026, 12, 23) }, keepSavedCheck: true);
@@ -212,7 +215,8 @@ public sealed partial class DatabaseAccessTests
         {
             var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
-            await using var cases = new PostgresVehicleCaseMemoryStore(database);
+            var clock = new CaseClock();
+            await using var cases = new PostgresVehicleCaseMemoryStore(database) { Clock = clock };
             var noon = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
             var first = Run("yp17 kri") with { CreatedAt = noon, DraftLetter = "Dear dealer" };
             var later = Run("YP17KRI") with { CreatedAt = noon.AddHours(1) };
@@ -224,9 +228,10 @@ public sealed partial class DatabaseAccessTests
             var nothing = await cases.ListSavedAsync("owner");
             Assert.Equal((0, 0), (nothing.Cars.Count, nothing.AnswersWithNoCar));
 
-            var before = DateTimeOffset.UtcNow.AddSeconds(-1);
             await cases.SaveConversationAsync(Guid.NewGuid(), [later, general, first]);
             var saved = (await cases.GetCaseAsync("owner", "YP17 KRI"))!;
+            var savedAt = clock.Now;
+            clock.Now = clock.Now.AddMinutes(1);
             await cases.SaveConversationAsync(Guid.NewGuid(), [first, first]);
             var again = (await cases.GetCaseAsync("owner", "YP17 KRI"))!;
 
@@ -235,13 +240,14 @@ public sealed partial class DatabaseAccessTests
             Assert.Null(saved.Runs[1].DraftLetter);
             // The car's row has the time of the first question, and of the save, so it is at the top of the list.
             Assert.Equal(noon, saved.CreatedAt);
-            Assert.InRange(saved.UpdatedAt, before, DateTimeOffset.UtcNow.AddSeconds(1));
+            Assert.Equal(savedAt, saved.UpdatedAt);
             Assert.Equal((saved.CaseId, saved.UpdatedAt, 2), (again.CaseId, again.UpdatedAt, again.Runs.Count));
             Assert.Single((await cases.GetCaseAsync("owner", "GENERAL"))!.Runs);
 
             // A new run in a saved car moves it to the time of this save.
+            clock.Now = clock.Now.AddMinutes(1);
             await cases.SaveConversationAsync(Guid.NewGuid(), [first, Run("YP17KRI") with { CreatedAt = noon.AddDays(-1) }]);
-            Assert.True((await cases.GetCaseAsync("owner", "YP17 KRI"))!.UpdatedAt > again.UpdatedAt);
+            Assert.Equal(clock.Now, (await cases.GetCaseAsync("owner", "YP17 KRI"))!.UpdatedAt);
 
             // The same answers can be saved from two tabs at once, in any order.
             for (var i = 0; i < 25; i++)

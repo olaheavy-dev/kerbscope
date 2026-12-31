@@ -11,10 +11,10 @@ internal static class GovUkRequest
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     /// <summary>The header gives either a number of seconds or a date. A date in the past says nothing useful.</summary>
-    public static TimeSpan? WaitAskedFor(HttpResponseMessage response)
+    public static TimeSpan? WaitAskedFor(HttpResponseMessage response, TimeProvider clock)
     {
         var header = response.Headers.RetryAfter;
-        var wait = header?.Delta ?? header?.Date - DateTimeOffset.UtcNow;
+        var wait = header?.Delta ?? header?.Date - clock.GetUtcNow();
         return wait > TimeSpan.Zero ? wait : null;
     }
 
@@ -23,6 +23,7 @@ internal static class GovUkRequest
         string provider,
         Func<CancellationToken, Task<HttpResponseMessage>> send,
         ILogger? logger,
+        TimeProvider clock,
         CancellationToken ct,
         bool isSignIn = false)
         where T : class
@@ -49,7 +50,7 @@ internal static class GovUkRequest
                 };
                 logger?.LogWarning(
                     "{Provider} answered HTTP {StatusCode} ({Failure}).", provider, (int)response.StatusCode, failure);
-                throw new ProviderException(provider, failure, WaitAskedFor(response));
+                throw new ProviderException(provider, failure, WaitAskedFor(response, clock));
             }
 
             return await response.Content.ReadFromJsonAsync<T>(limit.Token)
