@@ -147,7 +147,7 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
     [Theory]
     [InlineData("is a worn brake disc a fail", "MOT 1.1.14", "brake disc")]
     [InlineData("how worn can brake discs get before they fail", "MOT 1.1.14", "brake discs")]
-    [InlineData("my sills are rusty", "MOT 6.1.1", "sills")]
+    [InlineData("my sills are rusty", "MOT 6.1.1", "rusty")]
     [InlineData("my diesel is smoking", "MOT 8.2.2", "smoking")]
     [InlineData("someone removed the DPF", "MOT 8.2.2", "removed")]
     [InlineData("my tyre is bald", "MOT 5.2.3", "bald")]

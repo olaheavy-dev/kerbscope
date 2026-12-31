@@ -87,7 +87,7 @@ describe("the fact of an earlier question", () => {
     expect(within(card).getByText("The whole rule.").closest("details")).not.toHaveAttribute(
       "open",
     );
-    expect(within(card).getByRole("link", { name: /MOT 5.2.3/ })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: "MOT 5.2.3, on GOV.UK" })).toHaveAttribute(
       "href",
       "https://www.gov.uk/a",
     );

@@ -188,7 +188,7 @@ public sealed record AgentRunResult(
 
     /// <summary>
     /// The number, from 1, of the question in <see cref="AgentRunRequest.History"/> that says what this one was about. Null
-    /// when this one says so itself, or started something new. The page sends it back with its later questions, so that
+    /// when no fact of an earlier question came first, so this one started something new. The page sends it back with its later questions, so that
     /// nobody has to guess it from the words.
     /// </summary>
     public int? GoesOnFrom { get; init; }

@@ -41,7 +41,7 @@ Rust on the structure, such as the chassis or a sill, fails the MOT when it make
 
 ### In short: The subframe
 
-Use for: subframe, subframes, sub frame, sub frames
+Use for: subframe, subframes
 
 ## [MOT Appendix A] Corrosion in prescribed areas near mountings
 

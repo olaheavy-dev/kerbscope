@@ -18,22 +18,35 @@ They now carry each fact that the short words have, from the [MOT inspection man
 
 ## Search
 
-Search does not read the short words, or the end of the full text under `### More of the rule`. The first two results of all 478 different questions in our sets, against `main`:
+Search does not read the short words, or the end of the full text under `### More of the rule`. The first try with everything in it changed 130 of the 478 different questions in our sets and got 36 of the 49 scored ones right, from 37. A long passage has more everyday words, such as "car" and "its", and these match questions about something else.
 
-| What search reads | Questions that change | Right in the scored set (49) |
+Two more changes came from the review:
+
+- **One spelling** (`OneSpelling.cs`). Search and the choice of parts read "sub-frame", "sub frame" and "subframe" as one word. The same goes for seat belt, log book and write-off, for "rust" and "corrosion", and for "sidewall", which only a tyre has.
+- **"any" says nothing.** "is this any good?" found the passages with the word "any" in them. Now it finds none.
+
+Together: 38 of the 49 scored questions are right in the first two, from 37 on `main`, and 35 first, from 34. These 23 questions change:
+
+| Questions | Before | Now |
 | --- | --- | --- |
-| Everything, with the short words | 130 | 36 |
-| The full text with the new sentences | 78 | 34 |
-| **The first part of the full text (chosen)** | 4 | 37, as before |
-
-A long passage has more everyday words, such as "car", "drive" and "its", and these match questions about something else. The four changes:
-
-| Question | Before | Now |
-| --- | --- | --- |
-| Passed its MOT the day before I collected it, then a mechanic found the subframe was rotten a week later. Does the dealer have to take it back? | 1.1.14, 6.1.1 | 6.1.1, 1.1.14 (better) |
-| The MOT said my brake pipe was corroded. Is this quote for that? | 1.1.14, 6.1.1 | 6.1.1, 1.1.14 (better) |
+| Does the rust matter? / is that rust serious? / what about rust | nothing | 6.1.1, Appendix A (better) |
+| Looking at a 2014 hatchback, it failed its MOT three years running on rust ... | 5.2.3 | Appendix A, 6.1.1 (better) |
+| Passed its MOT the day before ... the subframe was rotten ... | 1.1.14, 6.1.1 | Appendix A, 6.1.1 (better) |
+| The MOT said my brake pipe was corroded ... | 1.1.14, 6.1.1 | 6.1.1, Appendix A (better) |
+| brake pipes corroded, "not excessive" ... | 1.1.14, 6.1.1 | Appendix A, 1.1.14 |
+| The advert says "full warranty included" but ... tyres and rust ... | 5.2.3 | 5.2.3, 6.1.1 (better) |
+| The car was written off by an insurer, is it safe? | reg.29 | write-offs (better) |
+| Can you write to the dealer for me? / can you write to him for me / write to them for me | write-offs | nothing (better) |
+| Has the manufacturer got any safety work still to do on it? | s.9 | nothing (better) |
+| is this any good? / any good? | Appendix A and one more | nothing (better) |
+| Is this car any good? | tax, reg.29 | 1.1.14, tax (none fits) |
+| My friend wants to collect this Astra under its own steam ... | s.9, s.100 | complaints (none fits) |
+| this is the car, any sign of it at the last MOT? | 5.2.3, Appendix A | 1.1.14 (none fits) |
+| Before I hand over any money ... the brakes were ... | quotes, 5.2.3 | quotes, s.100 (none fits) |
 | Which part of this bill was not on the MOT sheet? | 6.1.1, Appendix A | 6.1.1, 5.2.3 (none fits) |
-| is this any good? | Appendix A, 5.2.3 | Appendix A, s.9 (none fits) |
+| warning lamp comes on for abs then goes off ... | 5.2.3, reg.29 | reg.29 (none fits) |
+| what about this one, any faults? | nothing | s.19 (a car's history answer never shows it) |
+| Is any rubber close to needing replacement? | 5.2.3 | nothing (worse: it matched on "any") |
 
 ## Where else passages go
 
@@ -41,7 +54,7 @@ A long passage has more everyday words, such as "car", "drive" and "its", and th
 | --- | --- |
 | A saved conversation | Keeps the short words that the person saw, with the source and the licence by name. Not the full rule. |
 | Letters | Unchanged. They list the title and the link of a law, and no text of it. |
-| `search_uk_knowledge` (MCP) | Gives `shortWords` beside the full `content`. |
+| `search_uk_knowledge` (MCP) | Gives `shortWords` beside the full `content`, with each address in brackets and no Markdown. |
 | The recordings of the AI calls | The new full texts are in the requests, and the new words in the answers. |
 
 ## Tests

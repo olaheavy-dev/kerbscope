@@ -139,7 +139,7 @@ public sealed partial class AiRecordingTests
             Asks("is that serious?", history: [new { question = "What does P0420 mean?", topic = "History", factIds = (string[])["obd.code"] }]),
             [Follows("1", Mot)]),
         ["follow-up-finds-nothing-alone"] = new(Asks("is it an easy fix?", Car, history: AboutACode), [Follows("1", Mot), Facts("mot.defects")]),
-        ["follow-up-finds-a-guide-alone"] = new(Asks("is that dangerous?", Car, history: AboutACode), [Follows("1", Mot), Facts("mot.latest")]),
+        ["follow-up-finds-a-guide-alone"] = new(Asks("is that dangerous?", Car, history: AboutACode), [Follows("1", Mot)]),
         ["follow-up-linked-by-mistake"] = new(Asks("what about the mileage?", Car, history: AboutACode), [Follows("1", Mot), Facts("vehicle.mileage")]),
         ["follow-up-in-a-row"] = new(
             Asks("is it an easy fix?", Car, history: [.. AboutACode, new { question = "is that serious?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car }]),

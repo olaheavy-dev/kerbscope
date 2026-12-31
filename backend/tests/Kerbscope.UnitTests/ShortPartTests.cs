@@ -71,19 +71,19 @@ public sealed partial class ShortPartTests
     private const string Subframe = "The subframe";
 
     [Theory]
-    [InlineData("MOT 5.2.3", Tread, "How much tread is legal?", "Is my tyre too worn?|all", "What is the minimum tread depth?", "Is 1.5mm of tread a fail?")]
+    [InlineData("MOT 5.2.3", Tread, "How much tread is legal?", "Is my tyre too worn?|all", "What is the minimum tread depth?", "Is 1.5mm of tread a fail?|all")]
     [InlineData("MOT 5.2.3", Lumps, "There is a bulge in my tyre", "theres a lump in the side of my tyre", "THERE'S A LUMP!", "I can see the cords|all",
         "theres a lump in the side of my tyre is that dangerous?")]
-    [InlineData("MOT 5.2.3", Cuts, "My tyre has a cut in the side", "Is a 30 mm cut a fail?")]
-    [InlineData("MOT 5.2.3", $"{Tread}|{Cuts}", "my tyre has 1 mm tread and a small cut", "Is a 30 mm cut in the tread a fail?")]
+    [InlineData("MOT 5.2.3", Cuts, "My tyre has a cut in the side", "Is a 30 mm cut a fail?|all")]
+    [InlineData("MOT 5.2.3", $"{Tread}|{Cuts}", "my tyre has 1 mm tread and a small cut", "Is a 30 mm cut in the tread a fail?|all")]
     [InlineData("MOT 5.2.3", $"{Lumps}|{Cuts}", "a lump and a cut")]
     [InlineData("MOT 5.2.3", $"{Lumps}|{Tread}", "tread has separated from the tyre")]
     [InlineData("MOT 8.2.2", Filter, "Someone removed the DPF", "Is a dpf delete legal?", "What does the MOT say about a DPF?")]
     [InlineData("MOT 8.2.2", Smoke, "My diesel is smoking, will it pass?", "black smoke from the exhaust")]
     [InlineData("MOT 8.2.2", $"{Smoke}|{Filter}", "dpf removed and it smokes", "It has a dpf but there is smoke")]
-    [InlineData("MOT 6.1.1", Structure, "My chassis is corroded, is that a fail?")]
-    [InlineData("MOT 6.1.1", $"{Structure}|{Subframe}", "subframe is corroded, will it fail the MOT?")]
-    [InlineData("MOT 1.1.14", "Brake discs and drums", "Is a worn disc a fail?")]
+    [InlineData("MOT 6.1.1", Structure, "My chassis is corroded, is that a fail?|all")]
+    [InlineData("MOT 6.1.1", $"{Structure}|{Subframe}", "subframe is corroded, will it fail the MOT?|all")]
+    [InlineData("MOT 1.1.14", "Brake discs and drums", "Is a worn disc a fail?|all")]
     public void AQuestionGetsThePartsThatItNames(string passage, string expected, params string[] questions)
     {
         var parts = PartsOf(passage);
@@ -96,7 +96,7 @@ public sealed partial class ShortPartTests
 
     [Theory]
     [InlineData("MOT 5.2.3", "the tread is coming off my tyre", "is a buldge in my tyre legal", "a blister on the tyre",
-        "my tyre is split", "ripped tyre", "slits in my tyre", "a bump on the tyre", "Did the tyres pass?", "What does MOT 5.2.3 say?", "", "a shortcut")]
+        "my tyre is split", "tread failed on my tyre", "ripped tyre", "slits in my tyre", "a bump on the tyre", "Did the tyres pass?", "What does MOT 5.2.3 say?", "", "a shortcut")]
     [InlineData("MOT 8.2.2", "black soot from the diesel exhaust", "diesel failed on emissions", "What does MOT 8.2.2 say?")]
     [InlineData("MOT 6.1.1", "the floor has gone", "the subfram is rotten")]
     public void AQuestionThatNamesNoPartForCertainGetsThemAll(string passage, params string[] questions) =>
@@ -109,7 +109,7 @@ public sealed partial class ShortPartTests
     [Fact]
     public void NoQuestionGetsLessThanWhatApplies()
     {
-        string[] unknown = ["blistered", "split", "ripped", "slit", "bumpy", "soot", "cracked", "melted", "perished", "coming off", "falling apart", "holed", "gone"];
+        string[] unknown = ["blistered", "split", "ripped", "slit", "bumpy", "soot", "cracked", "failed", "melted", "perished", "coming off", "falling apart", "holed", "gone"];
         var tried = 0;
         var lost = new List<string>();
         foreach (var parts in Passages.Select(p => p.ShortParts).Where(parts => parts.Count > 1))
@@ -171,7 +171,7 @@ public sealed partial class ShortPartTests
     public void APartWithoutApprovedWordsGivesTheFullText()
     {
         Assert.Null(PassageWords.For("subframe is corroded, will it fail the MOT?", PartsOf("MOT 6.1.1")));
-        Assert.Null(Assert.Single(PassageWords.For("My chassis is corroded, is that a fail?", PartsOf("MOT 6.1.1"))!).Title);
+        Assert.Null(Assert.Single(PassageWords.For("My chassis is corroded", PartsOf("MOT 6.1.1"))!).Title);
         Assert.Equal([Tread, Cuts], PassageWords.For("1 mm of tread and a cut", PartsOf("MOT 5.2.3"))!.Select(words => words.Title));
     }
 

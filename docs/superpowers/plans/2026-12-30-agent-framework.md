@@ -55,7 +55,7 @@ The chat memory (#63) changed after the first recordings, so we recorded again o
 - In `follow-up-in-a-row`, the request that chooses the facts changed. The page did not say where the chain started, so the AI gets the question before, and not the first one. `follow-up-in-a-row-with-its-start` is new, and says it.
 - No request that chooses the specialist changed.
 - On 31 December 2026, `follow-up-finds-a-guide-alone` was recorded again for #488. The fault code is now looked up there too, so the request that chooses the facts and the answer have it.
-- The same day, five follow-up recordings were made again for #590: `follow-up-linked`, `follow-up-finds-a-guide-alone`, `follow-up-finds-nothing-alone`, `follow-up-in-a-row-with-its-start` and `follow-up-no-car-open`. The earlier fact now has a part of its own, so the AI is no longer asked to choose it. The other recordings are the same to the letter.
+- The same day, the follow-up recordings were made again for #590: `follow-up-linked`, `follow-up-finds-a-guide-alone`, `follow-up-finds-nothing-alone`, `follow-up-in-a-row`, `follow-up-in-a-row-with-its-start` and `follow-up-no-car-open`. A fault code of an earlier question now has a part of its own, and only for a question that names nothing. When it comes first, the AI is not asked to choose facts.
 
 | What must stay true | Test |
 | --- | --- |

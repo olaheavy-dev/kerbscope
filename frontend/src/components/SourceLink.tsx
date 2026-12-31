@@ -2,8 +2,13 @@ import { LinkOutIcon } from "@/components/Icons";
 import type { KnowledgeCitation } from "@/lib/vehicles/auditClient";
 
 /** A link to an official source, with its licence by name. */
-export function SourceLink({ citation }: { citation: KnowledgeCitation }) {
-  const name = `${citation.title} (${citation.sectionRef})`;
+export function SourceLink({
+  citation,
+  name = `${citation.title} (${citation.sectionRef})`,
+}: {
+  citation: KnowledgeCitation;
+  name?: string;
+}) {
   return (
     <>
       {citation.canonicalUrl ? (

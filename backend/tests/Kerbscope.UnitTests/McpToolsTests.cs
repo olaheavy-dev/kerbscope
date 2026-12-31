@@ -148,6 +148,20 @@ public sealed class McpToolsTests
     }
 
     [Fact]
+    public async Task SearchForOtherAgents_HasNoMarkdown()
+    {
+        var (dataTools, _) = CreateMockTools();
+
+        foreach (var question in new[] { "MOT 5.2.3 tyre", "MOT 8.2.2 dpf removed", "Does my car meet the ULEZ standard?", "What does section 75 say?" })
+        {
+            var json = JsonSerializer.Serialize(await dataTools.SearchForOtherAgentsAsync(question, topK: 10));
+
+            Assert.Contains("https://", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("](http", json, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task SearchUkKnowledge_GivesTheShortWordsOfThePartBesideTheFullText()
     {
         var (dataTools, _) = CreateMockTools();

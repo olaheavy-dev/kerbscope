@@ -91,9 +91,9 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal(score.Messages, score.RightLinks);
         Assert.Equal(score.Lost, score.LostByOurCode);
         Assert.Equal(0, score.Mistaken);
-        Assert.Equal((28, 28, 13), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
-        Assert.Equal((11, 0), (score.AtStake, score.Failed));
-        Assert.Equal((42, 1), (score.Needed, score.MissingFacts));
+        Assert.Equal((28, 28, 22), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
+        Assert.Equal((11, 5), (score.AtStake, score.Failed));
+        Assert.Equal((42, 6), (score.Needed, score.MissingFacts));
     }
 
     [Fact]

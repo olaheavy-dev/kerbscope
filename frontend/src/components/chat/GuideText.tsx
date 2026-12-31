@@ -39,10 +39,13 @@ function Words({ text, className = WORDS_CLASS }: { text: string; className?: st
 export function GuideText({
   guide: { words, fullText, where, citation },
   isFirst = false,
+  sourceName,
 }: {
   guide: GuidePassage;
   /** Its first sentence is large, when nothing stands before it on the panel. */
   isFirst?: boolean;
+  /** The words of the link to its source, when they are not its title. */
+  sourceName?: string;
 }) {
   const [first] = words;
   // Several parts are equal, so each has its own small heading and none has a large sentence.
@@ -83,7 +86,7 @@ export function GuideText({
         />
       ) : null}
       <div className="text-sm">
-        <SourceLink citation={citation} />
+        <SourceLink citation={citation} name={sourceName} />
       </div>
     </div>
   );

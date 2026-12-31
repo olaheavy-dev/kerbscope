@@ -210,6 +210,35 @@ public sealed class RagPipelineTests
         Assert.Equal(["CRA 2015 s.22", "CRA 2015 s.24"], hits.Select(h => h.Chunk.SectionRef).Order(StringComparer.Ordinal));
     }
 
+    // People write these words in several ways, and each has to find the rule that names the part.
+    [Theory]
+    [InlineData("rear sub-frame corroded", "MOT 6.1.1")]
+    [InlineData("rear sub frame rust mot", "MOT 6.1.1")]
+    [InlineData("sub-frame rusted through", "MOT 6.1.1")]
+    [InlineData("rusty subframe", "MOT 6.1.1")]
+    [InlineData("rusty subframes", "MOT 6.1.1")]
+    [InlineData("seatbelt mounting rusted", "MOT Appendix A")]
+    [InlineData("The car was written off", "UK-WRITEOFF-CAT")]
+    [InlineData("is it a write off?", "UK-WRITEOFF-CAT")]
+    [InlineData("crack in my tyre sidewall", "MOT 5.2.3")]
+    [InlineData("bulge in the side wall", "MOT 5.2.3")]
+    public async Task EachSpellingFindsThePassage(string question, string expected)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Contains(expected, hits.Select(h => h.Chunk.SectionRef));
+        if (question.Contains("frame", StringComparison.Ordinal))
+        {
+            // The answer has the words for a subframe, whichever way the question writes it.
+            Assert.Contains(ShortPart.For(question, hits.Single(h => h.Chunk.SectionRef == expected).Chunk.ShortParts), part => part.Title == "The subframe");
+        }
+    }
+
+    // "any" and "good" say nothing about a subject.
+    [Fact]
+    public async Task AQuestionOfEverydayWordsFindsNothing() =>
+        Assert.Empty(await CreateSeedStore().SearchAsync(new RagSearchRequest("is this any good?", TopK: 2)));
+
     /// <summary>What a number after an Act can count has no end, so the rule must not need a list of it.</summary>
     [Fact]
     public async Task ANumberThatCountsSomethingAfterAnActNamesNoSection()

@@ -84,7 +84,8 @@ public sealed class ChatMemoryApiTests
 
         Assert.Equal("Completed", followUp.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, first.GetProperty("goesOnFrom").ValueKind);
-        Assert.Equal(1, followUp.GetProperty("goesOnFrom").GetInt32());
+        // "Any faults" names no fault code and no rule, so the next question starts again.
+        Assert.Equal(JsonValueKind.Null, followUp.GetProperty("goesOnFrom").ValueKind);
         Assert.Contains("front brake disc worn", followUp.GetProperty("summary").GetString(), StringComparison.Ordinal);
         Assert.Equal(2, ai.Sent.Count);
         Assert.Contains("1. Any faults on [registration]? (topic: history; showed: mot.defects)", ai.Sent[0], StringComparison.Ordinal);

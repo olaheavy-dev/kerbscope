@@ -63,7 +63,10 @@ function Fact({ fact: { code, guide } }: { fact: EarlierFact }) {
           <p className="text-text-secondary text-sm break-words">{code.source}</p>
         </>
       ) : null}
-      {guide ? <GuideText guide={guide} /> : null}
+      {/* Only rules of the MOT manual get here, and all of it is on GOV.UK. The owner approved these words. */}
+      {guide ? (
+        <GuideText guide={guide} sourceName={`${guide.citation.sectionRef}, on GOV.UK`} />
+      ) : null}
     </div>
   );
 }
