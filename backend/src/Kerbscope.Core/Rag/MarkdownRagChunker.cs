@@ -12,7 +12,9 @@ namespace Kerbscope.Core.Rag;
 /// "### More of the rule" begins the end of the full text. People read it, and search and the AI do not.
 /// "### In short: Name" begins a part in short words. When there is more than one, each has a line "Use for: word, word"
 /// with the words that name its subject, and the most dangerous one is first. A part with no other line has no approved
-/// words yet, so a question about it gets the full text.
+/// words yet, so a question about it gets the full text. A part can also have these
+/// lines, each after its words: "Until 2027-03-31: words" for a sentence that stops after that day, "Link: [name](https://...)"
+/// and "Free advice: words".
 /// </summary>
 public static partial class MarkdownRagChunker
 {
@@ -24,6 +26,12 @@ public static partial class MarkdownRagChunker
 
     private const string MoreHeading = "### More of the rule";
     private const string UseForLabel = "Use for:";
+
+    [GeneratedRegex(@"^(?<label>Use for|Until (?<day>\d{4}-\d{2}-\d{2})|Link|Free advice): *(?<value>.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex LabelledLineRegex();
+
+    [GeneratedRegex(@"^\[(?<name>[^\]]+)\]\((?<url>https://[^\s)]+)\)$", RegexOptions.CultureInvariant)]
+    private static partial Regex LinkRegex();
 
     public static IReadOnlyList<RagDocumentChunk> ParseDocument(string markdown)
     {
@@ -71,8 +79,13 @@ public static partial class MarkdownRagChunker
 
             var content = $"{text}\n\n{moreBody?.ToString().Trim()}".TrimEnd();
 
-            var parts = shortParts.Select(part => ParseShortPart(currentRef, part.Title, part.Body.ToString(), isOnly: shortParts.Count == 1)).ToArray();
-            var shortText = string.Concat(parts.Select(p => $"|{p.Title}|{string.Join(',', p.UseFor)}|{p.Words}"));
+            var parts = shortParts.Select(part => ParseShortPart(currentRef, part.Title, part.Body.ToString())).ToArray();
+            if (parts.Any(part => part.UseFor.Count > 0) && parts.Any(part => part.UseFor.Count == 0))
+            {
+                throw new FormatException($"In '{currentRef}', give each of the short parts a line '{UseForLabel}', or none of them.");
+            }
+
+            var shortText = string.Concat(shortParts.Select(p => $"|{p.Title}|{p.Body}"));
             var hash = ComputeSha256($"{sourceId}|{currentRef}|{currentTitle}|{content}{shortText}");
             chunks.Add(new RagDocumentChunk(
                 SourceId: sourceId,
@@ -127,23 +140,46 @@ public static partial class MarkdownRagChunker
         return chunks;
     }
 
-    private static ShortPart ParseShortPart(string sectionRef, string title, string body, bool isOnly)
+    // A comma inside a number, such as "40,000", does not end a word.
+    [GeneratedRegex(@",(?!\d{3})")]
+    private static partial Regex CommaRegex();
+
+    private static ShortPart ParseShortPart(string sectionRef, string title, string body)
     {
         var lines = body.Split('\n').Select(line => line.Trim()).ToArray();
+        var labelled = lines.Select(line => LabelledLineRegex().Match(line)).Where(match => match.Success).ToArray();
+        IEnumerable<string> Values(string label) =>
+            labelled.Where(match => match.Groups["label"].Value == label).Select(match => match.Groups["value"].Value);
+
         string[] useFor =
         [
-            .. lines
-                .Where(line => line.StartsWith(UseForLabel, StringComparison.Ordinal))
-                .SelectMany(line => line[UseForLabel.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .. Values("Use for").SelectMany(words => CommaRegex().Split(words)).Select(word => word.Trim()).Where(word => word.Length > 0)
         ];
-        var words = string.Join('\n', lines.Where(line => !line.StartsWith(UseForLabel, StringComparison.Ordinal))).Trim();
-        if (useFor.Length == 0 && (words.Length == 0 || !isOnly))
+        var words = Paragraphs(lines.Where(line => !LabelledLineRegex().IsMatch(line)));
+        if (useFor.Length == 0 && words.Length == 0)
         {
-            throw new FormatException($"The short words '{title}' of '{sectionRef}' need words, and a line '{UseForLabel}' when the passage has more than one part.");
+            throw new FormatException($"The short words '{title}' of '{sectionRef}' need words.");
         }
 
-        return new ShortPart(title, useFor, words.Length == 0 ? null : words);
+        return new ShortPart(title, useFor, words.Length == 0 ? null : words)
+        {
+            Dated = labelled.SingleOrDefault(match => match.Groups["day"].Success) is { } dated
+                ? (DateOnly.ParseExact(dated.Groups["day"].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture), dated.Groups["value"].Value)
+                : null,
+            Links = [.. Values("Link").Select(link => ParseLink(sectionRef, link))],
+            FreeAdvice = Values("Free advice").SingleOrDefault()
+        };
     }
+
+    /// <summary>As in Markdown: lines together are one paragraph, and an empty line begins the next.</summary>
+    private static string Paragraphs(IEnumerable<string> lines) => string.Join('\n', string.Join('\n', lines)
+        .Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(paragraph => paragraph.Replace('\n', ' ')));
+
+    private static PassageLink ParseLink(string sectionRef, string link) =>
+        LinkRegex().Match(link) is { Success: true } match
+            ? new PassageLink(match.Groups["name"].Value, match.Groups["url"].Value)
+            : throw new FormatException($"The link '{link}' of '{sectionRef}' is not '[name](https://...)'.");
 
     private static (Dictionary<string, string> Metadata, int BodyStartIndex) ParseFrontmatter(string[] lines)
     {

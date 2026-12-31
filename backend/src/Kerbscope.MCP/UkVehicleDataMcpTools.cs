@@ -18,7 +18,8 @@ public sealed class UkVehicleDataMcpTools(
     IDvsaMotClient dvsaClient,
     DvlaVesOptions dvlaOptions,
     DvsaMotOptions dvsaOptions,
-    IRagKnowledgeStore knowledgeStore)
+    IRagKnowledgeStore knowledgeStore,
+    TimeProvider? timeProvider = null)
 {
     private const string OglAttribution = "Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)";
 
@@ -197,6 +198,7 @@ public sealed class UkVehicleDataMcpTools(
 
         var boundedTopK = Math.Clamp(topK, 1, 10);
         var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
+        var today = JevVerifiers.GetUkToday(timeProvider);
         var hits = results.Select(r => new KnowledgeHitDto(
             r.Chunk.SectionRef,
             r.Chunk.Collection.ToString(),
@@ -204,7 +206,7 @@ public sealed class UkVehicleDataMcpTools(
             r.Chunk.Content,
             r.Score,
             r.Citation,
-            PassageWords.For(query, r.Chunk.ShortParts),
+            PassageWords.For(query, r.Chunk.ShortParts, today),
             r.Chunk.Where,
             r.Chunk.SearchText)).ToList();
 

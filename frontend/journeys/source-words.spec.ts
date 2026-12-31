@@ -44,6 +44,13 @@ test("a person reads the short words of the right part, and opens the full rule"
     await expect(answer).not.toContainText("not legal advice");
   }
 
+  const zone = await ask(page, "Does my petrol car meet the ULEZ standard?", "History");
+  await expect(zone).toContainText("The standard is Euro 4 for a petrol car");
+  await expect(zone.getByRole("link", { name: "checker for London ULEZ" })).toHaveAttribute(
+    "href",
+    "https://tfl.gov.uk/modes/driving/check-your-vehicle/",
+  );
+
   const subframe = await ask(page, "rusty sub-frame", "History");
   await expect(subframe).toContainText("The car fails its MOT if a subframe is badly rusted.");
 

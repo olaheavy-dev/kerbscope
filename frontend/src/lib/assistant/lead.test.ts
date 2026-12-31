@@ -121,7 +121,7 @@ describe("an answer from our sources", () => {
 
   it("has short words with a large first sentence", () => {
     const short = passages.flatMap((passage) => passage.short);
-    expect(short).toHaveLength(9);
+    expect(short).toHaveLength(19);
     for (const text of short) {
       const { lead, rest } = splitLead(text, true);
       expect(lead).toMatch(/^[A-Z].*\.$/);

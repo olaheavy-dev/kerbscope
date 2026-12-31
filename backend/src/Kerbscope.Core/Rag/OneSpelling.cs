@@ -30,7 +30,41 @@ internal static partial class OneSpelling
     [GeneratedRegex(@"\bside[\s-]*walls?\b", Options)]
     private static partial Regex Sidewall();
 
+    // The one name goes at the end, once. The words stay, because "low emission" can also be in a question with no "zone".
+    [GeneratedRegex(@"\b(?:ulez|lez|caz|clean[\s-]*air[\s-]*zone|(?:ultra[\s-]*)?low[\s-]*emissions?[\s-]*zone)s?\b", Options)]
+    private static partial Regex CleanAirZone();
+
+    // The number matches nothing in a search, so it goes.
+    [GeneratedRegex(@"\beuro[\s-]*\d\b", Options)]
+    private static partial Regex Euro();
+
+    [GeneratedRegex(@"\bdealer(?:s|ships?)\b", Options)]
+    private static partial Regex Dealer();
+
+    [GeneratedRegex(@"\btotal[\s-]*loss(?:es)?\b", Options)]
+    private static partial Regex TotalLoss();
+
+    // "Cats" is an animal. In "is a cat a big repair" the last "a" is an article, because a word such as "a" stands before
+    // "cat". "Is cat a dangerous" and "is a cat a car safe" ask about the category.
+    [GeneratedRegex(@"\bcat(?:[\s.-]*(?=[bcdn]\b)|[\s.-]+(?=s\b)|[.-]?(?=a\b)|(?<!\b(?:a|the|my|your)\s+cat)\s+(?=a\b)|\s+(?=(?-i:A)\b|a\s*(?:$|[?!.,]|(?:cars?|vans?|vehicles?|or|and)\b)))", Options)]
+    private static partial Regex Category();
+
+    [GeneratedRegex(@"\broad[\s-]*tax\b", Options)]
+    private static partial Regex RoadTax();
+
+    [GeneratedRegex(@"\bombudsmen\b", Options)]
+    private static partial Regex Ombudsmen();
+
+    [GeneratedRegex(@"\bcomplain(?:s|ed|ing|ts)?\b", Options)]
+    private static partial Regex Complain();
+
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
+    /// <summary>
+    /// A person's own words. "Total loss" is two words of the note on write-offs, so it counts as much as before. Only here "dealership" is "dealer": the note on buying online has "dealership" in its text, and it
+    /// must not answer each question about a dealer.
+    /// </summary>
+    public static string OfQuestion(string text) => Dealer().Replace(TotalLoss().Replace(Of(text), "insurer writeoff"), "dealer");
 
     public static string Of(string text)
     {
@@ -40,6 +74,12 @@ internal static partial class OneSpelling
         text = WriteOff().Replace(text, "writeoff");
         text = Insurers().Replace(text, "insurer");
         text = Rust().Replace(text, "corrosion");
+        text = CleanAirZone().IsMatch(text) ? $"{text} cleanair zone" : text;
+        text = Euro().Replace(text, "euro");
+        text = Category().Replace(text, "category ");
+        text = RoadTax().Replace(text, "road tax");
+        text = Ombudsmen().Replace(text, "ombudsman");
+        text = Complain().Replace(text, "complaint");
         return Sidewall().Replace(text, "tyre");
     }
 }

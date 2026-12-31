@@ -390,7 +390,7 @@ public sealed class AnswerFactsTests
         var facts = AnswerFacts.FromPassages(
         [
             Hit("CRA 2015 s.22", "Statutes", "Time limit", "First passage."),
-            Hit("MOT 1.1.14", "MotManual", "Brake discs", "Second passage.") with { ShortWords = [new PassageWords(null, "Second, in short.")] },
+            Hit("MOT 1.1.14", "MotManual", "Brake discs", "Second passage.") with { ShortWords = [new PassageWords(null, "Second, in short.", [], null)] },
             Hit("MOT 8.2.2", "MotManual", "Emissions", "Third passage.")
         ]);
 
@@ -409,7 +409,7 @@ public sealed class AnswerFactsTests
         var facts = AnswerFacts.FromPassages(
         [
             Hit("CRA 2015 s.22", "Statutes", "Time limit", "First passage."),
-            Hit("PLAYBOOK-02", "Playbooks", "Repair quotes", "Second passage.", licence: "kerbscope-curated") with { ShortWords = [new PassageWords("One", "Second, in short."), new PassageWords("Two", "And this.")], Where = "Not in [Wales](https://example.test/w)." }
+            Hit("PLAYBOOK-02", "Playbooks", "Repair quotes", "Second passage.", licence: "kerbscope-curated") with { ShortWords = [new PassageWords("One", "Second, in short.", [], null), new PassageWords("Two", "And this.", [], null)], Where = "Not in [Wales](https://example.test/w)." }
         ]);
 
         Assert.Equal(
@@ -418,8 +418,8 @@ public sealed class AnswerFactsTests
         Assert.Equivalent(
             new[]
             {
-                new GuidePassage("source.1", [new PassageWords(null, "First passage.")], null, null, Citation("CRA 2015 s.22", "Time limit", "OGL-3.0")),
-                new GuidePassage("source.2", [new PassageWords("One", "Second, in short."), new PassageWords("Two", "And this.")], "Second passage.", "Not in [Wales](https://example.test/w).", Citation("PLAYBOOK-02", "Repair quotes", "kerbscope-curated"))
+                new GuidePassage("source.1", [new PassageWords(null, "First passage.", [], null)], null, null, Citation("CRA 2015 s.22", "Time limit", "OGL-3.0")),
+                new GuidePassage("source.2", [new PassageWords("One", "Second, in short.", [], null), new PassageWords("Two", "And this.", [], null)], "Second passage.", "Not in [Wales](https://example.test/w).", Citation("PLAYBOOK-02", "Repair quotes", "kerbscope-curated"))
             },
             facts.Select(f => f.Guide),
             strict: true);
