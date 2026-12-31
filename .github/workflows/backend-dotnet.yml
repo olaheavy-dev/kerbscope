@@ -76,6 +76,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      # `make e2e-journeys` does not build it on GitHub (mk/dotnet.mk).
+      - name: Build .NET 11 solution
+        run: dotnet build backend/Kerbscope.slnx --configuration Release
+
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

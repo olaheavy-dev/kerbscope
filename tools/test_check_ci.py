@@ -124,6 +124,29 @@ class SummingUp(unittest.TestCase):
                 changes[f"{word} not checked"] = lambda all_jobs, word=word: all_jobs[at]["steps"][0].update(
                     run=all_jobs[at]["steps"][0]["run"].replace(f'[ "${word}" = success ]', "true")
                 )
+                changes[f"{word} may fail"] = lambda all_jobs, word=word: all_jobs[at]["steps"][0].update(
+                    run=all_jobs[at]["steps"][0]["run"].replace(f'"${word}" = success', f'"${word}" != success')
+                )
+            for what, edit in {
+                "or": lambda run: run.replace(" && ", " || "),
+                "or true": lambda run: run.rstrip() + " || true\n",
+                "a line after it": lambda run: run.rstrip() + "\necho done\n",
+                "a comment": lambda run: run.replace("\n[ ", "\n# [ "),
+                "an early end": lambda run: "exit 0\n" + run,
+                "a trap": lambda run: "trap 'exit 0' EXIT\n" + run,
+                "a command in an echo": lambda run: 'echo "$(kill $$)"\n' + run,
+                "nothing": lambda run: "",
+            }.items():
+                changes[what] = lambda all_jobs, edit=edit: all_jobs[at]["steps"][0].update(
+                    run=edit(all_jobs[at]["steps"][0]["run"])
+                )
+            for each in jobs:
+                changes[f"{each} may go wrong"] = lambda all_jobs, each=each: all_jobs[each].update(
+                    {"continue-on-error": True}
+                )
+            for more in ({"continue-on-error": True}, {"if": "success()"}):
+                changes[f"the step has {more}"] = lambda all_jobs, more=more: all_jobs[at]["steps"][0].update(more)
+            changes["a second step"] = lambda all_jobs: all_jobs[at]["steps"].insert(0, {"run": "true"})
             for what, change in changes.items():
                 changed = copy.deepcopy(jobs)
                 change(changed)

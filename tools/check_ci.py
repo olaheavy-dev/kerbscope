@@ -96,12 +96,22 @@ def summing_up_problems(name: str, workflow: dict) -> list[str]:
         found.append(f"{name}: {at} must need every other job: {', '.join(others)}")
     if job.get("if") != "always()":
         found.append(f"{name}: {at} must have `if: always()`, because GitHub counts a skipped check as passed")
-    step = (job.get("steps") or [{}])[0]
+    for each in others:
+        if "continue-on-error" in workflow["jobs"][each]:
+            found.append(f"{name}: {each} may not have continue-on-error, because it then counts as passed")
+    steps = job.get("steps") or [{}]
+    step = steps[0]
+    if len(steps) != 1 or "if" in step or any("continue-on-error" in part for part in (job, step)):
+        found.append(f"{name}: {at} must be one step that always runs and can fail")
     looks_at = {value: key for key, value in (step.get("env") or {}).items()}
-    for other in others:
-        word = looks_at.get(f"${{{{ needs.{other}.result }}}}")
-        if not word or f'[ "${word}" = success ]' not in step.get("run", ""):
-            found.append(f"{name}: {at} must fail when {other} did not succeed")
+    words = [looks_at.get(f"${{{{ needs.{other}.result }}}}") for other in others]
+    *before, last = step.get("run", "").strip().split("\n")
+    # Only these exact lines, because a shell has many ways to lose a failure.
+    if (
+        sorted(last.split(" && ")) != sorted(f'[ "${word}" = success ]' for word in words)
+        or not all(re.fullmatch(r'echo "[\w #:.$]*"', line) for line in before)
+    ):
+        found.append(f"{name}: {at} must print the results, and then end with one test for each of: {', '.join(others)}")
     return found
 
 
