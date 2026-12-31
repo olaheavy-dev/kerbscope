@@ -4,8 +4,9 @@ import type { AddressInfo } from "node:net";
 
 import { POST } from "@/app/api/[...path]/route";
 import { onRequestError } from "@/instrumentation";
+import { visitorCode } from "@/lib/api/visitor";
 
-import { forgetForTests } from "./log";
+import { forgetForTests, record } from "./log";
 
 const PLATE = "MK15CLI";
 const REFERENCE = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -37,10 +38,14 @@ afterEach(() => {
   server.close();
 });
 
-function call(path = "vehicles/audit", signal?: AbortSignal) {
+function call(path = "vehicles/audit", signal?: AbortSignal, address?: string) {
   const request = new Request(`http://frontend.test/api/v1/${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "user-agent": PLATE },
+    headers: {
+      "content-type": "application/json",
+      "user-agent": PLATE,
+      ...(address && { "x-forwarded-for": address }),
+    },
     body: JSON.stringify({ registrationNumber: PLATE }),
     signal,
   });
@@ -328,5 +333,21 @@ describe("the reason why the API gave no answer", () => {
     await call();
     expect(reasons()).toBe(2);
     expect(lines).toHaveLength(2);
+  });
+
+  it("is still printed for a second visitor when the first has used up all 5 lines", async () => {
+    const [first, second] = ["192.0.2.1", "192.0.2.2"];
+    const visitor = visitorCode(new Headers({ "x-forwarded-for": first }));
+    for (let status = 500; status < 505; status++)
+      record(
+        { kind: "server-error", place: "/", status, ms: null, reference: null },
+        "server",
+        visitor,
+      );
+    expect(lines).toHaveLength(5);
+    await call(undefined, undefined, first);
+    expect(reasons()).toBe(0);
+    await call(undefined, undefined, second);
+    expect(reasons()).toBe(1);
   });
 });

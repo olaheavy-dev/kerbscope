@@ -12,7 +12,7 @@ const MINUTE_MS = 60_000;
 const MOST_PER_VISITOR = 5;
 /**
  * For each source, so that a flood from browsers leaves room for what the server sees itself. Together at most
- * 60 lines a minute: about 26 MB a day, and Docker keeps 30 MB (docs/architecture/PRODUCTION.md).
+ * 60 entries a minute: about 26 MB a day, and Docker keeps 30 MB (docs/architecture/PRODUCTION.md).
  */
 const MOST_PER_SOURCE = 30;
 
