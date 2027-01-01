@@ -10,8 +10,12 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 The batch of 31 December 2026 is finished, and so are the steady and faster tests (#646, closed on 1 January 2027). The owner set this order:
 
-1. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch and after the tests are steady. The owner said "I think we need embeddings for this this method was never going to work", "A proper system", and chose "After the unsteady tests". Write the design first, for the owner to approve: rewrite a follow-up so that it says what it is about, search by meaning and by words, put the best passage first, show only our checked text, and say so when nothing fits. It names the free and paid choices with their memory, cost and privacy. It replaces today's search only if it finds more on the same questions and loses no safety answer. On 1 January 2027 the owner put it first and added query rewriting: "we are moving to a full rag with query rewriting i think we should do the fulkl rag but that will be in a new session after you are done".
-2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Not built on today's search. Its cases are test cases for the design in #645: today "is that dangerous?" can find the rule on worn brake discs, which can read as an all clear. The words that ask what the question is about still need the owner's approval.
+1. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch. The owner said "I think we need embeddings for this this method was never going to work" and "A proper system", and on 1 January 2027 put it first. **The design is [#653](https://github.com/olaheavy-dev/kerbscope/issues/653), and the owner approved it on 1 January 2027,** after a second review whose findings are worked in. It has twelve steps, each with its own issue. Decisions [0011](../decisions/0011-full-rag-on-agent-framework.md) (accepted) and [0012](../decisions/0012-ai-writes-code-checks.md) (proposed until its trial passes) record it. Step 1 is these two records. The steps that follow:
+   - **Step 2:** the question sets, the mark for "better" and the time budget of each step, written down before the first run. Open an issue for each of steps 2 to 12 first.
+   - **Step 3:** the offline embedding trial, inside the £1 that the owner approved. It also tries OpenAI's default, Europe and United States addresses. It needs an OpenAI key from the owner, in local settings and never in this repository.
+   - **Memory** is measured at steps 7 and 8. The owner chose "Add packages, measure later" over a trial build first.
+   - **All twelve steps come before launch,** and #145 with them: "All twelve, with #145".
+2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Not built on today's search. Its cases are test cases for step 7 of #653: today "is that dangerous?" can find the rule on worn brake discs, which can read as an all clear. The words that ask what the question is about still need the owner's approval.
 
 **Then the batch "Accounts and security":**
 
@@ -90,7 +94,7 @@ The issues have them word for word, and the register has the ones that change th
 
 - **The chat is the product (#258).** The home page is one chat with one box, for a number plate or a question. Each feature is a short card, with the detail in a large window. Home, About, Privacy and the guides are pages. The old addresses `/quote`, `/rights`, `/compare` and `/pricing` lead to the right place.
 - **Checks in the chat:** a car with its MOT items in pictures and 3D, safety recalls, similar cars, two cars side by side, a report card to save, a garage quote with a message to the garage, buyer rights with a letter to the dealer, and a PCP or hire purchase offer.
-- **Answers:** a small AI chooses the specialist and the facts, and our code writes each sentence (decisions [0006](../decisions/0006-warnings-first-answers.md) and [0010](../decisions/0010-microsoft-agent-framework.md)). The chat uses the last 3 questions of the open chat ([plan](../superpowers/plans/2026-12-30-chat-memory.md)). It answers only questions about buying and owning a used car (#288).
+- **Answers:** a small AI chooses the specialist and the facts, and our code writes each sentence (decisions [0006](../decisions/0006-warnings-first-answers.md) and [0011](../decisions/0011-full-rag-on-agent-framework.md), which replaces 0010). The chat uses the last 3 questions of the open chat ([plan](../superpowers/plans/2026-12-30-chat-memory.md)). It answers only questions about buying and owning a used car (#288).
 - **Search:** our own code finds a passage by its words and by similar spelling. There are no embeddings yet (#645). The website shows the plain words for MOT defects, road tax, zones, write-offs and garage quotes. **The words for buyer rights, finance, buying online and complaints do not show there yet:** the rights card answers those questions, and only `/mcp`, which is off, can return the passages. If the rights card should show them is a choice for the owner (#525).
 - **Follow-ups:** the fact about the earlier question comes first only when the new question clearly points back and nothing else came between. It helps in 4 of our 11 test messages. The earlier warning also stays when the new answer shows another part of the same rule. That is on purpose: a looser rule hid safety answers (#590).
 - **Guides (#297):** all five are on `main`, with links in the header and the footer. No lawyer has read the words of #295. The owner knew this when they answered the questions about them.
@@ -102,7 +106,7 @@ The issues have them word for word, and the register has the ones that change th
 
 ## Next, in order
 
-"Start of the next session" has the next steps: three short tasks, then "Accounts and security". After that, one batch is left before launch.
+"Start of the next session" has the next steps: the RAG system (#653) and #620, then "Accounts and security". After that, one batch is left before launch. All twelve steps of #653 come before launch.
 
 1. **Accounts and security,** as above.
 2. **Launch:**
@@ -113,7 +117,7 @@ The issues have them word for word, and the register has the ones that change th
 
 **Conversation tests that cost money** wait for the owner's yes each time: whole conversations (#283), then #278, #282 and #285. The [plan of #283](../superpowers/plans/2026-12-31-whole-conversations.md) says likely 1.7p before VAT, for the design before the strict rule, and the run stops at 10p. Work it out again first. It cannot pass its old mark any more, because the strict rule helps in fewer cases on purpose. Set a new mark first.
 
-**After launch** ("Yes move to after launch"): a quote from a photo or PDF (#145), running costs (#289) and buying a full check (#233). Videos (#171) are made beside the work and posted after launch.
+**After launch** ("Yes move to after launch"): running costs (#289) and buying a full check (#233). A quote from a photo or PDF (#145) moved back to before launch on 1 January 2027, as step 12 of #653: "All twelve, with #145". Videos (#171) are made beside the work and posted after launch.
 
 **No place in the order yet:** our cards inside other AI apps (#516), after #62, and two specialists for one question (#284).
 
@@ -149,7 +153,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - **Do not launch before [#603](https://github.com/olaheavy-dev/kerbscope/issues/603) is cleared.** The owner reviews the independent assessment and confirms no serious finding remains.
 
-- **The public website** waits for the two batches above, for infra's part of #256, and for the words that are still missing on the Privacy page.
+- **The public website** waits for the twelve steps of #653, for the two batches above, for infra's part of #256, and for the words that are still missing on the Privacy page.
 - **Accounts:** a real sign-in waits for the owner's 20 minutes and for infra's settings. Step 7 waits for choice 10, the privacy words.
 - **New legal words** (#525, #618) wait for the owner. No law adviser is needed for the free site, the owner decided on 31 December 2026: "Make sure our paraphrases are simple , easy to understand and the context is not lost". No lawyer has read the finance check, the guides or the plain words.
 - **No test yet** on a physical phone or with a screen reader (#421). Firefox shows the 3D car well.
@@ -163,6 +167,8 @@ Take an issue that nobody has claimed, and comment first.
 - For infra: give the app's database role two more rights before the next release, or the server does not start: `GRANT DELETE` on `vehicle_case_files` and on `vehicle_case_runs` ([The app's role](../DATABASE.md#the-apps-role)).
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Keep about 20 minutes for the real sign-in test, when you are ready.
+- For the RAG system (#653): make an OpenAI API key for the embedding trial of step 3, and keep it in your local settings. Later: approve the Privacy words for OpenAI after step 3, and the words for "nothing fits" and for a guide on its own (#620, #630).
+- For infra, before step 4 of #653: confirm that the production database allows the `vector` extension. The step's issue will name the new rights for the app's role and a login for the ingestion job.
 
 **To read or choose**
 

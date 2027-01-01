@@ -1,7 +1,7 @@
 # 0010. Use Microsoft Agent Framework for the calls to the AI
 
 Date: 2026-12-30
-Status: Accepted
+Status: Superseded by [0011](0011-full-rag-on-agent-framework.md)
 
 ## Context
 
