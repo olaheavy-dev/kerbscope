@@ -21,7 +21,7 @@ On the 100 rule questions it wins 27 and loses 0, which chance alone does not ex
 
 ## What it does not solve
 
-- **Questions that no passage answers.** It shows a wrong rule for 13 of 20, and today's search for 11. This is the one group that got worse. Step 8 needs 17 or fewer wrong in all, and it is now 19. The Judge (step 8a, [#674](https://github.com/olaheavy-dev/kerbscope/issues/674)) is there for this.
+- **Questions that no passage answers.** It shows a wrong rule for 13 of 20, and today's search for 11. This is the one group that got worse. The switch in step 8a needs 17 or fewer wrong in all, and it is now 19. The Judge (step 7c, [#674](https://github.com/olaheavy-dev/kerbscope/issues/674)) is there for this.
 - **Follow-up questions.** 13 of 24 are right as typed, and 7 today. Step 7b ([#673](https://github.com/olaheavy-dev/kerbscope/issues/673)) rewrites them first.
 - **A larger collection.** The trial has 20 passages. With thousands of recall texts the cut-off and the order must be measured again.
 
