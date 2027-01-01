@@ -397,6 +397,46 @@ public sealed partial class DatabaseStepTests
         }
     }
 
+    /// <summary>The login of the ingestion job (#670) fills the tables of the new search, and reaches nothing of a person.</summary>
+    [DatabaseFact]
+    public async Task WithTheRightsInTheDocs_TheIngestionRole_ReachesOnlyItsOwnTables()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var job = await schema.MakeRoleAsync("ingestion");
+
+        await Schema.RunAsync(job, """
+            INSERT INTO rag_sources (source_id, collection, kind, address, licence, state, check_every_days)
+                VALUES ('s', 'MotManual', 'file', 'a', 'OGL-3.0', 'active', 7);
+            INSERT INTO rag_document_versions (version_id, source_id, content, content_hash, fetched_at)
+                VALUES (gen_random_uuid(), 's', 'c', 'h', now());
+            INSERT INTO rag_ingestion_runs (run_id, source_id, started_at, result, added, changed, removed)
+                VALUES (gen_random_uuid(), 's', now(), 'started', 0, 0, 0);
+            UPDATE rag_ingestion_runs SET finished_at = now();
+            UPDATE rag_sources SET live_generation = 1 WHERE source_id = 's';
+            SELECT FROM rag_document_versions;
+            DELETE FROM rag_chunks WHERE generation = 1;
+            DELETE FROM rag_recall_chunks WHERE recall_number = 'x';
+            DELETE FROM rag_embedding_cache WHERE embedding_model = 'x';
+            """);
+
+        foreach (var forbidden in (string[])
+                 [
+                     "SELECT FROM vehicle_case_files",
+                     "SELECT FROM vehicle_case_runs",
+                     "SELECT FROM answer_ratings",
+                     "SELECT FROM ai_spend_days",
+                     "UPDATE rag_document_versions SET content = 'x'",
+                     "DELETE FROM rag_document_versions",
+                     "DELETE FROM rag_sources",
+                     "CREATE TABLE anything (id int)"
+                 ])
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => Schema.RunAsync(job, forbidden));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+        }
+    }
+
     [DatabaseFact]
     public async Task ALiveServer_DoesNotStart_WithAMissingOrOldTable_OrAMissingRight()
     {
@@ -675,15 +715,18 @@ public sealed partial class DatabaseStepTests
             return schema;
         }
 
-        /// <summary>A role with the rights that docs/DATABASE.md lists, and no others.</summary>
-        public async Task<string> MakeAppRoleAsync()
+        public Task<string> MakeAppRoleAsync() => MakeRoleAsync("app");
+
+        /// <summary>A role with the rights that docs/DATABASE.md lists for it, and no others.</summary>
+        public async Task<string> MakeRoleAsync(string kind)
         {
             var docs = await File.ReadAllTextAsync(Path.Combine(RepositoryRoot(), "docs", "DATABASE.md"));
             var password = Guid.NewGuid().ToString("N");
             var database = new NpgsqlConnectionStringBuilder(Database!).Database ?? "postgres";
-            var statements = Grants().Match(docs).Groups[1].Value
-                .Replace("<app_password>", password, StringComparison.Ordinal)
-                .Replace("<app_role>", Role, StringComparison.Ordinal)
+            var statements = Grants().Matches(docs).Select(block => block.Groups[1].Value)
+                .Single(block => block.Contains($"CREATE ROLE <{kind}_role>", StringComparison.Ordinal))
+                .Replace($"<{kind}_password>", password, StringComparison.Ordinal)
+                .Replace($"<{kind}_role>", Role, StringComparison.Ordinal)
                 .Replace("<database>", database, StringComparison.Ordinal)
                 .Replace("public", Name, StringComparison.Ordinal);
             await RunAsync(statements);

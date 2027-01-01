@@ -14,8 +14,8 @@ using Pgvector;
 namespace Kerbscope.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(KerbscopeDbContext))]
-[Migration("20270101205901_AddRagTables")]
-partial class _20270101205901_AddRagTables
+[Migration("20270101211214_AddRagTables")]
+partial class _20270101211214_AddRagTables
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -355,8 +355,8 @@ partial class _20270101205901_AddRagTables
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
 
-                b.HasIndex("VersionId")
-                    .HasDatabaseName("ix_rag_chunks_version");
+                b.HasIndex("SourceId", "VersionId")
+                    .HasDatabaseName("ix_rag_chunks_source_version");
 
                 b.HasIndex("SourceId", "SectionRef", "Generation")
                     .IsUnique()
@@ -364,7 +364,11 @@ partial class _20270101205901_AddRagTables
 
                 b.ToTable("rag_chunks", t =>
                     {
+                        t.HasCheckConstraint("ck_rag_chunks_collection", "collection IN ('Statutes', 'MotManual', 'Recalls', 'UkRules', 'Playbooks')");
+
                         t.HasCheckConstraint("ck_rag_chunks_generation", "generation > 0");
+
+                        t.HasCheckConstraint("ck_rag_chunks_review_state", "review_state IN ('approved', 'source_changed')");
                     });
             });
 
@@ -395,6 +399,9 @@ partial class _20270101205901_AddRagTables
 
                 b.HasKey("VersionId")
                     .HasName("rag_document_versions_pkey");
+
+                b.HasAlternateKey("SourceId", "VersionId")
+                    .HasName("uq_rag_document_versions_source_version");
 
                 b.HasIndex("SourceId", "FetchedAt")
                     .HasDatabaseName("ix_rag_document_versions_source_fetched");
@@ -482,6 +489,10 @@ partial class _20270101205901_AddRagTables
                     .HasColumnType("text")
                     .HasColumnName("recall_number");
 
+                b.Property<string>("EmbeddingModel")
+                    .HasColumnType("text")
+                    .HasColumnName("embedding_model");
+
                 b.Property<string>("Content")
                     .IsRequired()
                     .HasColumnType("text")
@@ -496,11 +507,6 @@ partial class _20270101205901_AddRagTables
                     .IsRequired()
                     .HasColumnType("halfvec(1536)")
                     .HasColumnName("embedding");
-
-                b.Property<string>("EmbeddingModel")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("embedding_model");
 
                 b.Property<DateTimeOffset>("IngestedAt")
                     .HasColumnType("timestamp with time zone")
@@ -525,7 +531,7 @@ partial class _20270101205901_AddRagTables
                     .HasColumnType("text")
                     .HasColumnName("source_id");
 
-                b.HasKey("RecallNumber")
+                b.HasKey("RecallNumber", "EmbeddingModel")
                     .HasName("rag_recall_chunks_pkey");
 
                 var index = b.HasIndex("Embedding")
@@ -594,7 +600,11 @@ partial class _20270101205901_AddRagTables
                     {
                         t.HasCheckConstraint("ck_rag_sources_check_every_days", "check_every_days > 0");
 
+                        t.HasCheckConstraint("ck_rag_sources_collection", "collection IN ('Statutes', 'MotManual', 'Recalls', 'UkRules', 'Playbooks')");
+
                         t.HasCheckConstraint("ck_rag_sources_licence", "btrim(licence) <> ''");
+
+                        t.HasCheckConstraint("ck_rag_sources_live_generation", "live_generation > 0");
                     });
             });
 
@@ -619,7 +629,8 @@ partial class _20270101205901_AddRagTables
 
                 b.HasOne("Kerbscope.Infrastructure.Persistence.RagDocumentVersionRow", null)
                     .WithMany()
-                    .HasForeignKey("VersionId")
+                    .HasForeignKey("SourceId", "VersionId")
+                    .HasPrincipalKey("SourceId", "VersionId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("rag_chunks_version_id_fkey");

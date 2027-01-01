@@ -18,7 +18,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101205901_AddRagTables";
+    public override string LastMigrationId => "20270101211214_AddRagTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -357,8 +357,8 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
 
-                b.HasIndex("VersionId")
-                    .HasDatabaseName("ix_rag_chunks_version");
+                b.HasIndex("SourceId", "VersionId")
+                    .HasDatabaseName("ix_rag_chunks_source_version");
 
                 b.HasIndex("SourceId", "SectionRef", "Generation")
                     .IsUnique()
@@ -366,7 +366,11 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("rag_chunks", t =>
                     {
+                        t.HasCheckConstraint("ck_rag_chunks_collection", "collection IN ('Statutes', 'MotManual', 'Recalls', 'UkRules', 'Playbooks')");
+
                         t.HasCheckConstraint("ck_rag_chunks_generation", "generation > 0");
+
+                        t.HasCheckConstraint("ck_rag_chunks_review_state", "review_state IN ('approved', 'source_changed')");
                     });
             });
 
@@ -397,6 +401,9 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("VersionId")
                     .HasName("rag_document_versions_pkey");
+
+                b.HasAlternateKey("SourceId", "VersionId")
+                    .HasName("uq_rag_document_versions_source_version");
 
                 b.HasIndex("SourceId", "FetchedAt")
                     .HasDatabaseName("ix_rag_document_versions_source_fetched");
@@ -484,6 +491,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("recall_number");
 
+                b.Property<string>("EmbeddingModel")
+                    .HasColumnType("text")
+                    .HasColumnName("embedding_model");
+
                 b.Property<string>("Content")
                     .IsRequired()
                     .HasColumnType("text")
@@ -498,11 +509,6 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("halfvec(1536)")
                     .HasColumnName("embedding");
-
-                b.Property<string>("EmbeddingModel")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("embedding_model");
 
                 b.Property<DateTimeOffset>("IngestedAt")
                     .HasColumnType("timestamp with time zone")
@@ -527,7 +533,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("source_id");
 
-                b.HasKey("RecallNumber")
+                b.HasKey("RecallNumber", "EmbeddingModel")
                     .HasName("rag_recall_chunks_pkey");
 
                 var index = b.HasIndex("Embedding")
@@ -596,7 +602,11 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_rag_sources_check_every_days", "check_every_days > 0");
 
+                        t.HasCheckConstraint("ck_rag_sources_collection", "collection IN ('Statutes', 'MotManual', 'Recalls', 'UkRules', 'Playbooks')");
+
                         t.HasCheckConstraint("ck_rag_sources_licence", "btrim(licence) <> ''");
+
+                        t.HasCheckConstraint("ck_rag_sources_live_generation", "live_generation > 0");
                     });
             });
 
@@ -621,7 +631,8 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasOne("Kerbscope.Infrastructure.Persistence.RagDocumentVersionRow", null)
                     .WithMany()
-                    .HasForeignKey("VersionId")
+                    .HasForeignKey("SourceId", "VersionId")
+                    .HasPrincipalKey("SourceId", "VersionId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("rag_chunks_version_id_fkey");

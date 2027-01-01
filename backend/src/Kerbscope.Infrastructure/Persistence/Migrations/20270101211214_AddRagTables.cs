@@ -8,7 +8,7 @@ using Pgvector;
 namespace Kerbscope.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20270101205901_AddRagTables : Migration
+public partial class _20270101211214_AddRagTables : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -49,7 +49,9 @@ public partial class _20270101205901_AddRagTables : Migration
             {
                 table.PrimaryKey("rag_sources_pkey", x => x.source_id);
                 table.CheckConstraint("ck_rag_sources_check_every_days", "check_every_days > 0");
+                table.CheckConstraint("ck_rag_sources_collection", "collection IN ('Statutes', 'MotManual', 'Recalls', 'UkRules', 'Playbooks')");
                 table.CheckConstraint("ck_rag_sources_licence", "btrim(licence) <> ''");
+                table.CheckConstraint("ck_rag_sources_live_generation", "live_generation > 0");
             });
 
         migrationBuilder.CreateTable(
@@ -65,6 +67,7 @@ public partial class _20270101205901_AddRagTables : Migration
             constraints: table =>
             {
                 table.PrimaryKey("rag_document_versions_pkey", x => x.version_id);
+                table.UniqueConstraint("uq_rag_document_versions_source_version", x => new { x.source_id, x.version_id });
                 table.ForeignKey(
                     name: "rag_document_versions_source_id_fkey",
                     column: x => x.source_id,
@@ -103,19 +106,19 @@ public partial class _20270101205901_AddRagTables : Migration
             columns: table => new
             {
                 recall_number = table.Column<string>(type: "text", nullable: false),
+                embedding_model = table.Column<string>(type: "text", nullable: false),
                 source_id = table.Column<string>(type: "text", nullable: false),
                 make = table.Column<string>(type: "text", nullable: false),
                 models = table.Column<string[]>(type: "text[]", nullable: false),
                 launched_on = table.Column<DateOnly>(type: "date", nullable: false),
                 content = table.Column<string>(type: "text", nullable: false),
                 content_hash = table.Column<string>(type: "text", nullable: false),
-                embedding_model = table.Column<string>(type: "text", nullable: false),
                 embedding = table.Column<HalfVector>(type: "halfvec(1536)", nullable: false),
                 ingested_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
             {
-                table.PrimaryKey("rag_recall_chunks_pkey", x => x.recall_number);
+                table.PrimaryKey("rag_recall_chunks_pkey", x => new { x.recall_number, x.embedding_model });
                 table.ForeignKey(
                     name: "rag_recall_chunks_source_id_fkey",
                     column: x => x.source_id,
@@ -151,7 +154,9 @@ public partial class _20270101205901_AddRagTables : Migration
             constraints: table =>
             {
                 table.PrimaryKey("rag_chunks_pkey", x => x.chunk_id);
+                table.CheckConstraint("ck_rag_chunks_collection", "collection IN ('Statutes', 'MotManual', 'Recalls', 'UkRules', 'Playbooks')");
                 table.CheckConstraint("ck_rag_chunks_generation", "generation > 0");
+                table.CheckConstraint("ck_rag_chunks_review_state", "review_state IN ('approved', 'source_changed')");
                 table.ForeignKey(
                     name: "rag_chunks_source_id_fkey",
                     column: x => x.source_id,
@@ -160,9 +165,9 @@ public partial class _20270101205901_AddRagTables : Migration
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
                     name: "rag_chunks_version_id_fkey",
-                    column: x => x.version_id,
+                    columns: x => new { x.source_id, x.version_id },
                     principalTable: "rag_document_versions",
-                    principalColumn: "version_id",
+                    principalColumns: new[] { "source_id", "version_id" },
                     onDelete: ReferentialAction.Restrict);
             });
 
@@ -180,9 +185,9 @@ public partial class _20270101205901_AddRagTables : Migration
             .Annotation("Npgsql:IndexMethod", "gin");
 
         migrationBuilder.CreateIndex(
-            name: "ix_rag_chunks_version",
+            name: "ix_rag_chunks_source_version",
             table: "rag_chunks",
-            column: "version_id");
+            columns: new[] { "source_id", "version_id" });
 
         migrationBuilder.CreateIndex(
             name: "uq_rag_chunks_source_section_generation",

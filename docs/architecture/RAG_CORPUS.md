@@ -79,7 +79,7 @@ The tables are made by a migration (#669) and are empty until the ingestion job 
 | `rag_sources` | An official page, an Act or a file of ours | Its `licence` cannot be empty. `live_generation` says which generation of its passages people see, and is empty until the first is published |
 | `rag_document_versions` | A document as we fetched it | Never changed after it is written, so we can show what a source said on any day |
 | `rag_chunks` | One passage in one generation | A refresh writes a new generation beside the live one. The key of source, section and generation is unique |
-| `rag_recall_chunks` | One recall, by its number | Changed in place. Its vector is half size, `halfvec(1536)` |
+| `rag_recall_chunks` | One recall, by its number and the model of its vector | Changed in place. A new model gets its own rows beside the old ones. Its vector is half size, `halfvec(1536)` |
 | `rag_embedding_cache` | A vector that we paid for, by the hash of its text and the model | Texts of ours only, never a person's question |
 | `rag_ingestion_runs` | One look at one source | What it added, changed and removed, and any problem |
 
@@ -91,7 +91,7 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 | `source_id` | `text` | Its source, which also holds the licence |
 | `generation` | `integer` | 1 or more |
 | `version_id` | `uuid` | The document that it was made from |
-| `collection` | `text` | One of the collections of section 2 |
+| `collection` | `text` | One of the collections of [section 1](#1-the-five-document-collections), by its name in `RagCollection`: `Statutes`, `MotManual`, `Recalls`, `UkRules`, `Playbooks`. The database refuses any other |
 | `section_ref` | `text` | The clause that people see (`CRA 2015 s.22`, `MOT 1.1.14`) |
 | `title` | `text` | Section or topic heading |
 | `content` | `text` | The whole passage in Markdown |
@@ -99,7 +99,7 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 | `canonical_url` | `text` | The official page |
 | `effective_date` | `date` | The date of the source |
 | `content_hash` | `text` | SHA-256, to see that nothing changed |
-| `review_state` | `text` | Whether a person has approved it |
+| `review_state` | `text` | `approved`, or `source_changed` when its official source changed and a person has not looked yet |
 | `embedding_model` | `text` | The model that made the vector |
 | `embedding` | `vector(1536)` | With an HNSW index for the cosine (`vector_cosine_ops`) |
 | `search_words` | `tsvector` | Made by PostgreSQL from the section, the title and the search text, with a GIN index |

@@ -1,3 +1,4 @@
+using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -115,6 +116,38 @@ public sealed class RagTablesTests
         await AssertRefusedAsync(PostgresErrorCodes.DataException, () => tables.AddAsync(small));
     }
 
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task APassageCannotNameAnotherSourcesDocument_OrAnUnknownState()
+    {
+        await using var tables = await Tables.MakeAsync();
+        var version = await tables.AddSourceAsync();
+        await tables.AddAsync(Source("other"));
+        var others = Passage(version, 1, "Another source's document", 1f, 0f);
+        others.SourceId = "other";
+        await AssertRefusedAsync(PostgresErrorCodes.ForeignKeyViolation, () => tables.AddAsync(others));
+        var state = Passage(version, 1, "Unknown state", 1f, 0f);
+        state.ReviewState = "Approved";
+        await AssertRefusedAsync(PostgresErrorCodes.CheckViolation, () => tables.AddAsync(state));
+        var collection = Passage(version, 1, "Unknown collection", 1f, 0f);
+        collection.Collection = (RagCollection)99;
+        await AssertRefusedAsync(PostgresErrorCodes.CheckViolation, () => tables.AddAsync(collection));
+        var source = Source("no-generation");
+        source.LiveGeneration = 0;
+        await AssertRefusedAsync(PostgresErrorCodes.CheckViolation, () => tables.AddAsync(source));
+    }
+
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task ARecallHasOneRowForEachModel()
+    {
+        await using var tables = await Tables.MakeAsync();
+        await tables.AddSourceAsync();
+        var newModel = Recall("R/2020/001", 1f, 0f);
+        newModel.EmbeddingModel = "new model";
+        await tables.AddAsync(Recall("R/2020/001", 1f, 0f), newModel);
+
+        await AssertRefusedAsync(PostgresErrorCodes.UniqueViolation, () => tables.AddAsync(Recall("R/2020/001", 1f, 0f)));
+    }
+
     private static async Task AssertRefusedAsync(string state, Func<Task> write)
     {
         var error = await Assert.ThrowsAsync<DbUpdateException>(write);
@@ -132,12 +165,12 @@ public sealed class RagTablesTests
 
     private static RagSourceRow Source(string id = "source", string licence = "OGL-3.0") => new()
     {
-        SourceId = id, Collection = "MotManual", Kind = "file", Address = "https://www.gov.uk/", Licence = licence, State = "active", CheckEveryDays = 7
+        SourceId = id, Collection = RagCollection.MotManual, Kind = "file", Address = "https://www.gov.uk/", Licence = licence, State = "active", CheckEveryDays = 7
     };
 
     private static RagChunkRow Passage(Guid version, int generation, string title, float first, float second, string section = "1.1.14") => new()
     {
-        ChunkId = Guid.NewGuid(), SourceId = "source", Generation = generation, VersionId = version, Collection = "MotManual",
+        ChunkId = Guid.NewGuid(), SourceId = "source", Generation = generation, VersionId = version, Collection = RagCollection.MotManual,
         SectionRef = section, Title = title, Content = "c", SearchText = "c", CanonicalUrl = "https://www.gov.uk/",
         EffectiveDate = new DateOnly(2026, 1, 1), ContentHash = "h", ReviewState = "approved", EmbeddingModel = "model",
         Embedding = new Vector(Numbers(first, second)), IngestedAt = Now
