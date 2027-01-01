@@ -10,8 +10,8 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 The batch of 31 December 2026 is finished, and so are the steady and faster tests (#646, closed on 1 January 2027). The owner set this order:
 
-1. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Today it can find the rule on worn brake discs, which can read as an all clear.
-2. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch and after the tests are steady. The owner said "I think we need embeddings for this this method was never going to work", "A proper system", and chose "After the unsteady tests". Write the design first, for the owner to approve: rewrite a follow-up so that it says what it is about, search by meaning and by words, put the best passage first, show only our checked text, and say so when nothing fits. It names the free and paid choices with their memory, cost and privacy. It replaces today's search only if it finds more on the same questions and loses no safety answer.
+1. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch and after the tests are steady. The owner said "I think we need embeddings for this this method was never going to work", "A proper system", and chose "After the unsteady tests". Write the design first, for the owner to approve: rewrite a follow-up so that it says what it is about, search by meaning and by words, put the best passage first, show only our checked text, and say so when nothing fits. It names the free and paid choices with their memory, cost and privacy. It replaces today's search only if it finds more on the same questions and loses no safety answer. On 1 January 2027 the owner put it first and added query rewriting: "we are moving to a full rag with query rewriting i think we should do the fulkl rag but that will be in a new session after you are done".
+2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Not built on today's search. Its cases are test cases for the design in #645: today "is that dangerous?" can find the rule on worn brake discs, which can read as an all clear. The words that ask what the question is about still need the owner's approval.
 
 **Then the batch "Accounts and security":**
 
@@ -35,6 +35,7 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
 | The slow connection test is steady (#615), the C# check needs a fresh Release build and runs before a push with C# changes, and a browser test that runs out of time writes `[stuck]` lines (#621) | #655 |
 | The browser tests run in 6 groups for each browser, with numbers of tests that give the groups about the same time (#646) | #656, #657, #659 |
 | Three packages pinned in the local development host. The owner chose "Yes, queue it (Recommended)". #658 was noticed | #481 |
+| A compiled Python file is out of the repository, and git ignores such files (#661, code scanning alert 17) | #662 |
 | The older report on five pretend buyers is closed and not merged: #636 has the newer one. The owner chose "Close it (Recommended)" | #637 |
 
 ## Merged on 31 December 2026
