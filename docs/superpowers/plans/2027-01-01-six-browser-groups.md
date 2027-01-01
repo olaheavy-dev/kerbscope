@@ -18,6 +18,10 @@ group, as before, and it is the one check of this workflow that `main` requires.
   are not even: the largest Chrome group would have 348 tests, which is 74% of the largest one today (468), and not
   two thirds. The slowest group of 1 January took 11.5 minutes. This is an estimate. The pull request's own run gives
   the real times, and they go in #646.
+- What the runs gave (pull request #656, two runs of one commit): 9.3 and 9.4 minutes for a run, so the estimate was
+  wrong. Chrome 5/6 took 9.1 and 9.2 minutes and the other 11 groups 4.3 to 7.7. That group holds the slow files of
+  the phone size, such as `car-window.spec.ts`. No group waited for a free machine. More groups do not help from
+  here: the groups need even time.
 - `tools/check_ci.py` fails if a group is missing from the list or is there twice. New tests in `test_check_ci.py`:
   "a browser group that is missing or listed twice is found for any number of groups", and "the workflow has six
   groups for each browser".
