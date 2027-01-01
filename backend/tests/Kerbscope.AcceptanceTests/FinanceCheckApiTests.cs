@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Kerbscope.AcceptanceTests;
 
 /// <summary>The finance check's API route (#156, #157). Every figure is made up.</summary>
-public sealed class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed partial class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private const string Path = "/v1/finance/check";
 
@@ -139,9 +140,10 @@ public sealed class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<P
 
         var traces = await requests.OfAsync(3);
         Assert.NotEmpty(lines.Written);
-        Assert.DoesNotContain(
-            lines.Written.Concat(traces),
-            line => line.Contains("7391", StringComparison.Ordinal) || line.Contains("613.29", StringComparison.Ordinal) ||
-                    line.Contains("8123", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines.Written.Concat(traces), line => TypedFigure().IsMatch(line));
     }
+
+    /// <summary>Not inside a longer number: a request can take 1.7391 ms.</summary>
+    [GeneratedRegex(@"(?<![\d.])(7391|613\.29|8123)")]
+    private static partial Regex TypedFigure();
 }
