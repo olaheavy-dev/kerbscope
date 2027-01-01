@@ -8,33 +8,34 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 ## Start of the next session
 
-The batch of 31 December 2026 is finished. The owner set this order for the next one:
+The batch of 31 December 2026 is finished, and so are the steady and faster tests (#646, closed on 1 January 2027). The owner set this order:
 
-1. **Steady and faster tests ([#646](https://github.com/olaheavy-dev/kerbscope/issues/646)).** The first step is done (#648): GitHub ran 4 groups for Chrome, 4 for Safari and 2 for the backend. A run then took 9 to 11 minutes, and a change about 20 minutes to reach `main`, because all the tests run on the pull request and again in the merge queue. On 1 January 2027 the owner chose "6 groups each (Recommended)": 6 groups for Chrome and 6 for Safari ([plan](../superpowers/plans/2027-01-01-six-browser-groups.md)). It merged as #656. Two runs took 9.3 and 9.4 minutes, not the 7 to 8 of the estimate. One group, Chrome 5/6, took 9.1 and 9.2 minutes and decides the time of a run, and the other 11 took 4.3 to 7.7 minutes: Playwright gives whole files to a group in their order, and the slow files of the phone size came into one group. No group waited for a free machine, with 23 jobs at once. So the owner chose groups of even time, with "Playwright's weights (Recommended)": `mk/ci.mk` gives each group its number of tests ([plan](../superpowers/plans/2027-01-01-even-browser-groups.md)). Two runs with them took 8.6 and 8.0 minutes, so they save about a minute, and not the two of the estimate: the time of a test file changes from run to run with the machine that GitHub gives a group. Work the numbers out again, as the plan says, only when the same group is clearly slower than the others in several runs. The unsteady tests, on 1 January 2027: the slow connection test (#615) is fixed, its wait now runs on a clock that the test moves. The one in `FinanceCard.test.tsx` was a time limit on a computer that stood still, and the owner chose "Write it down, change nothing (Recommended)". The dark Chromium hang (#621) has no cause yet: the owner chose "Catch it next time (Recommended)", so a browser test that runs out of time now writes lines that start with `[stuck]` to the job log (`frontend/e2e/when-stuck.ts`). Read them at the next hang. The time of each job is measured and is in #646, with more ways to make it shorter that wait for the owner: all the tests once, three browser workers on a machine, and one build that the groups share. The aim is 10 minutes from a push to `main`. The issue has the ways to get there. Changes to workflows wait for the owner.
-2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Today it can find the rule on worn brake discs, which can read as an all clear.
-3. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch and after the tests are steady. The owner said "I think we need embeddings for this this method was never going to work", "A proper system", and chose "After the unsteady tests". Write the design first, for the owner to approve: rewrite a follow-up so that it says what it is about, search by meaning and by words, put the best passage first, show only our checked text, and say so when nothing fits. It names the free and paid choices with their memory, cost and privacy. It replaces today's search only if it finds more on the same questions and loses no safety answer.
+1. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Today it can find the rule on worn brake discs, which can read as an all clear.
+2. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch and after the tests are steady. The owner said "I think we need embeddings for this this method was never going to work", "A proper system", and chose "After the unsteady tests". Write the design first, for the owner to approve: rewrite a follow-up so that it says what it is about, search by meaning and by words, put the best passage first, show only our checked text, and say so when nothing fits. It names the free and paid choices with their memory, cost and privacy. It replaces today's search only if it finds more on the same questions and loses no safety answer.
 
 **Then the batch "Accounts and security":**
 
-4. **A real sign-in with the owner,** in one session of about 20 minutes, on Neon's test branch: email link, Google, saving, My cars, coming back, deleting, signing out. The [accounts plan](../superpowers/plans/2026-12-30-accounts.md#what-waits-for-infra) lists the settings. The owner chose "When My cars is ready (Recommended)", and it is. It still waits for infra's settings: if they are not ready, start with item 5.
-5. **The security check ([#603](https://github.com/olaheavy-dev/kerbscope/issues/603)),** by a fresh reviewer on a local copy with made-up cars. What it finds goes to the owner in private, never in this repository.
-6. **Delete my account** (step 6 of the accounts plan), then the last words for the Privacy page (choice 10) and step 7. Then the reviewer checks what changed since item 5, before #603 is cleared.
+3. **A real sign-in with the owner,** in one session of about 20 minutes, on Neon's test branch: email link, Google, saving, My cars, coming back, deleting, signing out. The [accounts plan](../superpowers/plans/2026-12-30-accounts.md#what-waits-for-infra) lists the settings. The owner chose "When My cars is ready (Recommended)", and it is. It still waits for infra's settings: if they are not ready, start with item 5.
+4. **The security check ([#603](https://github.com/olaheavy-dev/kerbscope/issues/603)),** by a fresh reviewer on a local copy with made-up cars. What it finds goes to the owner in private, never in this repository.
+5. **Delete my account** (step 6 of the accounts plan), then the last words for the Privacy page (choice 10) and step 7. Then the reviewer checks what changed since item 5, before #603 is cleared.
+
+**What #646 left behind.** A run of the tests takes 8.0 to 8.6 minutes, and a change about 16.5 minutes to reach `main`, because all the tests run on the pull request and again in the merge queue. The owner chose "Stop here, keep both (Recommended)" over running the browser tests once: it would save about 2 minutes, and about 1 in 10 runs on pull requests fails. The six browser groups get their numbers of tests from `mk/ci.mk` ([plan](../superpowers/plans/2027-01-01-even-browser-groups.md)). A group is as quick as the machine that GitHub gives it, so do not work the numbers out again from one run. The dark Chromium hang (#621) has no cause yet: a browser test that runs out of time writes lines that start with `[stuck]` to the job log (`frontend/e2e/when-stuck.ts`). Read them at the next hang. One build that the groups share is not measured and not planned.
 
 ## Open pull requests
 
 | Pull request | What it does | What it waits for |
 | --- | --- | --- |
-| [#481](https://github.com/olaheavy-dev/kerbscope/pull/481) | Three package updates in the local development host only | The owner |
 | [#509](https://github.com/olaheavy-dev/kerbscope/pull/509) | A new major version of the program that runs the backend tests | A look at its changes, then the owner |
 | [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | TypeScript 6 and three OpenTelemetry packages | Held back until the packages that use them support them. #186 has the list, with ESLint 10 and TypeScript 7 |
-| [#637](https://github.com/olaheavy-dev/kerbscope/pull/637) | A report on five pretend buyers | Do not merge it: #636 has the newer report. The agent that opened it can close it |
 
 ## Merged on 1 January 2027
 
 | Part | Pull requests |
 | --- | --- |
 | The slow connection test is steady (#615), the C# check needs a fresh Release build and runs before a push with C# changes, and a browser test that runs out of time writes `[stuck]` lines (#621) | #655 |
-| The browser tests run in 6 groups for each browser (#646) | #656 |
+| The browser tests run in 6 groups for each browser, with numbers of tests that give the groups about the same time (#646) | #656, #657, #659 |
+| Three packages pinned in the local development host. The owner chose "Yes, queue it (Recommended)". #658 was noticed | #481 |
+| The older report on five pretend buyers is closed and not merged: #636 has the newer one. The owner chose "Close it (Recommended)" | #637 |
 
 ## Merged on 31 December 2026
 
@@ -170,7 +171,8 @@ Take an issue that nobody has claimed, and comment first.
 - Should the rights card show the plain words of the law (#525)?
 - Say yes or no to the paid test of whole conversations (#283), after a new mark is set.
 - Make the build of the Docker images a required check on GitHub. It is a repository setting.
-- Pull requests #481 and #509.
+- Pull request #509, after a look at its changes.
+- Public or private for this repository: `olaheavy-dev/kerbscope-business#2`.
 
 **When it suits**
 
