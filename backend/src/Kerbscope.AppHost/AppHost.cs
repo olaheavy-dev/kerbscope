@@ -10,7 +10,7 @@ var api = builder.AddDotnetProject("api", "../Kerbscope.Api/Kerbscope.Api.csproj
     .WithReference(kerbscopeDb)
     .WaitFor(kerbscopeDb);
 
-// The same as `make dev-frontend`, with the address of the API filled in.
+// Runs `next dev`, as `make dev-frontend` does, after an install from the lock file and with the address of the API filled in.
 builder.AddNextJsApp("web", "../../../frontend")
     .WithPnpm(installArgs: ["--frozen-lockfile"])
     .WithEndpoint("http", endpoint => endpoint.Port = 3000)
