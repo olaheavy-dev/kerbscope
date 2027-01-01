@@ -27,9 +27,11 @@ public sealed class EmbeddingTrialTests
     [Fact]
     public async Task TheLimit_CountsTheCallsBefore()
     {
-        using var service = new StandIn { TokensForAText = 1_000_000 };
+        // One letter counts as 9 tokens at most, so three calls fit and a fourth could pass the limit.
+        const decimal limit = 0.0000006m;
+        using var service = new StandIn { TokensForAText = 9 };
         using var http = new HttpClient(service);
-        var client = new EmbeddingClient(http, "key", 0.05m, 1m);
+        var client = new EmbeddingClient(http, "key", limit, 1m);
 
         await client.EmbedAsync(Address, EmbeddingClient.Small, ["a"]);
         await client.EmbedAsync(Address, EmbeddingClient.Small, ["b"]);
@@ -37,7 +39,8 @@ public sealed class EmbeddingTrialTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.EmbedAsync(Address, EmbeddingClient.Small, ["d"]));
 
         Assert.Equal(3, service.Bodies.Count);
-        Assert.Equal(0.06m, client.SpentPounds);
+        Assert.Equal(0.00000054m, client.SpentPounds);
+        Assert.True(client.SpentPounds <= limit);
     }
 
     [Fact]

@@ -50,6 +50,31 @@ public sealed class EmbeddingScoreTests(ITestOutputHelper output)
         Assert.Equal(new RagScore(questions.Count, first, firstTwo, wrongShown), score);
     }
 
+    /// <summary>The best of each kind of search, for the table in docs/evals/2027-01-01-embedding-trial.md.</summary>
+    [Theory]
+    [InlineData(EmbeddingClient.Small, false, false, 75, 87, 19, 40)]
+    [InlineData(EmbeddingClient.Small, false, true, 76, 85, 18, 38)]
+    [InlineData(EmbeddingClient.Small, true, false, 78, 85, 23, 42)]
+    [InlineData(EmbeddingClient.Small, true, true, 79, 90, 11, 43)]
+    [InlineData(EmbeddingClient.Large, false, false, 87, 92, 9, 44)]
+    [InlineData(EmbeddingClient.Large, false, true, 80, 89, 13, 42)]
+    [InlineData(EmbeddingClient.Large, true, false, 80, 92, 11, 46)]
+    [InlineData(EmbeddingClient.Large, true, true, 78, 90, 13, 43)]
+    public async Task TheBestOfEachKind_IsAsRecorded(
+        string model, bool shortParts, bool withWords, int first, int firstTwo, int wrongShown, int ofTheTuningRules)
+    {
+        var vectors = Load(model);
+        var questions = EmbeddingTrialData.ToChooseWith();
+
+        var best = await Trial.ChooseAsync(vectors, questions, v => v.ShortParts == shortParts && v.WithWords == withWords);
+
+        Assert.NotNull(best);
+        Assert.Equal(new RagScore(112, first, firstTwo, wrongShown), best.Value.Score);
+        var tuningRules = questions.Where(q => q.Id.StartsWith("tune-rule-", StringComparison.Ordinal));
+        var score = await RagQuestions.ScoreAsync(tuningRules, q => Trial.SearchAsync(vectors, best.Value.Variant, q));
+        Assert.Equal((47, ofTheTuningRules), (score.Total, score.FirstTwo));
+    }
+
     /// <summary>Of 100 held-back questions on a rule, the winner answers 27 that today's search does not, and loses none.</summary>
     [Fact]
     public async Task TheWinner_LosesNoAnswer()
@@ -59,6 +84,25 @@ public sealed class EmbeddingScoreTests(ITestOutputHelper output)
 
         Assert.Empty(await RagQuestions.LostAsync(rules, q => Trial.TodayAsync(q), winner));
         Assert.Equal(27, (await RagQuestions.LostAsync(rules, winner, q => Trial.TodayAsync(q))).Count);
+    }
+
+    /// <summary>What gets worse outside the mark's lines on lost answers: one follow-up, and wrong rules where today shows nothing.</summary>
+    [Fact]
+    public async Task TheWinner_IsWorseHere()
+    {
+        var heldBack = RagQuestions.Load(RagQuestions.HeldBack);
+        var winner = Winner();
+
+        Assert.Equal(["held-follow-012"], await RagQuestions.LostAsync(heldBack, q => Trial.TodayAsync(q), winner));
+        int newlyWrong = 0, newlyRight = 0;
+        foreach (var question in heldBack.Where(q => q.Kind is "none" or "unclear"))
+        {
+            var (before, after) = ((await Trial.TodayAsync(question)).Count > 0, (await winner(question)).Count > 0);
+            newlyWrong += after && !before ? 1 : 0;
+            newlyRight += before && !after ? 1 : 0;
+        }
+
+        Assert.Equal((7, 5), (newlyWrong, newlyRight));
     }
 
     [Fact]

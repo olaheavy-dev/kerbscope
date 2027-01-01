@@ -40,11 +40,12 @@ public sealed class EmbeddingTrial(IReadOnlyList<RagDocumentChunk> passages, IRa
     /// that show no more only-wrong answers than today, the most right in the first two, then the most right first, then the
     /// fewest wrong. Between equals, the simplest, and then the cut-off in the middle of its equals.
     /// </summary>
-    public async Task<(EmbeddingVariant Variant, RagScore Score)?> ChooseAsync(EmbeddingVectors vectors, IReadOnlyList<RagQuestion> questions)
+    public async Task<(EmbeddingVariant Variant, RagScore Score)?> ChooseAsync(
+        EmbeddingVectors vectors, IReadOnlyList<RagQuestion> questions, Func<EmbeddingVariant, bool>? among = null)
     {
         var most = (await RagQuestions.ScoreAsync(questions, question => TodayAsync(question))).WrongShown;
         var scored = new List<(EmbeddingVariant Variant, RagScore Score)>();
-        foreach (var variant in Variants)
+        foreach (var variant in Variants.Where(among ?? (_ => true)))
         {
             scored.Add((variant, await RagQuestions.ScoreAsync(questions, question => SearchAsync(vectors, variant, question))));
         }
