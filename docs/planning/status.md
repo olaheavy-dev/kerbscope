@@ -14,9 +14,10 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
    - **The issues:** #667 to #680 for steps 2 to 11, and #145 for step 12. #653 has the list.
    - **Step 2 (#667) is done:** the [plan](../superpowers/plans/2027-01-01-rag-question-sets.md) has the question sets, the mark that the owner approved and the time budget of 12 seconds. Today's search shows the right rule for 66 of 100 unseen questions, and the new one must reach 80. Nobody tunes a search on the held-back questions.
    - **Step 3 (#668) is done:** the [trial](../evals/2027-01-01-embedding-trial.md) of embeddings meets every line of the mark. It shows the right rule for 93 of 100 unseen rule questions, and loses none of those that today's search answers. The model is `text-embedding-3-large` with 1,536 numbers. OpenAI's default and United States addresses answer the owner's key, and Europe refused. Whether data sent to the United States address stays there is not confirmed for this project: check it before the Privacy words. It cost £0.0013. Questions that no passage answers still get a wrong rule in 13 of 20 cases, which is for the Judge (#674).
-   - **Step 4 (#669):** six empty tables, made by migration. Nothing reads them yet. Infra still has to confirm the `vector` extension on the live database (#685).
-   - **Step 5 (#670) is next:** the job that fills them. The OpenAI key is in the owner's local settings. It never goes in this repository.
+   - **Step 4 (#669) is done:** six empty tables, made by migration. Nothing reads them yet. Infra still has to confirm the `vector` extension on the live database (#685).
+   - **Step 5 (#670) is next:** the job that fills them, with our passages and "Everything in the file" of recalls, as the owner chose on 1 January 2027. The issue has the figures of the file: 9,095 recalls in 18,040 lines. Use ready packages where they are safe: "no hand rolling of things". The OpenAI key is in the owner's local settings. It never goes in this repository.
    - **A final check for the release (#683):** where OpenAI keeps our data. The owner said "Leave the open Ai check as final checks for release". Until then the Privacy words name OpenAI and no place.
+   - **DVSA refuses a plain download of the recalls file (#693).** A browser gets it. Test the API's own daily download with live keys, and from the server before launch.
    - **Memory** is measured at steps 7 and 8. The owner chose "Add packages, measure later" over a trial build first.
    - **All twelve steps come before launch,** and #145 with them: "All twelve, with #145".
 2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Not built on today's search. Its cases are test cases for step 7 of #653: today "is that dangerous?" can find the rule on worn brake discs, which can read as an all clear. The words that ask what the question is about still need the owner's approval.
@@ -33,7 +34,7 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
 
 | Pull request | What it does | What it waits for |
 | --- | --- | --- |
-| [#509](https://github.com/olaheavy-dev/kerbscope/pull/509) | A new major version of the program that runs the backend tests | A look at its changes, then the owner |
+| [#692](https://github.com/olaheavy-dev/kerbscope/pull/692) | Three privacy tests no longer fail by chance (#690, #691) | Checks and Codex |
 | [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | TypeScript 6 and three OpenTelemetry packages | Held back until the packages that use them support them. #186 has the list, with ESLint 10 and TypeScript 7 |
 
 ## Merged on 1 January 2027
@@ -44,6 +45,9 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
 | The browser tests run in 6 groups for each browser, with numbers of tests that give the groups about the same time (#646) | #656, #657, #659 |
 | Three packages pinned in the local development host. The owner chose "Yes, queue it (Recommended)". #658 was noticed | #481 |
 | A compiled Python file is out of the repository, and git ignores such files (#661, code scanning alert 17) | #662 |
+| RAG steps 1 to 4: the decisions, the question sets, the embedding trial and the tables (#653) | #666, #681, #682, #686 |
+| `make dev-aspire` starts the pages too, with one dashboard for logs and traces (#684). #687 and #688 were noticed | #689 |
+| The program that runs the backend tests, version 4.0.2. The owner said "Merge 509" | #509 |
 | The older report on five pretend buyers is closed and not merged: #636 has the newer one. The owner chose "Close it (Recommended)" | #637 |
 
 ## Merged on 31 December 2026
@@ -131,7 +135,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - **Launch reviews (#599):** the [defensive review](../reviews/launch-defensive-review.md) records the #423 and #428 handover. The remaining assessment is #603. The other checks are done, and #599 is closed.
 - **Small test tasks:** #609, #610, #611 and #612 add tests at exact limits.
-- **Small faults:** #608, #630, #647, #649, #654 and #658.
+- **Small faults:** #608, #630, #647, #649, #654, #658, #687 and #688.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 
 ## Rules that stay in force
@@ -182,7 +186,6 @@ Take an issue that nobody has claimed, and comment first.
 - Should the rights card show the plain words of the law (#525)?
 - Say yes or no to the paid test of whole conversations (#283), after a new mark is set.
 - Make the build of the Docker images a required check on GitHub. It is a repository setting.
-- Pull request #509, after a look at its changes.
 - A decision on the business side: `olaheavy-dev/kerbscope-business#2`.
 
 **When it suits**
