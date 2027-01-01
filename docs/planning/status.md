@@ -11,8 +11,9 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 The batch of 31 December 2026 is finished, and so are the steady and faster tests (#646, closed on 1 January 2027). The owner set this order:
 
 1. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch. The owner said "I think we need embeddings for this this method was never going to work" and "A proper system", and on 1 January 2027 put it first. **The design is [#653](https://github.com/olaheavy-dev/kerbscope/issues/653), and the owner approved it on 1 January 2027,** after a second review whose findings are worked in. It has twelve steps, each with its own issue. Decisions [0011](../decisions/0011-full-rag-on-agent-framework.md) (accepted) and [0012](../decisions/0012-ai-writes-code-checks.md) (proposed until its trial passes) record it. Step 1 is these two records. The steps that follow:
-   - **Step 2:** the question sets, the mark for "better" and the time budget of each step, written down before the first run. Open an issue for each of steps 2 to 12 first.
-   - **Step 3:** the offline embedding trial, inside the £1 that the owner approved. It also tries OpenAI's default, Europe and United States addresses. It needs an OpenAI key from the owner, in local settings and never in this repository.
+   - **The issues:** #667 to #680 for steps 2 to 11, and #145 for step 12. #653 has the list.
+   - **Step 2 (#667) is done:** the [plan](../superpowers/plans/2027-01-01-rag-question-sets.md) has the question sets, the mark that the owner approved and the time budget of 12 seconds. Today's search shows the right rule for 66 of 100 unseen questions, and the new one must reach 80. Nobody tunes a search on the held-back questions.
+   - **Step 3 (#668) is next:** the offline embedding trial, inside the £1 that the owner approved. It also tries OpenAI's default, Europe and United States addresses. The owner says that the OpenAI key is in their local settings. It never goes in this repository.
    - **Memory** is measured at steps 7 and 8. The owner chose "Add packages, measure later" over a trial build first.
    - **All twelve steps come before launch,** and #145 with them: "All twelve, with #145".
 2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Not built on today's search. Its cases are test cases for step 7 of #653: today "is that dangerous?" can find the rule on worn brake discs, which can read as an all clear. The words that ask what the question is about still need the owner's approval.
@@ -167,7 +168,7 @@ Take an issue that nobody has claimed, and comment first.
 - For infra: give the app's database role two more rights before the next release, or the server does not start: `GRANT DELETE` on `vehicle_case_files` and on `vehicle_case_runs` ([The app's role](../DATABASE.md#the-apps-role)).
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Keep about 20 minutes for the real sign-in test, when you are ready.
-- For the RAG system (#653): make an OpenAI API key for the embedding trial of step 3, and keep it in your local settings. Later: approve the Privacy words for OpenAI after step 3, and the words for "nothing fits" and for a guide on its own (#620, #630).
+- For the RAG system (#653): approve the Privacy words for OpenAI after step 3, and the words for "nothing fits" and for a guide on its own (#620, #630).
 - For infra, before step 4 of #653: confirm that the production database allows the `vector` extension. The step's issue will name the new rights for the app's role and a login for the ingestion job.
 
 **To read or choose**
