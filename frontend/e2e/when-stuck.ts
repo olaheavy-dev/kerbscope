@@ -26,22 +26,23 @@ async function within<T>(milliseconds: number, work: Promise<T>): Promise<T | ty
 
 type Process = { type: string; id: number; cpuTime: number };
 
-/** How long each of the browser's processes worked during one second. About 1 means busy the whole time. */
+/** How long each of the browser's processes worked, between two readings about a second apart. */
 async function processes(browser: Browser): Promise<string[]> {
   const session = await within(2_000, browser.newBrowserCDPSession());
   if (session === NO_ANSWER) return ["The browser's processes: could not be asked."];
   const read = async () => {
     const found = await within(2_000, session.send("SystemInfo.getProcessInfo"));
-    return found === NO_ANSWER ? null : (found.processInfo as Process[]);
+    return found === NO_ANSWER ? null : { at: Date.now(), list: found.processInfo as Process[] };
   };
   const before = await read();
   await new Promise((done) => setTimeout(done, 1_000));
   const after = await read();
   void within(1_000, session.detach());
   if (!before || !after) return ["The browser's processes: could not be asked."];
-  return after.map(({ type, id, cpuTime }) => {
-    const earlier = before.find((each) => each.id === id)?.cpuTime ?? cpuTime;
-    return `Process ${type} ${id}: worked ${(cpuTime - earlier).toFixed(2)} s of 1 s.`;
+  const apart = ((after.at - before.at) / 1_000).toFixed(2);
+  return after.list.map(({ type, id, cpuTime }) => {
+    const earlier = before.list.find((each) => each.id === id)?.cpuTime ?? cpuTime;
+    return `Process ${type} ${id}: worked ${(cpuTime - earlier).toFixed(2)} s of ${apart} s.`;
   });
 }
 
@@ -54,7 +55,7 @@ const SLOW_FRAMES = `new Promise((done) => {
         lines.push(
           "A frame of " + Math.round(frame.duration) + " ms, " + Math.round(performance.now() - frame.startTime) + " ms ago: " +
             (frame.scripts ?? [])
-              .map((script) => script.invoker + " " + script.sourceFunctionName + " " + new URL(script.sourceURL || location.href).pathname + " " + Math.round(script.duration) + " ms")
+              .map((script) => String(script.invoker).replace(/https?:\/\/[^\/\s]+/g, "").replace(/[?#]\S*/g, "") + " " + script.sourceFunctionName + " " + new URL(script.sourceURL || location.href).pathname + " " + Math.round(script.duration) + " ms")
               .join("; "),
         );
     }).observe({ type: "long-animation-frame", buffered: true });
@@ -85,11 +86,15 @@ async function onePage(page: Page, number: number): Promise<string[]> {
   if (state === NO_ANSWER) {
     // Chromium stops or ends a running script only for a debugger that was on before, which would change every test.
     lines.push(
-      "  It runs no line of script. A renderer process above that worked about 1 s is busy with script or layout.",
-      "  One that worked about 0 s waits for something else, such as the GPU process.",
+      "  It runs no line of script. A renderer process above that worked clearly more than 0 s is busy with script or",
+      "  layout: on a loaded computer that can be well under the whole time. One at about 0 s waits for something",
+      "  else, such as the GPU process.",
     );
   } else {
-    lines.push(`  It runs script (${String(state)}), and it ${String(await ask(DRAWS))}.`);
+    const draws = await ask(DRAWS);
+    lines.push(
+      `  It runs script (${String(state)}), and ${draws === NO_ANSWER ? "then it stopped answering" : `it ${String(draws)}`}.`,
+    );
     const slow = await ask(SLOW_FRAMES);
     if (Array.isArray(slow)) lines.push(...slow.map((line) => `  ${String(line)}`));
   }
@@ -97,7 +102,10 @@ async function onePage(page: Page, number: number): Promise<string[]> {
   return lines;
 }
 
-/** Every line starts with the same word, to find it in a long log. It holds no page content, only our file names. */
+/**
+ * Every line starts with the same word, to find it in a long log. It holds no text of a page. Of an address it keeps
+ * only the path, and a slow frame can name an element by its id.
+ */
 export async function stuckReport(browser: Browser, contexts: BrowserContext[]): Promise<string> {
   const lines = await processes(browser);
   const pages = contexts.flatMap((context) => context.pages());
