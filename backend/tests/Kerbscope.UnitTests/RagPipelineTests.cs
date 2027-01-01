@@ -374,6 +374,27 @@ public sealed class RagPipelineTests
     public async Task ARuleThatIsNotTheOnlyOneIsStillThere(string question, string expected) =>
         Assert.Contains(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef == expected);
 
+    // A person who knows the law can ask for it by name. Then no passage of it is left out for having no word of its own.
+    [Theory]
+    [InlineData("consumer contracts regulations", "CCR 2013 reg.29")]
+    [InlineData("consumer contract regulations", "CCR 2013 reg.29")]
+    [InlineData("consumer credit act", "CCA 1974 s.99")]
+    [InlineData("consumer rights act", "CRA 2015 s.22")]
+    public async Task TheFullNameOfALawFindsIt(string name, string expected)
+    {
+        var store = CreateSeedStore();
+        var year = expected.Split(' ')[1];
+        foreach (var said in new[] { name, name.ToUpperInvariant(), $"{name} {year}" })
+        {
+            foreach (var question in new[] { $"What are the {said}?", $"what does the {said} say", said, $"tell me about the {said}, please" })
+            {
+                var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 5));
+                Assert.True(hits.Any(hit => hit.Chunk.SectionRef == expected), $"{question}: {string.Join(", ", hits.Select(hit => hit.Chunk.SectionRef))}");
+                Assert.StartsWith(expected[..3], hits[0].Chunk.SectionRef, StringComparison.Ordinal);
+            }
+        }
+    }
+
     [Theory]
     [InlineData("end my pch early")]
     [InlineData("can I hand my pch car back early")]

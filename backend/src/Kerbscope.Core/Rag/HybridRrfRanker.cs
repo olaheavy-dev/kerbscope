@@ -220,9 +220,17 @@ public static partial class HybridRrfRanker
 
     private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);
 
+    /// <summary>The laws in our sources as people write them, by the short name that starts a section, such as "CCR 2013 reg.29".</summary>
+    private static readonly Dictionary<string, string[]> LawNames = new(StringComparer.Ordinal)
+    {
+        ["CCR"] = ["ccr", "consumer contracts regulations", "consumer contract regulations", "consumer contracts regs", "consumer contract regs"],
+        ["CCA"] = ["cca", "consumer credit act"],
+        ["CRA"] = ["cra", "consumer rights act"]
+    };
+
+    // The name of the law alone is enough, such as "What is the CCR 2013?" or "What are the Consumer Contracts Regulations?".
     private static bool IsNamed(string query, RagDocumentChunk chunk, HashSet<string> named) =>
-        // The short name of the Act alone is enough, such as "What is the CCR 2013?".
-        NamesSection(chunk, named) || Tokenize(query).Contains(chunk.SectionRef.Split(' ')[0].ToLowerInvariant());
+        NamesSection(chunk, named) || (LawNames.TryGetValue(chunk.SectionRef.Split(' ')[0], out var names) && ShortPart.HasOneOf(query, names));
 
     private static (double Score, int MatchedTokens, bool MatchedSectionRef, bool MatchedSpecificToken) ScoreLexical(
         string rawQuery,
