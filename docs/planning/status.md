@@ -122,7 +122,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - **Launch reviews (#599):** the [defensive review](../reviews/launch-defensive-review.md) records the #423 and #428 handover. The remaining assessment is #603. The other checks are done, and #599 is closed.
 - **Small test tasks:** #609, #610, #611 and #612 add tests at exact limits.
-- **Small faults:** #608, #630, #647 and #649.
+- **Small faults:** #608, #630, #647, #649, #654 and #658.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 
 ## Rules that stay in force
@@ -172,7 +172,7 @@ Take an issue that nobody has claimed, and comment first.
 - Say yes or no to the paid test of whole conversations (#283), after a new mark is set.
 - Make the build of the Docker images a required check on GitHub. It is a repository setting.
 - Pull request #509, after a look at its changes.
-- Public or private for this repository: `olaheavy-dev/kerbscope-business#2`.
+- A decision on the business side: `olaheavy-dev/kerbscope-business#2`.
 
 **When it suits**
 
