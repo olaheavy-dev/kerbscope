@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail on four mistakes in the workflows that nothing else would show.
+"""Fail on five mistakes in the workflows that nothing else would show.
 
 - ci.yml leaves out a part of a browser suite: its tests are lost while `make check` stays green.
+- mk/ci.mk has no list of group sizes for a suite, or one of the wrong length (#646).
 - A required check that sums up other jobs leaves one out, or does not run when one fails (#638).
 - A workflow in the merge queue uses actions/checkout without Git's limit for a stuck download (#345):
   one stuck `git fetch` then takes a pull request out of the queue.
@@ -36,6 +37,24 @@ def missing_parts(workflow: str) -> list[str]:
         total = parts[0][1]
         if sorted(parts) != [(n, total) for n in range(1, total + 1)]:
             found.append(f"{suite} must list each part once, from 1/{total} to {total}/{total}")
+    return found
+
+
+WEIGHTS = re.compile(r"^WEIGHTS_(\w+?)_(\d+) := (\S*)$", re.MULTILINE)
+
+
+def weight_problems(workflow: str, makefile: str) -> list[str]:
+    """mk/ci.mk says how many tests each group of a suite gets. Playwright stops a group whose list has the wrong
+    length, and a suite with no list for its number of groups gets equal groups, which is what #646 took away."""
+    totals = {suite: int(total) for suite, _, total in ROW.findall(workflow)}
+    lists = {(suite, int(total)): numbers for suite, total, numbers in WEIGHTS.findall(makefile)}
+    found = []
+    for suite, total in totals.items():
+        numbers = lists.get((suite, total))
+        if numbers is None:
+            found.append(f"mk/ci.mk has no WEIGHTS_{suite}_{total} for the {total} parts of {suite}")
+        elif not re.fullmatch(rf"[1-9]\d*(:[1-9]\d*){{{total - 1}}}", numbers):
+            found.append(f"WEIGHTS_{suite}_{total} must be {total} whole numbers above 0 with a colon between them")
     return found
 
 
@@ -127,7 +146,7 @@ if __name__ == "__main__":
     # GitHub reads both endings.
     files = sorted(path for path in Path(".github/workflows").iterdir() if path.suffix in (".yml", ".yaml"))
     workflows = {path.name: path.read_text() for path in files}
-    errors = missing_parts(workflows["ci.yml"])
+    errors = missing_parts(workflows["ci.yml"]) + weight_problems(workflows["ci.yml"], Path("mk/ci.mk").read_text())
     for name, text in workflows.items():
         errors += missing_limits(name, text)
     if os.environ.get("CI") or has_compose():
@@ -135,5 +154,5 @@ if __name__ == "__main__":
             errors += publishing_problems(name, data) + summing_up_problems(name, data)
     else:
         print("Which jobs can publish, and what the required checks look at: not checked, because Docker Compose was not found")
-    print("\n".join(errors) or "CI workflows: every browser part, every limit for a stuck download, every job behind a required check, and one job that publishes")
+    print("\n".join(errors) or "CI workflows: every browser part and its group sizes, every limit for a stuck download, every job behind a required check, and one job that publishes")
     sys.exit(bool(errors))
