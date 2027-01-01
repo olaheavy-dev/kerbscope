@@ -14,7 +14,7 @@ public sealed partial class DatabaseAccessTests
 {
     private static string? Database => Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE");
 
-    private sealed class DatabaseFactAttribute : FactAttribute
+    internal sealed class DatabaseFactAttribute : FactAttribute
     {
         public DatabaseFactAttribute()
         {
@@ -39,8 +39,7 @@ public sealed partial class DatabaseAccessTests
     /// <summary>The only files that may reach the database without the context, each with its reason.</summary>
     private static readonly Dictionary<string, string> Exceptions = new()
     {
-        ["KerbscopeDb.cs"] = "sets up the context, and closes a store's connections",
-        ["PgVectorSchemaSql.cs"] = "SQL for a table that nothing creates or reads today"
+        ["KerbscopeDb.cs"] = "sets up the context, and closes a store's connections"
     };
 
     [Fact]
@@ -84,7 +83,7 @@ public sealed partial class DatabaseAccessTests
 
         try
         {
-            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema, CommandTimeout = 1 }.ConnectionString;
+            var database = new NpgsqlConnectionStringBuilder(TestDatabase.In(schema).ConnectionString) { CommandTimeout = 1 }.ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
             await using var holder = await admin.OpenConnectionAsync();
             await using var transaction = await holder.BeginTransactionAsync();
@@ -146,7 +145,7 @@ public sealed partial class DatabaseAccessTests
 
         try
         {
-            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
+            var database = TestDatabase.In(schema).ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
             var clock = new CaseClock();
             await using var cases = new PostgresVehicleCaseMemoryStore(database) { Clock = clock };
@@ -213,7 +212,7 @@ public sealed partial class DatabaseAccessTests
 
         try
         {
-            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
+            var database = TestDatabase.In(schema).ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
             var clock = new CaseClock();
             await using var cases = new PostgresVehicleCaseMemoryStore(database) { Clock = clock };
@@ -281,7 +280,7 @@ public sealed partial class DatabaseAccessTests
 
         try
         {
-            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
+            var database = TestDatabase.In(schema).ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
             var count = new CommandCount();
             await using var spend = new PostgresAiSpendStore(database, count);

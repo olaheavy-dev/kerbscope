@@ -102,7 +102,7 @@ public sealed partial class NoPlateInLogsTests
     {
         public string ConnectionString => database is null
             ? string.Empty
-            : new NpgsqlConnectionStringBuilder(database) { SearchPath = name }.ConnectionString;
+            : TestDatabase.In(name).ConnectionString;
 
         public static async Task<TestSchema> MakeAsync()
         {

@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
+using Pgvector;
 
 #nullable disable
 
@@ -16,7 +18,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231130810_AddSavedCarDetails";
+    public override string LastMigrationId => "20270101205901_AddRagTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -25,6 +27,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.AiSpendDayRow", b =>
@@ -255,6 +258,348 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("vehicle_case_runs");
             });
 
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagChunkRow", b =>
+            {
+                b.Property<Guid>("ChunkId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("chunk_id");
+
+                b.Property<string>("CanonicalUrl")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("canonical_url");
+
+                b.Property<string>("Collection")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("collection");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content_hash");
+
+                b.Property<DateOnly>("EffectiveDate")
+                    .HasColumnType("date")
+                    .HasColumnName("effective_date");
+
+                b.Property<Vector>("Embedding")
+                    .IsRequired()
+                    .HasColumnType("vector(1536)")
+                    .HasColumnName("embedding");
+
+                b.Property<string>("EmbeddingModel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("embedding_model");
+
+                b.Property<int>("Generation")
+                    .HasColumnType("integer")
+                    .HasColumnName("generation");
+
+                b.Property<DateTimeOffset>("IngestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ingested_at");
+
+                b.Property<string>("ReviewState")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("review_state");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
+                b.Property<NpgsqlTsVector>("SearchWords")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("tsvector")
+                    .HasColumnName("search_words")
+                    .HasAnnotation("Npgsql:TsVectorConfig", "english")
+                    .HasAnnotation("Npgsql:TsVectorProperties", new[] { "SectionRef", "Title", "SearchText" });
+
+                b.Property<string>("SectionRef")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("section_ref");
+
+                b.Property<string>("SourceId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("source_id");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("title");
+
+                b.Property<Guid>("VersionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("version_id");
+
+                b.HasKey("ChunkId")
+                    .HasName("rag_chunks_pkey");
+
+                var index = b.HasIndex("Embedding")
+                    .HasDatabaseName("ix_rag_chunks_embedding");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "hnsw");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "vector_cosine_ops" });
+
+                var index0 = b.HasIndex("SearchWords")
+                    .HasDatabaseName("ix_rag_chunks_search_words");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+
+                b.HasIndex("VersionId")
+                    .HasDatabaseName("ix_rag_chunks_version");
+
+                b.HasIndex("SourceId", "SectionRef", "Generation")
+                    .IsUnique()
+                    .HasDatabaseName("uq_rag_chunks_source_section_generation");
+
+                b.ToTable("rag_chunks", t =>
+                    {
+                        t.HasCheckConstraint("ck_rag_chunks_generation", "generation > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagDocumentVersionRow", b =>
+            {
+                b.Property<Guid>("VersionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("version_id");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content_hash");
+
+                b.Property<DateTimeOffset>("FetchedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("fetched_at");
+
+                b.Property<string>("SourceId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("source_id");
+
+                b.HasKey("VersionId")
+                    .HasName("rag_document_versions_pkey");
+
+                b.HasIndex("SourceId", "FetchedAt")
+                    .HasDatabaseName("ix_rag_document_versions_source_fetched");
+
+                b.ToTable("rag_document_versions");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagEmbeddingRow", b =>
+            {
+                b.Property<string>("TextHash")
+                    .HasColumnType("text")
+                    .HasColumnName("text_hash");
+
+                b.Property<string>("EmbeddingModel")
+                    .HasColumnType("text")
+                    .HasColumnName("embedding_model");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Vector>("Embedding")
+                    .IsRequired()
+                    .HasColumnType("vector(1536)")
+                    .HasColumnName("embedding");
+
+                b.HasKey("TextHash", "EmbeddingModel")
+                    .HasName("rag_embedding_cache_pkey");
+
+                b.ToTable("rag_embedding_cache");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagIngestionRunRow", b =>
+            {
+                b.Property<Guid>("RunId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("run_id");
+
+                b.Property<int>("Added")
+                    .HasColumnType("integer")
+                    .HasColumnName("added");
+
+                b.Property<int>("Changed")
+                    .HasColumnType("integer")
+                    .HasColumnName("changed");
+
+                b.Property<DateTimeOffset?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_at");
+
+                b.Property<string>("Problem")
+                    .HasColumnType("text")
+                    .HasColumnName("problem");
+
+                b.Property<int>("Removed")
+                    .HasColumnType("integer")
+                    .HasColumnName("removed");
+
+                b.Property<string>("Result")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("result");
+
+                b.Property<string>("SourceId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("source_id");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.HasKey("RunId")
+                    .HasName("rag_ingestion_runs_pkey");
+
+                b.HasIndex("SourceId", "StartedAt")
+                    .HasDatabaseName("ix_rag_ingestion_runs_source_started");
+
+                b.ToTable("rag_ingestion_runs");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagRecallChunkRow", b =>
+            {
+                b.Property<string>("RecallNumber")
+                    .HasColumnType("text")
+                    .HasColumnName("recall_number");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content_hash");
+
+                b.Property<HalfVector>("Embedding")
+                    .IsRequired()
+                    .HasColumnType("halfvec(1536)")
+                    .HasColumnName("embedding");
+
+                b.Property<string>("EmbeddingModel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("embedding_model");
+
+                b.Property<DateTimeOffset>("IngestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ingested_at");
+
+                b.Property<DateOnly>("LaunchedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("launched_on");
+
+                b.Property<string>("Make")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("make");
+
+                b.Property<string[]>("Models")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("models");
+
+                b.Property<string>("SourceId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("source_id");
+
+                b.HasKey("RecallNumber")
+                    .HasName("rag_recall_chunks_pkey");
+
+                var index = b.HasIndex("Embedding")
+                    .HasDatabaseName("ix_rag_recall_chunks_embedding");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "hnsw");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "halfvec_cosine_ops" });
+
+                b.HasIndex("SourceId")
+                    .HasDatabaseName("ix_rag_recall_chunks_source");
+
+                b.ToTable("rag_recall_chunks");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagSourceRow", b =>
+            {
+                b.Property<string>("SourceId")
+                    .HasColumnType("text")
+                    .HasColumnName("source_id");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("address");
+
+                b.Property<int>("CheckEveryDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("check_every_days");
+
+                b.Property<string>("Collection")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("collection");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("LastChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_changed_at");
+
+                b.Property<DateTimeOffset?>("LastCheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_checked_at");
+
+                b.Property<string>("Licence")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("licence");
+
+                b.Property<int?>("LiveGeneration")
+                    .HasColumnType("integer")
+                    .HasColumnName("live_generation");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("state");
+
+                b.HasKey("SourceId")
+                    .HasName("rag_sources_pkey");
+
+                b.ToTable("rag_sources", t =>
+                    {
+                        t.HasCheckConstraint("ck_rag_sources_check_every_days", "check_every_days > 0");
+
+                        t.HasCheckConstraint("ck_rag_sources_licence", "btrim(licence) <> ''");
+                    });
+            });
+
         modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.CaseRunRow", b =>
             {
                 b.HasOne("Kerbscope.Infrastructure.Persistence.CaseFileRow", null)
@@ -263,6 +608,53 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("vehicle_case_runs_owner_id_registration_number_fkey");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagChunkRow", b =>
+            {
+                b.HasOne("Kerbscope.Infrastructure.Persistence.RagSourceRow", null)
+                    .WithMany()
+                    .HasForeignKey("SourceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("rag_chunks_source_id_fkey");
+
+                b.HasOne("Kerbscope.Infrastructure.Persistence.RagDocumentVersionRow", null)
+                    .WithMany()
+                    .HasForeignKey("VersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("rag_chunks_version_id_fkey");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagDocumentVersionRow", b =>
+            {
+                b.HasOne("Kerbscope.Infrastructure.Persistence.RagSourceRow", null)
+                    .WithMany()
+                    .HasForeignKey("SourceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("rag_document_versions_source_id_fkey");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagIngestionRunRow", b =>
+            {
+                b.HasOne("Kerbscope.Infrastructure.Persistence.RagSourceRow", null)
+                    .WithMany()
+                    .HasForeignKey("SourceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("rag_ingestion_runs_source_id_fkey");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagRecallChunkRow", b =>
+            {
+                b.HasOne("Kerbscope.Infrastructure.Persistence.RagSourceRow", null)
+                    .WithMany()
+                    .HasForeignKey("SourceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("rag_recall_chunks_source_id_fkey");
             });
 #pragma warning restore 612, 618
     }

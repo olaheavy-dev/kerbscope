@@ -174,7 +174,8 @@ public sealed partial class DatabaseStepTests
         Assert.DoesNotContain("Applying", again.Output, StringComparison.Ordinal);
         Assert.EndsWith("Kerbscope's tables are ready.", again.Output.TrimEnd(), StringComparison.Ordinal);
         Assert.Equal(
-            "__EFMigrationsHistory,ai_spend_days,answer_rating_days,answer_ratings,vehicle_case_files,vehicle_case_runs",
+            "__EFMigrationsHistory,ai_spend_days,answer_rating_days,answer_ratings,rag_chunks,rag_document_versions,rag_embedding_cache," +
+            "rag_ingestion_runs,rag_recall_chunks,rag_sources,vehicle_case_files,vehicle_case_runs",
             await schema.ReadAsync($"SELECT string_agg(tablename, ',' ORDER BY tablename COLLATE \"C\") FROM pg_tables WHERE schemaname = '{schema.Name}'"));
     }
 
@@ -381,7 +382,14 @@ public sealed partial class DatabaseStepTests
                      "DELETE FROM ai_spend_days",
                      "TRUNCATE vehicle_case_runs",
                      "UPDATE vehicle_case_runs SET status = 'x'",
-                     "DELETE FROM \"__EFMigrationsHistory\""
+                     "DELETE FROM \"__EFMigrationsHistory\"",
+                     // Only the ingestion job writes what the search reads (#669).
+                     "UPDATE rag_sources SET live_generation = 1",
+                     "DELETE FROM rag_chunks",
+                     "DELETE FROM rag_recall_chunks",
+                     "SELECT FROM rag_document_versions",
+                     "SELECT FROM rag_embedding_cache",
+                     "SELECT FROM rag_ingestion_runs"
                  ])
         {
             var error = await Assert.ThrowsAsync<PostgresException>(() => Schema.RunAsync(app, forbidden));
@@ -410,6 +418,13 @@ public sealed partial class DatabaseStepTests
         await schema.RunAsync($"REVOKE DELETE ON vehicle_case_runs FROM {schema.Role}");
         AssertStops(app, "may not DELETE vehicle_case_runs");
 
+        // And the three that the new search needs (#669).
+        foreach (var table in (string[])["rag_sources", "rag_chunks", "rag_recall_chunks"])
+        {
+            await schema.RunAsync($"REVOKE SELECT ON {table} FROM {schema.Role}");
+            AssertStops(app, $"may not SELECT {table}");
+        }
+
         await schema.RunAsync($"REVOKE USAGE ON SCHEMA {schema.Name} FROM {schema.Role}");
         AssertStops(app, $"this database role may not use the schema {schema.Name}");
 
@@ -420,6 +435,8 @@ public sealed partial class DatabaseStepTests
             "DROP COLUMN mot_expiry_date, DROP COLUMN checked_on, DROP COLUMN colour, DROP COLUMN body_archetype, " +
             "DROP COLUMN short_answer_count");
         await schema.RunAsync("ALTER TABLE vehicle_case_runs DROP COLUMN conversation_id");
+        await schema.RunAsync(
+            "DROP TABLE rag_chunks, rag_recall_chunks, rag_document_versions, rag_ingestion_runs, rag_embedding_cache, rag_sources");
         AssertStops(schema.Owner, "_InitialCreate is not applied");
         Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
 
@@ -641,7 +658,7 @@ public sealed partial class DatabaseStepTests
         await using var server = Live(schema.Owner, "Testing");
         using var client = server.CreateClient();
 
-        Assert.Equal("6", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+        Assert.Equal("12", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
     }
 
     /// <summary>A schema and a role of a test's own, so a database in use is not touched.</summary>
@@ -649,7 +666,7 @@ public sealed partial class DatabaseStepTests
     {
         public string Name { get; } = $"database_step_{Guid.NewGuid():N}";
         public string Role => $"{Name}_app";
-        public string Owner => new NpgsqlConnectionStringBuilder(Database!) { SearchPath = Name }.ConnectionString;
+        public string Owner => TestDatabase.In(Name).ConnectionString;
 
         public static async Task<Schema> MakeAsync()
         {

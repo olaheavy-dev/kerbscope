@@ -83,9 +83,9 @@ public sealed class AnswerRatingTests
     {
         // Its own day, so that runs do not share a count.
         var day = new DateOnly(2100, 1, 1).AddDays(Random.Shared.Next(100_000));
-        await DatabaseSchema.MigrateAsync(Database!);
-        await using var first = new PostgresAnswerRatingStore(Database!);
-        await using var second = new PostgresAnswerRatingStore(Database!);
+        await DatabaseSchema.MigrateAsync(InPublic);
+        await using var first = new PostgresAnswerRatingStore(InPublic);
+        await using var second = new PostgresAnswerRatingStore(InPublic);
         try
         {
             var id = Guid.NewGuid();
@@ -116,8 +116,8 @@ public sealed class AnswerRatingTests
     {
         // Long ago, so that no other rating is as old.
         var old = new DateOnly(1900, 1, 1);
-        await DatabaseSchema.MigrateAsync(Database!);
-        await using var store = new PostgresAnswerRatingStore(Database!);
+        await DatabaseSchema.MigrateAsync(InPublic);
+        await using var store = new PostgresAnswerRatingStore(InPublic);
         var newer = Guid.NewGuid();
         try
         {
@@ -142,9 +142,9 @@ public sealed class AnswerRatingTests
     public async Task PostgreSql_OneIdOnTwoDays_IsOneRow()
     {
         var day = new DateOnly(2500, 1, 1).AddDays(Random.Shared.Next(100_000));
-        await DatabaseSchema.MigrateAsync(Database!);
-        await using var first = new PostgresAnswerRatingStore(Database!);
-        await using var second = new PostgresAnswerRatingStore(Database!);
+        await DatabaseSchema.MigrateAsync(InPublic);
+        await using var first = new PostgresAnswerRatingStore(InPublic);
+        await using var second = new PostgresAnswerRatingStore(InPublic);
         try
         {
             var id = Guid.NewGuid();
@@ -174,7 +174,7 @@ public sealed class AnswerRatingTests
 
     private static async Task ExecuteAsync(string sql)
     {
-        await using var connection = new Npgsql.NpgsqlConnection(Database!);
+        await using var connection = new Npgsql.NpgsqlConnection(InPublic);
         await connection.OpenAsync();
         await using var command = new Npgsql.NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
@@ -195,6 +195,8 @@ public sealed class AnswerRatingTests
             }
         }
     }
+
+    private static string InPublic => TestDatabase.In("public").ConnectionString;
 
     private static string? Database => Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE");
 }

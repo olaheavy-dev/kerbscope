@@ -63,7 +63,7 @@ public sealed partial class DatabaseAccessTests
 
         try
         {
-            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
+            var database = TestDatabase.In(schema).ConnectionString;
             await DatabaseSchema.MigrateAsync(database);
             await test(admin, database, schema);
         }

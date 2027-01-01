@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\Kerbscope.Api\Kerbscope.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\TestDatabase.cs" Link="TestDatabase.cs" />
+  </ItemGroup>
+
 </Project>

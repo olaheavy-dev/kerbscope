@@ -14,7 +14,9 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
    - **The issues:** #667 to #680 for steps 2 to 11, and #145 for step 12. #653 has the list.
    - **Step 2 (#667) is done:** the [plan](../superpowers/plans/2027-01-01-rag-question-sets.md) has the question sets, the mark that the owner approved and the time budget of 12 seconds. Today's search shows the right rule for 66 of 100 unseen questions, and the new one must reach 80. Nobody tunes a search on the held-back questions.
    - **Step 3 (#668) is done:** the [trial](../evals/2027-01-01-embedding-trial.md) of embeddings meets every line of the mark. It shows the right rule for 93 of 100 unseen rule questions, and loses none of those that today's search answers. The model is `text-embedding-3-large` with 1,536 numbers. OpenAI's default and United States addresses answer the owner's key, and Europe refused. Whether data sent to the United States address stays there is not confirmed for this project: check it before the Privacy words. It cost £0.0013. Questions that no passage answers still get a wrong rule in 13 of 20 cases, which is for the Judge (#674).
-   - **Step 4 (#669) is next.** The OpenAI key is in the owner's local settings. It never goes in this repository.
+   - **Step 4 (#669) is done:** six empty tables, made by migration. Nothing reads them yet.
+   - **Step 5 (#670) is next:** the job that fills them. The OpenAI key is in the owner's local settings. It never goes in this repository.
+   - **A final check for the release (#683):** where OpenAI keeps our data. The owner said "Leave the open Ai check as final checks for release". Until then the Privacy words name OpenAI and no place.
    - **Memory** is measured at steps 7 and 8. The owner chose "Add packages, measure later" over a trial build first.
    - **All twelve steps come before launch,** and #145 with them: "All twelve, with #145".
 2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Not built on today's search. Its cases are test cases for step 7 of #653: today "is that dangerous?" can find the rule on worn brake discs, which can read as an all clear. The words that ask what the question is about still need the owner's approval.
@@ -170,7 +172,7 @@ Take an issue that nobody has claimed, and comment first.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Keep about 20 minutes for the real sign-in test, when you are ready.
 - For the RAG system (#653): approve the Privacy words for OpenAI after step 3, and the words for "nothing fits" and for a guide on its own (#620, #630).
-- For infra, before step 4 of #653: confirm that the production database allows the `vector` extension. The step's issue will name the new rights for the app's role and a login for the ingestion job.
+- For infra, when the database on Neon is made: add the `vector` extension with a role from Neon's console before the first `migrate`, and give the app's role and the ingestion job their rights ([DATABASE.md](../DATABASE.md)). Neon's page lists the extension, and nobody has run it there yet.
 
 **To read or choose**
 
