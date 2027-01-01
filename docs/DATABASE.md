@@ -64,9 +64,9 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 
 ## The tables of the new search
 
-They come with step 4 of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653), and are empty. Nothing reads or writes them yet. [RAG_CORPUS.md](architecture/RAG_CORPUS.md#4-postgresql-17-and-pgvector-storage-contract) lists the columns.
+They come with step 4 of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). Only the ingestion job writes them, and nothing reads them before step 6. [RAG_CORPUS.md](architecture/RAG_CORPUS.md#4-postgresql-17-and-pgvector-storage-contract) lists the columns.
 
-The app only reads, and only three of them. The ingestion job (step 5, #670) gets a login of its own, which reaches none of the other tables. This is work for infra, before that job runs:
+The app only reads, and only three of them. The [ingestion job](architecture/RAG_CORPUS.md#the-job-that-fills-the-tables) (#670) gets a login of its own, which reaches none of the other tables. This is work for infra, before that job runs:
 
 ```sql
 CREATE ROLE <ingestion_role> LOGIN PASSWORD '<ingestion_password>';

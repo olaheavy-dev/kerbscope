@@ -1,4 +1,5 @@
 using Kerbscope.Core.Rag;
+using Kerbscope.Core.Recalls;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using NpgsqlTypes;
@@ -8,7 +9,7 @@ namespace Kerbscope.Infrastructure.Persistence;
 
 /// <summary>
 /// The tables of the RAG system (#669, docs/architecture/RAG_CORPUS.md). The ingestion job fills them, and the app only reads
-/// sources, passages and recalls. Nothing uses them before step 5 of #653.
+/// sources, passages and recalls. The app does so from step 6 of #653.
 /// </summary>
 internal static class RagTables
 {
@@ -19,7 +20,10 @@ internal static class RagTables
     private static readonly string HalfVectorType = $"halfvec({Numbers})";
 
     /// <summary>One spelling for each collection, so a search cannot miss passages that were written under another.</summary>
-    private static readonly string IsCollection = $"collection IN ('{string.Join("', '", Enum.GetNames<RagCollection>())}')";
+    private static readonly string IsCollection = OneOf<RagCollection>("collection");
+
+    private static string OneOf<TEnum>(string column)
+        where TEnum : struct, Enum => $"{column} IN ('{string.Join("', '", Enum.GetNames<TEnum>())}')";
 
     public static void Add(ModelBuilder modelBuilder)
     {
@@ -34,14 +38,16 @@ internal static class RagTables
                 check.HasCheckConstraint("ck_rag_sources_check_every_days", "check_every_days > 0");
                 check.HasCheckConstraint("ck_rag_sources_live_generation", "live_generation > 0");
                 check.HasCheckConstraint("ck_rag_sources_collection", IsCollection);
+                check.HasCheckConstraint("ck_rag_sources_kind", OneOf<RagSourceKind>("kind"));
+                check.HasCheckConstraint("ck_rag_sources_state", OneOf<RagSourceState>("state"));
             });
             table.HasKey(row => row.SourceId).HasName("rag_sources_pkey");
             table.Property(row => row.SourceId).HasColumnName("source_id");
             table.Property(row => row.Collection).HasColumnName("collection").HasConversion<string>();
-            table.Property(row => row.Kind).HasColumnName("kind");
+            table.Property(row => row.Kind).HasColumnName("kind").HasConversion<string>();
             table.Property(row => row.Address).HasColumnName("address");
             table.Property(row => row.Licence).HasColumnName("licence");
-            table.Property(row => row.State).HasColumnName("state");
+            table.Property(row => row.State).HasColumnName("state").HasConversion<string>();
             table.Property(row => row.CheckEveryDays).HasColumnName("check_every_days");
             table.Property(row => row.LiveGeneration).HasColumnName("live_generation");
             table.Property(row => row.LastCheckedAt).HasColumnName("last_checked_at");
@@ -106,11 +112,12 @@ internal static class RagTables
 
         modelBuilder.Entity<RagRecallChunkRow>(table =>
         {
-            table.ToTable("rag_recall_chunks");
+            table.ToTable("rag_recall_chunks", check => check.HasCheckConstraint("ck_rag_recall_chunks_kind", OneOf<RecallKind>("kind")));
             // With the model, so that vectors of a new model are written beside those that people search.
             table.HasKey(row => new { row.RecallNumber, row.EmbeddingModel }).HasName("rag_recall_chunks_pkey");
             table.Property(row => row.RecallNumber).HasColumnName("recall_number");
             table.Property(row => row.SourceId).HasColumnName("source_id");
+            table.Property(row => row.Kind).HasColumnName("kind").HasConversion<string>();
             table.Property(row => row.Make).HasColumnName("make");
             table.Property(row => row.Models).HasColumnName("models");
             table.Property(row => row.LaunchedOn).HasColumnName("launched_on");
@@ -137,13 +144,13 @@ internal static class RagTables
 
         modelBuilder.Entity<RagIngestionRunRow>(table =>
         {
-            table.ToTable("rag_ingestion_runs");
+            table.ToTable("rag_ingestion_runs", check => check.HasCheckConstraint("ck_rag_ingestion_runs_result", OneOf<RagRunResult>("result")));
             table.HasKey(row => row.RunId).HasName("rag_ingestion_runs_pkey");
             table.Property(row => row.RunId).HasColumnName("run_id").ValueGeneratedNever();
             table.Property(row => row.SourceId).HasColumnName("source_id");
             table.Property(row => row.StartedAt).HasColumnName("started_at");
             table.Property(row => row.FinishedAt).HasColumnName("finished_at");
-            table.Property(row => row.Result).HasColumnName("result");
+            table.Property(row => row.Result).HasColumnName("result").HasConversion<string>();
             table.Property(row => row.Added).HasColumnName("added");
             table.Property(row => row.Changed).HasColumnName("changed");
             table.Property(row => row.Removed).HasColumnName("removed");
@@ -160,15 +167,39 @@ internal static class RagTables
         table.HasOne<RagSourceRow>().WithMany().HasForeignKey(sourceId).OnDelete(DeleteBehavior.Restrict).HasConstraintName(name);
 }
 
+internal enum RagSourceKind
+{
+    OwnFile,
+    GovUkPage,
+    Act,
+    RecallsFile
+}
+
+/// <summary>A stopped source is no longer in our files, and search does not find it.</summary>
+internal enum RagSourceState
+{
+    Watched,
+    Stopped
+}
+
+/// <summary>A run that still says "Running" the day after was cut off.</summary>
+internal enum RagRunResult
+{
+    Running,
+    Unchanged,
+    Published,
+    Failed
+}
+
 /// <summary>An official page, an Act or one of our own files, and how often to look for a change.</summary>
 internal sealed class RagSourceRow
 {
     public required string SourceId { get; set; }
     public required RagCollection Collection { get; set; }
-    public required string Kind { get; set; }
+    public required RagSourceKind Kind { get; set; }
     public required string Address { get; set; }
     public required string Licence { get; set; }
-    public required string State { get; set; }
+    public required RagSourceState State { get; set; }
     public int CheckEveryDays { get; set; }
 
     /// <summary>The generation of its passages that people see. Empty until the first one is published.</summary>
@@ -217,6 +248,7 @@ internal sealed class RagRecallChunkRow
 {
     public required string RecallNumber { get; set; }
     public required string SourceId { get; set; }
+    public required RecallKind Kind { get; set; }
     public required string Make { get; set; }
     public required string[] Models { get; set; }
     public DateOnly LaunchedOn { get; set; }
@@ -243,7 +275,7 @@ internal sealed class RagIngestionRunRow
     public required string SourceId { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
-    public required string Result { get; set; }
+    public required RagRunResult Result { get; set; }
     public int Added { get; set; }
     public int Changed { get; set; }
     public int Removed { get; set; }

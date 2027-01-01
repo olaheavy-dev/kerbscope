@@ -56,7 +56,7 @@ Our own files still go in `rag_document_versions`, because they are small.
 
 1. **Lock.** `pg_try_advisory_xact_lock` in one open transaction on a connection of its own, with another number than `migrate`. Neon's pooled connections do not support a lock for a session. The job uses that connection before each batch, so that it does not count as idle, and stops when it is lost. A second run says "Another run is working" and ends with 1.
 2. **Passages.** Each file is one source. The hash of the whole file and the model are as in the live generation: nothing to do. Otherwise get the vectors from the cache or OpenAI, and save them in the cache first. Then, in one transaction, write the document if it is new, write the new generation, and move the pointer. The new number is the highest stored one plus 1, also after a file was gone and came back. The generation before stays, and older ones go.
-3. **Recalls.** Compare make, models, date, kind and words with the row. New words need a new vector. Another change is written without a call. Batches of 500, each saved when it is done. Removed recalls go last, and only after every batch was saved. The old words are saved first, in the same transaction as the change.
+3. **Recalls.** Compare make, models, date, kind and words with the row. Any change gets a new vector: most need one, and the others are few. Batches of 500, each saved when it is done. Removed recalls go last, and only after every batch was saved. The old words are saved first, in the same transaction as the change.
 4. **Write down** each run for each source in `rag_ingestion_runs`. A file of ours with a licence that is not allowed, or with none, cannot have a row, so the job says so in its log and ends with 1.
 
 **A recall's vector** is made from its make, models and words, as tidied for the card. So a new model line needs a new vector too.
@@ -77,10 +77,10 @@ A service in `compose.production.yaml` that runs only when it is called, with th
 - **Cap:** a limit in pounds for each run, as a setting. Before each call the job keeps back one token for each byte, which is always more than the call can cost. After the call it counts the tokens that OpenAI reports instead. A call that could pass the cap is not made, what is saved stays, and the run ends with 1. The next run carries on.
 - **No second try:** OpenAI's client tries again up to three times by default, so this is set to 0. A failed call ends that source's run.
 - **Model:** `text-embedding-3-large`, with `Dimensions` set to 1,536. Its default is 3,072, which the column refuses.
-- **A short recalls file is refused:** fewer than 15,000 lines, fewer than 9 in 10 of the recalls in the table for this model, or a newest recall that is older than the newest in the table, which an old download would have.
+- **A short recalls file is refused:** fewer than 8,000 recalls, fewer than 9 in 10 of the recalls in the table for this model, or a newest recall that is older than the newest in the table, which an old download would have.
 - **DVSA's answer:** the job downloads the file as the API does. DVSA's site refused a plain program on 1 January 2027 (#693). So `ingest --recalls-file <path>` takes a file that a person downloaded. A refused download is written down as failed, the rows stay, and the passages still load.
 - **A file of ours that is gone** from the repository: its source gets the state `stopped` and its pointer is emptied, so search stops finding it.
-- **No number plate is sent.** The job refuses a passage of ours that holds one. Recall texts are not checked: 125 have part numbers of the same shape, and the file is public and has no plates.
+- **No number plate is sent.** `tools/check_plates.py` and a test of the trial (`NoTextOfTheTrial_HoldsANumberPlate`) refuse one in our passages before they reach `main`, so the job has no check of its own. Recall texts are not checked: 125 have part numbers of the same shape, and the file is public and has no plates.
 - **No check of all tables at the start,** as the app has: the job's login may not read the others.
 - **Logs** have counts, ids and types of error, never the key.
 
@@ -90,23 +90,26 @@ A service in `compose.production.yaml` that runs only when it is called, with th
 | --- | --- |
 | CsvHelper reads the sample as our reader did, and quotes, line breaks in a field, a missing column and a cut file | `RecallCatalogueTests`, `RecallTextTests` |
 | One recall from many lines, two texts, each kind, letters that we do not know | `RecallTextTests` |
-| First run of the full size stays under the cap and fills both tables. A second run writes no passage, recall, document or vector, and makes no call | `IngestionTests`, stand-in counts calls |
-| The third batch fails: the live generation stays, saved recalls stay, the next run asks only for the rest | `IngestionTests` |
-| A reader during a run sees only the old generation | `IngestionTests` |
-| One passage changed: only it is asked for. The generation before stays, an older one goes | `IngestionTests` |
-| A file removed and brought back, a recall with new words, one with a new model line, one removed, and the old words kept | `IngestionTests` |
-| A licence that is not allowed, and none | `IngestionTests` |
-| A second run at the same time | `IngestionTests` |
-| The cap, before and in the middle of a run | `SpendingCapTests` |
-| A new embedding model: both sets of rows, and the next daily file is not refused | `IngestionTests` |
-| A refused, cut, wrong or older file | `IngestionTests` |
-| The job's login can do all of this with its rights in `docs/DATABASE.md`, and no more | `IngestionTests`, with that role |
+| First run of the full size stays under the cap and fills both tables. A second run writes no passage, recall, document or vector, and makes no call | `RagIngestionTests`, stand-in counts calls |
+| The third batch fails: the live generation stays, saved recalls stay, the next run asks only for the rest | `RagIngestionTests` |
+| A reader during a run sees only the old generation | `RagIngestionTests` |
+| One passage changed: only it is asked for. The generation before stays, an older one goes | `RagIngestionTests` |
+| A file removed and brought back, a recall with new words, one with a new model line, one removed, and the old words kept | `RagIngestionTests` |
+| A licence that is not allowed, and none | `RagIngestionTests` |
+| A second run at the same time, and a run that loses its lock | `RagIngestionTests` |
+| No files at all, and two files with one source | `RagIngestionTests` |
+| The database stops a refresh half way: nothing of it stays. A run that fails takes no recall away | `RagIngestionTests` |
+| A recall with a day still to come, and a character that PostgreSQL refuses | `RagIngestionTests` |
+| The cap, before and in the middle of a run | `CappedEmbeddingGeneratorTests` |
+| A new embedding model: both sets of rows, and the next daily file is not refused | `RagIngestionTests` |
+| A refused, cut, wrong or older file | `RagIngestionTests` |
+| The job's login can do all of this with its rights in `docs/DATABASE.md`, and no more | `DatabaseStepTests`, with that role |
 | `ingest` with a wrong word starts no web server | `DatabaseStepTests` |
 
 ## Measure before the pull request
 
 - The whole file through the old and the new reader. Done on 1 January 2027, by hand, because the file is not in the repository: all 14,962 rows that the recall card keeps are the same, in 46 ms in place of 142 ms, with 31 MB in place of 33 MB allocated.
-- Memory and time of a full run in a container with the stand-in, and the size of the tables.
+- Memory and time of a full run in a container with the stand-in, and the size of the tables. Done on 1 January 2027: at most 217 MB in a limit of 256 MB, 61 seconds, and 77 MB for the recalls ([RAG_CORPUS.md](../../architecture/RAG_CORPUS.md#the-job-that-fills-the-tables)).
 
 ## Docs
 
@@ -115,3 +118,5 @@ A service in `compose.production.yaml` that runs only when it is called, with th
 ## Review
 
 A fresh agent reviewed this plan on 1 January 2027, before any code. It found five P1, seven P2 and two P3. All are worked in above.
+
+Another fresh agent reviewed the job itself on the same day. It found two P1, three P2 and seven P3, and all are fixed.

@@ -18,7 +18,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101211214_AddRagTables";
+    public override string LastMigrationId => "20270101222648_FixRagWords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -482,7 +482,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SourceId", "StartedAt")
                     .HasDatabaseName("ix_rag_ingestion_runs_source_started");
 
-                b.ToTable("rag_ingestion_runs");
+                b.ToTable("rag_ingestion_runs", t =>
+                    {
+                        t.HasCheckConstraint("ck_rag_ingestion_runs_result", "result IN ('Running', 'Unchanged', 'Published', 'Failed')");
+                    });
             });
 
         modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagRecallChunkRow", b =>
@@ -513,6 +516,11 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("IngestedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ingested_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
 
                 b.Property<DateOnly>("LaunchedOn")
                     .HasColumnType("date")
@@ -545,7 +553,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SourceId")
                     .HasDatabaseName("ix_rag_recall_chunks_source");
 
-                b.ToTable("rag_recall_chunks");
+                b.ToTable("rag_recall_chunks", t =>
+                    {
+                        t.HasCheckConstraint("ck_rag_recall_chunks_kind", "kind IN ('Other', 'Vehicle', 'Motorcycle', 'SpecialVehicle', 'Part', 'TyreOrWheel', 'CommercialTrailer', 'LightTrailer', 'Bicycle')");
+                    });
             });
 
         modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RagSourceRow", b =>
@@ -604,9 +615,13 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_rag_sources_collection", "collection IN ('Statutes', 'MotManual', 'Recalls', 'UkRules', 'Playbooks')");
 
+                        t.HasCheckConstraint("ck_rag_sources_kind", "kind IN ('OwnFile', 'GovUkPage', 'Act', 'RecallsFile')");
+
                         t.HasCheckConstraint("ck_rag_sources_licence", "btrim(licence) <> ''");
 
                         t.HasCheckConstraint("ck_rag_sources_live_generation", "live_generation > 0");
+
+                        t.HasCheckConstraint("ck_rag_sources_state", "state IN ('Watched', 'Stopped')");
                     });
             });
 

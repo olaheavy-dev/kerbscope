@@ -14,14 +14,14 @@ public static class DatabaseStep
     /// </summary>
     public static bool HasUnknownArgument(string[] args)
     {
-        if (args is ["migrate"])
+        if (args is ["migrate"] || IngestStep.Read(args) is not null)
         {
             return false;
         }
 
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i].TrimStart('-', '/').Equals("migrate", StringComparison.OrdinalIgnoreCase))
+            if (args[i].TrimStart('-', '/').ToLowerInvariant() is "migrate" or "ingest")
             {
                 return true;
             }

@@ -23,7 +23,8 @@ using Microsoft.AspNetCore.Authentication;
 if (DatabaseStep.HasUnknownArgument(args))
 {
     await Console.Error.WriteLineAsync(
-        "Kerbscope could not read its arguments. The only command is \"migrate\", with nothing after it. " +
+        "Kerbscope could not read its arguments. The commands are \"migrate\", \"ingest\", " +
+        "\"ingest --only passages\" and \"ingest --recalls-file <path>\". " +
         "Settings are given as --name value or name=value.");
     Environment.ExitCode = 2;
     return;
@@ -49,6 +50,12 @@ builder.Configuration.AddKeyPerFile(SecretsFolder.From(builder.Configuration["Se
 if (args is ["migrate"])
 {
     Environment.ExitCode = await DatabaseStep.MigrateCommandAsync(builder.Configuration);
+    return;
+}
+
+if (IngestStep.Read(args) is { } ingest)
+{
+    Environment.ExitCode = await IngestStep.RunAsync(ingest, builder.Configuration, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
     return;
 }
 

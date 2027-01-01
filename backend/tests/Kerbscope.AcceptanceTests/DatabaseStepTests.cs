@@ -1,11 +1,16 @@
 using System.Diagnostics;
+using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using Kerbscope.Agents.Llm;
+using Kerbscope.Api;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Models;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -136,12 +141,31 @@ public sealed partial class DatabaseStepTests
     [InlineData("migrate", "--verbose")]
     [InlineData("--migrate")]
     [InlineData("serve")]
+    [InlineData("Ingest")]
+    [InlineData("--ingest")]
+    [InlineData("ingest", "--only", "recalls")]
+    [InlineData("ingest", "--recalls-file")]
+    [InlineData("ingest", "--recalls-file", "")]
+    [InlineData("migrate", "ingest")]
     public async Task AnUnknownArgument_EndsWith2_AndNoServerStarts(params string[] args)
     {
         var (code, output) = await RunProgramAsync(Unreachable, args);
 
         Assert.Equal(2, code);
-        Assert.Contains("The only command is \"migrate\"", output, StringComparison.Ordinal);
+        Assert.Contains("The commands are \"migrate\"", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Without a key nothing is sent, so this costs nothing.</summary>
+    [Theory]
+    [InlineData("", "Set ConnectionStrings__kerbscope")]
+    [InlineData(Unreachable, "Set Embeddings__ApiKey")]
+    public async Task TheJobWithoutItsSettings_EndsWith1_AndNamesTheSetting(string connectionString, string problem)
+    {
+        var (code, output) = await RunProgramAsync(connectionString, "ingest", "--only", "passages");
+
+        Assert.Equal(1, code);
+        Assert.Contains(problem, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(Marker, output, StringComparison.OrdinalIgnoreCase);
     }
 
     [DatabaseFact]
@@ -397,6 +421,71 @@ public sealed partial class DatabaseStepTests
         }
     }
 
+    /// <summary>The whole job with our real passages, its own login and a file of recalls. OpenAI is a stand-in.</summary>
+    [DatabaseFact]
+    public async Task WithTheRightsInTheDocs_TheJobFillsTheTables_AndASecondRunCallsNobody()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:kerbscope"] = await schema.MakeRoleAsync("ingestion"),
+            ["Embeddings:ApiKey"] = "made-up"
+        }).Build();
+        var file = Path.Combine(Path.GetTempPath(), $"recalls-{Guid.NewGuid():N}.csv");
+        using var service = new Embeddings();
+        using var toOpenAi = new HttpClient(service);
+        try
+        {
+            await WriteAsync("LEAK", 8_001);
+            Assert.Equal(0, await IngestAsync());
+            var calls = service.Calls;
+            Assert.Equal("20", await schema.ReadAsync("SELECT count(*) FROM rag_chunks c JOIN rag_sources s ON s.source_id = c.source_id AND s.live_generation = c.generation"));
+            Assert.Equal("8001", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks"));
+
+            Assert.Equal(0, await IngestAsync());
+            Assert.Equal(calls, service.Calls);
+
+            // Other words for every recall, and one recall less.
+            await WriteAsync("BREAK", 8_000);
+            Assert.Equal(0, await IngestAsync());
+            Assert.Equal("8000", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks WHERE content LIKE '%break%'"));
+            Assert.Equal("8001", await schema.ReadAsync("SELECT count(*) FROM rag_document_versions WHERE content LIKE '%leak%' AND source_id = 'dvsa-recalls'"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        Task<int> IngestAsync() => IngestStep.RunAsync(
+            IngestStep.Read(["ingest", "--recalls-file", file])!, settings, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), toOpenAi);
+
+        Task WriteAsync(string fault, int count) => File.WriteAllLinesAsync(file,
+        [
+            "Launch Date,Recalls Number,Make,Concern,Defect,Remedy,Vehicle Numbers,Model,Build Start,Build End",
+            .. Enumerable.Range(1, count).Select(i => $"05/05/2020,R/2020/{i},FORD,RISK OF FIRE,THE PUMP MAY {fault},REPLACE IT,1,FIESTA,,")
+        ]);
+    }
+
+    private sealed class Embeddings : HttpMessageHandler
+    {
+        private static readonly string Numbers = Convert.ToBase64String(
+            Enumerable.Repeat(0.5f, EmbeddingOptions.Numbers).SelectMany(BitConverter.GetBytes).ToArray());
+
+        public int Calls { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            var body = JsonElement.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var data = body.GetProperty("input").EnumerateArray().Select((_, index) => new { @object = "embedding", index, embedding = Numbers });
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { @object = "list", data, model = "m", usage = new { prompt_tokens = 1, total_tokens = 1 } })
+            };
+        }
+    }
+
     /// <summary>The login of the ingestion job (#670) fills the tables of the new search, and reaches nothing of a person.</summary>
     [DatabaseFact]
     public async Task WithTheRightsInTheDocs_TheIngestionRole_ReachesOnlyItsOwnTables()
@@ -407,11 +496,11 @@ public sealed partial class DatabaseStepTests
 
         await Schema.RunAsync(job, """
             INSERT INTO rag_sources (source_id, collection, kind, address, licence, state, check_every_days)
-                VALUES ('s', 'MotManual', 'file', 'a', 'OGL-3.0', 'active', 7);
+                VALUES ('s', 'MotManual', 'OwnFile', 'a', 'OGL-3.0', 'Watched', 7);
             INSERT INTO rag_document_versions (version_id, source_id, content, content_hash, fetched_at)
                 VALUES (gen_random_uuid(), 's', 'c', 'h', now());
             INSERT INTO rag_ingestion_runs (run_id, source_id, started_at, result, added, changed, removed)
-                VALUES (gen_random_uuid(), 's', now(), 'started', 0, 0, 0);
+                VALUES (gen_random_uuid(), 's', now(), 'Running', 0, 0, 0);
             UPDATE rag_ingestion_runs SET finished_at = now();
             UPDATE rag_sources SET live_generation = 1 WHERE source_id = 's';
             SELECT FROM rag_document_versions;
@@ -771,6 +860,6 @@ public sealed partial class DatabaseStepTests
     [GeneratedRegex("```sql\n(.*?)```", RegexOptions.Singleline)]
     private static partial Regex Grants();
 
-    [GeneratedRegex("^(DvlaVes|DvsaMot|Llm|ConnectionStrings)(__|:)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("^(DvlaVes|DvsaMot|Llm|Embeddings|ConnectionStrings)(__|:)", RegexOptions.IgnoreCase)]
     private static partial Regex SettingName();
 }

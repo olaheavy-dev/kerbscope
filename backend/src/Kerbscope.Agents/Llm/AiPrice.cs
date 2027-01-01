@@ -3,6 +3,7 @@ namespace Kerbscope.Agents.Llm;
 /// <summary>
 /// Dollars for a million tokens, seen on 27 December 2026:
 /// https://platform.claude.com/docs/en/about-claude/pricing
+/// The embeddings on 1 January 2027: https://developers.openai.com/api/docs/pricing
 /// </summary>
 public sealed record AiPrice(decimal DollarsIn, decimal DollarsOut)
 {
@@ -13,7 +14,8 @@ public sealed record AiPrice(decimal DollarsIn, decimal DollarsOut)
     {
         ["claude-haiku-4-5-20251001"] = new(1m, 5m),
         ["claude-haiku-4-5"] = new(1m, 5m),
-        ["claude-haiku-5-5"] = new(0.10m, 0.50m)
+        ["claude-haiku-5-5"] = new(0.10m, 0.50m),
+        [EmbeddingOptions.Model] = new(0.13m, 0m)
     };
 
     public static AiPrice For(string model) => Prices.TryGetValue(model, out var price)

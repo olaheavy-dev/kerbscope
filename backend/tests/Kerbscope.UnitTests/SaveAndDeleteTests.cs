@@ -10,7 +10,7 @@ namespace Kerbscope.UnitTests;
 /// <summary>A save and a delete of one person take turns, and the later one wins (#565). On a real database.</summary>
 public sealed partial class DatabaseAccessTests
 {
-    private sealed class DatabaseTheoryAttribute : TheoryAttribute
+    internal sealed class DatabaseTheoryAttribute : TheoryAttribute
     {
         public DatabaseTheoryAttribute()
         {

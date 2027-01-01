@@ -33,7 +33,7 @@ public sealed class EmbeddingTrial(IReadOnlyList<RagDocumentChunk> passages, IRa
 
     /// <summary>The texts that stand for a passage: what today's search reads, and each short part.</summary>
     public static IReadOnlyList<string> Texts(RagDocumentChunk passage) =>
-        [$"{passage.Title}\n{passage.SearchText}", .. passage.ShortParts.Select(part => $"{part.Title}\n{string.Join(", ", part.UseFor)}\n{part.Words}")];
+        [EmbeddingText.Of(passage), .. passage.ShortParts.Select(part => $"{part.Title}\n{string.Join(", ", part.UseFor)}\n{part.Words}")];
 
     /// <summary>
     /// The best variant on the questions that may shape the search. The rule was written before the first result: of those
