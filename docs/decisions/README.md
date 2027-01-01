@@ -10,7 +10,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0001](0001-record-decisions.md)                | Record decisions in this folder                                     | Accepted |
 | [0002](0002-start-from-house-template.md)       | Start from the house template layers                                | Accepted |
 | [0003](0003-use-dotnet-11-backend.md)           | Use .NET 11 for the Kerbscope backend                               | Accepted |
-| [0004](0004-rag-corpus-and-hybrid-retrieval.md) | Restrict RAG corpus to OGL 3.0 primary sources and hybrid retrieval | Accepted |
+| [0004](0004-rag-corpus-and-hybrid-retrieval.md) | Restrict RAG corpus to OGL 3.0 primary sources and hybrid retrieval | Accepted. Point 3 superseded by [0013](0013-search-by-meaning.md) |
 | [0005](0005-checked-facts-answers.md)           | Build answers from checked facts                                    | Superseded by [0006](0006-warnings-first-answers.md) |
 | [0006](0006-warnings-first-answers.md)          | Build answers from checked facts, with warnings first               | Accepted |
 | [0007](0007-no-number-plate-in-page-addresses.md) | Keep number plates out of page addresses                            | Accepted |
@@ -19,6 +19,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0010](0010-microsoft-agent-framework.md)     | Use Microsoft Agent Framework for the calls to the AI               | Superseded by [0011](0011-full-rag-on-agent-framework.md) |
 | [0011](0011-full-rag-on-agent-framework.md)   | Build the full RAG system on Microsoft Agent Framework workflows, with OpenAI embeddings | Accepted |
 | [0012](0012-ai-writes-code-checks.md)         | The AI writes the explaining prose, and code checks every sentence  | Proposed. Accepted only when the trial in step 9 of #653 has passed. Until then [0006](0006-warnings-first-answers.md) is in force |
+| [0013](0013-search-by-meaning.md) | Search by meaning, with named sections found by code | Accepted |
 
 ## Register
 
@@ -37,6 +38,8 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | 2027-01-01 | The new search loads every recall in DVSA's file, also motorcycles, tyres, parts and bicycles, and each row keeps its kind (#670) | The owner chose "Everything in the file" over "Cars and vans only (Recommended)". The search must then put recalls that are not about cars behind the others, or leave them out unless the question is about them (#671) |
 | 2027-01-01 | For recalls, the new search keeps the current words and the old words of each one that DVSA changes or removes, not each version of the whole file ([plan](../superpowers/plans/2027-01-01-rag-ingestion.md), #670) | The owner chose "Keep only what changed (Recommended)" over "Keep no history" and "Keep every full copy". A copy for each of about 192 changed days a year would be about 425 MB. This changes one line of the design in #653. Decision 0011 stands. |
 | 2027-01-01 | Each run of the ingestion job has a limit in pounds, `Embeddings__RunLimitPounds`, and a vector is made again when anything in a recall changes (#670) | Default chosen while building, and the limit is easy to change. The reasons are in `olaheavy-dev/kerbscope-business#3`. |
+| 2027-01-01 | When OpenAI or the database does not answer, today's search answers from memory. There is no second word search in the database as another fallback ([plan](../superpowers/plans/2027-01-01-rag-database-search.md), #671) | Default chosen while planning. Decision 0011, points 9 to 11, allows it, and 0013 leaves no word search in the database |
+| 2027-01-01 | The recall card reads what the ingestion job loaded, and stops downloading DVSA's file itself, before launch and after step 6 of #653 (#698) | The owner said "Make sure we set up a proper job for anything we are loading", and chose "Before launch, after step 6 (Recommended)" over "After launch" and "Now, before step 6" |
 | 2027-01-01 | CsvHelper 34.1.0 (MS-PL or Apache-2.0) reads DVSA's recalls file, in place of our own reader (#670) | The owner said "If packages can help us faster and they are safe we use them no hand rolling of things". On the whole file both readers give the same 14,962 rows for the recall card. OSV lists no known fault on 1 January 2027. |
 | 2026-12-31 | A quote from a photo, running costs and buying a full check come after launch (#145, #289, #233) | The owner said "Yes move to after launch". This replaces "we can do all before launch" of 28 December for these three. |
 | 2026-12-31 | The free site opens without a law adviser (#525, #539) | The owner said "Yes happy to launch the free site without a law adviser. Make sure our paraphrases are simple , easy to understand and the context is not lost". Each text names its source, and says "General information, not legal advice." |

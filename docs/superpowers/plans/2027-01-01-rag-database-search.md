@@ -21,9 +21,15 @@ So the same rule as today applies after the search: a passage for another situat
 | --- | --- | --- | --- | --- |
 | Today | 68 | 73 | 23 | 0 |
 | The trial's winner | 87 | 92 | 9 | 6 |
-| **With the rule** | **87** | **92** | **9** | **0** |
+| With the rule | 85 | 91 | 10 | 0 |
+| **With the rule, and a named section first** | **86** | **91** | **10** | **0** |
 
-The rule moves out of `HybridRrfRanker` into a place that both searches use. This changes the search, so the held-back questions that scored the winner cannot score it again: step 8a (#675) writes a new held-back set first.
+The first version of this table gave the last row as 87, 92 and 9. That was measured with a shorter copy of the rule. The whole rule costs one question: "bought online with credit card, dealer gone bust" gets the 30 days and the 14 days first, and section 75 third. Today's search does the same ([#647](https://github.com/olaheavy-dev/kerbscope/issues/647)).
+
+The rule is now `HybridRrfRanker.ForTheSituation`, which both searches use.
+
+**A section that the question names comes first,** as in today's search. Decision 0004 warned that a search by meaning confuses exact references, and it did: "Section 99 voluntary termination 50%" found section 100 first and 99 second. So code finds a named section, also below the cut-off, and meaning orders the rest. Only 2 of the 112 questions name a section by number, so unit tests cover more forms.
+ This changes the search, so the held-back questions that scored the winner cannot score it again: step 8a (#675) writes a new held-back set first.
 
 ## The test of the database's words
 
@@ -39,6 +45,19 @@ Free, with the saved vectors, the 20 passages in a real PostgreSQL 17, and the s
 
 If more than one does, the one with the most in the first two, then the most first. Otherwise meaning alone wins, because it is simpler, and a short record replaces point 3 of decision 0004. Four ways on 112 questions can win by luck, so 3 more is the least that counts.
 
+**The result, 1 January 2027: meaning alone wins.** `PostgresWordsTests` repeats it.
+
+| Search | Right first | Right in the first two | Only wrong shown | Danger questions lost |
+| --- | --- | --- | --- | --- |
+| **Meaning alone** | **86** | **91** | **10** | |
+| Joined, all words, either ranking | 86 | 91 | 15 | 0 |
+| Joined, any word, `ts_rank` | 75 | 83 | 27 | 2 |
+| Joined, any word, `ts_rank_cd` | 72 | 82 | 28 | 2 |
+
+Each row has the rule of the situation and a named section first. The second was added after a first run, for all rows alike. Without it, each row has the same numbers in the first two, only wrong and lost, and 1 or 2 fewer right first.
+
+The rule above was written when meaning alone stood at 92, so it asks for 95. Against the corrected 91 it would ask for 94. No way gets more than 91, so the outcome is the same.
+
 ## How a question is searched
 
 1. **A door of its own.** `IGuideSearch`, called only where the chat searches for the person's question. Everything else stays on today's search: the lookup by section, letters, the second look at an earlier question, `/v1/knowledge/search` and the tool for other programs. So nobody but our chat can make us pay.
@@ -46,7 +65,7 @@ If more than one does, the one with the most in the first two, then the most fir
 3. **One vector from OpenAI,** counted against the £1 a day, with no second try.
 4. **One query:** every passage of each live generation, with its likeness, which is 1 minus the cosine distance.
 5. **Is the database complete?** Each passage of this release must be there once, with the same hash and the model in use. If one is missing, differs or is extra, today's search answers the whole question. So a release whose job has not run yet never loses a passage. The hash is the one that the job writes, from one shared function.
-6. **In code:** at least 0.32 alike, the most alike first, then by section, then the rule of the situation. The words that people read come from the app's own files.
+6. **In code:** a section that the question names first, then at least 0.32 alike, the most alike first, then by section. Then the rule of the situation. The words that people read come from the app's own files.
 7. **When anything in 3 to 5 fails,** today's search answers, and the log says which part failed, with no word of the question. "Nothing is alike enough" is an answer and not a failure.
 
 **Time:** one limit of 0.8 seconds over the daily limit's first write, the vector and the query together, as the [time budget](2027-01-01-rag-question-sets.md#the-time-budget) has it (0.5 and 0.3). The wait ends then, also when the database hangs. The second write of the daily limit does not hold up the answer. Only when the person left, or the whole run reached its limit, does the search stop with no fallback.
@@ -70,6 +89,7 @@ It also counts the visitor's question with `IPaidQuestionCount`, as `MeteredChat
 | Switch off: all recordings are as before, and a server without OpenAI's key starts | `AiRecordingTests`, a start test |
 | On, without the key or the database: no start, and the setting is named. On, with only OpenAI's key: calls are counted | Start tests |
 | The search in a real database gives the result of the table above, question by question | The saved vectors and the 112 questions. The held-back set is not used |
+| A section that the question names comes first, also below the cut-off | Unit test: "Section 99", "s.22", "reg 29" and "CRA 23" |
 | A passage of another situation does not show, also for a question from a dealer's customer | Unit test on `tune-rule-046` and the cases of #626 |
 | Counts against the £1, is refused when it is spent, a call with no count keeps the most, a visitor's question counts once | `MeteredEmbeddingGeneratorTests` |
 | OpenAI fails or waits. The database is stopped, frozen, slow, empty or has no rights. Each time: today's answer within the limit, never "nothing fits" | Stand-ins, and a real database |
@@ -98,10 +118,9 @@ The time of the query with 20 and 5,000 passages, and the memory that the API ad
 
 ## Pull requests
 
-1. This plan, the test of the words, and a decision record if meaning alone wins.
-2. The rule of the situation in a place that both searches use. Nothing else changes.
-3. The counted generator and the new search, with the switch.
-4. The fixed questions in the job.
+1. This plan, the test of the words, the decision record, and the rule of the situation in a place that both searches use.
+2. The counted generator and the new search, with the switch.
+3. The fixed questions in the job.
 
 None changes the server's setup.
 
