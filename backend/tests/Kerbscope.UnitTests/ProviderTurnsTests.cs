@@ -10,14 +10,128 @@ namespace Kerbscope.UnitTests;
 
 public sealed class ProviderTurnsTests
 {
+    /// <summary>
+    /// A clock that only a test moves. Its timers fire inside <see cref="Advance"/>, so no test here waits for
+    /// real time, and a busy computer cannot change what a test sees.
+    /// </summary>
     private sealed class Clock : TimeProvider
     {
+        private readonly Lock _lock = new();
+        private readonly List<Timer> _timers = [];
         private TimeSpan _passed;
         private readonly DateTimeOffset _start = new(2026, 12, 26, 9, 0, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => _start + _passed;
-        public override long GetTimestamp() => _passed.Ticks;
+
+        public override DateTimeOffset GetUtcNow() => _start + Passed;
+        public override long GetTimestamp() => Passed.Ticks;
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-        public void Advance(TimeSpan time) => _passed += time;
+
+        public TimeSpan Passed
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _passed;
+                }
+            }
+        }
+
+        /// <summary>How many timers are set to fire at this time on the clock.</summary>
+        public int DueAt(TimeSpan time)
+        {
+            lock (_lock)
+            {
+                return _timers.Count(timer => timer.Due == time);
+            }
+        }
+
+        /// <summary>Moves the clock, and fires each timer on the way at its own time, the earliest first.</summary>
+        public void Advance(TimeSpan time)
+        {
+            var end = Passed + time;
+            while (true)
+            {
+                Timer? next;
+                lock (_lock)
+                {
+                    next = _timers.Where(timer => timer.Due <= end).MinBy(timer => timer.Due);
+                    if (next is null)
+                    {
+                        _passed = end;
+                        return;
+                    }
+
+                    _passed = next.Due!.Value;
+                    next.Due = next.Period > TimeSpan.Zero ? next.Due + next.Period : null;
+                    if (next.Due is null)
+                    {
+                        _timers.Remove(next);
+                    }
+                }
+
+                next.Fire();
+            }
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Timer(this, callback, state);
+            timer.Change(dueTime, period);
+            return timer;
+        }
+
+        private sealed class Timer(Clock clock, TimerCallback callback, object? state) : ITimer
+        {
+            public TimeSpan? Due { get; set; }
+            public TimeSpan Period { get; private set; }
+
+            public void Fire() => callback(state);
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (clock._lock)
+                {
+                    clock._timers.Remove(this);
+                    Period = period == Timeout.InfiniteTimeSpan ? TimeSpan.Zero : period;
+                    Due = dueTime == Timeout.InfiniteTimeSpan ? null : clock._passed + dueTime;
+                    if (Due is not null)
+                    {
+                        clock._timers.Add(this);
+                    }
+                }
+
+                return true;
+            }
+
+            public void Dispose()
+            {
+                lock (clock._lock)
+                {
+                    clock._timers.Remove(this);
+                    Due = null;
+                }
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Waits for work that is already on its way, such as the step after a timer fired. The limit is only there so that a fault
+    /// ends the test. It is far longer than any busy computer needs, so it never decides if the test passes.
+    /// </summary>
+    private static async Task UntilAsync(Func<bool> isTrue, string what)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (!isTrue())
+        {
+            Assert.True(Stopwatch.GetElapsedTime(start) < TimeSpan.FromMinutes(2), $"This never happened: {what}");
+            await Task.Delay(1);
+        }
     }
 
     private sealed class TurnLog : ILogger<ProviderTurns>
@@ -42,32 +156,85 @@ public sealed class ProviderTurnsTests
     [Fact]
     public async Task ASlowConnection_NeverLetsMoreThanTheLimitArriveWithinASecond()
     {
-        var arrived = new ConcurrentQueue<long>();
+        var clock = new Clock();
+        var connect = TimeSpan.FromMilliseconds(400);
+        var arrived = new ConcurrentQueue<TimeSpan>();
         var requests = 0;
-        var turns = new ProviderTurns("DVLA", 2);
+        var turns = new ProviderTurns("DVLA", 2, clock);
 
-        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => turns.SendAsync(
+        var sent = Enumerable.Range(0, 6).Select(_ => turns.SendAsync(
             async () =>
             {
                 // The first two also have to connect.
-                await Task.Delay(Interlocked.Increment(ref requests) <= 2 ? 400 : 0);
-                arrived.Enqueue(Stopwatch.GetTimestamp());
+                if (Interlocked.Increment(ref requests) <= 2)
+                {
+                    await Task.Delay(connect, clock);
+                }
+
+                arrived.Enqueue(clock.Passed);
                 return new HttpResponseMessage(HttpStatusCode.OK);
             },
-            CancellationToken.None)));
+            CancellationToken.None)).ToList();
 
+        // Two are on their way. The other four are in the line, each with its longest wait on the same clock.
+        Assert.Equal(2, clock.DueAt(connect));
+        Assert.Equal(4, clock.DueAt(ProviderTurns.LongestWait));
+
+        for (var pair = 1; pair <= 3; pair++)
+        {
+            var arrival = connect + (ProviderTurns.Rest * (pair - 1));
+            if (pair > 1)
+            {
+                // One tick before the rest ends, nobody new has a turn.
+                clock.Advance(arrival - clock.Passed - TimeSpan.FromTicks(1));
+                Assert.Equal((pair - 1) * 2, arrived.Count);
+            }
+
+            clock.Advance(arrival - clock.Passed);
+            await UntilAsync(
+                () => arrived.Count == pair * 2 && clock.DueAt(arrival + ProviderTurns.Rest) == 2,
+                $"pair {pair} arrived and its two turns began to rest");
+        }
+
+        await Task.WhenAll(sent);
         var times = arrived.Order().ToList();
         Assert.Equal(6, times.Count);
         for (var i = 2; i < times.Count; i++)
         {
-            Assert.True(Stopwatch.GetElapsedTime(times[i - 2], times[i]) >= TimeSpan.FromSeconds(1));
+            Assert.True(times[i] - times[i - 2] >= TimeSpan.FromSeconds(1));
         }
+    }
+
+    [Fact]
+    public async Task AWaitInTheLine_EndsAfterTheLongestWait_OnTheSharedClock()
+    {
+        var clock = new Clock();
+        var turns = new ProviderTurns("DVLA", 1, clock);
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var sent = turns.SendAsync(() => answer.Task, CancellationToken.None);
+        var waiting = turns.SendAsync(() => throw new InvalidOperationException("This must not be sent."), CancellationToken.None);
+        Assert.Equal(1, clock.DueAt(ProviderTurns.LongestWait));
+
+        clock.Advance(ProviderTurns.LongestWait - TimeSpan.FromTicks(1));
+        Assert.False(waiting.IsCompleted);
+
+        clock.Advance(TimeSpan.FromTicks(1));
+        var error = await Assert.ThrowsAsync<ProviderException>(() => waiting);
+        Assert.Equal(ProviderFailure.Busy, error.Failure);
+        Assert.Equal(ProviderTurns.LongestWait, error.RetryAfter);
+
+        // The person who gave up left the line, and the turn comes back after its rest.
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.OK));
+        await sent;
+        clock.Advance(ProviderTurns.Rest);
+        await turns.SendAsync(Ok, CancellationToken.None);
     }
 
     [Fact]
     public async Task ALongLine_IsRefusedAtOnce()
     {
-        var turns = new ProviderTurns("DVLA", 2);
+        var clock = new Clock();
+        var turns = new ProviderTurns("DVLA", 2, clock);
         var answer = new TaskCompletionSource<HttpResponseMessage>();
         using var leave = new CancellationTokenSource();
         var sent = Enumerable.Range(0, 2).Select(_ => turns.SendAsync(() => answer.Task, CancellationToken.None)).ToList();
@@ -86,7 +253,9 @@ public sealed class ProviderTurnsTests
         var next = turns.SendAsync(Ok, CancellationToken.None);
         Assert.False(next.IsCompleted);
         answer.SetResult(new HttpResponseMessage(HttpStatusCode.OK));
-        await Task.WhenAll([.. sent, next]);
+        await Task.WhenAll(sent);
+        clock.Advance(ProviderTurns.Rest);
+        await next;
     }
 
     [Theory]
@@ -125,7 +294,8 @@ public sealed class ProviderTurnsTests
     [Fact]
     public async Task SlowDown_ShorterThanTheLastOne_ChangesNothing_AndPeopleWhoWaitStopToo()
     {
-        var turns = new ProviderTurns("DVLA", 2);
+        var clock = new Clock();
+        var turns = new ProviderTurns("DVLA", 2, clock);
         var first = new TaskCompletionSource<HttpResponseMessage>();
         var second = new TaskCompletionSource<HttpResponseMessage>();
         var sent = new[] { turns.SendAsync(() => first.Task, CancellationToken.None), turns.SendAsync(() => second.Task, CancellationToken.None) };
@@ -134,6 +304,7 @@ public sealed class ProviderTurnsTests
         first.SetResult(await SlowDown(30)());
         second.SetResult(await SlowDown(1)());
         await Task.WhenAll(sent);
+        clock.Advance(ProviderTurns.Rest);
 
         var error = await Assert.ThrowsAsync<ProviderException>(() => waiting);
         Assert.Equal(ProviderFailure.RateLimited, error.Failure);
@@ -161,7 +332,6 @@ public sealed class ProviderTurnsTests
             log.Lines);
 
         clock.Advance(TimeSpan.FromHours(24));
-        await Task.Delay(ProviderTurns.Rest * 1.5);
         await turns.SendAsync(Ok, CancellationToken.None);
         Assert.StartsWith("DVLA requests on 2026-12-26: 3 sent", log.Lines[2], StringComparison.Ordinal);
 
