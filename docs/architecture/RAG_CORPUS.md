@@ -35,7 +35,7 @@ Every external source in this corpus is public, authoritative, and published und
 - **Source:** GOV.UK *Check if a vehicle, part or accessory has been recalled* bulk CSV dataset (1992 to present) and accompanying metadata guide
 - **Licence:** Open Government Licence v3.0
 - **Built (#131):** the API fetches the file once a day and keeps it in memory. It matches make, model and build dates. The VIN columns in the file are empty. A small part of the file, `backend/data/recalls/sample.csv`, serves the sample cars.
-- **Not built:** a vector index (`rag_chunks`) over the recall texts, for questions about a kind of fault.
+- **Not built:** a vector index over the recall texts, for questions about a kind of fault. [Decision 0011](../decisions/0011-full-rag-on-agent-framework.md) gives them their own table, `rag_recall_chunks`, in place of `rag_chunks`.
 
 ### Collection 4: UK Motoring Rules, Tax, Clean Air Zones and Write-Offs
 
