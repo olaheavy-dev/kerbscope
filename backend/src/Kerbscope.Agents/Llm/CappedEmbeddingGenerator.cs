@@ -37,6 +37,10 @@ public sealed class CappedEmbeddingGenerator(
             if (made.Usage?.InputTokenCount is { } tokens) SpentPounds += price.Pounds(tokens, 0, _dollarsPerPound) - most;
             return made;
         }
+        catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new IngestionException("OpenAI gave no answer in time.", error);
+        }
         // OpenAI's own words can hold a part of the key, so only the number is kept.
         catch (ClientResultException error)
         {

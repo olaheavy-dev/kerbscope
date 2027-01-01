@@ -177,7 +177,7 @@ Take an issue that nobody has claimed, and comment first.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Keep about 20 minutes for the real sign-in test, when you are ready.
 - For the RAG system (#653): approve the Privacy words for OpenAI after step 3, and the words for "nothing fits" and for a guide on its own (#620, #630).
-- For infra, when the database on Neon is made: add the `vector` extension with a role from Neon's console before the first `migrate`, and give the app's role and the ingestion job their rights ([DATABASE.md](../DATABASE.md)). Neon's page lists the extension, and nobody has run it there yet.
+- For infra, when the database on Neon is made: add the `vector` extension with a role from Neon's console before the first `migrate`, and give the app's role and the ingestion job their rights ([DATABASE.md](../DATABASE.md)). Neon's page lists the extension, and nobody has run it there yet. The ingestion job also needs its two files and a daily timer with the same settings as a release, image lines included ([The job that fills the search](../architecture/PRODUCTION.md#the-job-that-fills-the-search), #685).
 
 **To read or choose**
 

@@ -2,7 +2,8 @@
 # Puts one release online (docs/architecture/PRODUCTION.md). Run it beside compose.production.yaml, both from the
 # commit of the images, and only one at a time: two at the same moment can clash.
 #
-#   release.sh            change the tables, and only if that works, replace the servers
+#   release.sh            change the tables, and only if that works, replace the servers. Then bring our passages for
+#                         the search up to date
 #   release.sh tables     only change the tables: for a first release, and for one with a new table
 #
 # `docker compose up` alone has the wrong order: it takes the old servers away before the database step runs. So
@@ -33,3 +34,9 @@ fi
 # The step has just run, so --no-deps leaves it out here. A second run could fail after the old servers are gone.
 docker compose up --detach --wait --no-deps kerbscope-api
 docker compose up --detach --wait --no-deps kerbscope-web
+
+# Our own passages for the new search (#670), last: a slow or silent OpenAI must not keep the new site waiting. What
+# people find stays as it was when this fails, so the release is good all the same.
+if ! docker compose run --rm kerbscope-ingest --only passages; then
+  echo "The release is online, but the passages of the search were not all brought up to date. Search goes on with the ones from before." >&2
+fi

@@ -69,7 +69,7 @@ A passage gets one vector, made from its title, a new line and its search text. 
 
 ### C. The place in production (the owner merges)
 
-A service in `compose.production.yaml` that runs only when it is called, with the measured memory limit, its own two secrets and a folder for a file downloaded by hand. `tools/release.sh` starts it for the passages. It is a change of infrastructure, so it is a pull request of its own. The timer, the login and the key are work for infra (#685).
+A service in `compose.production.yaml` that runs only when it is called, with the measured memory limit, and its own two secrets. A file downloaded by hand comes in as input, so the server needs no folder for it. `tools/release.sh` starts it for the passages, after the new site answers. It is a change of infrastructure, so it is a pull request of its own. The timer, the login and the key are work for infra (#685).
 
 ## Rules
 
