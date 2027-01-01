@@ -157,7 +157,9 @@ class SummingUp(unittest.TestCase):
                     self.assertTrue(summing_up_problems(name, {"jobs": changed}))
 
 
-class HookDownloads(unittest.TestCase):
+class BrowserGroups(unittest.TestCase):
+    """Every group of each browser is in the list once, and the owner's number of groups stays (#646)."""
+
     def test_a_browser_group_that_is_missing_or_listed_twice_is_found_for_any_number_of_groups(self):
         def rows(suite, parts, total):
             return "".join(f"          - {{ suite: {suite}, part: {part}/{total} }}\n" for part in parts)
@@ -181,6 +183,8 @@ class HookDownloads(unittest.TestCase):
             self.assertEqual(6, workflow.count(f"{{ suite: {suite}, part: "), suite)
         self.assertEqual([], missing_parts(workflow))
 
+
+class HookDownloads(unittest.TestCase):
     def test_git_keeps_the_workflow_limits_for_hook_downloads(self):
         text = (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text()
         workflow_data = read_workflows([text])[0]
