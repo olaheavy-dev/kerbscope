@@ -10,6 +10,11 @@
     <ProjectReference Include="..\Kerbscope.MCP\Kerbscope.MCP.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The embedding trial checks its texts for number plates with PromptPrivacy. -->
+    <InternalsVisibleTo Include="Kerbscope.Evals" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

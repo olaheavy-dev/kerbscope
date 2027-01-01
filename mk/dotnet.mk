@@ -4,7 +4,7 @@
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid dev-aspire ratings
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-embeddings-paid dev-aspire ratings
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + Dashboard)
 	dotnet run --project backend/src/Kerbscope.AppHost/Kerbscope.AppHost.csproj
@@ -40,6 +40,9 @@ evals-facts-paid: ## PAID: compare two models at choosing facts (#329), 120 call
 
 evals-conversations-paid: ## PAID: score whole conversations (#283), 59 messages, each asked at most twice, stopping at 10p. Needs Llm__ApiKey and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
+
+evals-embeddings-paid: ## PAID: save the vectors of the search questions (#668), stopping at £1. Needs OPENAI_API_KEY and the owner's approval
+	KERBSCOPE_PAID_EVALS=$@ KERBSCOPE_VECTORS="$(CURDIR)/backend/tests/Kerbscope.Evals/Data/rag/vectors" dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEmbeddingEvals" --logger "console;verbosity=detailed"
 
 evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.html
 	dotnet tool restore
