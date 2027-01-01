@@ -1,6 +1,5 @@
 using Kerbscope.Agents.Llm;
 using Kerbscope.Core.Rag;
-using Kerbscope.Infrastructure.Rag;
 
 namespace Kerbscope.Evals;
 
