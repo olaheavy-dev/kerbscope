@@ -1,6 +1,6 @@
 # Status & Handover
 
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-01
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
 **Current `main`:** see `git log origin/main`
 
@@ -12,7 +12,7 @@ The batch of 31 December 2026 is finished. The owner set this order for the next
 
 1. **Steady and faster tests ([#646](https://github.com/olaheavy-dev/kerbscope/issues/646)).** The first step is done (#648): GitHub runs 4 groups for Chrome, 4 for Safari and 2 for the backend. In the first runs the longest Chrome group took about 11 minutes, the Safari groups 7 to 9, and the backend 5 to 6. Next, find the cause of the unsteady tests (#615, #621, and the one in `FinanceCard.test.tsx` that #646 names). The aim is 10 minutes from a push to `main`. The issue has the ways to get there. Changes to workflows wait for the owner.
 2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Today it can find the rule on worn brake discs, which can read as an all clear.
-3. **A trial of search by meaning ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch: embeddings against today's search, on new questions. Free and offline first. The owner chooses the model, the package and any paid run.
+3. **A full RAG system in place of today's search ([#645](https://github.com/olaheavy-dev/kerbscope/issues/645)),** before launch and after the tests are steady. The owner said "I think we need embeddings for this this method was never going to work", "A proper system", and chose "After the unsteady tests". Write the design first, for the owner to approve: rewrite a follow-up so that it says what it is about, search by meaning and by words, put the best passage first, show only our checked text, and say so when nothing fits. It names the free and paid choices with their memory, cost and privacy. It replaces today's search only if it finds more on the same questions and loses no safety answer.
 
 **Then the batch "Accounts and security":**
 
