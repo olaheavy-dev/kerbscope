@@ -3,7 +3,7 @@
 ## Why
 
 With 6 groups for each browser (#656) a run took 9.3 and 9.4 minutes on 1 January 2027, and one group decided that.
-Playwright gives each group the same number of tests, in the order of the files, so the slow files of the phone size
+Playwright gives each group about the same number of tests, in whole files and in their order, so the slow files of the phone size
 came together in Chrome 5/6. The owner chose "Plan even groups (Recommended)" and then "Playwright's weights
 (Recommended)".
 
@@ -35,16 +35,18 @@ files.
 
 ## What we expect, and how we check it
 
-- The estimate is about 7.2 minutes for a run: 611 seconds of tests at the speed of Chrome 5/6 today (474 seconds for
-  813) are about 356 seconds, and 78 more. If a group runs as slowly as the slowest Safari group did, it is about
-  7.7 minutes. The last estimate for this work was wrong, so this one is an estimate until the pull request's own run.
-  The real times go in #646.
+- The estimate is 7.5 to 8 minutes for a run, in place of 9.4. The slowest group: 611 seconds of tests at the speed
+  of Chrome 5/6 today (474 seconds for 813) are about 356 seconds, and 78 more, so about 7.2 minutes. A run takes
+  about 0.2 minutes longer than its slowest group. And Chrome 1/6 keeps its 348 tests: it took 7.8 minutes in the
+  first run of 1 January and 7.0 in the second. The last estimate for this work was wrong, so this one is an estimate
+  until the pull request's own run. The real times go in #646.
 - Every test runs once. Proof on 1 January 2027: `playwright test --list --shard=N/6` with each list gave 1,806 tests
   for Chrome and 908 for Safari over the six groups, the same as with no groups. Playwright's own rule makes this
   true for any list.
 - `tools/check_ci.py` fails if a browser has no list for its number of groups, or a list of the wrong length. Tests:
   "group sizes of the wrong length or none are found for any number of groups" and "the group sizes in the make file
   fit the workflow".
+- A test fails if `make e2e-part` no longer hands the list to Playwright: "make hands each group its sizes".
 
 ## To work the numbers out again
 
@@ -57,5 +59,5 @@ The groups drift as tests are added. When one group is clearly slower than the o
 
 ## Not in this step
 
-Our own division of the files by time (about 6.6 minutes, with new code and a file of times to keep), running all
+Our own division of the files by time (an estimate of about half a minute less, with new code and a file of times to keep), running all
 the tests once, and one build that the groups share (#646).

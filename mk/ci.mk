@@ -13,11 +13,12 @@ check-without-browsers: ## CI: every check except the browser tests, which run i
 	@$(MAKE) check E2E_DOCKER= E2E='@echo "browser tests: run in their own CI jobs (make e2e-part)"'
 
 # How many tests each of six groups gets, so that the groups take about the same time (#646). Without it each group
-# gets the same number of tests, and the slow ones come together. Playwright reads it as PWTEST_SHARD_WEIGHTS. That
+# gets about the same number of tests, in whole files, and the slow ones come together. Playwright reads it as PWTEST_SHARD_WEIGHTS. That
 # name is in Playwright's code and not in its documentation: if a new version drops it, the groups are equal again
-# and every test still runs once. The numbers are the tests of each group in run 53148228145 of 1 January 2027,
-# moved until the slowest group was as quick as it can be. The plan says how to work them out again:
-# docs/superpowers/plans/2027-01-01-even-browser-groups.md. tools/check_ci.py fails if a list has the wrong length.
+# and every test still runs once. The numbers are worked out from the time of each test in run 53148228145 of
+# 1 January 2027, so that the slowest group is as quick as the order of the files allows. The plan says how to work them out again:
+# docs/superpowers/plans/2027-01-01-even-browser-groups.md. tools/check_ci.py fails if a list has the wrong length,
+# and a test fails if this recipe no longer hands the list to Playwright.
 WEIGHTS_chrome_6 := 348:271:390:248:232:317
 WEIGHTS_safari_6 := 195:181:131:106:147:148
 

@@ -3,6 +3,7 @@
 import copy
 import itertools
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -199,6 +200,20 @@ class BrowserGroups(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         workflow = (root / ".github" / "workflows" / "ci.yml").read_text()
         self.assertEqual([], weight_problems(workflow, (root / "mk" / "ci.mk").read_text()))
+
+    def test_make_hands_each_group_its_sizes(self):
+        root = Path(__file__).resolve().parent.parent
+        lists = dict(re.findall(r"^WEIGHTS_(\w+?)_6 := (\S+)$", (root / "mk" / "ci.mk").read_text(), re.MULTILINE))
+        self.assertEqual({"chrome", "safari"}, set(lists))
+        for suite, numbers in lists.items():
+            said = subprocess.run(
+                ["make", "--no-print-directory", "-n", "e2e-part", f"SUITE={suite}", "PART=2/6"],
+                cwd=root, capture_output=True, text=True, check=True,
+            ).stdout
+            run = [line for line in said.splitlines() if "e2e:docker" in line]
+            self.assertEqual(1, len(run), said)
+            self.assertTrue(run[0].startswith(f"PWTEST_SHARD_WEIGHTS={numbers} "), run[0])
+            self.assertIn("--shard=2/6", run[0])
 
     def test_the_workflow_has_six_groups_for_each_browser(self):
         workflow = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml").read_text()
