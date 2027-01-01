@@ -6,7 +6,7 @@ import re
 import unittest
 from pathlib import Path
 
-from check_ci import ON_MAIN, SUMS_UP, publishing_problems, read_workflows, summing_up_problems
+from check_ci import ON_MAIN, SUMS_UP, missing_parts, publishing_problems, read_workflows, summing_up_problems
 
 # What stands after "permissions:", with > for one more level of space.
 CAN_WRITE = [
@@ -155,6 +155,33 @@ class SummingUp(unittest.TestCase):
                 change(changed)
                 with self.subTest(f"{name}: {what}"):
                     self.assertTrue(summing_up_problems(name, {"jobs": changed}))
+
+
+class BrowserGroups(unittest.TestCase):
+    """Every group of each browser is in the list once, and the owner's number of groups stays (#646)."""
+
+    def test_a_browser_group_that_is_missing_or_listed_twice_is_found_for_any_number_of_groups(self):
+        def rows(suite, parts, total):
+            return "".join(f"          - {{ suite: {suite}, part: {part}/{total} }}\n" for part in parts)
+
+        for total in range(1, 10):
+            every = list(range(1, total + 1))
+            whole = rows("chrome", every, total) + rows("safari", every, total)
+            self.assertEqual([], missing_parts(whole), total)
+            self.assertEqual(["no parts for safari"], missing_parts(rows("chrome", every, total)), total)
+            for part in every:
+                with self.subTest(total=total, part=part):
+                    rest = [each for each in every if each != part]
+                    wrong = f"safari must list each part once, from 1/{total} to {total}/{total}"
+                    if rest:
+                        self.assertEqual([wrong], missing_parts(rows("chrome", every, total) + rows("safari", rest, total)))
+                    self.assertEqual([wrong], missing_parts(whole + rows("safari", [part], total)))
+
+    def test_the_workflow_has_six_groups_for_each_browser(self):
+        workflow = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml").read_text()
+        for suite in ("chrome", "safari"):
+            self.assertEqual(6, workflow.count(f"{{ suite: {suite}, part: "), suite)
+        self.assertEqual([], missing_parts(workflow))
 
 
 class HookDownloads(unittest.TestCase):
