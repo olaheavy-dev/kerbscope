@@ -131,7 +131,7 @@ Take an issue that nobody has claimed, and comment first.
 - Show the owner pictures of the options before you build a new look.
 - Made-up cars are for development and tests only. The one exception is the example on the home page. A sample plate has an I among its last three letters (#137).
 - No page links to About and Privacy yet. When the marked boxes on Privacy are filled, add the links in the footer and take away `robots`, so that search engines can find them.
-- Before a push with C# changes, run `dotnet build backend -c Release`, then `tools/inspect-backend.sh`. GitHub runs it, `make check-fast` does not, and without the build it says "0 warnings" and proves nothing (#646).
+- Before a push with C# changes, run `dotnet build backend/Kerbscope.slnx --configuration Release`, then `tools/inspect-backend.sh`. GitHub runs it, and `make check-fast` does not. Without a fresh Release build the script stops and says what to run (#646).
 - When sign-in opens, put this promise back on the Privacy page (#168): "the cars and questions that we save will stay until you delete them".
 - The quote matching is right on 61 of 120 unseen lines and claims too much on none of them (#216). A better score needs AI.
 - The videos are cartoon stories with AI voices that end in the real app. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when the website is online.
