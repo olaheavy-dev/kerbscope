@@ -9,6 +9,7 @@ How the live website gets its images, how to run it, and what the server must ha
 | `kerbscope-web` | The server's proxy only, on the network `caddy_net` | `kerbscope-api` | 256 MB |
 | `kerbscope-api` | `kerbscope-web` only | DVLA, DVSA, the AI and the database | 512 MB |
 | `kerbscope-migrate` | Nobody. It runs once in each release and ends | The database | 256 MB |
+| `kerbscope-ingest` | Nobody. It runs when it is called and ends | OpenAI, DVSA's recalls file and the database | 256 MB |
 
 None of them opens a port on the server. All run as a normal user on a read-only file system, with no added rights. The API is always in Production mode: it has no made-up cars, and stops at the start unless both DVLA and DVSA are configured.
 
@@ -31,6 +32,23 @@ None of them opens a port on the server. All run as a normal user on a read-only
 **The database is optional.** With both database files empty, `kerbscope-migrate` does nothing and the site works, but it keeps no ratings and `Llm__ApiKey` must be empty too: the API does not start with the AI and no database. Never fill only one of the two.
 
 The API stops before serving requests if a required DVLA or DVSA setting is missing, empty or contains only spaces. The error names the setting without printing its value. The startup check cannot tell whether the services will accept a key.
+
+## The job that fills the search
+
+`kerbscope-ingest` fills the tables of the new search ([what it does](RAG_CORPUS.md#the-job-that-fills-the-tables), #670). It is off until the server has its two files. Each holds one value, and user 1654 must be able to read it:
+
+```bash
+export KERBSCOPE_INGEST_LOGIN_FILE=/folder/with/the/key/files/ConnectionStrings__kerbscope_ingest
+export KERBSCOPE_INGEST_KEY_FILE=/folder/with/the/key/files/Embeddings__ApiKey
+```
+
+The first is the database with [the job's own role](../DATABASE.md#the-tables-of-the-new-search), and the second is its key of OpenAI. No other service gets them. **With both files, each run with new texts costs money,** up to the limit of the job.
+
+- **Our own passages:** `tools/release.sh` brings them up to date in each release. When that fails, it says so and the release goes on, because people still find the passages from before.
+- **All sources, with DVSA's recalls:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest`. A timer on the server runs it each day, with the same settings as a release.
+- **A recalls file that a person downloaded,** when DVSA refuses the server (#693): `docker compose -f compose.production.yaml run --rm -T kerbscope-ingest --recalls-file /dev/stdin < RecallsFile.csv`. Download it just before.
+
+The job ends with 0 when every source is as it should be, and with 1 when not. Its 256 MB come on top of the other services while it runs.
 
 ## Records of AI calls
 
@@ -83,7 +101,7 @@ With sign-in on, the API also writes three warnings from `Microsoft.AspNetCore.D
    tools/release.sh
    ```
 
-   The script downloads the images, runs `kerbscope-migrate` with the owner's login, and replaces the servers only if that worked. If it fails, it says why, and the release that was running goes on answering. **Do not use `docker compose up` for a release:** it takes the old servers away before the database step runs, so a wrong password or a database fault would stop the site. Run one release at a time, because two at the same moment can clash on a container's name. While the servers are replaced, the site does not answer for a few seconds.
+   The script downloads the images, runs `kerbscope-migrate` with the owner's login, brings [our passages for the search](#the-job-that-fills-the-search) up to date, and replaces the servers. If the database step fails, it says why, nothing is replaced, and the release that was running goes on answering. **Do not use `docker compose up` for a release:** it takes the old servers away before the database step runs, so a wrong password or a database fault would stop the site. Run one release at a time, because two at the same moment can clash on a container's name. While the servers are replaced, the site does not answer for a few seconds.
 3. **The first release, and one that adds a table, has two steps more.** The app's role needs rights on tables that exist. The release that brings the tables of the new search (#669) also needs the `vector` extension first: [add it once](../DATABASE.md#before-a-release), or the next command stops with an error and changes nothing. Then run `tools/release.sh tables`, which changes only the tables. Then run the SQL in [The database](../DATABASE.md#the-apps-role), and then `tools/release.sh`. A later release needs only the lines of the SQL for its new table.
 
    **A release that needs a new right on a table that is there:** give the right first, as the database's owner, and then run `tools/release.sh`. A server without it does not start, and the old one is gone by then. The release that brings deleting saved cars (#565) needs this once: `GRANT DELETE ON public.vehicle_case_files TO <app_role>;`. The one that deletes one conversation (#587) needs `GRANT DELETE ON public.vehicle_case_runs TO <app_role>;` ([The database](../DATABASE.md#the-apps-role)).
@@ -95,7 +113,7 @@ With sign-in on, the API also writes three warnings from `Microsoft.AspNetCore.D
 
 ## Logs
 
-Docker keeps at most 3 files of 10 MB for each container. That is 90 MB for the three, and 30 MB more while a release runs. The oldest lines go first.
+Docker keeps at most 3 files of 10 MB for each container. That is 90 MB for the three, and 30 MB more while a release or `kerbscope-ingest` runs. The oldest lines go first.
 
 ### When something breaks
 

@@ -19,12 +19,13 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "compose.production.yaml"
-API, WEB, MIGRATE = "kerbscope-api", "kerbscope-web", "kerbscope-migrate"
-MEMORY = {API: 512 * 1024**2, WEB: 256 * 1024**2, MIGRATE: 256 * 1024**2}  # docs/architecture/PRODUCTION.md
+API, WEB, MIGRATE, INGEST = "kerbscope-api", "kerbscope-web", "kerbscope-migrate", "kerbscope-ingest"
+MEMORY = {API: 512 * 1024**2, WEB: 256 * 1024**2, MIGRATE: 256 * 1024**2, INGEST: 256 * 1024**2}  # docs/architecture/PRODUCTION.md
 DATABASE = re.search(r"image: (pgvector/\S+)", (ROOT / "backend/compose.yaml").read_text())[1]
 KEYS = [
     "ConnectionStrings__kerbscope",
@@ -38,16 +39,20 @@ KEYS = [
 ]
 # The role that owns the tables. Only the step that makes them gets it.
 OWNER = "ConnectionStrings__kerbscope_owner"
+# The job that fills the tables of the search (#670). No other service gets its login or its key, which costs money.
+INGEST_KEYS = {"ConnectionStrings__kerbscope": "ConnectionStrings__kerbscope_ingest", "Embeddings__ApiKey": "Embeddings__ApiKey"}
 # No server has to set these. Empty here, whatever the shell holds, so the file's own values are read.
-NO_LANGFUSE = {"KERBSCOPE_LANGFUSE_KEY_FILE": "", "KERBSCOPE_LANGFUSE_PROJECT_ID": ""}
+NOT_NEEDED = {
+    "KERBSCOPE_LANGFUSE_KEY_FILE": "", "KERBSCOPE_LANGFUSE_PROJECT_ID": "", "KERBSCOPE_INGEST_LOGIN_FILE": "", "KERBSCOPE_INGEST_KEY_FILE": "",
+}
 # What a shell could hold by mistake. None of it may change the live settings.
 MISTAKES = {"ASPNETCORE_ENVIRONMENT": "Testing", "KERBSCOPE_ENVIRONMENT": "Testing", "DEBUG": "*"}
 
 
-def compose(*args: str, env: dict[str, str], check: bool = True) -> subprocess.CompletedProcess[str]:
+def compose(*args: str, env: dict[str, str], check: bool = True, typed: str | None = None) -> subprocess.CompletedProcess[str]:
     # Compose gets an empty settings file, so it never reads this computer's own.
     command = ["docker", "compose", "--env-file", os.devnull, *args]
-    result = subprocess.run(command, cwd=ROOT, env=os.environ | env, capture_output=True, text=True, timeout=180)
+    result = subprocess.run(command, cwd=ROOT, env=os.environ | env, capture_output=True, text=True, timeout=180, input=typed)
     if check and result.returncode:
         raise RuntimeError(f"{' '.join(command)} failed:\n{result.stderr}")
     return result
@@ -61,8 +66,8 @@ def file_problems(config: dict) -> list[str]:
             problems.append(problem)
 
     services, networks = config["services"], config["networks"]
-    if services.keys() != {API, WEB, MIGRATE}:
-        return [f"the services must be {API}, {WEB} and {MIGRATE}"]
+    if services.keys() != MEMORY.keys():
+        return [f"the services must be {', '.join(MEMORY)}"]
     for name, service in services.items():
         environment = service.get("environment") or {}
         need("ports" not in service, f"{name} opens a port on the server")
@@ -73,7 +78,7 @@ def file_problems(config: dict) -> list[str]:
         extra = {"privileged", "user", "network_mode", "pid", "volumes", "env_file"} & service.keys()
         need(not extra, f"{name} has settings that this file must not have: {sorted(extra)}")
         need("DEBUG" not in environment, f"{name} sets DEBUG")
-        need(not {*KEYS, OWNER} & environment.keys(), f"{name} has a key in its environment")
+        need(not {*KEYS, *INGEST_KEYS, *INGEST_KEYS.values(), OWNER} & environment.keys(), f"{name} has a key in its environment")
         limit = int(service.get("mem_limit", 0))
         need(0 < limit == int(service.get("memswap_limit", 0)), f"{name} has no memory limit, or can swap")
         need(limit == MEMORY[name], f"{name} does not have the memory limit in the production guide")
@@ -85,10 +90,13 @@ def file_problems(config: dict) -> list[str]:
         asks = json.dumps(services[name].get("healthcheck", {}))
         need("/dev/tcp/127.0.0.1/" in asks, f"{name} has no health check that asks it directly")
 
-    api, web, migrate = services[API], services[WEB], services[MIGRATE]
+    api, web, migrate, ingest = (services[name] for name in (API, WEB, MIGRATE, INGEST))
     # A release must need no new file (#267). check_file names no key file, so this is the file's own default.
     langfuse = config["secrets"].get("Langfuse__SecretKey", {}).get("file")
     need(langfuse == os.devnull, "a server with no Langfuse key must need no file for it")
+
+    for name in INGEST_KEYS.values():
+        need(config["secrets"].get(name, {}).get("file") == os.devnull, f"a server without the search's job must need no file for {name}")
 
     def given(service: dict) -> dict[str, str]:
         return {secret["target"].removeprefix("/run/secrets/"): secret["source"] for secret in service.get("secrets", [])}
@@ -100,6 +108,11 @@ def file_problems(config: dict) -> list[str]:
     need(migrate.get("restart") == "no", "the database step runs again after a failure")
     need(migrate["image"] == api["image"], "the database step and the API are of two releases")
     need(set(migrate["networks"]) == {"kerbscope"}, "the database step must be on Kerbscope's own network only")
+    need(given(ingest) == INGEST_KEYS, "the search's job must get its own login and key only")
+    need(ingest.get("profiles") == ["ingest"], "the search's job must start only when it is called, because a run costs money")
+    need(ingest.get("restart") == "no", "the search's job runs again after a failure, and a run costs money")
+    need(ingest["image"] == api["image"], "the search's job and the API are of two releases")
+    need(set(ingest["networks"]) == {"kerbscope"}, "the search's job must be on Kerbscope's own network only")
     need("secrets" not in web, "the web server gets a key that it does not need")
     settings = api["environment"]
     need(settings.get("ASPNETCORE_ENVIRONMENT") == "Production", "the API is not set to Production")
@@ -113,8 +126,8 @@ def file_problems(config: dict) -> list[str]:
 
 def check_file() -> list[str]:
     settings = {"KERBSCOPE_API_IMAGE": "api:example", "KERBSCOPE_WEB_IMAGE": "web:example", "KERBSCOPE_SECRETS": "/example"}
-    read = ["--file", str(FILE), "config", "--format", "json"]
-    problems = file_problems(json.loads(compose(*read, env=settings | NO_LANGFUSE | MISTAKES).stdout))
+    read = ["--file", str(FILE), "--profile", "ingest", "config", "--format", "json"]
+    problems = file_problems(json.loads(compose(*read, env=settings | NOT_NEEDED | MISTAKES).stdout))
     for name in settings:
         if compose(*read, env=settings | {name: ""}, check=False).returncode == 0:
             problems.append(f"the file can be used without {name}")
@@ -143,7 +156,7 @@ class Live:
             "    networks: [kerbscope]\n    healthcheck:\n      test: [CMD, pg_isready, --host=127.0.0.1]\n"
             "      interval: 1s\n      retries: 60\n")
         self.options = ["--project-name", self.project, "--file", str(FILE), "--file", str(override)]
-        self.env = {"KERBSCOPE_API_IMAGE": api, "KERBSCOPE_WEB_IMAGE": web, "KERBSCOPE_SECRETS": str(self.keys)} | NO_LANGFUSE
+        self.env = {"KERBSCOPE_API_IMAGE": api, "KERBSCOPE_WEB_IMAGE": web, "KERBSCOPE_SECRETS": str(self.keys)} | NOT_NEEDED
 
     def release(self, *args: str, **images: str) -> subprocess.CompletedProcess[str]:
         """tools/release.sh, as a server runs it."""
@@ -288,7 +301,47 @@ def database_problems(live: Live) -> list[str]:
     logs = live.compose("logs", "--no-log-prefix", API, WEB, MIGRATE)
     if live.marker in logs.stdout + logs.stderr:
         problems.append("a password is in the logs")
+    problems += ingest_problems(live, sql)
     return problems + next_release_problems(live, values)
+
+
+def ingest_problems(live: Live, sql: Callable[[str], subprocess.CompletedProcess[str]]) -> list[str]:
+    """The search's job with its own login. No network here reaches OpenAI, so nothing can be paid."""
+    def ingest(*args: str, **files: str) -> tuple[int, str]:
+        command = [*live.options, "run", "--rm", "-T", INGEST, *args]
+        done = compose(*command, env=live.env | files, check=False, typed="not,a,recall,file\n")
+        return done.returncode, done.stdout + done.stderr
+
+    problems = []
+    code, said = ingest("--only", "passages")
+    if code or "so it did nothing" not in said:
+        problems.append(f"without its files, the search's job does not say that it did nothing: {code} {said}")
+
+    rights = next(block for block in re.findall(r"```sql\n(.*?)```", (ROOT / "docs/DATABASE.md").read_text(), re.DOTALL) if "CREATE ROLE <ingestion_role>" in block)
+    for name, value in {"<database>": "postgres", "<ingestion_role>": "kerbscope_ingest", "<ingestion_password>": live.marker}.items():
+        rights = rights.replace(name, value)
+    if (given := sql(rights)).returncode:
+        problems.append(f"the SQL for the search's job does not work: {given.stderr}")
+    values = {"KERBSCOPE_INGEST_LOGIN_FILE": f"Host=db;Database=postgres;Username=kerbscope_ingest;Password={live.marker}", "KERBSCOPE_INGEST_KEY_FILE": live.marker}
+    files = {}
+    for name, value in values.items():
+        file = live.keys / name
+        file.write_text(value)
+        file.chmod(0o644)
+        files[name] = str(file)
+
+    # A file of recalls that a person downloaded comes in as input, so the server needs no folder for it.
+    code, said = ingest("--recalls-file", "/dev/stdin", **files)
+    runs = sql("SELECT count(*) FROM rag_ingestion_runs WHERE result = 'Failed' AND problem = 'OpenAI gave no answer.'").stdout.strip()
+    if code != 1 or runs in ("", "0"):
+        problems.append(f"the search's job does not reach its tables, or hides that OpenAI gave no answer: {code} {runs} {said}")
+    if "The recall file does not have the columns that we know." not in said:
+        problems.append(f"the search's job does not read a file of recalls from its input: {said}")
+    if live.marker in said:
+        problems.append("the search's job writes a password or a key")
+    if (released := live.release(**files)).returncode or "The release goes on" not in released.stderr:
+        problems.append(f"a release stops when the search's job fails:\n{released.stderr[-1500:]}")
+    return problems
 
 
 def next_release_problems(live: Live, values: dict[str, str]) -> list[str]:

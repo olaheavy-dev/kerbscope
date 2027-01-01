@@ -12,6 +12,7 @@ case "$*" in
   "compose config --images") printf '%s\n' api:test web:test ;;
   "image inspect "*) exit 1 ;;
   "pull --quiet "*) [ "$3" != "$MISSING" ] ;;
+  "compose run --rm kerbscope-ingest "*) echo "$*" >> "$CALLS"; [ -z "${INGEST_FAILS:-}" ] ;;
   *) echo "$*" >> "$CALLS" ;;
 esac
 DOCKER
@@ -31,10 +32,15 @@ done
 
 MISSING="" tools/release.sh tables
 test "$(cat "$CALLS")" = "compose run --rm kerbscope-migrate"
-: > "$CALLS"
-MISSING="" tools/release.sh
-diff -u - "$CALLS" <<'EXPECTED'
+# A failure of the search's passages must not stop a release.
+for fails in "" yes; do
+  : > "$CALLS"
+  MISSING="" INGEST_FAILS="$fails" tools/release.sh 2>"$work/output"
+  diff -u - "$CALLS" <<'EXPECTED'
 compose run --rm kerbscope-migrate
+compose run --rm kerbscope-ingest --only passages
 compose up --detach --wait --no-deps kerbscope-api
 compose up --detach --wait --no-deps kerbscope-web
 EXPECTED
+  [ -z "$fails" ] || grep -Fq "The release goes on" "$work/output"
+done
