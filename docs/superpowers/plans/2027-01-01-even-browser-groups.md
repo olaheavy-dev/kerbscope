@@ -40,6 +40,13 @@ files.
   about 0.2 minutes longer than its slowest group. And Chrome 1/6 keeps its 348 tests: it took 7.8 minutes in the
   first run of 1 January and 7.0 in the second. The last estimate for this work was wrong, so this one is an estimate
   until the pull request's own run. The real times go in #646.
+- What the runs gave (pull request #659, two runs of one commit, run 53157828002): 8.6 and 8.0 minutes for a run, in
+  place of 9.3 and 9.4. So the weights save about a minute, and the estimate was too low again. The reason: the time
+  of a test file is not fixed. The slowest groups were Safari 1/6 (8.4 minutes) and Chrome 3/6 (8.3) in the first
+  run, and Chrome 6/6 (7.8) and Chrome 3/6 (7.2) in the second, where Safari 1/6 took 6.0. The files of Chrome 3/6
+  needed 611 seconds in the run that the numbers come from and 816 in the first run here, each file slower by about
+  the same share. So a group is as quick as the machine that GitHub gives it, and a list cannot even that out.
+  Do not work the numbers out again from one run.
 - Every test runs once. Proof on 1 January 2027: `playwright test --list --shard=N/6` with each list gave 1,806 tests
   for Chrome and 908 for Safari over the six groups, the same as with no groups. Playwright's own rule makes this
   true for any list.
@@ -50,7 +57,7 @@ files.
 
 ## To work the numbers out again
 
-The groups drift as tests are added. When one group is clearly slower than the others again:
+The groups drift as tests are added. When the same group is clearly slower than the others in several runs:
 
 1. Take the logs of the 12 browser jobs of one run, and add up the time of each test file in each size.
 2. Put the files in Playwright's order (the sizes in the order of the config, then the files by name) and cut the row
