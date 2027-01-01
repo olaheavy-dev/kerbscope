@@ -72,23 +72,38 @@ Blind fixed-token chunking breaks legal exceptions (for example, separating Cons
 
 ## 4. PostgreSQL 17 and `pgvector` Storage Contract
 
-Every ingested chunk stores provenance metadata so ingestion is idempotent and every UI answer carries a verifiable citation:
+The tables are made by a migration (#669) and are empty until the ingestion job of step 5 (#670). The model is in `RagTables.cs`, and the rights are in [DATABASE.md](../DATABASE.md#the-tables-of-the-new-search).
+
+| Table | One row is | Notes |
+| :--- | :--- | :--- |
+| `rag_sources` | An official page, an Act or a file of ours | Its `licence` cannot be empty. `live_generation` says which generation of its passages people see, and is empty until the first is published |
+| `rag_document_versions` | A document as we fetched it | Never changed after it is written, so we can show what a source said on any day |
+| `rag_chunks` | One passage in one generation | A refresh writes a new generation beside the live one. The key of source, section and generation is unique |
+| `rag_recall_chunks` | One recall, by its number and the model of its vector | Changed in place. A new model gets its own rows beside the old ones. Its vector is half size, `halfvec(1536)` |
+| `rag_embedding_cache` | A vector that we paid for, by the hash of its text and the model | Texts of ours only, never a person's question |
+| `rag_ingestion_runs` | One look at one source | What it added, changed and removed, and any problem |
+
+Every passage in `rag_chunks` keeps where it came from, so that an answer can show its source:
 
 | Column | Type | Purpose |
 | :--- | :--- | :--- |
-| `id` | `uuid` | Primary key |
-| `source_id` | `text` | Stable document identifier (e.g. `cra-2015-s22`) |
-| `collection` | `text` | One of `statutes`, `mot_manual`, `recalls`, `uk_rules`, `playbooks` |
-| `section_ref` | `text` | Human-readable clause reference (e.g. `CRA 2015 s.22`, `MOT 1.1.14`) |
+| `chunk_id` | `uuid` | Primary key |
+| `source_id` | `text` | Its source, which also holds the licence |
+| `generation` | `integer` | 1 or more |
+| `version_id` | `uuid` | The document that it was made from |
+| `collection` | `text` | One of the collections of [section 1](#1-the-five-document-collections), by its name in `RagCollection`: `Statutes`, `MotManual`, `Recalls`, `UkRules`, `Playbooks`. The database refuses any other |
+| `section_ref` | `text` | The clause that people see (`CRA 2015 s.22`, `MOT 1.1.14`) |
 | `title` | `text` | Section or topic heading |
-| `content` | `text` | Plain text or Markdown body of the chunk |
-| `canonical_url` | `text` | Official GOV.UK, legislation.gov.uk, or repository link |
-| `licence` | `text` | `OGL-3.0` or `kerbscope-curated` |
-| `effective_date` | `date` | Source publication or statutory revision date |
-| `content_hash` | `text` | SHA-256 hash for idempotent re-ingestion |
-| `search_vector` | `tsvector` | Generated PostgreSQL full-text search index |
-| `embedding` | `vector(1536)` | Semantic embedding indexed with HNSW (`vector_cosine_ops`) |
-| `ingested_at` | `timestamptz` | UTC timestamp of last sync |
+| `content` | `text` | The whole passage in Markdown |
+| `search_text` | `text` | What the search reads, without `### More of the rule` |
+| `canonical_url` | `text` | The official page |
+| `effective_date` | `date` | The date of the source |
+| `content_hash` | `text` | SHA-256, to see that nothing changed |
+| `review_state` | `text` | `approved`, or `source_changed` when its official source changed and a person has not looked yet |
+| `embedding_model` | `text` | The model that made the vector |
+| `embedding` | `vector(1536)` | With an HNSW index for the cosine (`vector_cosine_ops`) |
+| `search_words` | `tsvector` | Made by PostgreSQL from the section, the title and the search text, with a GIN index |
+| `ingested_at` | `timestamptz` | When it was written |
 
 ## 5. Hybrid Retrieval and Citation Contract
 

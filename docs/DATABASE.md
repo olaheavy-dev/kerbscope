@@ -1,8 +1,16 @@
 # The database
 
-Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, and saved cars and conversations. All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
+Kerbscope keeps five things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, saved cars and conversations, and the passages that the new search will read ([below](#the-tables-of-the-new-search)). All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
 
 ## Before a release
+
+**Once for each database, before the first `migrate` that has the tables of the new search (#669):** add the `vector` extension, in the schema that holds the tables.
+
+```text
+CREATE EXTENSION IF NOT EXISTS vector SCHEMA public;
+```
+
+An ordinary role may not do this, also when it owns the database: `migrate` then ends with 1 and `permission denied to create extension "vector"`, and changes nothing. On Neon, use a role made in Neon's console, which [may add extensions](https://neon.com/docs/manage/roles). Neon [lists pgvector 0.8.7](https://neon.com/docs/extensions/pg-extensions), seen on 1 January 2027, and our tests use 1.0.0. We have not run it on Neon yet.
 
 1. Run the command with the role that owns the tables. It is the same program and image as the API:
 
@@ -34,6 +42,7 @@ GRANT SELECT, INSERT, UPDATE ON public.ai_spend_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.answer_ratings, public.answer_rating_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.vehicle_case_files TO <app_role>;
 GRANT SELECT, INSERT, DELETE ON public.vehicle_case_runs TO <app_role>;
+GRANT SELECT ON public.rag_sources, public.rag_chunks, public.rag_recall_chunks TO <app_role>;
 ```
 
 On Neon, make this role with SQL as above. A role made in Neon's console or API gets the `neon_superuser` rights, which are far more than these ([Neon: manage roles](https://neon.com/docs/manage/roles)).
@@ -45,7 +54,30 @@ GRANT DELETE ON public.vehicle_case_files TO <app_role>;
 GRANT DELETE ON public.vehicle_case_runs TO <app_role>;
 ```
 
+**For the tables of the new search,** a database that already runs needs one line more, after the `migrate` that makes them and before the new server starts:
+
+```sql
+GRANT SELECT ON public.rag_sources, public.rag_chunks, public.rag_recall_chunks TO <app_role>;
+```
+
 The ratings report (`make ratings`) reads `answer_ratings`, so it works with this role.
+
+## The tables of the new search
+
+They come with step 4 of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653), and are empty. Nothing reads or writes them yet. [RAG_CORPUS.md](architecture/RAG_CORPUS.md#4-postgresql-17-and-pgvector-storage-contract) lists the columns.
+
+The app only reads, and only three of them. The ingestion job (step 5, #670) gets a login of its own, which reaches none of the other tables. This is work for infra, before that job runs:
+
+```sql
+CREATE ROLE <ingestion_role> LOGIN PASSWORD '<ingestion_password>';
+GRANT CONNECT ON DATABASE <database> TO <ingestion_role>;
+GRANT USAGE ON SCHEMA public TO <ingestion_role>;
+GRANT SELECT, INSERT, UPDATE ON public.rag_sources, public.rag_ingestion_runs TO <ingestion_role>;
+GRANT SELECT, INSERT ON public.rag_document_versions TO <ingestion_role>;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.rag_chunks, public.rag_recall_chunks, public.rag_embedding_cache TO <ingestion_role>;
+```
+
+`KerbscopeDb` keeps one pool of connections for each connection string, with the vector types. Without it, EF Core makes a second pool that a store cannot close. A test counts the connections.
 
 ## Keeping queries fast
 
@@ -105,7 +137,7 @@ The owner chose the first two (#584). The third is ours, because without it one 
 
 Nothing extra. In `Development` and `Testing` (`make dev-aspire`, `docker compose up`, the container test), the server applies the migrations itself when it starts, so use a role that owns the tables.
 
-The database tests are skipped unless `KERBSCOPE_TEST_DATABASE` names a PostgreSQL database with a user who can make schemas and roles. On GitHub they never skip.
+The database tests are skipped unless `KERBSCOPE_TEST_DATABASE` names a PostgreSQL database with pgvector and a user who can make schemas, roles and extensions. They put the extension in a schema of its own (`TestDatabase.cs`), so give them a database that nothing else uses. On GitHub they never skip.
 
 ## Changing a table
 
@@ -120,4 +152,4 @@ The database tests are skipped unless `KERBSCOPE_TEST_DATABASE` names a PostgreS
 3. Change the rights in `DatabaseSchema.cs` and on this page if they change.
 4. The last release must still work with the changed tables while the new one starts. So add first, and remove only in a later release.
 
-The first migration is the one written by hand: it takes over tables that were made before there were migrations. The `rag_chunks` table in `PgVectorSchemaSql.cs` is not made: nothing uses it yet.
+The first migration is the one written by hand: it takes over tables that were made before there were migrations.

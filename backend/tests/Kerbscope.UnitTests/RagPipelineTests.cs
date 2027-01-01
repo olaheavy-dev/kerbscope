@@ -789,13 +789,4 @@ public sealed class RagPipelineTests
         Assert.Equal(expectedSectionRef, hits[0].Chunk.SectionRef);
         Assert.Equal(expectedCanonicalUrl, hits[0].Citation.CanonicalUrl);
     }
-
-    [Fact]
-    public void PgVectorSchemaSql_ContainsRequiredTablesAndIndexes()
-    {
-        Assert.Contains("CREATE EXTENSION IF NOT EXISTS vector;", PgVectorSchemaSql.CreateSchemaSql);
-        Assert.Contains("CREATE TABLE IF NOT EXISTS rag_chunks", PgVectorSchemaSql.CreateSchemaSql);
-        Assert.Contains("USING GIN (search_vector)", PgVectorSchemaSql.CreateSchemaSql);
-        Assert.Contains("USING hnsw (embedding vector_cosine_ops)", PgVectorSchemaSql.CreateSchemaSql);
-    }
 }

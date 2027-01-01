@@ -37,4 +37,8 @@
     <None Include="../Kerbscope.Evals/Data/*.json" Link="Data/evals/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\TestDatabase.cs" Link="TestDatabase.cs" />
+  </ItemGroup>
+
 </Project>

@@ -480,7 +480,7 @@ public sealed class AiDailyLimitTests
         try
         {
             await using var store = new PostgresAiSpendStore(
-                new Npgsql.NpgsqlConnectionStringBuilder(Database) { SearchPath = schema }.ConnectionString);
+                TestDatabase.In(schema).ConnectionString);
             var ai = new FakeAi();
 
             // Without a time limit, so a slow computer gives the same reason.
@@ -513,7 +513,7 @@ public sealed class AiDailyLimitTests
 
         try
         {
-            var inSchema = new Npgsql.NpgsqlConnectionStringBuilder(Database) { SearchPath = schema }.ConnectionString;
+            var inSchema = TestDatabase.In(schema).ConnectionString;
             await Task.WhenAll(DatabaseSchema.MigrateAsync(inSchema), DatabaseSchema.MigrateAsync(inSchema));
             await CheckPostgresAsync(day, inSchema);
         }

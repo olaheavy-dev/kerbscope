@@ -14,8 +14,17 @@ public sealed class KerbscopeDbContext(DbContextOptions<KerbscopeDbContext> opti
     internal DbSet<CaseFileRow> CaseFiles => Set<CaseFileRow>();
     internal DbSet<CaseRunRow> CaseRuns => Set<CaseRunRow>();
 
+    internal DbSet<RagSourceRow> RagSources => Set<RagSourceRow>();
+    internal DbSet<RagDocumentVersionRow> RagDocumentVersions => Set<RagDocumentVersionRow>();
+    internal DbSet<RagChunkRow> RagChunks => Set<RagChunkRow>();
+    internal DbSet<RagRecallChunkRow> RagRecallChunks => Set<RagRecallChunkRow>();
+    internal DbSet<RagEmbeddingRow> RagEmbeddings => Set<RagEmbeddingRow>();
+    internal DbSet<RagIngestionRunRow> RagIngestionRuns => Set<RagIngestionRunRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        RagTables.Add(modelBuilder);
+
         modelBuilder.Entity<AiSpendDayRow>(table =>
         {
             table.ToTable("ai_spend_days");
