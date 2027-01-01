@@ -34,7 +34,6 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
 
 | Pull request | What it does | What it waits for |
 | --- | --- | --- |
-| [#692](https://github.com/olaheavy-dev/kerbscope/pull/692) | Three privacy tests no longer fail by chance (#690, #691) | Checks and Codex |
 | [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | TypeScript 6 and three OpenTelemetry packages | Held back until the packages that use them support them. #186 has the list, with ESLint 10 and TypeScript 7 |
 
 ## Merged on 1 January 2027
@@ -47,6 +46,7 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
 | A compiled Python file is out of the repository, and git ignores such files (#661, code scanning alert 17) | #662 |
 | RAG steps 1 to 4: the decisions, the question sets, the embedding trial and the tables (#653) | #666, #681, #682, #686 |
 | `make dev-aspire` starts the pages too, with one dashboard for logs and traces (#684). #687 and #688 were noticed | #689 |
+| Three privacy tests no longer fail by chance (#690, #691) | #692 |
 | The program that runs the backend tests, version 4.0.2. The owner said "Merge 509" | #509 |
 | The older report on five pretend buyers is closed and not merged: #636 has the newer one. The owner chose "Close it (Recommended)" | #637 |
 
