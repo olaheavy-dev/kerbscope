@@ -14,6 +14,8 @@ public sealed class EmbeddingTrial(IReadOnlyList<RagDocumentChunk> passages, IRa
     /// <summary>Today's search takes the rest of its order from the same number of passages.</summary>
     private const int Joined = 5;
 
+    private readonly Dictionary<string, IReadOnlyList<string>> _byWords = new(StringComparer.Ordinal);
+
     /// <summary>Everything that the trial may score, and one that is not in the list cannot win.</summary>
     public static IReadOnlyList<EmbeddingVariant> Variants { get; } =
     [
@@ -22,6 +24,12 @@ public sealed class EmbeddingTrial(IReadOnlyList<RagDocumentChunk> passages, IRa
            from step in Enumerable.Range(0, 31)
            select new EmbeddingVariant(shortParts, withWords, 0.10 + (step * 0.02))
     ];
+
+    /// <summary>
+    /// The one variant for the held-back set, with <see cref="EmbeddingClient.Large"/>. Fixed on 1 January 2027, before its
+    /// held-back score existed. A change needs a new held-back set first.
+    /// </summary>
+    public static EmbeddingVariant Winner { get; } = Variants.Single(v => v is { ShortParts: false, WithWords: false, CutOff: > 0.31 and < 0.33 });
 
     /// <summary>The texts that stand for a passage: what today's search reads, and each short part.</summary>
     public static IReadOnlyList<string> Texts(RagDocumentChunk passage) =>
@@ -76,7 +84,12 @@ public sealed class EmbeddingTrial(IReadOnlyList<RagDocumentChunk> passages, IRa
             return byMeaning;
         }
 
-        var byWords = await TodayAsync(question, Joined);
+        // The same for every variant.
+        if (!_byWords.TryGetValue(question.Question, out var byWords))
+        {
+            byWords = _byWords[question.Question] = await TodayAsync(question, Joined);
+        }
+
         return
         [
             .. byMeaning.Union(byWords)
@@ -114,5 +127,5 @@ public static class EmbeddingTrialData
             .Distinct(StringComparer.Ordinal)
     ];
 
-    public static string FileOf(string model) => $"rag/vectors/{model}.json";
+    public static string FileOf(string model) => $"rag/vectors/{model}.bin";
 }

@@ -90,7 +90,7 @@ public sealed class EmbeddingTrialTests
         var path = Path.GetTempFileName();
         try
         {
-            EmbeddingVectors.From("model", [("a", [0.3f, 0.4f]), ("b", [0.4f, 0.3f]), ("c", [-0.3f, -0.4f])]).Save(path);
+            EmbeddingVectors.From([("a", [0.3f, 0.4f]), ("b", [0.4f, 0.3f]), ("c", [-0.3f, -0.4f])]).Save(path);
             var vectors = EmbeddingVectors.Load(path);
 
             Assert.Equal(0.96, vectors.Likeness("a", "b"), 0.01);
@@ -111,7 +111,7 @@ public sealed class EmbeddingTrialTests
         RagQuestion[] questions = [new("right", "rule", null, "q1", [passages[0].SectionRef]), new("none", "none", null, "q2", [])];
         float[] along = [1f, 0f, 0f], up = [0f, 1f, 0f];
         // The first question is like its passage. The second is a little like every passage, so a low cut-off shows a wrong one.
-        var vectors = EmbeddingVectors.From("model",
+        var vectors = EmbeddingVectors.From(
         [
             .. EmbeddingTrial.Texts(passages[0]).Select(text => (text, up)),
             .. passages.Skip(1).SelectMany(EmbeddingTrial.Texts).Select(text => (text, along)),
@@ -155,7 +155,7 @@ public sealed class EmbeddingTrialTests
 
             using var json = JsonDocument.Parse(body);
             var data = json.RootElement.GetProperty("input").EnumerateArray()
-                .Select((text, index) => new { index, embedding = new float[] { text.GetString()!.Length, 1f } }).Reverse().ToList();
+                .Select((text, index) => new { index, embedding = new[] { text.GetString()!.Length, 1f } }).Reverse().ToList();
             var answer = JsonSerializer.Serialize(new { data, usage = new { prompt_tokens = data.Count * TokensForAText } });
             return new(HttpStatusCode.OK) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
         }

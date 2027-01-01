@@ -54,7 +54,7 @@ public sealed class PaidEmbeddingEvals(ITestOutputHelper output)
             {
                 var before = client.SpentPounds;
                 var vectors = await client.EmbedAsync(open[0].Address, model, texts);
-                EmbeddingVectors.From(model, texts.Zip(vectors)).Save(Path.Combine(folder, $"{model}.json"));
+                EmbeddingVectors.From(texts.Zip(vectors)).Save(Path.Combine(folder, $"{model}.bin"));
                 output.WriteLine($"{model}: {texts.Count} texts, £{client.SpentPounds - before:0.000000} before VAT");
 
                 foreach (var (name, address) in open)

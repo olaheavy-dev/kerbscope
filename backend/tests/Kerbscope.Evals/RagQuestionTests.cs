@@ -127,10 +127,10 @@ public sealed partial class RagQuestionTests(ITestOutputHelper output)
     private static List<(string, int)> Mix(IEnumerable<RagQuestion> questions) =>
         [.. questions.GroupBy(q => q.Kind).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key, StringComparer.Ordinal)];
 
-    private static bool SaysDanger(RagDocumentChunk passage) =>
+    internal static bool SaysDanger(RagDocumentChunk passage) =>
         passage.Content.Contains("Dangerous", StringComparison.Ordinal);
 
-    private static bool SaysTimeLimit(RagDocumentChunk passage) =>
+    internal static bool SaysTimeLimit(RagDocumentChunk passage) =>
         passage.Collection is RagCollection.Statutes or RagCollection.Playbooks && TimeLimit().IsMatch(passage.Content);
 
     [GeneratedRegex(@"\b(\d+|six|fourteen)[ -](day|week|month)|before the final payment", RegexOptions.IgnoreCase)]
