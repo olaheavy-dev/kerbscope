@@ -9,8 +9,8 @@ Step 2 of the RAG design (#653). It is written before any new search exists, so 
 | File | Questions | Use |
 | --- | --- | --- |
 | `search.json` | 49 | As before. Today's rules were built with it in view |
-| `rag-tuning.json` | 78 | To build and adjust the new search. Anybody may read it |
-| `rag-held-back.json` | 169 | The final score only |
+| `rag/tuning.json` | 78 | To build and adjust the new search. Anybody may read it |
+| `rag/held-back.json` | 169 | The final score only |
 
 Each new set has five kinds of question:
 

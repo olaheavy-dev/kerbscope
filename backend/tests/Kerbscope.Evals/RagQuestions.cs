@@ -19,10 +19,11 @@ public sealed record RagScore(int Total, int First, int FirstTwo, int WrongShown
 
 public static class RagQuestions
 {
-    public const string Tuning = "rag-tuning.json";
+    // In a folder of their own, because WrongLinkTests reads every set in Data and prints the words of a failure.
+    public const string Tuning = "rag/tuning.json";
 
     /// <summary>Only for the final score. Nobody may change a search after reading what it got wrong here.</summary>
-    public const string HeldBack = "rag-held-back.json";
+    public const string HeldBack = "rag/held-back.json";
 
     /// <summary>An answer shows two passages at most.</summary>
     public const int Shown = 2;
