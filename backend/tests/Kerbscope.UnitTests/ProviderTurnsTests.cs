@@ -150,8 +150,6 @@ public sealed class ProviderTurnsTests
     /// </summary>
     private static Task<T> Soon<T>(Task<T> task) => task.WaitAsync(TimeSpan.FromMinutes(2));
 
-    private static Task Soon(Task task) => task.WaitAsync(TimeSpan.FromMinutes(2));
-
     private static Task<HttpResponseMessage> Ok() => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
 
     private static Func<Task<HttpResponseMessage>> SlowDown(int? seconds) => () =>
