@@ -28,6 +28,18 @@ public sealed class CappedEmbeddingGeneratorTests
         Assert.Equal(2, service.Requests.Count);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void A_rate_that_would_switch_the_limit_off_is_refused(int dollarsPerPound)
+    {
+        using var service = new Service();
+
+        var error = Assert.Throws<IngestionException>(() => service.Capped(limit: 10, dollarsPerPound));
+
+        Assert.Equal("Llm:DollarsPerPound must be more than 0.", error.Message);
+    }
+
     [Fact]
     public async Task A_call_that_fails_is_made_once_and_counts_in_full()
     {
@@ -61,8 +73,8 @@ public sealed class CappedEmbeddingGeneratorTests
         public List<(string Address, string? Key, JsonElement Body)> Requests { get; } = [];
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
 
-        public CappedEmbeddingGenerator Capped(decimal limit) =>
-            new(new EmbeddingOptions { ApiKey = "made-up\r" }.Connect(new HttpClient(this)), PoundForAToken, limit, dollarsPerPound: 1);
+        public CappedEmbeddingGenerator Capped(decimal limit, decimal dollarsPerPound = 1) =>
+            new(new EmbeddingOptions { ApiKey = "made-up\r" }.Connect(new HttpClient(this)), PoundForAToken, limit, dollarsPerPound);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

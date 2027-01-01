@@ -14,6 +14,11 @@ public sealed class CappedEmbeddingGenerator(
     IEmbeddingGenerator<string, Embedding<float>> inner, AiPrice price, decimal limitPounds, decimal dollarsPerPound)
     : DelegatingEmbeddingGenerator<string, Embedding<float>>(inner)
 {
+    // With a rate below 0 every call would seem to earn money, and the limit would stop nothing.
+    private readonly decimal _dollarsPerPound = dollarsPerPound > 0
+        ? dollarsPerPound
+        : throw new IngestionException("Llm:DollarsPerPound must be more than 0.");
+
     /// <summary>What the calls cost so far. A call that failed counts at the most that it could cost.</summary>
     public decimal SpentPounds { get; private set; }
 
@@ -22,14 +27,14 @@ public sealed class CappedEmbeddingGenerator(
     {
         var texts = values.ToList();
         // A token is at least one byte, so this is more than the call can cost.
-        var most = price.Pounds(texts.Sum(text => (long)Encoding.UTF8.GetByteCount(text)), 0, dollarsPerPound);
+        var most = price.Pounds(texts.Sum(text => (long)Encoding.UTF8.GetByteCount(text)), 0, _dollarsPerPound);
         if (SpentPounds + most > limitPounds) throw new SpendingCapException(limitPounds);
 
         SpentPounds += most;
         try
         {
             var made = await base.GenerateAsync(texts, options, cancellationToken);
-            if (made.Usage?.InputTokenCount is { } tokens) SpentPounds += price.Pounds(tokens, 0, dollarsPerPound) - most;
+            if (made.Usage?.InputTokenCount is { } tokens) SpentPounds += price.Pounds(tokens, 0, _dollarsPerPound) - most;
             return made;
         }
         // OpenAI's own words can hold a part of the key, so only the number is kept.
