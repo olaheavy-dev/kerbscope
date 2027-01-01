@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using Kerbscope.Core.Models;
 
@@ -11,13 +10,8 @@ namespace Kerbscope.Core.Recalls;
 /// </summary>
 public sealed partial class RecallCatalogue
 {
-    private const char Unreadable = '\uFFFD';
-
     /// <summary>A car can wait this long between the factory and its first number plate.</summary>
     private const int MonthsBeforeFirstPlate = 6;
-
-    private static readonly string[] Columns =
-        ["Launch Date", "Recalls Number", "Make", "Concern", "Defect", "Remedy", "Vehicle Numbers", "Model", "Build Start", "Build End"];
 
     /// <summary>Other names that the file uses for a make, by first word. "SMART FORTWO" is under Mercedes.</summary>
     private static readonly Dictionary<string, string[]> OtherMakes = new(StringComparer.Ordinal)
@@ -65,48 +59,36 @@ public sealed partial class RecallCatalogue
     /// <exception cref="InvalidDataException">The text is not DVSA's file, so it must not replace a good copy.</exception>
     public static RecallCatalogue Read(TextReader text, DateOnly readOn)
     {
-        using var records = ReadCsv(text).GetEnumerator();
-        if (!records.MoveNext()) throw new InvalidDataException("The recall file is empty.");
-        var header = records.Current.Select(name => name.Trim()).ToList();
-        var at = Columns.Select(name => header.FindIndex(h => h.Equals(name, StringComparison.OrdinalIgnoreCase))).ToArray();
-        if (at.Contains(-1)) throw new InvalidDataException("The recall file does not have the columns that we know.");
-
         // The same long text stands on many lines, so each is kept once.
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
         string Once(string value) => texts.TryGetValue(value, out var kept) ? kept : texts[value] = value;
 
         var byMake = new Dictionary<string, List<Row>>(StringComparer.Ordinal);
         var count = 0;
-        while (records.MoveNext())
+        foreach (var line in RecallLine.ReadAll(text))
         {
-            var fields = records.Current;
-            string Field(int column) => at[column] < fields.Count ? fields[at[column]].Trim() : string.Empty;
-
-            var number = Field(1);
-            var make = Field(2).ToUpperInvariant();
-            // "R/" is for vehicles. Tyres, parts, caravans and others have their own letters.
-            if (!number.StartsWith("R/", StringComparison.OrdinalIgnoreCase)
-                || ReadDate(Field(0)) is not { } launchedOn
+            var make = line.Make.ToUpperInvariant();
+            if (RecallKinds.Of(line.Number) != RecallKind.Vehicle
+                || line.LaunchedOn is not { } launchedOn
                 || FirstWord(make) is not { Length: > 0 } makeKey
                 || NotCars.Any(kind => make.Contains(kind, StringComparison.Ordinal)))
             {
                 continue;
             }
 
-            var from = ReadDate(Field(8));
-            var to = ReadDate(Field(9));
+            var (from, to) = (line.BuiltFrom, line.BuiltTo);
             // Some lines end before they start, so their dates say nothing.
             if (from is null || to is null || to < from) (from, to) = (null, null);
 
             if (!byMake.TryGetValue(makeKey, out var rows)) byMake[makeKey] = rows = [];
             rows.Add(new Row(
-                Once(number),
+                Once(line.Number),
                 launchedOn,
-                Once(Field(7)),
-                Once(Field(3)),
-                Once(Field(4)),
-                Once(Field(5)),
-                int.TryParse(Field(6), NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var vehicles) && vehicles > 0 ? vehicles : null,
+                Once(line.Model),
+                Once(line.Concern),
+                Once(line.Defect),
+                Once(line.Remedy),
+                int.TryParse(line.VehicleNumbers, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var vehicles) && vehicles > 0 ? vehicles : null,
                 from,
                 to));
             count++;
@@ -177,8 +159,8 @@ public sealed partial class RecallCatalogue
             first.Number,
             lines.Min(row => row.LaunchedOn),
             [.. lines.Select(row => row.Model.ToUpperInvariant()).Where(model => model.Length > 0).Distinct().Order(StringComparer.Ordinal)],
-            Tidy(first.Defect.Length > 0 ? first.Defect : first.Concern),
-            Tidy(first.Remedy),
+            RecallWords.Tidy(first.Defect.Length > 0 ? first.Defect : first.Concern),
+            RecallWords.Tidy(first.Remedy),
             counts.Length == 1 ? counts[0] : null,
             lines.Any(row => DoNotDrive().IsMatch(row.Concern) || DoNotDrive().IsMatch(row.Defect) || DoNotDrive().IsMatch(row.Remedy)),
             lines.Any(row => row.BuiltFrom is not null));
@@ -205,82 +187,11 @@ public sealed partial class RecallCatalogue
             : (yearStart.AddMonths(-MonthsBeforeFirstPlate), yearEnd);
     }
 
-    /// <summary>DVSA's words, with the spaces, unreadable characters and capitals tidied.</summary>
-    private static string Tidy(string text)
-    {
-        var plain = Spaces().Replace(text.Replace(Unreadable, ' '), " ").Trim();
-        plain = string.Join(' ', SentenceBreak().Split(plain).Select(WithoutCapitals));
-        if (plain.Length > 0) plain = char.ToUpperInvariant(plain[0]) + plain[1..];
-        return plain.Length > 0 && char.IsLetterOrDigit(plain[^1]) ? $"{plain}." : plain;
-    }
-
-    /// <summary>One sentence can be in capitals and the next one not.</summary>
-    private static string WithoutCapitals(string sentence)
-    {
-        var letters = sentence.Count(char.IsLetter);
-        if (!sentence.Contains(' ', StringComparison.Ordinal) || sentence.Count(char.IsUpper) <= letters * 0.7) return sentence;
-        var lower = Words().Replace(sentence, word => Initials.Contains(word.Value) || word.Value.Any(char.IsDigit)
-            ? word.Value
-            : word.Value.ToLowerInvariant());
-        return char.ToUpperInvariant(lower[0]) + lower[1..];
-    }
-
-    /// <summary>Initials that stay in capitals when a whole text is in capitals.</summary>
-    private static readonly HashSet<string> Initials = new(StringComparer.Ordinal)
-    {
-        "ABS", "AC", "AEB", "CO2", "DC", "DPF", "DSG", "ECE", "ECU", "EGR", "EPB", "ESC", "ESP", "EV", "HV", "ISOFIX", "LED", "LPG",
-        "PCM", "PHEV", "SRS", "TAKATA", "UK", "USB", "VIN",
-    };
-
     private static string FirstWord(string text)
     {
         var end = 0;
         while (end < text.Length && char.IsLetterOrDigit(text[end])) end++;
         return text[..end];
-    }
-
-    private static DateOnly? ReadDate(string text) =>
-        DateOnly.TryParseExact(text, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
-
-    /// <summary>CSV as in RFC 4180: a quoted field can hold commas, line breaks and doubled quotes.</summary>
-    private static IEnumerable<IReadOnlyList<string>> ReadCsv(TextReader text)
-    {
-        var fields = new List<string>();
-        var field = new StringBuilder();
-        var isQuoted = false;
-        int next;
-        while ((next = text.Read()) != -1)
-        {
-            var character = (char)next;
-            if (isQuoted)
-            {
-                if (character != '"') field.Append(character);
-                else if (text.Peek() == '"') field.Append((char)text.Read());
-                else isQuoted = false;
-            }
-            else if (character == '"')
-            {
-                isQuoted = true;
-            }
-            else if (character == ',')
-            {
-                fields.Add(field.ToString());
-                field.Clear();
-            }
-            else if (character == '\n')
-            {
-                fields.Add(field.ToString());
-                field.Clear();
-                if (fields is not [""]) yield return fields;
-                fields = [];
-            }
-            else if (character != '\r')
-            {
-                field.Append(character);
-            }
-        }
-
-        if (field.Length > 0 || fields.Count > 0) yield return [.. fields, field.ToString()];
     }
 
     /// <summary>The ways in which the file tells people to leave the car. "Not used in production" is not one.</summary>
@@ -292,13 +203,4 @@ public sealed partial class RecallCatalogue
     /// <summary>The "v2" of "2008v2".</summary>
     [GeneratedRegex(@"(?<=[0-9])v[0-9]\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Version();
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Spaces();
-
-    [GeneratedRegex(@"[\p{L}\p{N}]+")]
-    private static partial Regex Words();
-
-    [GeneratedRegex(@"(?<=[.!?]) ")]
-    private static partial Regex SentenceBreak();
 }
