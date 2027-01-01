@@ -19,6 +19,8 @@ CLAUDE.local.md
 *.orig
 
 # Tool caches and build output
+__pycache__/
+*.pyc
 .artifacts/
 .cache/
 coverage/
