@@ -411,7 +411,7 @@ public sealed partial class ConversationTests
     [InlineData("is YP17\nKRI ok")]
     [InlineData("is YP17<>KRI ok")]
     [InlineData("is YP\u200B17KRI ok")]
-    [InlineData("Is LD21 VWI better than A123 BCD?")]
+    [InlineData("Is LD21 VWI better than A123 BCI?")]
     [InlineData("is abz 1234 or abc 123d ok")]
     // The words end in the middle of the plate if they are cut before they are cleaned.
     [InlineData("PAD LD21 VWI")]
@@ -430,7 +430,7 @@ public sealed partial class ConversationTests
     [Theory]
     [InlineData("run f4ba4ca1231c4d06a7f38f65576abc12 ended", 0)]
     [InlineData("run f4ba4ca1-231c-4d06-a7f3-8f65576abc12 ended", 0)]
-    [InlineData("run f4ba4ca1231c4d06a7f38f65576abc12 for A123 BCD", 1)]
+    [InlineData("run f4ba4ca1231c4d06a7f38f65576abc12 for A123 BCI", 1)]
     [InlineData("run f4ba4ca1-231c-4d06-a7f3-8f65576abc12 for a-1 2 3", 1)]
     public void ARunIdIsNoPlate_AndAPlateBesideItIsFound(string text, int pieces) => Assert.Equal(pieces, PiecesOfPlates(text).Count());
 
