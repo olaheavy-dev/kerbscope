@@ -13,6 +13,28 @@ test("a page that runs well says that it runs and draws", async ({ browser, cont
   expect(report).toContain("it draws frames");
   expect(report).toMatch(/Process renderer \d+: worked \d+\.\d\d s of \d+\.\d\d s\./);
   expect(report).not.toContain("It runs no line of script");
+  expect(report).not.toContain("failed");
+});
+
+test("a frame that took long is in the report, with what started it", async ({
+  browser,
+  context,
+  page,
+}) => {
+  await page.goto("/about");
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        setTimeout(() => {
+          const end = Date.now() + 400;
+          while (Date.now() < end);
+          done(null);
+        }, 0),
+      ),
+  );
+  const report = await stuckReport(browser, [context]);
+  expect(report).toMatch(/A frame of \d{3,} ms, \d+ ms ago: TimerHandler:setTimeout/);
+  expect(report).not.toContain("failed");
 });
 
 test("a page in a script that does not end is reported as busy", async ({

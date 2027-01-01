@@ -47,7 +47,8 @@ async function processes(browser: Browser): Promise<string[]> {
 }
 
 /** Long work that the page itself recorded, with the script behind it, when the page can still say. */
-const SLOW_FRAMES = `new Promise((done) => {
+// `String.raw` keeps the backslashes of the patterns inside.
+const SLOW_FRAMES = String.raw`new Promise((done) => {
   const lines = [];
   try {
     new PerformanceObserver((list) => {
@@ -80,7 +81,11 @@ async function onePage(page: Page, number: number): Promise<string[]> {
       3_000,
       session.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }),
     );
-    return found === NO_ANSWER ? NO_ANSWER : (found.result.value as unknown);
+    if (found === NO_ANSWER) return NO_ANSWER;
+    // A fault in a question of ours must show, or a part of the report would be missing without a word.
+    if (found.exceptionDetails)
+      return [`A question of this report failed: ${found.exceptionDetails.text}`];
+    return found.result.value as unknown;
   };
   const state = await ask("document.visibilityState + ', focus ' + document.hasFocus()");
   if (state === NO_ANSWER) {
