@@ -23,7 +23,10 @@ function passage(file: string, ref: string, ...names: string[]) {
   const where = /^where: (.+)$/m.exec(text)?.[1] ?? null;
   const section = text.split(/^## /m).find((words) => words.startsWith(`[${ref}]`))!;
   const [heading = ""] = section.split("\n");
-  const [content = "", ...short] = section.slice(heading.length).split(/^### In short: /m);
+  const [content = "", ...short] = section
+    .slice(heading.length)
+    .replace(/^(Only|Second) for: .+$/gm, "")
+    .split(/^### In short: /m);
   const parts = short.map((part) => {
     const [title = "", ...lines] = part.split("\n");
     const LABEL = /^(Use for|Until [\d-]+|Link|Free advice): (.+)$/;
@@ -193,6 +196,9 @@ const WRITE_OFFS = "uk-rules/insurance-writeoffs.md";
 const TAX = "uk-rules/vehicle-tax-ved.md";
 const QUOTES = "playbooks/garage-quotes.md";
 const DISPUTES = "playbooks/ombudsman-disputes.md";
+const RIGHTS = "statutes/consumer-rights-act-2015.md";
+const CREDIT = "statutes/consumer-credit-act-1974.md";
+const ONLINE = "statutes/consumer-contracts-regs-2013.md";
 const LUMPS = "Lumps, bulges and tears";
 for (const { name, file, ref, parts, hasPicture } of [
   {
@@ -267,6 +273,32 @@ for (const { name, file, ref, parts, hasPicture } of [
     parts: ["A dealer or a garage", "Finance or a credit card"],
     hasPicture: true,
   },
+  {
+    name: "words-reject",
+    file: RIGHTS,
+    ref: "CRA 2015 s.22",
+    parts: ["How long", "If you ask for a repair"],
+    hasPicture: true,
+  },
+  {
+    name: "words-six-months",
+    file: RIGHTS,
+    ref: "CRA 2015 s.19",
+    parts: ["Faults within six months"],
+  },
+  {
+    name: "words-end-finance",
+    file: CREDIT,
+    ref: "CCA 1974 s.99",
+    parts: ["Ending the finance early"],
+    hasPicture: true,
+  },
+  {
+    name: "words-online",
+    file: ONLINE,
+    ref: "CCR 2013 reg.29",
+    parts: ["Bought online or by phone"],
+  },
 ])
   test(`short words come first, and the full rule is one tap away: ${name}`, async ({ page }) => {
     const source = passage(file, ref, ...parts);
@@ -276,6 +308,9 @@ for (const { name, file, ref, parts, hasPicture } of [
     await expect(answer.locator("details p").first()).toBeHidden();
     await expect(answer).not.toContainText("Not used");
     await expect(answer).not.toContainText("OGL-3.0");
+    await expect(answer.getByText("General information, not legal advice.")).toHaveCount(
+      file.startsWith("statutes/") ? 1 : 0,
+    );
     if (hasPicture) await look(page, answer, name);
 
     // From the keyboard too.
@@ -319,40 +354,6 @@ test("a passage has its short words in the answer about a car", async ({ page })
   await look(page, answer, "words-with-car");
   await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
 });
-
-// Nobody has approved short words for these yet.
-for (const { name, file, ref, isTooLong } of [
-  { name: "source-law", file: "statutes/consumer-rights-act-2015.md", ref: "CRA 2015 s.22" },
-  {
-    name: "source-six-months",
-    file: "statutes/consumer-rights-act-2015.md",
-    ref: "CRA 2015 s.19",
-  },
-  // Its first sentence is too long to be large.
-  {
-    name: "source-longest",
-    file: "statutes/consumer-credit-act-1974.md",
-    ref: "CCA 1974 s.100",
-    isTooLong: true,
-  },
-])
-  test(`a law shows all its words, its link, and that it is not advice: ${ref}`, async ({
-    page,
-  }) => {
-    const answer = await askSource(page, passage(file, ref));
-    const text = await answer
-      .locator("> .bg-accent-soft p")
-      .evaluateAll((words) => words.map((word) => parseFloat(getComputedStyle(word).fontSize)));
-    if (isTooLong) expect(text).toEqual([16]);
-    else {
-      expect(text).toEqual([expect.any(Number), 16]);
-      expect(text[0]).toBeGreaterThan(16);
-    }
-    await expect(answer.getByText("General information, not legal advice.")).toBeVisible();
-    await expect(answer.getByText("Read the full rule")).toHaveCount(0);
-    await look(page, answer, name);
-    await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
-  });
 
 test("a refusal is not on the blue panel", async ({ page }) => {
   const answer = await ask(page, "We could not check that answer.", "EvidenceUnavailable");

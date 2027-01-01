@@ -194,7 +194,7 @@ public sealed class McpToolsTests
 
         Assert.StartsWith("A lump, bulge or tear is Dangerous", Assert.Single(tyre.ShortWords!).Words, StringComparison.Ordinal);
         Assert.StartsWith("DVSA MOT Inspection Manual Section 5.2.3", tyre.Content, StringComparison.Ordinal);
-        Assert.Null(law.ShortWords);
+        Assert.Equal(["How long", "If you ask for a repair"], law.ShortWords!.Select(part => part.Title));
     }
 
     // The rates of vehicle tax change each April. Then the amounts stop by themselves, and the other words stay (#539).

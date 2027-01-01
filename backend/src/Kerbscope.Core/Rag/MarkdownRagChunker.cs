@@ -9,6 +9,8 @@ namespace Kerbscope.Core.Rag;
 /// Structure-aware Markdown chunker that splits Kerbscope RAG seed documents by
 /// section headings ("## [SECTION_REF] Title") so statutory clauses and MOT
 /// inspection items remain intact rather than being severed at fixed token counts.
+/// A line "Only for: word, word" under a heading keeps search from giving the passage to a question about something else.
+/// "Second for: word, word" lets it come after another rule of law.
 /// "### More of the rule" begins the end of the full text. People read it, and search and the AI do not.
 /// "### In short: Name" begins a part in short words. When there is more than one, each has a line "Use for: word, word"
 /// with the words that name its subject, and the most dangerous one is first. A part with no other line has no approved
@@ -26,6 +28,8 @@ public static partial class MarkdownRagChunker
 
     private const string MoreHeading = "### More of the rule";
     private const string UseForLabel = "Use for:";
+    private const string OnlyForLabel = "Only for:";
+    private const string SecondForLabel = "Second for:";
 
     [GeneratedRegex(@"^(?<label>Use for|Until (?<day>\d{4}-\d{2}-\d{2})|Link|Free advice): *(?<value>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex LabelledLineRegex();
@@ -60,6 +64,8 @@ public static partial class MarkdownRagChunker
         string? currentTitle = null;
         var currentBody = new StringBuilder();
         StringBuilder? moreBody = null;
+        IReadOnlyList<string> onlyFor = [];
+        IReadOnlyList<string> secondFor = [];
         var shortParts = new List<(string Title, StringBuilder Body)>();
 
         void FlushCurrent()
@@ -100,7 +106,9 @@ public static partial class MarkdownRagChunker
             {
                 SearchText = searchText,
                 Where = metadata.GetValueOrDefault("where"),
-                ShortParts = parts
+                ShortParts = parts,
+                OnlyFor = onlyFor,
+                SecondFor = secondFor
             });
         }
 
@@ -116,6 +124,8 @@ public static partial class MarkdownRagChunker
                 currentBody.Clear();
                 shortParts.Clear();
                 moreBody = null;
+                onlyFor = [];
+                secondFor = [];
             }
             else if (currentRef is not null && ShortHeadingRegex().Match(line) is { Success: true } shortHeading)
             {
@@ -124,6 +134,14 @@ public static partial class MarkdownRagChunker
             else if (line.TrimEnd() == MoreHeading && moreBody is null && shortParts.Count == 0)
             {
                 moreBody = new StringBuilder();
+            }
+            else if (currentRef is not null && line.StartsWith(OnlyForLabel, StringComparison.Ordinal))
+            {
+                onlyFor = SplitWords(line[OnlyForLabel.Length..]);
+            }
+            else if (currentRef is not null && line.StartsWith(SecondForLabel, StringComparison.Ordinal))
+            {
+                secondFor = SplitWords(line[SecondForLabel.Length..]);
             }
             else if (line.StartsWith("###", StringComparison.Ordinal))
             {
@@ -153,7 +171,7 @@ public static partial class MarkdownRagChunker
 
         string[] useFor =
         [
-            .. Values("Use for").SelectMany(words => CommaRegex().Split(words)).Select(word => word.Trim()).Where(word => word.Length > 0)
+            .. Values("Use for").SelectMany(SplitWords)
         ];
         var words = Paragraphs(lines.Where(line => !LabelledLineRegex().IsMatch(line)));
         if (useFor.Length == 0 && words.Length == 0)
@@ -170,6 +188,9 @@ public static partial class MarkdownRagChunker
             FreeAdvice = Values("Free advice").SingleOrDefault()
         };
     }
+
+    private static string[] SplitWords(string words) =>
+        [.. CommaRegex().Split(words).Select(word => word.Trim()).Where(word => word.Length > 0)];
 
     /// <summary>As in Markdown: lines together are one paragraph, and an empty line begins the next.</summary>
     private static string Paragraphs(IEnumerable<string> lines) => string.Join('\n', string.Join('\n', lines)

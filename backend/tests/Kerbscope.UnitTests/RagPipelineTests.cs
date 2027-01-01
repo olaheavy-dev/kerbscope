@@ -93,7 +93,7 @@ public sealed class RagPipelineTests
 
         // Section 22(3): "30 days beginning with the first day after these have all happened".
         Assert.Equal("CRA 2015 s.22", passage.SectionRef);
-        Assert.Contains("a full refund within 30 days. The 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).", passage.Content, StringComparison.Ordinal);
+        Assert.Contains("a full refund within 30 days.\n\nThe 30 days start on the day after both of these have happened: the car has been delivered, and the buyer owns it (on hire purchase, has possession of it).", passage.Content, StringComparison.Ordinal);
         Assert.Contains("the waiting period pauses the 30-day clock", passage.Content, StringComparison.Ordinal);
 
         // The rights check counts the same way: day 1 is the day after, so day 30 is 30 days later.
@@ -109,7 +109,7 @@ public sealed class RagPipelineTests
         // Section 19(14) and (15): "six months beginning with the day on which the goods were delivered". Section 19(14)
         // names only the rights in 19(3)(b) and (c) and 19(4), so it leaves out the 30-day right.
         Assert.Equal("CRA 2015 s.19", passage.SectionRef);
-        Assert.Contains("A fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault. This helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
+        Assert.Contains("In a vehicle bought from a trader, a fault that appears within six months, counted from the day of delivery, is treated as present at delivery, unless it is shown that it was not or this does not fit the kind of fault, such as normal wear.\n\nThis helps with a repair, a replacement, a price reduction or the final right to reject. It does not apply to the 30-day right to reject.", passage.Content, StringComparison.Ordinal);
 
         // The rights check counts the same way: a fault on the first day has this help, and the day of delivery is day 1.
         var received = new DateOnly(2026, 3, 10);
@@ -125,7 +125,7 @@ public sealed class RagPipelineTests
 
         Assert.Equal("CRA 2015 s.23", passage.SectionRef);
         Assert.Equal("Right to repair or replacement", passage.Title);
-        Assert.Equal("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge, within a reasonable time, and without significant inconvenience.", passage.Content);
+        Assert.Equal("Under Section 23, the consumer can require the trader to repair or replace the vehicle free of charge, within a reasonable time, and without significant inconvenience.", passage.SearchText);
     }
 
     // GOV.UK lists Birmingham and Bristol as class D, the only class with private cars. Sheffield is class C (#605).
@@ -191,6 +191,7 @@ public sealed class RagPipelineTests
     [InlineData("What does section 19 of the Consumer Rights Act say?", "CRA 2015 s.19")]
     [InlineData("What does section 19(14) of the Consumer Rights Act 2015 say?", "CRA 2015 s.19")]
     [InlineData("What does section 100 of the Consumer Credit Act 1974 say?", "CCA 1974 s.100")]
+    [InlineData("I bought a faulty car online. What does section 24 say?", "CRA 2015 s.24")]
     [InlineData("What does regulation 29 of the Consumer Contracts Regulations say?", "CCR 2013 reg.29")]
     public async Task ASectionThatTheQuestionNamesIsFirst(string question, string expected)
     {
@@ -198,6 +199,208 @@ public sealed class RagPipelineTests
 
         Assert.Equal(expected, hits[0].Chunk.SectionRef);
     }
+
+    // The right to cancel, and what a person owes who ends the finance, are not about a fault. They came first for most of
+    // these questions (#626).
+    [Theory]
+    [InlineData("They sold me a car with a hidden fault")]
+    [InlineData("My car broke down three weeks after I bought it")]
+    [InlineData("What are my rights if a used car develops a fault after two months?")]
+    [InlineData("The gearbox failed four months after I bought the car from a dealer. Who pays?")]
+    [InlineData("Who has to prove the fault was there when I bought it?")]
+    [InlineData("got the car on pcp and the engine went after 2 months")]
+    [InlineData("can i take it back, only had it 9 days and the gearbox has gone")]
+    [InlineData("The car was not fit to sell")]
+    [InlineData("my car is not on finance and it has a fault, can I reject it?")]
+    [InlineData("I didn't buy it online, can I reject a faulty car?")]
+    [InlineData("I never bought it over the telephone. What are my rights if it is faulty after 6 months?")]
+    public async Task AQuestionAboutAFaultFindsTheRulesOnFaultsFirst(string question)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.StartsWith("CRA 2015 s.", hits[0].Chunk.SectionRef, StringComparison.Ordinal);
+        Assert.DoesNotContain(hits, hit => hit.Chunk.OnlyFor.Count > 0);
+    }
+
+    [Theory]
+    [InlineData("bought car online 14 day cooling off", "CCR 2013 reg.29")]
+    [InlineData("I bought a car over the phone and changed my mind", "CCR 2013 reg.29")]
+    [InlineData("Can I cancel a car that I bought online?", "CCR 2013 reg.29")]
+    [InlineData("I am not happy, can I cancel the car I bought online?", "CCR 2013 reg.29")]
+    [InlineData("bought on-line, can I cancel", "CCR 2013 reg.29")]
+    [InlineData("bought over the telephone, can I cancel", "CCR 2013 reg.29")]
+    [InlineData("canceled an online car order", "CCR 2013 reg.29")]
+    [InlineData("credit-card claim", "CCA 1974 s.75")]
+    [InlineData("paid by creditcard, can I claim", "CCA 1974 s.75")]
+    [InlineData("Can I end my hire-purchase early?", "CCA 1974 s.99")]
+    [InlineData("the 6-month rule for a fault", "CRA 2015 s.19")]
+    [InlineData("termination notice", "CCA 1974 s.99")]
+    [InlineData("voluntary termination in arrears", "CCA 1974 s.100")]
+    [InlineData("50% rule for pcp", "CCA 1974 s.100")]
+    [InlineData("the fourteen-day right", "CCR 2013 reg.29")]
+    [InlineData("Can I end my PCP early and hand the car back?", "CCA 1974 s.99")]
+    [InlineData("How much do I owe on hire purchase if I have paid half?", "CCA 1974 s.100")]
+    public async Task ARuleForOneSituationStillAnswersAQuestionAboutIt(string question, string expected)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2));
+
+        Assert.Equal(expected, hits[0].Chunk.SectionRef);
+    }
+
+    private static readonly string[] FaultWords = ["faulty", "a fault", "engine failed", "gearbox gone", "broke down", "reject it", "refund for a fault"];
+
+    public static TheoryData<string> WaysToBuyAtADistance =>
+    [
+        "bought online", "bought on-line", "bought on the internet", "bought over the phone", "bought a used car by phone", "ordered by telephone",
+        "paid on the website", "bought through an app", "over the phone I bought a car", "bought unseen", "bought without seeing it", "bought without viewing it",
+        "distance sale"
+    ];
+
+    // The 14 days end before every other right, so a person who can have them must see them.
+    [Theory]
+    [MemberData(nameof(WaysToBuyAtADistance))]
+    [InlineData("home delivery car")]
+    [InlineData("delivered to my home")]
+    public async Task EachWayToBuyAtADistanceFindsThe14Days(string way)
+    {
+        var store = CreateSeedStore();
+        foreach (var wish in (string[])["changed my mind", "changed mind", "return", "return it", "cancel", "can I cancel", "want to give it back"])
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest($"{way} {wish}", TopK: 2));
+            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), $"{way} {wish}");
+        }
+    }
+
+    // From the question sets, and words that no passage has.
+    private static readonly string[] NamedFaults =
+    [
+        .. FaultWords, "broke", "broke down", "breakdown", "engine blew up", "problem", "has a problem", "something is wrong", "clutch has gone", "gearbox has failed",
+        "engine died", "conked out", "snapped", "leaking", "oil leak", "smoking", "engine knocks", "noise", "engine light came on", "rotten", "worn", "won't start", "seized",
+        "electrical fault", "hidden fault"
+    ];
+
+    [Theory]
+    [MemberData(nameof(WaysToBuyAtADistance))]
+    [InlineData("home delivery car")]
+    [InlineData("home delivery")]
+    [InlineData("delivered to my home")]
+    public async Task AFaultInACarBoughtAtADistanceFindsThe30DaysAndThenThe14(string way)
+    {
+        var store = CreateSeedStore();
+        foreach (var fault in NamedFaults)
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest($"{way} {fault}", TopK: 2));
+            Assert.True(hits.Select(hit => hit.Chunk.SectionRef).SequenceEqual(["CRA 2015 s.22", "CCR 2013 reg.29"]), $"{way} {fault}: {string.Join(", ", hits.Select(hit => hit.Chunk.SectionRef))}");
+        }
+
+        foreach (var unknown in (string[])["flurbled", "went doolally", "gave up the ghost", "makes me sad", "is a lemon", "sprocket"])
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest($"{way} {unknown}", TopK: 2));
+            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), $"{way} {unknown}");
+        }
+    }
+
+    [Theory]
+    [InlineData("no fault")]
+    [InlineData("no faults")]
+    [InlineData("without fault")]
+    [InlineData("without a fault")]
+    [InlineData("without any fault")]
+    [InlineData("there isn't any fault")]
+    [InlineData("not faulty")]
+    [InlineData("it isn't faulty")]
+    [InlineData("nothing wrong")]
+    [InlineData("nothing is wrong")]
+    [InlineData("nothing's wrong with it")]
+    [InlineData("no defect")]
+    public async Task ACarWithNoFaultCanStillHaveThe14Days(string noFault)
+    {
+        var store = CreateSeedStore();
+        foreach (var question in (string[])[$"return car {noFault}", $"{noFault} can i return the car", $"home delivery car {noFault}", $"bought online {noFault}"])
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 2));
+            Assert.True(hits.Any(hit => hit.Chunk.SectionRef == "CCR 2013 reg.29"), question);
+        }
+    }
+
+    [Theory]
+    [InlineData("bought online, clutch gone after 5 months")]
+    [InlineData("home delivery car, engine failed after 4 months")]
+    public async Task AfterMonthsTheRuleOnSixMonthsComesFirst(string question) =>
+        Assert.Equal(["CRA 2015 s.19", "CCR 2013 reg.29"], (await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2))).Select(hit => hit.Chunk.SectionRef));
+
+    // People phone a dealer about a fault, and see a car online before they visit. Those words say nothing about how they bought it.
+    [Theory]
+    [InlineData("i phoned the dealer")]
+    [InlineData("dealer not answering phone")]
+    [InlineData("the dealer said on the telephone")]
+    [InlineData("bought it and spoke to the dealer on the phone")]
+    [InlineData("the app says")]
+    [InlineData("the dealer's website says")]
+    [InlineData("saw the car online")]
+    [InlineData("the dealership")]
+    [InlineData("the buyer")]
+    [InlineData("stopping distance")]
+    [InlineData("cooling system")]
+    [InlineData("delivery")]
+    [InlineData("the day after delivery")]
+    [InlineData("home delivery")]
+    [InlineData("14 days after")]
+    [InlineData("no fault found")]
+    public async Task AWordOfTheOnlineNoteDoesNotHideTheRulesOnFaults(string words)
+    {
+        var store = CreateSeedStore();
+        foreach (var question in FaultWords.SelectMany(fault => new[] { $"{words} {fault}", $"{fault} {words}" }))
+        {
+            var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 2));
+            Assert.True(hits.Count == 0 || hits[0].Chunk.SectionRef != "CCR 2013 reg.29", question);
+        }
+    }
+
+    [Theory]
+    [InlineData("i phoned the dealer to reject the car")]
+    [InlineData("dealer won't pick up the phone faulty car")]
+    [InlineData("home delivery car faulty engine")]
+    [InlineData("faulty car on delivery")]
+    [InlineData("gearbox gone the day after home delivery")]
+    public async Task TheThirtyDaysComeFirstForAFaultyCar(string question) =>
+        Assert.Equal("CRA 2015 s.22", (await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)))[0].Chunk.SectionRef);
+
+    [Theory]
+    [InlineData("return car no fault", "CCR 2013 reg.29")]
+    [InlineData("home delivery car return", "CCR 2013 reg.29")]
+    [InlineData("how do i hand back my pcp car", "CCA 1974 s.99")]
+    [InlineData("Can I hand my PCP car back early?", "CCA 1974 s.99")]
+    public async Task ARuleThatIsNotTheOnlyOneIsStillThere(string question, string expected) =>
+        Assert.Contains(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef == expected);
+
+    // A person who knows the law can ask for it by name. Then no passage of it is left out for having no word of its own.
+    [Theory]
+    [InlineData("consumer contracts regulations", "CCR 2013 reg.29")]
+    [InlineData("consumer contract regulations", "CCR 2013 reg.29")]
+    [InlineData("consumer credit act", "CCA 1974 s.99")]
+    [InlineData("consumer rights act", "CRA 2015 s.22")]
+    public async Task TheFullNameOfALawFindsIt(string name, string expected)
+    {
+        var store = CreateSeedStore();
+        var year = expected.Split(' ')[1];
+        foreach (var said in new[] { name, name.ToUpperInvariant(), $"{name} {year}" })
+        {
+            foreach (var question in new[] { $"What are the {said}?", $"what does the {said} say", said, $"tell me about the {said}, please" })
+            {
+                var hits = await store.SearchAsync(new RagSearchRequest(question, TopK: 5));
+                Assert.True(hits.Any(hit => hit.Chunk.SectionRef == expected), $"{question}: {string.Join(", ", hits.Select(hit => hit.Chunk.SectionRef))}");
+                Assert.StartsWith(expected[..3], hits[0].Chunk.SectionRef, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("end my pch early")]
+    [InlineData("can I hand my pch car back early")]
+    [InlineData("my car is on pch, how much do I owe")]
+    public async Task ContractHireIsNoHirePurchase(string question) =>
+        Assert.DoesNotContain(await CreateSeedStore().SearchAsync(new RagSearchRequest(question, TopK: 2)), hit => hit.Chunk.SectionRef is "CCA 1974 s.99" or "CCA 1974 s.100");
 
     [Theory]
     [InlineData("What do CRA 22 and 24 say?")]

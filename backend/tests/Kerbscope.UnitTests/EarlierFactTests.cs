@@ -209,7 +209,7 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
     public async Task NoLawAboutBuyerRightsIsEverInTheBlock(SellerType seller)
     {
         var purchase = new CraCheckInput(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 10), seller, PaymentMethod.Cash);
-        foreach (var earlier in new[] { "can I reject a faulty car within 30 days of buying it from a dealer?", "what does CRA 2015 s.9 say?", "what is section 75?" })
+        foreach (var earlier in new[] { "can I reject a faulty car within 30 days of buying it from a dealer?", "what does CRA 2015 s.9 say?", "what is section 75?", "home delivery car broke down", "bought online, changed my mind", "can I hand my PCP car back early?", "the tyre has a lump, can I reject the car within 30 days?" })
         {
             foreach (var says in new[] { "is that right?", "how long do I have?", "is it safe?" })
             {

@@ -14,6 +14,9 @@ public static partial class HybridRrfRanker
     public const double MinimumLexicalScore = 2.0;
     public const double MinimumSemanticOnlyScore = 0.45;
 
+    /// <summary>The section with the right to a full refund that ends first when a car is faulty.</summary>
+    private const string ThirtyDays = "CRA 2015 s.22";
+
     [GeneratedRegex(@"[a-z0-9]+(?:\.[0-9]+)*", RegexOptions.CultureInvariant)]
     private static partial Regex TokenRegex();
 
@@ -47,6 +50,11 @@ public static partial class HybridRrfRanker
 
     [GeneratedRegex(@"\b(?:mot|advisor(?:y|ies)|fail(?:s|ed|ure)?|certificate|defects?|brakes?|discs?|drums?|wheels?|tyres?|tread|chassis|sills?|subframe|corrosion|corroded|rust(?:y|ed)?|dpf|exhaust|emissions?|smoke)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CarPartRegex();
+
+    // "Not on finance" and "I did not buy it online" say that a rule for that situation does not fit. Only words about buying
+    // can stand between, so "not happy, can I cancel?" still asks about cancelling.
+    [GeneratedRegex(@"(?:\b(?:not|never)|n['’]?t)\s+(?:(?:buy|buying|bought|order|ordered|pay|paying|paid|it|the|this|a|my|car|been|on|by|over|with|through|using|under)\s+)+(?:online|on-line|internet|website|app|(?:tele)?phone|finance|hp|pcp|pch|hire[\s-]+purchase|loan)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DenialRegex();
 
     private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
     {
@@ -93,8 +101,14 @@ public static partial class HybridRrfRanker
         var namesCategoryS = CategorySRegex().IsMatch(query);
         var queryTokens = Tokenize(OneSpelling.OfQuestion(query)).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
         var named = NamedReferences(query);
-        var matchableTokens = MatchableTokens(query, queryTokens, named);
+        // These help to find a passage, but they are not words of the question, so they do not count as such below.
+        var also = OneSpelling.AlsoAsks(query);
+        var matchableTokens = MatchableTokens(query, queryTokens, named).Concat(Tokenize(also)).Distinct(StringComparer.Ordinal).ToList();
         var queryTrigrams = BuildTrigramVector(OneSpelling.OfQuestion(query));
+
+        var notDenied = DenialRegex().Replace(query, " ");
+        var asked = $"{notDenied} {OneSpelling.AlsoAsks(notDenied)}";
+        var onlySecond = new HashSet<RagDocumentChunk>();
 
         var lexicalScored = corpus
             .Select((chunk, idx) =>
@@ -127,7 +141,7 @@ public static partial class HybridRrfRanker
         var lexicalMatchByIndex = lexicalScored.ToDictionary(x => x.Index, x => x);
         var semanticScoreByIndex = semanticScored.ToDictionary(x => x.Index, x => x.Score);
 
-        return corpus
+        var hits = corpus
             .Select((chunk, idx) =>
             {
                 var lexRank = lexicalRanks[idx];
@@ -141,7 +155,15 @@ public static partial class HybridRrfRanker
                     (lex.MatchedTokens == 1 &&
                      lex.MatchedSpecificToken &&
                      ((tokenCoverage >= 0.5 && lex.Score >= MinimumLexicalScore) || tokenCoverage >= 1.0));
-                var hasSignal = hasLexicalSignal || semScore >= MinimumSemanticOnlyScore;
+                // A right for one situation only, such as a car bought online, must not answer a question about a fault (#626).
+                var isAbout = chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(asked, chunk.OnlyFor) || IsNamed(query, chunk, named);
+                var mayAnswer = isAbout || ShortPart.HasOneOf(asked, chunk.SecondFor);
+                var hasSignal = mayAnswer && (hasLexicalSignal || semScore >= MinimumSemanticOnlyScore);
+                if (hasSignal && !isAbout)
+                {
+                    onlySecond.Add(chunk);
+                }
+
                 var rrf = hasSignal ? ComputeRrfScore(lexRank, semRank, rrfK) : 0.0;
 
                 return new RagSearchHit(
@@ -157,12 +179,58 @@ public static partial class HybridRrfRanker
             })
             .Where(h => h.Score > 0)
             // A section that the question names comes first, whatever the other words match.
-            .OrderByDescending(h => Tokenize(h.Chunk.SectionRef).Any(named.Contains))
+            .OrderByDescending(h => NamesSection(h.Chunk, named))
             .ThenByDescending(h => h.Score)
             .ThenBy(h => h.LexicalRank)
-            .Take(topK)
             .ToList();
+
+        // "Delivery" and "no fault" do not say how the person bought the car, so such a rule comes after another rule of law.
+        // With home delivery, or a wish to return the car, it also comes when no other rule of law fits.
+        var isHomeDelivery = ShortPart.HasOneOf(asked, ["distance delivery"]);
+        var isAtADistance = isHomeDelivery || ShortPart.HasOneOf(asked, ["at a distance"]);
+        var seconds = hits.Where(h => onlySecond.Contains(h.Chunk)).ToList();
+        hits.RemoveAll(h => onlySecond.Contains(h.Chunk));
+        if (isHomeDelivery || ShortPart.HasOneOf(asked, ["return"]) || (hits.Count > 0 && hits[0].Chunk.Collection == RagCollection.Statutes))
+        {
+            hits.InsertRange(Math.Min(1, hits.Count), seconds);
+        }
+
+        // The chat shows two. The 14 days of a car bought at a distance end before every other right, so they are one of them.
+        // For a fault, the 30-day right comes before them, or the best other rule when the question counts months.
+        if (named.Count == 0 && isAtADistance && hits.Find(h => h.Chunk.SecondFor.Count > 0) is { } note)
+        {
+            var namesAFault = OneSpelling.NamesAFault(notDenied);
+            var rule = (namesAFault && !OneSpelling.CountsMonths(notDenied) ? hits.Find(h => h.Chunk.SectionRef == ThirtyDays) : null)
+                ?? hits.Find(h => h != note && h.Chunk.Collection == RagCollection.Statutes);
+            if (rule is not null && (namesAFault || seconds.Contains(note)))
+            {
+                hits.Remove(rule);
+                hits.Remove(note);
+                hits.InsertRange(0, [rule, note]);
+            }
+            else if (hits.IndexOf(note) > 1)
+            {
+                hits.Remove(note);
+                hits.Insert(1, note);
+            }
+        }
+
+        return hits.Take(topK).ToList();
     }
+
+    private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);
+
+    /// <summary>The laws in our sources as people write them, by the short name that starts a section, such as "CCR 2013 reg.29".</summary>
+    private static readonly Dictionary<string, string[]> LawNames = new(StringComparer.Ordinal)
+    {
+        ["CCR"] = ["ccr", "consumer contracts regulations", "consumer contract regulations", "consumer contracts regs", "consumer contract regs"],
+        ["CCA"] = ["cca", "consumer credit act"],
+        ["CRA"] = ["cra", "consumer rights act"]
+    };
+
+    // The name of the law alone is enough, such as "What is the CCR 2013?" or "What are the Consumer Contracts Regulations?".
+    private static bool IsNamed(string query, RagDocumentChunk chunk, HashSet<string> named) =>
+        NamesSection(chunk, named) || (LawNames.TryGetValue(chunk.SectionRef.Split(' ')[0], out var names) && ShortPart.HasOneOf(query, names));
 
     private static (double Score, int MatchedTokens, bool MatchedSectionRef, bool MatchedSpecificToken) ScoreLexical(
         string rawQuery,

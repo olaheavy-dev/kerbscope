@@ -75,6 +75,12 @@ public sealed record ShortPart(string Title, IReadOnlyList<string> UseFor, strin
         bool Says(string word) => asked.Contains(Spaced(word), StringComparison.Ordinal);
     }
 
+    internal static bool HasOneOf(string question, IReadOnlyList<string> words)
+    {
+        var asked = Spaced(question);
+        return words.Any(word => asked.Contains(Spaced(word), StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// True when only something like "missing" ties the question to the passage, as in "my diesel is missing", which is an
     /// engine that runs badly. A word that we do not know can be the thing, as in "catalytic converter removed".

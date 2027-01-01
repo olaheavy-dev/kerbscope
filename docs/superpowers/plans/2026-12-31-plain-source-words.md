@@ -108,3 +108,34 @@ Search, against part 1: 39 of 49 in the first two, from 38, and 36 first, from 3
 | Do they need to replace all four injectors ... | s.100, write-offs | s.100 (the first is the same) |
 | The seller swears it has only ever done low miles ... | zones, write-offs | zones (the first is the same) |
 | They charged me for parts I did not ask for | Appendix A, write-offs | Appendix A (the first is the same) |
+
+## Part 3: the law and the finance rules, with #626
+
+The owner approved the main words of the ten passages, the line under the Consumer Rights Act, and the line on faults under sections 99 and 100, on 31 December 2026 ("Use them (Recommended)", "Yes, add it (Recommended)", "Use them all (Recommended)" and "Use both (Recommended)"). Optional sentences of the draft are not in.
+
+- **Only for (#626).** The right to cancel a car bought online, and what a person owes who ends the finance, came first for most questions about a fault. `Only for: word, word` under the heading of a passage leaves it out unless the question has one of the words, or names the section or its Act. Regulation 29 and sections 99 and 100 have it.
+- **The full texts** have the corrections that the check against legislation.gov.uk marked as real. Two points wait for a solicitor, so no text states a rule on them: cancelling a car that is on finance, and section 75 with hire purchase.
+- **Where they show.** A typed question about rights opens the card with four questions, a private sale gets a fixed text, and the other specialists leave out law for a buyer, because they do not know the seller. So today a chat answer shows none of these words, and none of the words on complaints: only `search_uk_knowledge` gives them. No journey can reach them, so pictures and unit tests cover them. Whether the card should show the rule too is a choice for the owner.
+- **Letters.** The finance letter goes to the finance company and says to send the dealer a copy, as the approved line does.
+
+- **A way to buy, not a word.** "I phoned the dealer to reject the car" does not say that the car was bought by phone. So a phone, an app or a website opens regulation 29 only beside a word about buying. "Delivery", "14 days" and "no fault" (`Second for:`) let it come second, after another rule of law. When the person did buy at a distance, or had the car delivered at home, it is always one of the two that show, because its 14 days end first. For a fault, section 22 comes before it, or section 19 when the question counts months. `EachWayToBuyAtADistanceFindsThe14Days`, `AFaultInACarBoughtAtADistanceFindsThe30DaysAndThenThe14`, `ACarWithNoFaultCanStillHaveThe14Days` and `AWordOfTheOnlineNoteDoesNotHideTheRulesOnFaults` test each word beside each other one.
+- **Section 24 has no "(see "the first 30 days")".** The approved draft has these words in brackets. The answer has no part or link with that name, so they point to nothing, and the sentence says the same without them.
+- **Contract hire (PCH)** is no hire purchase, so it does not open sections 99 and 100.
+- **"Not" and spellings.** "My car is not on finance" and "I did not buy it online" do not open those rules. `OneSpelling.cs` also reads "on-line", "telephone", "canceled", "hire-purchase", "credit-card" and "6-month" as one spelling each.
+
+Search, against part 2: 44 of 49 in the first two, from 39, and 42 first, from 36. 64 of the 478 questions change. Every question about a fault that had regulation 29 or section 99 or 100 first now has the Consumer Rights Act there, or a rule on the MOT. These are not better:
+
+| Question | Before | Now |
+| --- | --- | --- |
+| dealer says i have to use the warranty first, is that true? | s.24, tax | tax (worse) |
+| write a chaser, sent the first one two weeks ago ... | s.24, tax | tax (neither fits) |
+| bought the car a month ago and now its at the garage for a new turbo ... | reg.29, s.19 | s.24, s.19 (section 22 fits better) |
+| advert said it had heated seats ... where do i stand | nothing | s.24 (section 9 fits better) |
+| is 30 days counted from when i paid or when i picked it up | s.100 | s.75 (section 22 fits) |
+| Has the odometer been wound back? | nothing | s.22 (the records answer this, not a rule) |
+| how do i get my money back from the bank after a scam text | nothing | s.22 (does not fit) |
+| does that cover all of it | nothing | s.9 (no subject) |
+| Anything on the suspension that keeps coming up year after year? | 5.2.3, tax | tax, 5.2.3 (none fits) |
+| My dad bought a car and the dealer keeps fobbing him off ... | reg.29 | nothing |
+
+Not found yet: "who has to prove the fault", "deduction for miles I drove", "debit card", "chargeback", "VT my car", and a fault with no word such as "faulty" or "refund", for example "gearbox gone after 5 months".

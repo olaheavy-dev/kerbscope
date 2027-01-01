@@ -217,6 +217,17 @@ public sealed partial class ShortPartTests
     /// </summary>
     private static readonly Dictionary<string, string> Approved = new()
     {
+        ["CCA 1974 s.100, What you may owe"] = "9a9632a048855ca7",
+        ["CCA 1974 s.56, What the dealer told you"] = "338a30ae82105e6c",
+        ["CCA 1974 s.75, Paid by credit card"] = "5f453c4266c7546f",
+        ["CCA 1974 s.99, Ending the finance early"] = "288d69e41028e6a1",
+        ["CCR 2013 reg.29, Bought online or by phone"] = "72a21b88b76e73f5",
+        ["CRA 2015 s.19, Faults within six months"] = "45faca823d8ffb24",
+        ["CRA 2015 s.22, How long"] = "25ea76185258d7d3",
+        ["CRA 2015 s.22, If you ask for a repair"] = "fbec2c0693bd885c",
+        ["CRA 2015 s.23, Repair or replacement"] = "2619a1c656f73e42",
+        ["CRA 2015 s.24, After a repair that failed"] = "445c9fe7375899de",
+        ["CRA 2015 s.9, Satisfactory quality"] = "e1719c598f372ee4",
         ["MOT 1.1.14, Brake discs and drums"] = "374a1692a3c302af",
         ["MOT 5.2.3, Cuts in a tyre"] = "9032cf97929b45cc",
         ["MOT 5.2.3, Lumps, bulges and tears"] = "8e879d9f35cb4c16",
@@ -278,7 +289,9 @@ public sealed partial class ShortPartTests
                 ? "These rules are for England, Scotland and Wales. [Northern Ireland has different MOT rules.](https://www.nidirect.gov.uk/articles/after-mot-vehicle-test)"
                 : p.SectionRef == "PLAYBOOK-02"
                     ? "In Northern Ireland, ask [Consumerline](https://www.economy-ni.gov.uk/articles/consumerline-know-your-rights)."
-                    : null,
+                    : p.SectionRef.StartsWith("CRA 2015", StringComparison.Ordinal)
+                        ? "These rules cover the whole UK, but not a car from a private seller. On hire purchase or PCP, the finance company is responsible for the car's quality, so write to the finance company and to the dealer."
+                        : null,
             p.Where));
 
     /// <summary>25 mm is 10% of 250 mm, which the approved words work out for the reader.</summary>
@@ -290,7 +303,9 @@ public sealed partial class ShortPartTests
         {
             Assert.All(
                 Figure().Matches(x.Words).Select(m => m.Value).Except(WorkedOut),
-                figure => Assert.Contains(figure, x.Content, StringComparison.Ordinal));
+                figure => Assert.True(
+                    x.Content.Contains(figure, StringComparison.Ordinal) || (figure == "6" && (x.Content.Contains("six months", StringComparison.Ordinal) || x.Content.Contains("six-month", StringComparison.Ordinal))),
+                    $"{figure} is not in: {x.Content}"));
             if (x.Words.Contains("Dangerous", StringComparison.Ordinal))
             {
                 Assert.Contains("Dangerous", x.Content, StringComparison.Ordinal);
