@@ -23,7 +23,8 @@ public sealed class LangfuseTests
     private const string Question = "zzquestion81d4";
     private const string Reply = "zzreply55c0";
     private const string ErrorWords = "zzerror9ab2";
-    private const string AiKey = "made-up-ai-key";
+    // Not the start of a key in another test: NoPlateInLogsTests puts its own in a trace that every server here receives (#691).
+    private const string AiKey = "made-up-recorded-ai-key-3e6a";
     private const string SecretKey = "made-up-langfuse-key";
     private const string ProjectId = "made-up-project";
 
