@@ -30,7 +30,8 @@ group, as before, and it is the one check of this workflow that `main` requires.
   minute or two. GitHub runs 20 at the same time on the free plan
   (https://docs.github.com/en/actions/reference/limits). So even one run can wait a short time for a short job to
   end, and two runs at once wait for each other. If that costs more than the split saves, go back to 4: change the
-  rows in `ci.yml` and the number in the test "the workflow has six groups for each browser".
+  rows in `ci.yml` and the number in the test "the workflow has six groups for each browser". Since the plan for
+  [even groups](2027-01-01-even-browser-groups.md), also give `mk/ci.mk` a list of sizes for the new number of groups.
 
 ## Not in this step
 

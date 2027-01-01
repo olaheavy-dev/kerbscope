@@ -3,10 +3,11 @@
 import copy
 import itertools
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
-from check_ci import ON_MAIN, SUMS_UP, missing_parts, publishing_problems, read_workflows, summing_up_problems
+from check_ci import ON_MAIN, SUMS_UP, missing_parts, publishing_problems, read_workflows, summing_up_problems, weight_problems
 
 # What stands after "permissions:", with > for one more level of space.
 CAN_WRITE = [
@@ -176,6 +177,43 @@ class BrowserGroups(unittest.TestCase):
                     if rest:
                         self.assertEqual([wrong], missing_parts(rows("chrome", every, total) + rows("safari", rest, total)))
                     self.assertEqual([wrong], missing_parts(whole + rows("safari", [part], total)))
+
+    def test_group_sizes_of_the_wrong_length_or_none_are_found_for_any_number_of_groups(self):
+        def rows(total):
+            return "".join(f"          - {{ suite: {suite}, part: {part}/{total} }}\n" for suite in ("chrome", "safari") for part in range(1, total + 1))
+
+        def lists(total, safari):
+            return f"WEIGHTS_chrome_{total} := {':'.join(['7'] * total)}\nWEIGHTS_safari_{total} := {safari}\n"
+
+        for total in range(1, 10):
+            good = ":".join(str(number) for number in range(1, total + 1))
+            self.assertEqual([], weight_problems(rows(total), lists(total, good)), total)
+            wrong = [f"WEIGHTS_safari_{total} must be {total} whole numbers above 0 with a colon between them"]
+            for bad in (good + ":5", good[:-2] if total > 1 else "", good.replace("1", "0", 1), good + ":", good.replace("1", "1.5", 1), "x" + good):
+                with self.subTest(total=total, bad=bad):
+                    self.assertEqual(wrong, weight_problems(rows(total), lists(total, bad)))
+            none = [f"mk/ci.mk has no WEIGHTS_safari_{total} for the {total} parts of safari"]
+            self.assertEqual(none, weight_problems(rows(total), f"WEIGHTS_chrome_{total} := {':'.join(['7'] * total)}\n"))
+            self.assertEqual(none, weight_problems(rows(total), lists(total + 1, good + ":3").replace(f"chrome_{total + 1} := 7:", f"chrome_{total} := ")))
+
+    def test_the_group_sizes_in_the_make_file_fit_the_workflow(self):
+        root = Path(__file__).resolve().parent.parent
+        workflow = (root / ".github" / "workflows" / "ci.yml").read_text()
+        self.assertEqual([], weight_problems(workflow, (root / "mk" / "ci.mk").read_text()))
+
+    def test_make_hands_each_group_its_sizes(self):
+        root = Path(__file__).resolve().parent.parent
+        lists = dict(re.findall(r"^WEIGHTS_(\w+?)_6 := (\S+)$", (root / "mk" / "ci.mk").read_text(), re.MULTILINE))
+        self.assertEqual({"chrome", "safari"}, set(lists))
+        for suite, numbers in lists.items():
+            said = subprocess.run(
+                ["make", "--no-print-directory", "-n", "e2e-part", f"SUITE={suite}", "PART=2/6"],
+                cwd=root, capture_output=True, text=True, check=True,
+            ).stdout
+            run = [line for line in said.splitlines() if "e2e:docker" in line]
+            self.assertEqual(1, len(run), said)
+            self.assertTrue(run[0].startswith(f"PWTEST_SHARD_WEIGHTS={numbers} "), run[0])
+            self.assertIn("--shard=2/6", run[0])
 
     def test_the_workflow_has_six_groups_for_each_browser(self):
         workflow = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml").read_text()
