@@ -46,8 +46,8 @@ Our own files still go in `rag_document_versions`, because they are small.
 ### A. Read the recalls file with CsvHelper
 
 - `RecallCatalogue` reads with CsvHelper, and `ReadCsv` goes.
-- A new `RecallTexts` in Core gives one `RecallText` for each recall number: make, models, date, text, hash and kind. The card and the job share the tidying of DVSA's words.
-- The kind comes from the letters before the first `/`. The names of the kinds are checked in DVSA's own data guide. Letters that we do not know give the kind `Other`, and the recall still loads.
+- A new `RecallText` in Core gives one `RecallText` for each recall number: make, models, date, text, hash and kind. The card and the job share the tidying of DVSA's words.
+- The kind comes from the letters before the first `/`. We found no list of DVSA's letters, so the names of the kinds are ours, read from the makes under each. Letters that we do not know give the kind `Other`, and the recall still loads.
 - Two texts for one number are joined.
 - The separator is set to a comma, because CsvHelper 34 guesses it. We keep our own `Trim()`, because CsvHelper does not trim. Checked on the real file: all 18,041 rows, with the header, are the same as from our reader.
 
@@ -88,7 +88,7 @@ A service in `compose.production.yaml` that runs only when it is called, with th
 | Case | Test |
 | --- | --- |
 | CsvHelper reads the sample as our reader did, and quotes, line breaks in a field, a missing column and a cut file | `RecallCatalogueTests` |
-| One recall from many lines, two texts, each kind, letters that we do not know | `RecallTextsTests` |
+| One recall from many lines, two texts, each kind, letters that we do not know | `RecallTextTests` |
 | First run of the full size stays under the cap and fills both tables. A second run writes no passage, recall, document or vector, and makes no call | `IngestionTests`, stand-in counts calls |
 | The third batch fails: the live generation stays, saved recalls stay, the next run asks only for the rest | `IngestionTests` |
 | A reader during a run sees only the old generation | `IngestionTests` |
@@ -104,7 +104,7 @@ A service in `compose.production.yaml` that runs only when it is called, with th
 
 ## Measure before the pull request
 
-- The whole file through the old and the new reader: the same lines. By hand, because the file is not in the repository.
+- The whole file through the old and the new reader. Done on 1 January 2027, by hand, because the file is not in the repository: all 14,962 rows that the recall card keeps are the same, in 46 ms in place of 142 ms, with 31 MB in place of 33 MB allocated.
 - Memory and time of a full run in a container with the stand-in, and the size of the tables.
 
 ## Docs
