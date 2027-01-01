@@ -1,4 +1,5 @@
 using Kerbscope.Core.Rag;
+using Kerbscope.Core.Recalls;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -165,7 +166,7 @@ public sealed class RagTablesTests
 
     private static RagSourceRow Source(string id = "source", string licence = "OGL-3.0") => new()
     {
-        SourceId = id, Collection = RagCollection.MotManual, Kind = "file", Address = "https://www.gov.uk/", Licence = licence, State = "active", CheckEveryDays = 7
+        SourceId = id, Collection = RagCollection.MotManual, Kind = RagSourceKind.OwnFile, Address = "https://www.gov.uk/", Licence = licence, State = RagSourceState.Watched, CheckEveryDays = 7
     };
 
     private static RagChunkRow Passage(Guid version, int generation, string title, float first, float second, string section = "1.1.14") => new()
@@ -178,12 +179,12 @@ public sealed class RagTablesTests
 
     private static RagRecallChunkRow Recall(string number, float first, float second) => new()
     {
-        RecallNumber = number, SourceId = "source", Make = "FORD", Models = ["FIESTA"], LaunchedOn = new DateOnly(2020, 1, 1), Content = "c",
+        RecallNumber = number, SourceId = "source", Kind = RecallKind.Vehicle, Make = "FORD", Models = ["FIESTA"], LaunchedOn = new DateOnly(2020, 1, 1), Content = "c",
         ContentHash = "h", EmbeddingModel = "model", Embedding = Halves(first, second), IngestedAt = Now
     };
 
     /// <summary>A schema of its own with the migrated tables.</summary>
-    private sealed class Tables : IAsyncDisposable
+    internal sealed class Tables : IAsyncDisposable
     {
         private readonly string _schema = $"rag_{Guid.NewGuid():N}";
         public string Connection => TestDatabase.In(_schema).ConnectionString;

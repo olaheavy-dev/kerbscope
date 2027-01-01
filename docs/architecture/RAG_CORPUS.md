@@ -72,14 +72,14 @@ Blind fixed-token chunking breaks legal exceptions (for example, separating Cons
 
 ## 4. PostgreSQL 17 and `pgvector` Storage Contract
 
-The tables are made by a migration (#669) and are empty until the ingestion job of step 5 (#670). The model is in `RagTables.cs`, and the rights are in [DATABASE.md](../DATABASE.md#the-tables-of-the-new-search).
+The tables are made by a migration (#669), and [a job](#the-job-that-fills-the-tables) fills them (#670). The model is in `RagTables.cs`, and the rights are in [DATABASE.md](../DATABASE.md#the-tables-of-the-new-search).
 
 | Table | One row is | Notes |
 | :--- | :--- | :--- |
 | `rag_sources` | An official page, an Act or a file of ours | Its `licence` cannot be empty. `live_generation` says which generation of its passages people see, and is empty until the first is published |
-| `rag_document_versions` | A document as we fetched it | Never changed after it is written, so we can show what a source said on any day |
+| `rag_document_versions` | A file of ours, or a recall as it was before DVSA changed or removed it | Never changed after it is written. A text that comes back has one row, with the day we first had it. DVSA's whole file is not kept |
 | `rag_chunks` | One passage in one generation | A refresh writes a new generation beside the live one. The key of source, section and generation is unique |
-| `rag_recall_chunks` | One recall, by its number and the model of its vector | Changed in place. A new model gets its own rows beside the old ones. Its vector is half size, `halfvec(1536)` |
+| `rag_recall_chunks` | One recall, by its number and the model of its vector | Changed in place. `kind` says if it is about a vehicle, a motorcycle, a tyre and so on, from the letters of its number (`RecallKind`). A new model gets its own rows beside the old ones. Its vector is half size, `halfvec(1536)` |
 | `rag_embedding_cache` | A vector that we paid for, by the hash of its text and the model | Texts of ours only, never a person's question |
 | `rag_ingestion_runs` | One look at one source | What it added, changed and removed, and any problem |
 
@@ -104,6 +104,32 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 | `embedding` | `vector(1536)` | With an HNSW index for the cosine (`vector_cosine_ops`) |
 | `search_words` | `tsvector` | Made by PostgreSQL from the section, the title and the search text, with a GIN index |
 | `ingested_at` | `timestamptz` | When it was written |
+
+### The job that fills the tables
+
+`dotnet Kerbscope.Api.dll ingest` reads our passages and DVSA's recalls, asks OpenAI for a vector for each new or changed text, writes the tables and ends. It gives 0 when every source is as it should be, and 1 when not. `RagIngestion.cs` has the rules.
+
+| Command | What it does |
+| :--- | :--- |
+| `ingest` | Our passages, and DVSA's file from its website |
+| `ingest --only passages` | Our passages only |
+| `ingest --recalls-file <path>` | Our passages, and a copy of DVSA's file that a person downloaded, because DVSA can refuse a program (#693) |
+
+| Setting | What it is |
+| :--- | :--- |
+| `ConnectionStrings__kerbscope` | The database, with [the job's own login](../DATABASE.md#the-tables-of-the-new-search) |
+| `Embeddings__ApiKey` | The key of OpenAI. **Each run with new texts costs money** |
+| `Embeddings__RunLimitPounds` | The most that one run may cost, 20p if it is not set. A call that could pass it is not made |
+| `Embeddings__Address` | OpenAI's address, `https://api.openai.com/v1` if it is not set |
+
+- **A run that is repeated** writes nothing but the line that it ran, and calls nobody. A run that failed carries on from what was saved. Only a batch of recalls that was paid for and could not be written is paid for again.
+- **Our files:** one that is gone is no longer found. When one cannot be read, two have the same source, or there are none, no source is taken away.
+- **People see a new generation of passages at once or not at all.** The one before stays, to go back to.
+- **One run at a time.** Another one says so and ends with 1.
+- **A recalls file is refused** with fewer than 8,000 recalls, with a tenth fewer than the table, or when its newest recall is older than the newest in the table. Days still to come do not count. The table then stays as it is. So when DVSA takes its newest recall back, files are refused until the next one comes. **Download a file by hand just before you use it:** one that is a little older, with the same newest day, is not noticed.
+- **`rag_ingestion_runs`** has a line for each source in each run. One that still says `Running` the day after was cut off.
+
+Measured on 1 January 2027 with DVSA's file of that day and a stand-in for OpenAI, in a container with 2 processors and 256 MB: the first run took 61 seconds and at most 217 MB, and a run with nothing new took 1 second and 126 MB. The first run also fitted in 192 MB. `rag_recall_chunks` then has 77 MB, 36 of them for its indexes. OpenAI itself takes longer to answer than the stand-in.
 
 ## 5. Hybrid Retrieval and Citation Contract
 
