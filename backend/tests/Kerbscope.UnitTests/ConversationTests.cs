@@ -411,7 +411,7 @@ public sealed partial class ConversationTests
     [InlineData("is YP17\nKRI ok")]
     [InlineData("is YP17<>KRI ok")]
     [InlineData("is YP\u200B17KRI ok")]
-    [InlineData("Is LD21 VWI better than A123 BCD?")]
+    [InlineData("Is LD21 VWI better than A123 BCI?")]
     [InlineData("is abz 1234 or abc 123d ok")]
     // The words end in the middle of the plate if they are cut before they are cleaned.
     [InlineData("PAD LD21 VWI")]
@@ -423,12 +423,27 @@ public sealed partial class ConversationTests
         await chat.AskAsync(new AgentRunRequest("is it?", Fiesta, History: [new(words, HelpTopic.History)]));
 
         Assert.Equal(2, chat.Ai!.Sent.Count);
-        Assert.All([.. chat.Ai.Sent, .. chat.Log], text =>
-        {
-            var plain = string.Concat(text.Where(char.IsLetterOrDigit)).ToUpperInvariant();
-            Assert.All(["YP17", "LD21", "A123", "ABZ1234", "ABC123"], part => Assert.DoesNotContain(part, plain, StringComparison.Ordinal));
-        });
+        Assert.All([.. chat.Ai.Sent, .. chat.Log], text => Assert.Empty(PiecesOfPlates(text)));
     }
+
+    /// <summary>A run id holds "a123" by chance now and then (#690). A plate beside it is still found.</summary>
+    [Theory]
+    [InlineData("run f4ba4ca1231c4d06a7f38f65576abc12 ended", 0)]
+    [InlineData("run f4ba4ca1-231c-4d06-a7f3-8f65576abc12 ended", 0)]
+    [InlineData("run f4ba4ca1231c4d06a7f38f65576abc12 for A123 BCI", 1)]
+    [InlineData("run f4ba4ca1-231c-4d06-a7f3-8f65576abc12 for a-1 2 3", 1)]
+    public void ARunIdIsNoPlate_AndAPlateBesideItIsFound(string text, int pieces) => Assert.Equal(pieces, PiecesOfPlates(text).Count());
+
+    private static readonly string[] PlateStarts = ["YP17", "LD21", "A123", "ABZ1234", "ABC123"];
+
+    private static IEnumerable<string> PiecesOfPlates(string text)
+    {
+        var plain = string.Concat(RunIds().Replace(text, "|").Where(char.IsLetterOrDigit)).ToUpperInvariant();
+        return PlateStarts.Where(part => plain.Contains(part, StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex("\\b[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}\\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RunIds();
 
     [Fact]
     public async Task ALongQuestionIsCutAndTooManyAreRefusedForFree()
