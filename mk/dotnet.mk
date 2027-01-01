@@ -6,7 +6,7 @@ FAST_CHECKS += check-fast-dotnet
 
 .PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-embeddings-paid dev-aspire ratings
 
-dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + Dashboard)
+dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + the pages on http://localhost:3000 + Dashboard)
 	dotnet run --project backend/src/Kerbscope.AppHost/Kerbscope.AppHost.csproj
 
 build-backend: ## Build the .NET 11 backend solution
