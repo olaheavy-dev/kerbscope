@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "./when-stuck";
 
 // The button that explains a word (#374), in Chromium here and in WebKit through playwright.safari.config.ts.
 // WCAG 2.2, 1.4.13: https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html

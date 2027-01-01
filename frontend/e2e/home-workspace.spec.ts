@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "./when-stuck";
 
 // The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
 test.beforeEach(({ page }) =>

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./when-stuck";
 
 // No backend runs here. A question that reaches the assistant fails the test.
 test.beforeEach(async ({ page }) => {

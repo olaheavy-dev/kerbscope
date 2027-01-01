@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./when-stuck";
 
 const BOX = "Ask a question, or type a number plate";
 

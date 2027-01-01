@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./when-stuck";
 
 const recall = (number: number, more: object = {}) => ({
   number: `R/2021/32${number}`,

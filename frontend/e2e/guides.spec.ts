@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./when-stuck";
 
 const LIST = "/guides";
 const GUIDE = "/guides/what-each-mot-result-means";

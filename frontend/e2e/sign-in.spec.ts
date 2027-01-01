@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./when-stuck";
 
 import { listen, send, startWeb } from "../own-servers";
 import { car } from "../src/lib/reportCard/testing/cars";

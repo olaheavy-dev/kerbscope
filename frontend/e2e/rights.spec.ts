@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect, test } from "./when-stuck";
 
 const REPORT = {
   tier: "SixMonthRepairOrReplace",

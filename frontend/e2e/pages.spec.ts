@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./when-stuck";
 
 import { loadPicturesBelow } from "./late-pictures";
 import { wholeWindow } from "./whole-window";

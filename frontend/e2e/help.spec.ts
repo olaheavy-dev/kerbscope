@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./when-stuck";
 import { car, motTest } from "../src/lib/reportCard/testing/cars";
 
 // "Talk to a person" (#286), closed under a car and open after a rights answer. The answers are prepared.

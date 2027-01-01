@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "./when-stuck";
 
 import type { FinanceReport } from "../src/lib/finance/financeForm";
 import { PCP, PCP_TYPED, STATES } from "../src/lib/finance/testing/reports";

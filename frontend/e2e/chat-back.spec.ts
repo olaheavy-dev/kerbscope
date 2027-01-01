@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect, test } from "./when-stuck";
 
 import { car } from "../src/lib/reportCard/testing/cars";
 

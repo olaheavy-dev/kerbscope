@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Runs ReSharper's free command-line checks on the C# code and fails on any warning.
-# Build the solution first. NuGet downloads the tool the first time; nothing is added to the repository.
+# Build the solution first, in Release. NuGet downloads the tool the first time; nothing is added to the repository.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# ReSharper reads the build and makes none. With no fresh build it finds nothing, which proves nothing (#646).
+python3 -I tools/check_release_build.py
 
 # This script is in no project, so nothing else would notice that it no longer compiles.
 dotnet build tools/similar-cars.cs --verbosity quiet --nologo

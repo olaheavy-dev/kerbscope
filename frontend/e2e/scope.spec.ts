@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "./when-stuck";
 
 import { PCP, PCP_TYPED } from "../src/lib/finance/testing/reports";
 import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing, SKY } from "./drawings";

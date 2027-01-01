@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./when-stuck";
 
 // The production server's real responses, not just the config: the proxy's CSP and next.config's
 // headers both arrive, on prerendered pages and on the 404.

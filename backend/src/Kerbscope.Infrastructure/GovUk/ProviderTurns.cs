@@ -118,10 +118,19 @@ public sealed class ProviderTurns(
                 }
             }
 
-            if (isInLine && await _turns.WaitAsync(LongestWait, ct))
+            if (isInLine)
             {
+                // The longest wait runs on the shared clock, like the rest of a turn.
+                using var tooLong = new CancellationTokenSource(LongestWait, _clock);
+                using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, tooLong.Token);
+                await _turns.WaitAsync(either.Token);
                 return;
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // The person left, or else the wait was too long.
+            ct.ThrowIfCancellationRequested();
         }
         finally
         {
