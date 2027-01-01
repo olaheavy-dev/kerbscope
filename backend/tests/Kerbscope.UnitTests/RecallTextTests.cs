@@ -42,7 +42,7 @@ public sealed class RecallTextTests
     [InlineData("RPT/2018/001", RecallKind.LightTrailer)]
     [InlineData("RPC/2018/001", RecallKind.Bicycle)]
     [InlineData("RX/2018/001", RecallKind.Other)]
-    [InlineData("2018", RecallKind.Other)]
+    [InlineData("R", RecallKind.Other)]
     public void Keeps_every_kind(string number, RecallKind kind) => Assert.Equal(kind, Assert.Single(Read(Line(number))).Kind);
 
     [Fact]
@@ -55,10 +55,40 @@ public sealed class RecallTextTests
             "Risk of fire. The pump, \"new\" type, may leak. Replace the pump.",
             Assert.Single(Read(Line(defect: "\"The pump, \"\"new\"\" type,\r\nmay leak\""))).Words);
 
-    /// <summary>Other separators than a comma can stand more often in a text.</summary>
+    /// <summary>CsvHelper takes the character that stands equally often on the most lines, and here that is ";".</summary>
     [Fact]
-    public void Does_not_guess_the_separator() =>
-        Assert.Equal(2, Read(Line("R/1", defect: "a;b;c;d;e;f;g;h;i;j;k;l;m;n;o;p;q"), Line("R/2", defect: "a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q")).Count);
+    public void Does_not_guess_the_separator()
+    {
+        // The last fields can be missing, so the number of commas differs.
+        string[] lines = [.. Enumerable.Range(1, 3).Select(missing => string.Join(',', Line($"R/{missing}", defect: "a; b").Split(',')[..^missing]))];
+        var file = string.Join('\n', [Header.Replace("Manufacturer Ref", "Manufacturer; Ref", StringComparison.Ordinal), .. lines]);
+
+        Assert.Equal(3, RecallText.ReadAll(new StringReader(file)).Count);
+    }
+
+    /// <summary>A soft hyphen does not count when words are sorted by language, so the file would decide the order.</summary>
+    [Fact]
+    public void Another_order_of_the_lines_is_not_a_change()
+    {
+        string[] lines =
+        [
+            Line("R/1a", "FORD", "KA", "05/05/2018", "the pump\u00AD may leak"),
+            Line("R/1A", "FORD LTD", "FIESTA", "04/05/2018", "the pump may leak")
+        ];
+
+        var (one, other) = (Assert.Single(Read(lines)), Assert.Single(Read([.. lines.Reverse()])));
+
+        Assert.Equal((one.Number, one.Make, one.LaunchedOn, one.Words), (other.Number, other.Make, other.LaunchedOn, other.Words));
+        Assert.Equal(one.Models, other.Models);
+    }
+
+    [Fact]
+    public void Reads_a_last_line_that_was_cut_off()
+    {
+        var recalls = Read(Line("R/1"), "05/05/2018,R/2,FORD");
+
+        Assert.Equal(("R/2", ""), (recalls[1].Number, recalls[1].Words));
+    }
 
     [Theory]
     [InlineData("")]

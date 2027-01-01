@@ -36,7 +36,7 @@ public enum RecallKind
 public static class RecallKinds
 {
     /// <summary>Letters that we do not know are <see cref="RecallKind.Other"/>, so a new kind is never taken for a car.</summary>
-    public static RecallKind Of(string number) => number.Split('/')[0].ToUpperInvariant() switch
+    public static RecallKind Of(string number) => number.Split('/') is not [var letters, _, ..] ? RecallKind.Other : letters.ToUpperInvariant() switch
     {
         "R" => RecallKind.Vehicle,
         "RM" => RecallKind.Motorcycle,
@@ -65,37 +65,41 @@ public sealed record RecallText(
             // Without these, nobody could find the recall at DVSA.
             if (line.Number.Length == 0 || line.Make.Length == 0 || line.LaunchedOn is not { } launchedOn) continue;
 
-            if (!recalls.TryGetValue(line.Number, out var recall))
-            {
-                recalls[line.Number] = recall = new Parts(line.Number, line.Make.ToUpperInvariant(), launchedOn);
-            }
-
+            if (!recalls.TryGetValue(line.Number, out var recall)) recalls[line.Number] = recall = new Parts();
+            recall.Numbers.Add(line.Number);
+            recall.Makes.Add(line.Make.ToUpperInvariant());
+            recall.Days.Add(launchedOn);
             if (line.Model.Length > 0) recall.Models.Add(line.Model.ToUpperInvariant());
-            // The same words stand on most lines of a recall, so they are tidied once.
-            var words = (line.Concern, line.Defect, line.Remedy);
-            if (!recall.Words.Contains(words)) recall.Words.Add(words);
+            recall.Words.Add([line.Concern, line.Defect, line.Remedy]);
         }
 
         if (recalls.Count == 0) throw new InvalidDataException("The recall file has no recalls.");
         return [.. recalls.Values.Select(recall => recall.Join())];
     }
 
-    private sealed record Parts(string Number, string Make, DateOnly LaunchedOn)
+    /// <summary>Everything is sorted by its characters, so another order of the lines is not a change.</summary>
+    private sealed class Parts
     {
-        /// <summary>In order of name, so another order of the lines is not a change.</summary>
+        public SortedSet<string> Numbers { get; } = new(StringComparer.Ordinal);
+
+        public SortedSet<string> Makes { get; } = new(StringComparer.Ordinal);
+
+        public SortedSet<DateOnly> Days { get; } = [];
+
         public SortedSet<string> Models { get; } = new(StringComparer.Ordinal);
 
-        public List<(string Concern, string Defect, string Remedy)> Words { get; } = [];
+        /// <summary>The same words stand on most lines of a recall, and are kept once.</summary>
+        public SortedSet<string[]> Words { get; } = new(Comparer<string[]>.Create((one, other) =>
+            one.Zip(other, string.CompareOrdinal).FirstOrDefault(order => order != 0)));
 
         public RecallText Join() => new(
-            Number,
-            RecallKinds.Of(Number),
-            Make,
+            Numbers.Min!,
+            RecallKinds.Of(Numbers.Min!),
+            Makes.Min!,
             [.. Models],
-            LaunchedOn,
+            Days.Min,
             string.Join(' ', Words
-                .Order()
-                .SelectMany(words => new[] { words.Concern, words.Defect, words.Remedy })
+                .SelectMany(words => words)
                 .Select(RecallWords.Tidy)
                 .Where(words => words.Length > 0)
                 .Distinct(StringComparer.Ordinal)));

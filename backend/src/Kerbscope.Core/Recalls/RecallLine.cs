@@ -32,8 +32,8 @@ internal sealed record RecallLine(
 
         while (file.Read())
         {
-            // A line that was cut off has fewer fields. CsvHelper does not trim every kind of space, and Trim does.
-            string Field(int column) => at[column] < file.FieldCount ? file.GetString(at[column]).Trim() : string.Empty;
+            // A line that was cut off has fewer fields, and CsvHelper gives those as empty.
+            string Field(int column) => file.GetString(at[column]).Trim();
 
             yield return new RecallLine(
                 Field(0), ReadDate(Field(1)), Field(2), Field(3), Field(4), Field(5), Field(6), Field(7), ReadDate(Field(8)), ReadDate(Field(9)));
