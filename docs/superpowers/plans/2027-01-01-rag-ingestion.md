@@ -16,9 +16,10 @@ DVSA's file of 1 January 2027, 7,857,796 bytes:
 | Two makes or two dates for one number | None. 2 numbers have two texts |
 | Text of one recall | 331 characters in the middle, 2,303 at most |
 | All texts, each once | About 3.1 million characters, so about 0.8 million tokens, at 4 characters a token (an estimate) |
-| Cost of the first load | About $0.10, or 8p before VAT, at $0.13 for a million tokens |
 | Days in 2026 with a new recall | 192, with 430 recalls |
 | The file when packed small | 2.2 MB |
+
+What it costs to run is in `olaheavy-dev/kerbscope-business#3`.
 
 Our 20 passages are 10 files with 36,815 bytes.
 
@@ -73,7 +74,7 @@ A service in `compose.production.yaml` that runs only when it is called, with th
 ## Rules
 
 - **Licence:** only `OGL-3.0` and `kerbscope-curated`. Any other stops that source before anything is sent.
-- **Cap:** 20p for a run, more than twice the first load. Before each call the job keeps back one token for each byte, which is always more than the call can cost. After the call it counts the tokens that OpenAI reports instead. A call that could pass the cap is not made, what is saved stays, and the run ends with 1. The next run carries on.
+- **Cap:** a limit in pounds for each run, as a setting. Before each call the job keeps back one token for each byte, which is always more than the call can cost. After the call it counts the tokens that OpenAI reports instead. A call that could pass the cap is not made, what is saved stays, and the run ends with 1. The next run carries on.
 - **No second try:** OpenAI's client tries again up to three times by default, so this is set to 0. A failed call ends that source's run.
 - **Model:** `text-embedding-3-large`, with `Dimensions` set to 1,536. Its default is 3,072, which the column refuses.
 - **A short recalls file is refused:** fewer than 15,000 lines, fewer than 9 in 10 of the recalls in the table for this model, or a newest recall that is older than the newest in the table, which an old download would have.
