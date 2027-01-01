@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./when-stuck";
 
 import { bonnetOnPage } from "../journeys/paint-pixels";
 import { wholeWindow } from "./whole-window";

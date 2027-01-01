@@ -144,6 +144,14 @@ public sealed class ProviderTurnsTests
             Lines.Add(formatter(state, exception));
     }
 
+    /// <summary>
+    /// For a wait that needs a turn. The clock here never ends a wait by itself, so a turn that was lost would leave the test waiting
+    /// for ever. Like the limit in <see cref="UntilAsync"/>, this one only ends a test that has a fault.
+    /// </summary>
+    private static Task<T> Soon<T>(Task<T> task) => task.WaitAsync(TimeSpan.FromMinutes(2));
+
+    private static Task Soon(Task task) => task.WaitAsync(TimeSpan.FromMinutes(2));
+
     private static Task<HttpResponseMessage> Ok() => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
 
     private static Func<Task<HttpResponseMessage>> SlowDown(int? seconds) => () =>
@@ -196,7 +204,7 @@ public sealed class ProviderTurnsTests
                 $"pair {pair} arrived and its two turns began to rest");
         }
 
-        await Task.WhenAll(sent);
+        await Soon(Task.WhenAll(sent));
         var times = arrived.Order().ToList();
         Assert.Equal(6, times.Count);
         for (var i = 2; i < times.Count; i++)
@@ -219,15 +227,15 @@ public sealed class ProviderTurnsTests
         Assert.False(waiting.IsCompleted);
 
         clock.Advance(TimeSpan.FromTicks(1));
-        var error = await Assert.ThrowsAsync<ProviderException>(() => waiting);
+        var error = await Assert.ThrowsAsync<ProviderException>(() => Soon(waiting));
         Assert.Equal(ProviderFailure.Busy, error.Failure);
         Assert.Equal(ProviderTurns.LongestWait, error.RetryAfter);
 
         // The person who gave up left the line, and the turn comes back after its rest.
         answer.SetResult(new HttpResponseMessage(HttpStatusCode.OK));
-        await sent;
+        await Soon(sent);
         clock.Advance(ProviderTurns.Rest);
-        await turns.SendAsync(Ok, CancellationToken.None);
+        await Soon(turns.SendAsync(Ok, CancellationToken.None));
     }
 
     [Fact]
@@ -253,9 +261,9 @@ public sealed class ProviderTurnsTests
         var next = turns.SendAsync(Ok, CancellationToken.None);
         Assert.False(next.IsCompleted);
         answer.SetResult(new HttpResponseMessage(HttpStatusCode.OK));
-        await Task.WhenAll(sent);
+        await Soon(Task.WhenAll(sent));
         clock.Advance(ProviderTurns.Rest);
-        await next;
+        await Soon(next);
     }
 
     [Theory]
@@ -303,12 +311,27 @@ public sealed class ProviderTurnsTests
 
         first.SetResult(await SlowDown(30)());
         second.SetResult(await SlowDown(1)());
-        await Task.WhenAll(sent);
+        await Soon(Task.WhenAll(sent));
         clock.Advance(ProviderTurns.Rest);
 
-        var error = await Assert.ThrowsAsync<ProviderException>(() => waiting);
+        var error = await Assert.ThrowsAsync<ProviderException>(() => Soon(waiting));
         Assert.Equal(ProviderFailure.RateLimited, error.Failure);
         Assert.InRange(error.RetryAfter!.Value.TotalSeconds, 20, 30);
+
+        // The person who was stopped gave the turn back: after the pause, two can be sent at once again.
+        clock.Advance(TimeSpan.FromSeconds(30));
+        var calls = 0;
+        var held = new TaskCompletionSource<HttpResponseMessage>();
+        var two = Enumerable.Range(0, 2).Select(_ => turns.SendAsync(
+            () =>
+            {
+                calls++;
+                return held.Task;
+            },
+            CancellationToken.None)).ToList();
+        Assert.Equal(2, calls);
+        held.SetResult(new HttpResponseMessage(HttpStatusCode.OK));
+        await Soon(Task.WhenAll(two));
     }
 
     [Fact]
@@ -325,14 +348,14 @@ public sealed class ProviderTurnsTests
         }
 
         clock.Advance(TimeSpan.FromHours(1));
-        await turns.SendAsync(Ok, CancellationToken.None);
+        await Soon(turns.SendAsync(Ok, CancellationToken.None));
         Assert.Equal(
             ["DVLA told us to slow down. No requests for 30 seconds.",
              "DVLA requests on 2026-12-26: 2 sent, 6 asked for in the busiest second (the limit is 3), 0 waited, 4 refused."],
             log.Lines);
 
         clock.Advance(TimeSpan.FromHours(24));
-        await turns.SendAsync(Ok, CancellationToken.None);
+        await Soon(turns.SendAsync(Ok, CancellationToken.None));
         Assert.StartsWith("DVLA requests on 2026-12-26: 3 sent", log.Lines[2], StringComparison.Ordinal);
 
         turns.Dispose();

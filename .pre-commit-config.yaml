@@ -59,6 +59,15 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+      # Kerbscope (#646): GitHub runs this check, and the quick checks do not. It builds first, so it runs only
+      # for a push that changes C#.
+      - id: inspect-backend
+        name: the C# check with ReSharper, for a push with C# changes
+        entry: make inspect-backend
+        language: system
+        pass_filenames: false
+        files: ^(backend/.*\.(cs|csproj|slnx|props|targets|editorconfig|DotSettings)|tools/.*\.cs|tools/(inspect-backend\.sh|check_release_build\.py)|global\.json)$
+        stages: [pre-push]
       - id: staged-plates
         name: no real-looking number plate in the files
         entry: python3 tools/check_plates.py

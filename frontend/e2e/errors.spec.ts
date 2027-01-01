@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "./when-stuck";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 

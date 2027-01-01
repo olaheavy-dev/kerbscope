@@ -22,6 +22,23 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // Its `test` reports what a page did when a test ran out of time (#621). Playwright's own `test` says nothing.
+    files: ["e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              message: 'Import from "./when-stuck", which has the same names.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
     // Defaults of eslint-config-next.
     ".next/**",

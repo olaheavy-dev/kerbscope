@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect, test } from "./when-stuck";
 
 // The same few moves in many orders (#526). After each one:
 // the view matches the address, a press on a card's link adds its card, the chat never has two steps in a row,

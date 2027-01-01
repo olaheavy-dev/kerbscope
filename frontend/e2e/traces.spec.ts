@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./when-stuck";
 import type { IncomingHttpHeaders } from "node:http";
 
 import { type Call, freePort, listen, send, startWeb } from "../own-servers";

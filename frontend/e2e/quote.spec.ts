@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect, test } from "./when-stuck";
 import { car, motTest } from "../src/lib/reportCard/testing/cars";
 
 const WRONG_TOTAL = {

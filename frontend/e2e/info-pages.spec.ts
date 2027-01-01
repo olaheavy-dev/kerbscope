@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./when-stuck";
 
 for (const path of ["/about", "/privacy"]) {
   test(`${path} fits a small phone, with large text too`, async ({ page }) => {

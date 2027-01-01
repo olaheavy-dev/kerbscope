@@ -57,6 +57,7 @@ inspect-backend: build-backend ## Run ReSharper's checks on the C# code; any war
 	fi
 
 check-dotnet: build-backend test-backend inspect-backend ## Run full .NET 11 backend checks
+	@python3 -B -m unittest discover -q -s tools -p test_check_release_build.py
 
 check-fast-dotnet: ## Quick .NET 11 check for pre-push and stop hooks
 	@python3 -B -m unittest discover -q -s tools -p test_check_release_build.py

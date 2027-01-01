@@ -62,6 +62,23 @@ class ReleaseBuild(unittest.TestCase):
         self.write("src/App/App.csproj", "<Project><!-- changed --></Project>")
         self.assertEqual(["App was built before src/App/App.csproj changed."], self.found())
 
+    def test_a_feature_file_changed_after_the_build_is_named(self) -> None:
+        self.write("src/App/Features/Audit.feature", "Feature: Audit")
+        self.assertEqual(["App was built before src/App/Features/Audit.feature changed."], self.found())
+
+    def test_the_code_that_a_debug_build_makes_from_a_feature_does_not_count(self) -> None:
+        self.write("src/App/Features/Audit.feature.cs", "class MadeByAnyBuild;")
+        self.assertEqual([], self.found())
+
+    def test_settings_for_all_projects_changed_after_the_build_name_every_project(self) -> None:
+        for name in ("Directory.Build.props", "Directory.Packages.props"):
+            with self.subTest(name):
+                self.write(name, "<Project />")
+                self.assertEqual(
+                    [f"App was built before {name} changed.", f"Lib was built before {name} changed."], self.found()
+                )
+                (self.backend / name).unlink()
+
     def test_a_new_build_clears_it(self) -> None:
         self.write("src/App/Code.cs", "class Changed;")
         self.write("src/App/bin/Release/net11.0/App.dll", "built again")

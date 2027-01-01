@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./when-stuck";
 import { contrast, TEXT } from "../src/styles/contrast";
 
 // Only solid colours are supported. If the design changes, fail rather than guess.
