@@ -59,4 +59,37 @@ public static class RagQuestions
 
         return new(total, first, firstTwo, wrongShown);
     }
+
+    /// <summary>The ids of the questions that <paramref name="before"/> answers in the first two and <paramref name="after"/> does not.</summary>
+    public static async Task<IReadOnlyList<string>> LostAsync(
+        IEnumerable<RagQuestion> questions,
+        Func<RagQuestion, Task<IReadOnlyList<string>>> before,
+        Func<RagQuestion, Task<IReadOnlyList<string>>> after)
+    {
+        var lost = new List<string>();
+        foreach (var question in questions)
+        {
+            if ((await ScoreAsync([question], before)).FirstTwo > (await ScoreAsync([question], after)).FirstTwo)
+            {
+                lost.Add(question.Id);
+            }
+        }
+
+        return lost;
+    }
+
+    /// <summary>How alike two questions are, from 0 to 1, by the groups of three characters that they share.</summary>
+    public static double Likeness(RagQuestion one, RagQuestion other)
+    {
+        HashSet<string> a = Groups(one), b = Groups(other);
+        return 2.0 * a.Intersect(b).Count() / Math.Max(1, a.Count + b.Count);
+    }
+
+    private static HashSet<string> Groups(RagQuestion question)
+    {
+        var text = $"{question.Earlier} {question.Question}".Replace("'", "", StringComparison.Ordinal).ToUpperInvariant();
+        var plain = string.Join(' ', string.Concat(text.Select(c => char.IsAsciiLetterOrDigit(c) ? c : ' '))
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return [.. Enumerable.Range(0, Math.Max(0, plain.Length - 2)).Select(i => plain.Substring(i, 3))];
+    }
 }

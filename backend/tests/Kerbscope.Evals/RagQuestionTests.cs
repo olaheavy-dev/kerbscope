@@ -18,7 +18,7 @@ public sealed partial class RagQuestionTests(ITestOutputHelper output)
         var heldBack = RagQuestions.Load(RagQuestions.HeldBack);
         var all = tuning.Concat(heldBack).ToList();
 
-        Assert.Equal([("follow", 12), ("none", 10), ("recall", 6), ("rule", 62), ("unclear", 13)], Mix(tuning));
+        Assert.Equal([("follow", 11), ("none", 6), ("recall", 4), ("rule", 47), ("unclear", 10)], Mix(tuning));
         Assert.Equal([("follow", 24), ("none", 20), ("recall", 10), ("rule", 100), ("unclear", 15)], Mix(heldBack));
         Assert.Distinct(all.Select(q => q.Id));
         Assert.Distinct(all.Select(q => $"{q.Earlier}|{q.Question}".ToUpperInvariant())
@@ -37,7 +37,33 @@ public sealed partial class RagQuestionTests(ITestOutputHelper output)
             // A mistyped passage would look like a search mistake for ever, and a new passage needs its questions.
             var rules = RagQuestions.Load(set).Where(q => q.Kind == "rule").SelectMany(q => q.Expected);
             Assert.Equal(passages, rules.Distinct().Order(StringComparer.Ordinal));
+            Assert.All(RagQuestions.Load(set), q => Assert.True(q.Expected.All(passages.Contains), q.Id));
         }
+    }
+
+    /// <summary>A twin in the tuning set would tune the search on a held-back question.</summary>
+    [Fact]
+    public void NoTuningQuestion_IsNearlyAHeldBackOne()
+    {
+        var heldBack = RagQuestions.Load(RagQuestions.HeldBack);
+
+        var twins = RagQuestions.Load(RagQuestions.Tuning)
+            .SelectMany(t => heldBack.Where(h => RagQuestions.Likeness(t, h) >= 0.55).Select(h => $"{t.Id} and {h.Id}"));
+
+        Assert.Empty(twins);
+    }
+
+    [Fact]
+    public async Task Lost_NamesAQuestion_EvenWhenAnotherIsWon()
+    {
+        RagQuestion[] questions = [new("lost", "rule", null, "a", ["A"]), new("won", "rule", null, "b", ["B"])];
+
+        var lost = await RagQuestions.LostAsync(
+            questions,
+            _ => Task.FromResult<IReadOnlyList<string>>(["A"]),
+            _ => Task.FromResult<IReadOnlyList<string>>(["X", "B"]));
+
+        Assert.Equal(["lost"], lost);
     }
 
     [Fact]
@@ -55,11 +81,11 @@ public sealed partial class RagQuestionTests(ITestOutputHelper output)
     /// The held-back set prints totals only, so that nobody tunes a search on it.
     /// </summary>
     [Theory]
-    [InlineData(RagQuestions.Tuning, "rule", 36, 41, 16)]
-    [InlineData(RagQuestions.Tuning, "follow", 2, 2, 3)]
-    [InlineData(RagQuestions.Tuning, "none", 0, 0, 4)]
+    [InlineData(RagQuestions.Tuning, "rule", 26, 29, 14)]
+    [InlineData(RagQuestions.Tuning, "follow", 2, 2, 2)]
+    [InlineData(RagQuestions.Tuning, "none", 0, 0, 3)]
     [InlineData(RagQuestions.Tuning, "unclear", 0, 0, 3)]
-    [InlineData(RagQuestions.HeldBack, "rule", 56, 65, 23)]
+    [InlineData(RagQuestions.HeldBack, "rule", 57, 66, 22)]
     [InlineData(RagQuestions.HeldBack, "follow", 7, 7, 7)]
     [InlineData(RagQuestions.HeldBack, "none", 0, 0, 11)]
     [InlineData(RagQuestions.HeldBack, "unclear", 0, 0, 1)]
