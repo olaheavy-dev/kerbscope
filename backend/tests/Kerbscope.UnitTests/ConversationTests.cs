@@ -434,10 +434,12 @@ public sealed partial class ConversationTests
     [InlineData("run f4ba4ca1-231c-4d06-a7f3-8f65576abc12 for a-1 2 3", 1)]
     public void ARunIdIsNoPlate_AndAPlateBesideItIsFound(string text, int pieces) => Assert.Equal(pieces, PiecesOfPlates(text).Count());
 
+    private static readonly string[] PlateStarts = ["YP17", "LD21", "A123", "ABZ1234", "ABC123"];
+
     private static IEnumerable<string> PiecesOfPlates(string text)
     {
         var plain = string.Concat(RunIds().Replace(text, "|").Where(char.IsLetterOrDigit)).ToUpperInvariant();
-        return new[] { "YP17", "LD21", "A123", "ABZ1234", "ABC123" }.Where(part => plain.Contains(part, StringComparison.Ordinal));
+        return PlateStarts.Where(part => plain.Contains(part, StringComparison.Ordinal));
     }
 
     [GeneratedRegex("\\b[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}\\b", RegexOptions.IgnoreCase)]
