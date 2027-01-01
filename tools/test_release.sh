@@ -38,9 +38,9 @@ for fails in "" yes; do
   MISSING="" INGEST_FAILS="$fails" tools/release.sh 2>"$work/output"
   diff -u - "$CALLS" <<'EXPECTED'
 compose run --rm kerbscope-migrate
-compose run --rm kerbscope-ingest --only passages
 compose up --detach --wait --no-deps kerbscope-api
 compose up --detach --wait --no-deps kerbscope-web
+compose run --rm kerbscope-ingest --only passages
 EXPECTED
-  [ -z "$fails" ] || grep -Fq "The release goes on" "$work/output"
+  [ -z "$fails" ] || grep -Fq "The release is online" "$work/output"
 done

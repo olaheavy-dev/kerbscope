@@ -314,8 +314,8 @@ def ingest_problems(live: Live, sql: Callable[[str], subprocess.CompletedProcess
 
     problems = []
     code, said = ingest("--only", "passages")
-    if code or "so it did nothing" not in said:
-        problems.append(f"without its files, the search's job does not say that it did nothing: {code} {said}")
+    if code or "it is off" not in said:
+        problems.append(f"without its files, the search's job does not say that it is off: {code} {said}")
 
     rights = next(block for block in re.findall(r"```sql\n(.*?)```", (ROOT / "docs/DATABASE.md").read_text(), re.DOTALL) if "CREATE ROLE <ingestion_role>" in block)
     for name, value in {"<database>": "postgres", "<ingestion_role>": "kerbscope_ingest", "<ingestion_password>": live.marker}.items():
@@ -330,6 +330,12 @@ def ingest_problems(live: Live, sql: Callable[[str], subprocess.CompletedProcess
         file.chmod(0o644)
         files[name] = str(file)
 
+    # One file without the other is a mistake, and a timer must not stay green.
+    for name, file in files.items():
+        code, said = ingest("--only", "passages", **{name: file})
+        if code != 1 or "so it did nothing" not in said:
+            problems.append(f"with only {name}, the search's job does not fail: {code} {said}")
+
     # A file of recalls that a person downloaded comes in as input, so the server needs no folder for it.
     code, said = ingest("--recalls-file", "/dev/stdin", **files)
     runs = sql("SELECT count(*) FROM rag_ingestion_runs WHERE result = 'Failed' AND problem = 'OpenAI gave no answer.'").stdout.strip()
@@ -339,7 +345,7 @@ def ingest_problems(live: Live, sql: Callable[[str], subprocess.CompletedProcess
         problems.append(f"the search's job does not read a file of recalls from its input: {said}")
     if live.marker in said:
         problems.append("the search's job writes a password or a key")
-    if (released := live.release(**files)).returncode or "The release goes on" not in released.stderr:
+    if (released := live.release(**files)).returncode or "The release is online" not in released.stderr:
         problems.append(f"a release stops when the search's job fails:\n{released.stderr[-1500:]}")
     return problems
 

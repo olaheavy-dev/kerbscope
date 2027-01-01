@@ -54,6 +54,17 @@ public sealed class CappedEmbeddingGeneratorTests
     }
 
     [Fact]
+    public async Task An_answer_that_never_comes_is_named_and_counts_in_full()
+    {
+        using var service = new Service { IsSilent = true };
+        using var capped = service.Capped(limit: 10);
+
+        var error = await Assert.ThrowsAsync<IngestionException>(() => capped.GenerateAsync(["12345"]));
+
+        Assert.Equal(("OpenAI gave no answer in time.", 5m), (error.Message, capped.SpentPounds));
+    }
+
+    [Fact]
     public async Task Asks_for_the_model_and_the_size_of_the_trial()
     {
         using var service = new Service();
@@ -71,6 +82,7 @@ public sealed class CappedEmbeddingGeneratorTests
     private sealed class Service : HttpMessageHandler
     {
         public List<(string Address, string? Key, JsonElement Body)> Requests { get; } = [];
+        public bool IsSilent { get; init; }
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
 
         public CappedEmbeddingGenerator Capped(decimal limit, decimal dollarsPerPound = 1) =>
@@ -80,6 +92,7 @@ public sealed class CappedEmbeddingGeneratorTests
         {
             var body = JsonElement.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
             Requests.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString(), body));
+            if (IsSilent) throw new TaskCanceledException();
             // OpenAI's client asks for the numbers as bytes in base64.
             var numbers = Convert.ToBase64String([.. BitConverter.GetBytes(0.5f), .. BitConverter.GetBytes(-0.25f)]);
             var data = body.GetProperty("input").EnumerateArray().Select((_, index) => new { @object = "embedding", index, embedding = numbers });

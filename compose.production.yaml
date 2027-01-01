@@ -70,9 +70,14 @@ services:
       - bash
       - -c
       - |
+        cd /run/secrets
+        if [ ! -s ConnectionStrings__kerbscope ] && [ ! -s Embeddings__ApiKey ]; then
+          echo "This job has no login and no key, so it is off and did nothing."; exit 0
+        fi
         for name in ConnectionStrings__kerbscope Embeddings__ApiKey; do
-          [ -s "/run/secrets/$$name" ] || { echo "No $$name for this job, so it did nothing."; exit 0; }
+          [ -s "$$name" ] || { echo "No $$name for this job, so it did nothing." >&2; exit 1; }
         done
+        cd /app
         exec dotnet Kerbscope.Api.dll ingest "$$@"
       - kerbscope-ingest
     environment:

@@ -44,11 +44,11 @@ export KERBSCOPE_INGEST_KEY_FILE=/folder/with/the/key/files/Embeddings__ApiKey
 
 The first is the database with [the job's own role](../DATABASE.md#the-tables-of-the-new-search), and the second is its key of OpenAI. No other service gets them. **With both files, each run with new texts costs money,** up to the limit of the job.
 
-- **Our own passages:** `tools/release.sh` brings them up to date in each release. When that fails, it says so and the release goes on, because people still find the passages from before.
-- **All sources, with DVSA's recalls:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest`. A timer on the server runs it each day, with the same settings as a release.
+- **Our own passages:** `tools/release.sh` brings them up to date in each release. This comes last, when the new site answers. When it fails, the release says so and is good all the same, because people still find the passages from before.
+- **All sources, with DVSA's recalls:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest`. A timer on the server runs it each day. **It must read the same settings as the release, with the two image lines.** With an older image it would put the older passages back.
 - **A recalls file that a person downloaded,** when DVSA refuses the server (#693): `docker compose -f compose.production.yaml run --rm -T kerbscope-ingest --recalls-file /dev/stdin < RecallsFile.csv`. Download it just before.
 
-The job ends with 0 when every source is as it should be, and with 1 when not. Its 256 MB come on top of the other services while it runs.
+The job ends with 0 when every source is as it should be, and with 1 when not. With neither of its two files it is off and ends with 0. With only one of them it ends with 1. Its 256 MB come on top of the other services while it runs.
 
 ## Records of AI calls
 
@@ -101,7 +101,7 @@ With sign-in on, the API also writes three warnings from `Microsoft.AspNetCore.D
    tools/release.sh
    ```
 
-   The script downloads the images, runs `kerbscope-migrate` with the owner's login, brings [our passages for the search](#the-job-that-fills-the-search) up to date, and replaces the servers. If the database step fails, it says why, nothing is replaced, and the release that was running goes on answering. **Do not use `docker compose up` for a release:** it takes the old servers away before the database step runs, so a wrong password or a database fault would stop the site. Run one release at a time, because two at the same moment can clash on a container's name. While the servers are replaced, the site does not answer for a few seconds.
+   The script downloads the images, runs `kerbscope-migrate` with the owner's login, replaces the servers, and then brings [our passages for the search](#the-job-that-fills-the-search) up to date. If the database step fails, it says why, nothing is replaced, and the release that was running goes on answering. **Do not use `docker compose up` for a release:** it takes the old servers away before the database step runs, so a wrong password or a database fault would stop the site. Run one release at a time, because two at the same moment can clash on a container's name. While the servers are replaced, the site does not answer for a few seconds.
 3. **The first release, and one that adds a table, has two steps more.** The app's role needs rights on tables that exist. The release that brings the tables of the new search (#669) also needs the `vector` extension first: [add it once](../DATABASE.md#before-a-release), or the next command stops with an error and changes nothing. Then run `tools/release.sh tables`, which changes only the tables. Then run the SQL in [The database](../DATABASE.md#the-apps-role), and then `tools/release.sh`. A later release needs only the lines of the SQL for its new table.
 
    **A release that needs a new right on a table that is there:** give the right first, as the database's owner, and then run `tools/release.sh`. A server without it does not start, and the old one is gone by then. The release that brings deleting saved cars (#565) needs this once: `GRANT DELETE ON public.vehicle_case_files TO <app_role>;`. The one that deletes one conversation (#587) needs `GRANT DELETE ON public.vehicle_case_runs TO <app_role>;` ([The database](../DATABASE.md#the-apps-role)).
