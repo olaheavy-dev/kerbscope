@@ -550,7 +550,7 @@ public sealed partial class KerbscopeAgentHarness(
         var mayFind = agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
             ? !request.RecallQuestion
             : agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId && request.CraInput?.SellerType == SellerType.Dealer;
-        var found = finder is not null && mayFind && dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message)
+        var chosenByAi = finder is not null && mayFind && dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message)
             && effectiveSet.Contains("search_uk_knowledge")
             ? await finder.FindAsync(
                 new(request, facts,
@@ -563,17 +563,17 @@ public sealed partial class KerbscopeAgentHarness(
         var mayShowEarlier = request.Follows is not null && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId && !request.RecallQuestion
             && !ASubjectCameBetween(request);
         var namesNothing = mayShowEarlier && QuestionSubject.OnlyAsksAboutThat(request.Message, afterAFaultCode);
-        if (found is not null)
+        if (chosenByAi is not null)
         {
-            earlierFact = found.Earlier;
-            foreach (var lookup in found.Lookups)
+            earlierFact = chosenByAi.Earlier;
+            foreach (var lookup in chosenByAi.Lookups)
             {
                 await AddReceiptAsync(lookup.Tool, lookup.Succeeded, lookup.Summary);
             }
 
-            retrievedPassages.AddRange(found.Guides);
-            citations.AddRange(found.Guides.Select(guide => guide.Citation).Where(citation => citations.All(c => c.SectionRef != citation.SectionRef)));
-            if (found is { Shown: [], Earlier: null })
+            retrievedPassages.AddRange(chosenByAi.Guides);
+            citations.AddRange(chosenByAi.Guides.Select(guide => guide.Citation).Where(citation => citations.All(c => c.SectionRef != citation.SectionRef)));
+            if (chosenByAi is { Shown: [], Earlier: null })
             {
                 knowledgeSearchedWithoutHits = true;
                 // The AI never saw the law that this route may not show. Today the person is then asked who sold the car.
@@ -586,7 +586,7 @@ public sealed partial class KerbscopeAgentHarness(
             earlierFact = await FindEarlierFactAsync(request.Follows!, comesFirst: true);
         }
 
-        if (found is null && earlierFact is null && dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message))
+        if (chosenByAi is null && earlierFact is null && dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message))
         {
             // A letter prints its sources, so it keeps to the person's own words.
             var written = isLetter ? null : request.SearchText;
@@ -740,7 +740,7 @@ public sealed partial class KerbscopeAgentHarness(
         {
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
-                MissingRightsDetailsMessage, "missing-cra-input") with { Found = found };
+                MissingRightsDetailsMessage, "missing-cra-input") with { Found = chosenByAi };
         }
 
         // 4. Require at least one successful evidence receipt before declaring Completed
@@ -752,7 +752,7 @@ public sealed partial class KerbscopeAgentHarness(
                 : "Kerbscope could not find a checked answer to this question.";
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
-                unavailableMessage) with { Found = found };
+                unavailableMessage) with { Found = chosenByAi };
         }
 
         // 5. Advocate Letter Drafter: synthesize reviewable letter text from verified evidence
@@ -780,9 +780,9 @@ public sealed partial class KerbscopeAgentHarness(
         IReadOnlyList<AnswerFact> shown = sellerStatus == SellerStatus.Unclear ? []
             : checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts)
             : [.. sources.Take(1)];
-        if (found is not null)
+        if (chosenByAi is not null)
         {
-            shown = found.Shown;
+            shown = chosenByAi.Shown;
             finalSummary = AnswerFacts.JoinRecorded("\n", earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
         }
         else if (earlierFact is { ComesFirst: true })
@@ -793,16 +793,16 @@ public sealed partial class KerbscopeAgentHarness(
             finalSummary = AnswerFacts.JoinRecorded("\n", earlierFact.Words, FactSelection.Join(shown));
         }
 
-        var synthesisMode = found is null ? "deterministic-fallback" : "llm-anthropic";
-        var modelId = found?.ModelId;
-        var verification = new AnswerVerificationResult(true, found is null ? "deterministic-tool-summary" : "facts-selected");
+        var synthesisMode = chosenByAi is null ? "deterministic-fallback" : "llm-anthropic";
+        var modelId = chosenByAi?.ModelId;
+        var verification = new AnswerVerificationResult(true, chosenByAi is null ? "deterministic-tool-summary" : "facts-selected");
 
         string? unusableReply = null;
 
         // A letter's text is fixed, so ordering adds nothing to it.
         AnswerFact[] offered = [.. checkedFacts, .. sources];
         if (chatClient is not null &&
-            found is null &&
+            chosenByAi is null &&
             earlierFact is not { ComesFirst: true } &&
             dealerRemediesAllowed &&
             agent.Id != KerbscopeAgentCatalog.AdvocateLetterDrafterId &&
@@ -873,7 +873,7 @@ public sealed partial class KerbscopeAgentHarness(
             GoesOnFrom = earlierFact is { ComesFirst: true } ? earlierFact.Number : null,
             Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
             UnusableReply = unusableReply,
-            Found = found,
+            Found = chosenByAi,
             MustShow = [.. checkedFacts.Where(fact => fact.AlwaysShow).Select(fact => fact.Id)]
         };
     }

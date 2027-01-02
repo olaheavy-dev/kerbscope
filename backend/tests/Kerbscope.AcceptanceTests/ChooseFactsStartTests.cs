@@ -1,6 +1,5 @@
 using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 

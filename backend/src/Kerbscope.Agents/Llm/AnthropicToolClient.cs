@@ -66,7 +66,7 @@ public sealed class AnthropicToolClient(HttpClient httpClient, LlmOptions llm) :
     private static Exception Ours(AnthropicException error) => error switch
     {
         AnthropicApiException refused => new HttpRequestException("Anthropic answered with an error.", null, refused.StatusCode),
-        AnthropicIOException when ((Exception)error).InnerException is HttpRequestException lost =>
+        AnthropicIOException when error.InnerException is HttpRequestException lost =>
             new HttpRequestException(lost.HttpRequestError, "The connection to Anthropic failed."),
         _ => new InvalidOperationException($"Anthropic's reply could not be read ({error.GetType().Name}).")
     };

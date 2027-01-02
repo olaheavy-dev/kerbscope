@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
-using Kerbscope.Core.Models;
 using Kerbscope.MCP;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;

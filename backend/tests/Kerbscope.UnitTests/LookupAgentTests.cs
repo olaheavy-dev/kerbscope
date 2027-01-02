@@ -10,8 +10,6 @@ using Kerbscope.Infrastructure.GovUk;
 using Kerbscope.Infrastructure.Persistence;
 using Kerbscope.Infrastructure.Providers;
 using Kerbscope.Infrastructure.Rag;
-using Kerbscope.MCP;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kerbscope.UnitTests;

@@ -1,5 +1,4 @@
 using Kerbscope.Agents.Harness;
-using Kerbscope.Core.Models;
 using Kerbscope.MCP;
 using static System.FormattableString;
 
