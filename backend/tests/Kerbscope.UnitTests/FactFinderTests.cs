@@ -436,11 +436,11 @@ public sealed class FactFinderTests
         Assert.DoesNotContain("mot.latest", chat.Ai.Sent, StringComparison.Ordinal);
     }
 
-    /// <summary>A limit or a switched-off tool of ours is nothing to tell somebody who asked about something else.</summary>
+    /// <summary>That our own time ran out is nothing to tell somebody who asked about something else.</summary>
     [Fact]
-    public async Task AFollowUpCalledOffTopic_ThatCannotBeLookedUp_GetsTheShortReply()
+    public async Task AFollowUpCalledOffTopic_WhenTheRunTakesTooLong_GetsTheShortReply()
     {
-        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)]), new McpOptions { AllowedTools = [] }) { Specialist = SpecialistChooser.OffTopicId };
+        var chat = new Chat(_ => "SLOW", mostSeconds: 1) { Specialist = SpecialistChooser.OffTopicId };
 
         var result = await chat.AskAsync("so is that ok", [Lump], "YP17 KRI");
 
@@ -629,12 +629,13 @@ public sealed class FactFinderTests
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
 
-        public Chat(Func<string, string>? reply, McpOptions? allowed = null, string? searches = null, bool isSlow = false)
+        public Chat(Func<string, string>? reply, McpOptions? allowed = null, string? searches = null, bool isSlow = false, int? mostSeconds = null)
         {
             Ai = new(this, reply, searches);
             var clock = new FixedClock();
             var cars = new MockVehicleDataProvider(clock);
             var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions { ChooseWith = reply is null ? ChooseFactsWith.Steps : ChooseFactsWith.FoundGuides }, new DvlaVesOptions(), new DvsaMotOptions());
+            limits.MaximumRunDurationSeconds = mostSeconds ?? limits.MaximumRunDurationSeconds;
             Data = new(cars, cars, dvla, dvsa, new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")), clock);
             var harness = new KerbscopeAgentHarness(
                 limits, allowed ?? new McpOptions(), Data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
