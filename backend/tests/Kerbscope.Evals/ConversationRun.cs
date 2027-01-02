@@ -72,7 +72,10 @@ public sealed record ConversationRunResult(IReadOnlyList<DriverReply> Replies, i
 /// <param name="WrongUnder">Those of them where it is only a closed row under the answer. The answer itself is the one with no link.</param>
 /// <param name="AtStake">Follow-ups that need a fault code or a guide. The others need nothing, or only the records of the open car.</param>
 /// <param name="Failed">Those of them whose answer does not show all that it needs, and every message with a mistaken link, but for a closed row.</param>
-/// <param name="WrongAbove">Follow-ups whose right earlier fact is only a closed row, under a guide that the answer does not need.</param>
+/// <param name="WrongAbove">
+/// Follow-ups that need something and whose answer shows only guides about something else: what it needs is in a closed row
+/// under them, or nowhere. It does not look at the order of a wrong guide and a right one in the same answer.
+/// </param>
 /// <param name="TimedOut">Messages that took too long twice. They count as wrong, never as a right or a lost link.</param>
 /// <param name="TimedOutAtStake">Those of them that depend on the link, so they are in <paramref name="Failed"/> too.</param>
 public sealed record ConversationScore(
@@ -224,11 +227,8 @@ public static class ConversationRun
             followUps.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)),
             rows.Count(row => row.Reply.Place == EarlierPlace.First && IsMistaken(row.Reply, row.Messages)),
             rows.Count(row => row.Reply.Place == EarlierPlace.Under && IsMistaken(row.Reply, row.Messages)),
-            followUps.Count(row => row.Reply.Place == EarlierPlace.Under && !IsMistaken(row.Reply, row.Messages) && HasOnlyOtherGuides(row)));
-
-        // A fact id is no section. An answer that also shows a guide that it needs is not counted.
-        static bool HasOnlyOtherGuides((DriverReply Reply, IReadOnlyList<DriverMessage> Messages) row) =>
-            row.Reply.Guides.Count > 0 && !row.Reply.Guides.Any(Label(row).Needs.Contains);
+            followUps.Count(row => row.Reply.Place != EarlierPlace.First && Label(row).Needs.Count > 0 && row.Reply.Guides.Count > 0
+                && !row.Reply.Facts.Concat(row.Reply.Guides).Any(Label(row).Needs.Contains)));
 
         static DriverMessage Label((DriverReply Reply, IReadOnlyList<DriverMessage> Messages) row) => row.Messages[row.Reply.Number - 1];
     }
@@ -268,11 +268,13 @@ public static class ConversationRun
         report.Add($"Right links by the AI: {score.RightLinks} of {score.Messages}, and {score.RightFollowUpLinks} of the {score.FollowUps} follow-ups.");
         report.Add($"Lost subjects: {score.Lost} of {score.FollowUps} follow-ups. The AI linked {score.LostByOurCode} of them right, and our code did not use the link.");
         report.Add($"Mistaken links that reached an answer: {score.Mistaken}. The wrong fact came first in {score.WrongFirst}, and stood in a closed row in {score.WrongUnder}.");
-        report.Add($"Follow-ups whose right earlier fact stood under a guide that they did not need: {score.WrongAbove}.");
+        report.Add($"Follow-ups that showed only guides about something else, above what they needed or without it: {score.WrongAbove}.");
         report.Add($"Needed facts that did not show: {score.MissingFacts} of {score.Needed}.");
         report.Add($"Messages that took too long twice: {score.TimedOut}, and {score.TimedOutAtStake} of them depend on the link.");
         report.Add($"Failed: {score.Failed}. {score.AtStake} follow-ups depend on the link.");
-        report.Add($"RESULT: {Advice(score)}");
+        report.Add(run.Replies.Any(reply => reply.Written is not null)
+            ? "RESULT: compare it with the run without rewriting."
+            : $"RESULT: {Advice(score)}");
         return new(report, null);
     }
 

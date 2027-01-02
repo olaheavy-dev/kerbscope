@@ -74,6 +74,6 @@ Prices are in `AiPrice`: Haiku 5.5 takes $0.10 for a million tokens in, at $1.31
 
 ## Not in this change
 
-- **The paid part of #283.** It is ready and not run ([plan](2026-12-31-whole-conversations.md)). The tests show what the AI is sent and what our code does with its choice. They do not show how well the real AI chooses.
+- **The paid part of #283.** It ran on 2 January 2027 ([result](../../evals/2027-01-02-rewriting.md), [plan](2026-12-31-whole-conversations.md)). The tests show what the AI is sent and what our code does with its choice. They do not show how well the real AI chooses.
 - **"The case page lists saved runs" in #63.** That page is gone (#61).
 - **A price for a repair.** Kerbscope has no source for one. A question about the cost opens the quote check for that car, as it does today.

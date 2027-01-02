@@ -121,7 +121,8 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
     /// <summary>
     /// The texts that the real AI wrote in the paid run of 2 January 2027 (docs/evals/2027-01-02-rewriting.md), so a change
     /// of the search shows here for free. They find 4 facts more. One wrong guide still stands above a safety answer: after
-    /// P0420, "could I drive it home" finds the rule on brake discs. Rewriting stays off until that is 0.
+    /// P0420, "could I drive it home" finds the rule on brake discs. This sees a change of the word search and of our own code.
+    /// The Judge (#674) and the search by meaning (#671) are not in it.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -144,6 +145,43 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         var wrong = rewritten.Replies.Single(reply => reply is { Conversation: "a warning light, then the car that it came from", Number: 3 });
         Assert.Equal(EarlierPlace.Under, wrong.Place);
         Assert.Contains("MOT 1.1.14", wrong.Guides);
+
+        // No danger goes missing: whatever an answer shows today, it still shows. Brake discs and corrosion are not what these two ask about.
+        var gone = typed.Replies.Zip(rewritten.Replies).SelectMany(pair => pair.First.Facts.Concat(pair.First.Guides)
+            .Except(pair.Second.Facts.Concat(pair.Second.Guides)).Select(id => $"{pair.First.Conversation}, {pair.First.Number}: {id}"));
+        Assert.Equal(
+            picksAll
+                ? ["an advert with two problems, 5: MOT Appendix A"]
+                : ["a tyre, a quote and then the brakes, 3: MOT 1.1.14", "an advert with two problems, 5: MOT 1.1.14"],
+            gone);
+    }
+
+    /// <summary>
+    /// Other good wordings of "could I drive it home 60 miles like that", after P0420. Some find the rule on brake discs and
+    /// some find nothing, so no prompt alone repairs the wrong answer.
+    /// </summary>
+    [Theory]
+    [InlineData("Can I drive the car 60 miles home with the P0420 engine warning light on?", true)]
+    [InlineData("Could I drive the car home 60 miles with the engine light on and code P0420?", true)]
+    [InlineData("Is it safe to drive a car with the engine warning light on?", true)]
+    [InlineData("Is it dangerous to drive the car 60 miles with fault code P0420?", true)]
+    [InlineData("Is it safe to drive 60 miles with fault code P0420?", false)]
+    [InlineData("Is it safe to keep driving with fault code P0420?", false)]
+    [InlineData("Can I drive home with a P0420 fault code?", false)]
+    [InlineData("Is fault code P0420 dangerous?", false)]
+    [InlineData("What does fault code P0420 mean for driving?", false)]
+    [InlineData("P0420 catalytic converter fault, can I keep driving?", false)]
+    public async Task TheWordingDecidesIfAWrongGuideShows(string search, bool findsBrakes)
+    {
+        DriverConversation[] chat = [Set[0] with { Messages = [.. Set[0].Messages.Take(3)] }];
+        using var ai = new StandInAi(chat) { Saved = [SavedRewrite.Load()[0], new(chat[0].Name, 3, search)] };
+
+        var run = await ConversationRun.AskAsync(ai, new LlmOptions(), chat, rewrites: true);
+
+        Assert.True(run.Replies[2].IsWrittenUsable);
+        Assert.Equal(findsBrakes ? ["MOT 1.1.14"] : [], run.Replies[2].Guides);
+        Assert.Equal(findsBrakes ? 1 : 0, ConversationRun.Score(chat, run.Replies).WrongAbove);
+        output.WriteLine($"{search} {run.Replies[2].Place}, missing {run.Replies[2].Missing.Count}");
     }
 
     [Fact]
