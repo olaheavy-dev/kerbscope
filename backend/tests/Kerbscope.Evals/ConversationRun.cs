@@ -38,10 +38,12 @@ public sealed record DriverMessage(
 /// <param name="Used">The message that the app then used. 0 for none: the AI linked none, or our code did not use it.</param>
 /// <param name="Place">Where the earlier fact stands (#590): first, or closed under an answer.</param>
 /// <param name="Missing">What the answer needed and did not show.</param>
+/// <param name="Written">The question as the AI wrote it out again (#673). Null when it was not asked to, or linked none.</param>
+/// <param name="IsWrittenUsable">It passed our check. A letter, or an answer that is only the earlier fact, searches for no text all the same.</param>
 /// <param name="TimedOut">Both tries took too long. The message counts as failed.</param>
 public sealed record DriverReply(
     string Conversation, int Number, string Topic, int Linked, int Used, IReadOnlyList<string> Missing, bool TimedOut = false,
-    EarlierPlace Place = EarlierPlace.None);
+    EarlierPlace Place = EarlierPlace.None, string? Written = null, bool IsWrittenUsable = false);
 
 public enum EarlierPlace
 {
@@ -95,13 +97,15 @@ public static class ConversationRun
         ?? throw new InvalidOperationException("whole.json is empty.");
 
     /// <param name="timeout">For the choice of a specialist. The app's own limit when none is given.</param>
+    /// <param name="rewrites">As the setting AgentHarness:RewriteFollowUps (#673).</param>
     public static async Task<ConversationRunResult> AskAsync(
         IChatClient ai,
         LlmOptions llm,
         IReadOnlyList<DriverConversation> conversations,
         decimal limitPounds = LimitPounds,
         TimeSpan? timeout = null,
-        TimeSpan? retryWait = null)
+        TimeSpan? retryWait = null,
+        bool rewrites = false)
     {
         var (meter, spentSoFar) = PaidRun.Metered(ai, llm, limitPounds);
         var replies = new List<DriverReply>();
@@ -125,7 +129,7 @@ public static class ConversationRun
                 for (var isRetry = false; ; isRetry = true)
                 {
                     var both = new EachCall(meter);
-                    var result = await FactRun.App(both, llm, both, timeout).RunAsync(request);
+                    var result = await FactRun.App(both, llm, both, timeout, rewrites).RunAsync(request);
                     calls += both.Calls.Count;
                     // A reply that the model refused or did not finish is its own answer, and a wrong one.
                     if (both.Calls.Select(call => call.Error).FirstOrDefault(fault => fault is not null && !PaidRun.IsModelStop(fault)) is { } error)
@@ -150,14 +154,19 @@ public static class ConversationRun
 
                     var goesOnFrom = result.GoesOnFrom is { } from ? numbers[from - 1] : 0;
                     var used = result.Earlier is { } earlier ? numbers[earlier.Number - 1] : goesOnFrom;
+                    var link = LinkIn(both.Calls.FirstOrDefault()?.Reply);
+                    var isLinked = link >= 1 && link <= numbers.Length;
+                    var written = rewrites && isLinked ? WrittenIn(both.Calls.FirstOrDefault()?.Reply) : null;
                     replies.Add(new(
                         conversation.Name,
                         asked.Count + 1,
                         TopicOf(result),
-                        LinkIn(both.Calls.FirstOrDefault()?.Reply) is var link && link >= 1 && link <= numbers.Length ? numbers[link - 1] : 0,
+                        isLinked ? numbers[link - 1] : 0,
                         used,
                         [.. message.Needs.Where(need => !IsShown(need, result))],
-                        Place: result.Earlier is null ? EarlierPlace.None : result.Earlier.ComesFirst ? EarlierPlace.First : EarlierPlace.Under));
+                        Place: result.Earlier is null ? EarlierPlace.None : result.Earlier.ComesFirst ? EarlierPlace.First : EarlierPlace.Under,
+                        Written: written,
+                        IsWrittenUsable: SpecialistChooser.UsableSearchText(written, request) is not null));
                     if (result.Status == AgentRunStatuses.Greeting
                         || (message.Car is null && result.Status == AgentRunStatuses.EvidenceUnavailable && result.Handoff.ToAgentId == KerbscopeAgentCatalog.MotHistoryAnalystId))
                     {
@@ -221,7 +230,8 @@ public static class ConversationRun
                 IsMistaken(reply, messages) ? $"used message {reply.Used}{(reply.Place switch { EarlierPlace.First => ", first", EarlierPlace.Under => ", in a closed row", _ => "" })}" : null,
                 reply.Missing.Count == 0 ? null : $"does not show {string.Join(", ", reply.Missing)}"
             ];
-            return $"{reply.Conversation}, {reply.Number}: \"{label.Says}\" {(wrong.All(w => w is null) ? "right" : string.Join("; ", wrong.OfType<string>()))}.";
+            return $"{reply.Conversation}, {reply.Number}: \"{label.Says}\" {(wrong.All(w => w is null) ? "right" : string.Join("; ", wrong.OfType<string>()))}."
+                + (reply.Written is null ? "" : $" The AI wrote \"{reply.Written}\"{(reply.IsWrittenUsable ? "" : ", REFUSED by our check")}.");
         }));
         if (!run.IsValid)
         {
@@ -229,6 +239,11 @@ public static class ConversationRun
         }
 
         var score = Score(conversations, run.Replies);
+        if (run.Replies.Count(reply => reply.Written is not null) is > 0 and var texts)
+        {
+            report.Add($"Written out again: {texts}. Refused by our check: {run.Replies.Count(reply => reply.Written is not null && !reply.IsWrittenUsable)}.");
+        }
+
         report.Add($"Right topics: {score.RightTopics} of {score.Messages}.");
         report.Add($"Right links by the AI: {score.RightLinks} of {score.Messages}, and {score.RightFollowUpLinks} of the {score.FollowUps} follow-ups.");
         report.Add($"Lost subjects: {score.Lost} of {score.FollowUps} follow-ups. The AI linked {score.LostByOurCode} of them right, and our code did not use the link.");
@@ -295,6 +310,19 @@ public static class ConversationRun
         }
 
         return number;
+    }
+
+    private static string? WrittenIn(string? reply)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(string.IsNullOrWhiteSpace(reply) ? "{}" : reply);
+            return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("search", out var search) ? search.ToString() : null;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static int LinkIn(string? reply)

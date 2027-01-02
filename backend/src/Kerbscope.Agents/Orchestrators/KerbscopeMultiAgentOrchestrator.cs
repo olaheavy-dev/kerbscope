@@ -62,7 +62,7 @@ public sealed class KerbscopeMultiAgentOrchestrator(
             request,
             UnderstandAsync,
             (understood, decision, ct) => RunSpecialistAsync(
-                decision.SelectedAgent, decision.Handoff, understood.Request with { Follows = decision.Follows }, onEvent, ct),
+                decision.SelectedAgent, decision.Handoff, understood.Request with { Follows = decision.Follows, SearchText = decision.SearchText }, onEvent, ct),
             ReplyInOurOwnWords,
             cancellationToken);
     }

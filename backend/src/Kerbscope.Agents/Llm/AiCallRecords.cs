@@ -20,6 +20,9 @@ public sealed record AiStep
     /// <summary>Raise the version when you change the text: <c>AiCallRecordTests</c> fails until you do.</summary>
     public static AiStep ChooseSpecialist { get; } = new("choose-specialist", 1);
 
+    /// <summary>The same choice, which also writes a follow-up out again (#673). Its own name, so the records tell them apart.</summary>
+    public static AiStep ChooseSpecialistAndRewrite { get; } = new("choose-specialist-and-rewrite", 1);
+
     /// <summary>Raise the version when you change the text: <c>AiCallRecordTests</c> fails until you do.</summary>
     public static AiStep ChooseFacts { get; } = new("choose-facts", 1);
 

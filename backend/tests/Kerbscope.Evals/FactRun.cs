@@ -108,8 +108,9 @@ public static class FactRun
     /// <summary>The app's own path from a question to an answer, over the made-up sample cars.</summary>
     /// <param name="choosesSpecialist">None when the question already says its topic.</param>
     /// <param name="limit">The longest time for that choice. The app's own when none is given.</param>
+    /// <param name="rewrites">That choice also writes a follow-up out again for the search (#673).</param>
     public static KerbscopeMultiAgentOrchestrator App(
-        IChatClient ai, LlmOptions llm, IChatClient? choosesSpecialist = null, TimeSpan? limit = null)
+        IChatClient ai, LlmOptions llm, IChatClient? choosesSpecialist = null, TimeSpan? limit = null, bool rewrites = false)
     {
         // The sample cars move with the date. A clock that stands still gives every run the same facts.
         var clock = new PaidRun.StoppedClock(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
@@ -126,7 +127,8 @@ public static class FactRun
             ai,
             llm);
         var agents = new MultiAgentOptions();
-        return new KerbscopeMultiAgentOrchestrator(agents, new SpecialistChooser(agents, new AgentHarnessOptions(), choosesSpecialist, llm, limit: limit), harness);
+        return new KerbscopeMultiAgentOrchestrator(agents, new SpecialistChooser(
+            agents, new AgentHarnessOptions { RewriteFollowUps = rewrites }, choosesSpecialist, llm, limit: limit), harness);
     }
 
     /// <summary>

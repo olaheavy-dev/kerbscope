@@ -3,16 +3,19 @@ using System.Text.Json;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.SpecialistAgents;
+using Kerbscope.Core.Models;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
 namespace Kerbscope.Agents.Orchestrators;
 
 /// <param name="Follows">The earlier question that says what this one is about, when this one does not and the AI linked one (#63).</param>
+/// <param name="SearchText">The question written out again for the search of our guides, when that is switched on (#673).</param>
 public sealed record AgentRoutingDecision(
     AgentDefinition SelectedAgent,
     AgentHandoff Handoff,
-    EarlierQuestion? Follows = null);
+    EarlierQuestion? Follows = null,
+    string? SearchText = null);
 
 /// <summary>What happens with a question. Only <see cref="Specialist"/> checks anything.</summary>
 public enum RoutingChoiceKind
@@ -83,6 +86,16 @@ public sealed class SpecialistChooser(
         No car is open on the page now.
         """;
 
+    /// <summary>Added only when rewriting is switched on (#673), so without it the AI is asked as before.</summary>
+    private const string RewritePrompt =
+        """
+
+        - search: the new question written out again in one short sentence, so that somebody who has not read the chat knows what it asks. Put the thing from the earlier question in place of words such as "it" and "that". Keep what the person says now. When the person says that something is not so, such as no damage or not from a dealer, keep saying that it is not so. Add no fact, no advice, no number plate and no answer. When the new question is clear without the earlier ones, repeat it.
+        """;
+
+    /// <summary>A sentence. Longer text is no search, so the question is searched as typed.</summary>
+    private const int MostSearchCharacters = 300;
+
     public const string OffTopicId = "off-topic";
     public const string GreetingId = "greeting";
     private const string UnclearId = "unclear";
@@ -115,6 +128,20 @@ public sealed class SpecialistChooser(
             specialist = new { type = "string", @enum = (string[])[.. ChoiceIds, UnclearId] }
         },
         required = new[] { "follows", "specialist" },
+        additionalProperties = false
+    });
+
+    /// <summary>The same with the search text. It comes last, so the two choices are made before it is written.</summary>
+    private static readonly JsonElement RewriteSchema = JsonSerializer.SerializeToElement(new
+    {
+        type = "object",
+        properties = new
+        {
+            follows = new { type = "string", @enum = (string[])["none", "1", "2", "3"] },
+            specialist = new { type = "string", @enum = (string[])[.. ChoiceIds, UnclearId] },
+            search = new { type = "string" }
+        },
+        required = new[] { "follows", "specialist", "search" },
         additionalProperties = false
     });
 
@@ -157,13 +184,13 @@ public sealed class SpecialistChooser(
 
         // The page sends completed purchase details with every question. Only the rights and letter
         // specialists read them, so they do not change the choice.
-        var (chosen, follows) = await AskAsync(chatClient, request, ct);
+        var (chosen, follows, searchText) = await AskAsync(chatClient, request, ct);
         return chosen switch
         {
             null or UnclearId => new(RoutingChoiceKind.AskPerson),
             OffTopicId => new(RoutingChoiceKind.OffTopic),
             GreetingId => new(RoutingChoiceKind.Greeting),
-            _ => HandOffTo(chosen, AiReasonCode, follows)
+            _ => HandOffTo(chosen, AiReasonCode, follows, searchText)
         };
     }
 
@@ -176,7 +203,7 @@ public sealed class SpecialistChooser(
         _ => throw new ArgumentOutOfRangeException(nameof(topic), "Unknown topic.")
     };
 
-    private RoutingChoice HandOffTo(string agentId, string reasonCode, EarlierQuestion? follows = null)
+    private RoutingChoice HandOffTo(string agentId, string reasonCode, EarlierQuestion? follows = null, string? searchText = null)
     {
         var agent = KerbscopeAgentCatalog.GetById(agentId);
         var intent = agentId switch
@@ -187,10 +214,11 @@ public sealed class SpecialistChooser(
             _ => "vehicle-mot-and-history"
         };
         var handoff = new AgentHandoff(multiAgentOptions.OrchestratorName, agent.Name, agent.Id, intent, reasonCode);
-        return new(RoutingChoiceKind.Specialist, new(agent, handoff, follows));
+        return new(RoutingChoiceKind.Specialist, new(agent, handoff, follows, searchText));
     }
 
-    private async Task<(string? Id, EarlierQuestion? Follows)> AskAsync(IChatClient client, AgentRunRequest request, CancellationToken ct)
+    private async Task<(string? Id, EarlierQuestion? Follows, string? SearchText)> AskAsync(
+        IChatClient client, AgentRunRequest request, CancellationToken ct)
     {
         var question = PromptPrivacy.RedactRegistration(request.Message, request.RegistrationNumber);
         if (question.Length > MaximumCharacters)
@@ -200,21 +228,22 @@ public sealed class SpecialistChooser(
 
         var earlier = EarlierQuestions.Usable(request);
         var isFollowUp = earlier.Count > 0;
+        var rewrites = isFollowUp && harnessOptions.RewriteFollowUps;
         var before = isFollowUp ? $"<earlier>\n{EarlierQuestions.List(earlier)}\n</earlier>\n" : string.Empty;
 
         // Newer models reject a temperature, so none is set.
         var options = new ChatOptions
         {
             Instructions = isFollowUp
-                ? SystemPrompt + FollowUpPrompt + (string.IsNullOrWhiteSpace(request.RegistrationNumber) ? NoCarOpenPrompt : CarOpenPrompt)
+                ? SystemPrompt + FollowUpPrompt + (rewrites ? RewritePrompt : string.Empty) + (string.IsNullOrWhiteSpace(request.RegistrationNumber) ? NoCarOpenPrompt : CarOpenPrompt)
                 : SystemPrompt,
             ModelId = (llmOptions ?? new LlmOptions()).RoutingModel,
             MaxOutputTokens = 1_000,
-            ResponseFormat = ChatResponseFormat.ForJsonSchema(isFollowUp ? FollowUpSchema : Schema),
+            ResponseFormat = ChatResponseFormat.ForJsonSchema(rewrites ? RewriteSchema : isFollowUp ? FollowUpSchema : Schema),
             AdditionalProperties = new()
             {
                 [AnthropicChatClient.EffortProperty] = "low",
-                [AiStep.Property] = AiStep.ChooseSpecialist,
+                [AiStep.Property] = rewrites ? AiStep.ChooseSpecialistAndRewrite : AiStep.ChooseSpecialist,
                 [AiStep.PersonTokenProperty] = ct
             }
         };
@@ -230,7 +259,9 @@ public sealed class SpecialistChooser(
             var id = json.RootElement.GetProperty("specialist").GetString();
             if (ChoiceIds.Contains(id, StringComparer.Ordinal) || (isFollowUp && id == UnclearId))
             {
-                return (id, isFollowUp ? FollowedIn(json.RootElement, earlier) : null);
+                var linked = isFollowUp ? LinkedIn(json.RootElement, earlier) : null;
+                return (id, linked is null ? null : EarlierQuestions.StartOf(linked, earlier),
+                    rewrites && linked is not null ? SearchTextIn(json.RootElement, request) : null);
             }
 
             logger?.LogWarning("The AI chose an unknown specialist; asking the person.");
@@ -245,15 +276,50 @@ public sealed class SpecialistChooser(
             logger?.LogWarning("The AI could not choose a specialist ({ExceptionType}); asking the person.", ex.GetType().Name);
         }
 
-        return (null, null);
+        return (null, null, null);
     }
 
-    /// <summary>The question with the subject. Null for "none" and for any reply that is not the number of an earlier question.</summary>
-    private static EarlierQuestion? FollowedIn(JsonElement reply, IReadOnlyList<EarlierQuestion> earlier) =>
+    /// <summary>The question that the AI linked. Null for "none" and for any reply that is not the number of an earlier question.</summary>
+    private static EarlierQuestion? LinkedIn(JsonElement reply, IReadOnlyList<EarlierQuestion> earlier) =>
         reply.TryGetProperty("follows", out var follows)
         && follows.ValueKind == JsonValueKind.String
         && int.TryParse(follows.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
         && number >= 1 && number <= earlier.Count
-            ? EarlierQuestions.StartOf(earlier[number - 1], earlier)
+            ? earlier[number - 1]
             : null;
+
+    private string? SearchTextIn(JsonElement reply, AgentRunRequest request)
+    {
+        string? written = null;
+        try
+        {
+            written = reply.TryGetProperty("search", out var search) && search.ValueKind == JsonValueKind.String ? search.GetString() : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // Half a character, such as "\ud800". The choice of the specialist is good all the same.
+        }
+
+        var text = UsableSearchText(written, request);
+        if (text is null)
+        {
+            logger?.LogInformation("The question is searched as typed: the text that the AI wrote for the search cannot be used.");
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    /// The question as the AI wrote it out again, or null to search for it as typed. The AI can put a plate together from two
+    /// turns, so plates are taken out again. It can also lose a "no" from any turn, and then the search would find what the
+    /// person denies. So this reads every earlier question in full, and not only the start that the AI got.
+    /// </summary>
+    internal static string? UsableSearchText(string? written, AgentRunRequest request)
+    {
+        var text = PromptPrivacy.RedactRegistration(RecordText.Clean(written ?? string.Empty), request.RegistrationNumber).Trim();
+        return text.Length is 0 or > MostSearchCharacters
+            || !QuestionSubject.KeepsTheDenials(text, (request.History ?? []).Select(earlier => earlier.Question).Append(request.Message))
+                ? null
+                : text;
+    }
 }

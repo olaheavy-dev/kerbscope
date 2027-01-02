@@ -16,6 +16,9 @@ public sealed class AgentHarnessOptions
     public int MaximumAvailableTools { get; set; } = 20;
     public int MaximumToolIterations { get; set; } = 5;
 
+    /// <summary>The AI that chooses the specialist also writes a follow-up out again, for the search of our guides (#673).</summary>
+    public bool RewriteFollowUps { get; set; }
+
     public static AgentHarnessOptions BindFrom(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -45,6 +48,11 @@ public sealed class AgentHarnessOptions
         if (int.TryParse(section[nameof(MaximumToolIterations)], out var iterations))
         {
             options.MaximumToolIterations = iterations;
+        }
+
+        if (bool.TryParse(section[nameof(RewriteFollowUps)], out var rewrites))
+        {
+            options.RewriteFollowUps = rewrites;
         }
 
         return options;

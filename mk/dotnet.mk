@@ -5,7 +5,7 @@ INSTALLS += install-dotnet
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: install-dotnet check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-embeddings-paid dev-aspire ratings
+.PHONY: install-dotnet check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-rewrites-paid evals-embeddings-paid dev-aspire ratings
 
 install-dotnet: ## Restore the backend's packages, which check-fast needs in a new worktree
 	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
@@ -49,6 +49,9 @@ evals-facts-paid: ## PAID: compare two models at choosing facts (#329), 120 call
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidFactEvals" --logger "console;verbosity=detailed"
 
 evals-conversations-paid: ## PAID: score whole conversations (#283), 59 messages, each asked at most twice, stopping at 10p. Needs Llm__ApiKey and the owner's approval
+	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
+
+evals-rewrites-paid: ## PAID: the same conversations with follow-ups written out again (#673), stopping at 10p. Needs Llm__ApiKey and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
 
 evals-embeddings-paid: ## PAID: save the vectors of the search questions (#668), stopping at £1. Needs OPENAI_API_KEY and the owner's approval
