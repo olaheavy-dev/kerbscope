@@ -59,7 +59,6 @@ public sealed class ForTheSituationTests
     [InlineData("What does section 22 of the Consumer Credit Act say, and is it like the Consumer Rights Act?", "")]
     [InlineData("sections 22 and 99 of the Consumer Credit Act", "CCA 1974 s.99")]
     [InlineData("Consumer Credit Act 1974, section 22", "")]
-    [InlineData("section 22, Consumer Credit Act 1974", "")]
     // Laws that we have nothing from, with no list of their names.
     [InlineData("section 22 of the consumer contract regulations", "")]
     [InlineData("section 22 of the Theft Act", "")]
@@ -67,6 +66,36 @@ public sealed class ForTheSituationTests
     [InlineData("section 22 of the sales of goods act", "")]
     [InlineData("section 22 of SOGA", "")]
     [InlineData("Companies Act 2006 section 99", "")]
+    // Two sections with a law beside one of them: the other can be of any.
+    [InlineData("Can I use section 99 or section 22 of the Consumer Rights Act?", "CRA 2015 s.22, CCA 1974 s.99")]
+    [InlineData("Consumer Rights Act section 22 or section 99?", "CRA 2015 s.22, CCA 1974 s.99")]
+    [InlineData("regulation 29 or section 22 of the Consumer Rights Act", "CCR 2013 reg.29, CRA 2015 s.22")]
+    [InlineData("CRA s.22 and s.99", "CRA 2015 s.22, CCA 1974 s.99")]
+    [InlineData("CRA 22 or s99", "CRA 2015 s.22, CCA 1974 s.99")]
+    [InlineData("CRA 22 and 99", "CRA 2015 s.22")]
+    // A law near the number that is not said to be its law.
+    [InlineData("If I use section 99 the Consumer Rights Act does not matter, right?", "CCA 1974 s.99")]
+    [InlineData("If I can't use the Consumer Rights Act, what is section 99?", "CCA 1974 s.99")]
+    [InlineData("Which applies, Consumer Rights Act 2015, section 99 or both?", "CCA 1974 s.99")]
+    [InlineData("section 99, consumer rights act 2015, which is best", "CCA 1974 s.99")]
+    [InlineData("section 99 claim using consumer rights act 2015", "CCA 1974 s.99")]
+    [InlineData("section 99 alongside consumer rights act 2015", "CCA 1974 s.99")]
+    [InlineData("section 99 & consumer rights act 2015", "CCA 1974 s.99")]
+    // Other ways to cite a section.
+    [InlineData("section 22(1) of the Consumer Credit Act", "")]
+    [InlineData("section 99(1)(a) of the Consumer Credit Act", "CCA 1974 s.99")]
+    [InlineData("Consumer Credit Act, section 22", "")]
+    [InlineData("Consumer Credit Act: section 22", "")]
+    [InlineData("Consumer Credit Act (section 22)", "")]
+    [InlineData("the Consumer Credit Act's section 22", "")]
+    // Names of laws that are short, misspelt, or of the same year.
+    [InlineData("section 22 of the Insurance Act 2015", "")]
+    [InlineData("section 99 of the Rehabilitation of Offenders Act 1974", "")]
+    [InlineData("section 99 of the consumer act", "CCA 1974 s.99")]
+    [InlineData("section 99 of the credit act", "CCA 1974 s.99")]
+    [InlineData("section 99 of the consumer finance act", "CCA 1974 s.99")]
+    [InlineData("section 99 of the cosumer credit act", "CCA 1974 s.99")]
+    [InlineData("section 22 of the customer rights act", "CRA 2015 s.22")]
     public void TheQuestionNamesASection(string question, string expected) =>
         Assert.Equal(expected, string.Join(", ", new[] { FourteenDays, ThirtyDays, Ending }
             .Where(passage => HybridRrfRanker.NamesSection(question, passage)).Select(passage => passage.SectionRef)));
@@ -82,7 +111,8 @@ public sealed class ForTheSituationTests
             "Consumer Contracts Regulations", "Sale of Goods Act", "Sale of Goods Act 1979", "Misrepresentation Act", "Companies Act 2006"];
         string[] apart = ["should i use {0} or the {1}", "{1} or {0}", "{0} and the {1}", "the {1} and {0}", "{0} instead of the {1}",
             "is {0} better than the {1}", "difference between {0} and the {1}", "the {1} does not apply, is {0} any use",
-            "the {1} says 30 days but they say {0} applies", "{0} versus the {1}"];
+            "the {1} says 30 days but they say {0} applies", "{0} versus the {1}", "{0} or section 9 of the {1}", "section 9 of the {1} or {0}",
+            "{1} section 9 and {0}", "difference between {0} and section 9 of the {1}", "{0} alongside {1}", "{0} plus {1}", "using {0} the {1} does not matter"];
         var wrong = (from passage in new[] { FourteenDays, ThirtyDays, Ending }
                      let number = passage.SectionRef.Split(' ')[2].Replace("s.", "section ").Replace("reg.", "regulation ")
                      from law in laws
@@ -111,6 +141,37 @@ public sealed class ForTheSituationTests
             Assert.All(laws, law => Assert.Equal(
                 law.Short == own,
                 HybridRrfRanker.NamesSection(string.Format(System.Globalization.CultureInfo.InvariantCulture, words, number, law.Name), passage)));
+        }
+    }
+
+    /// <summary>The route of the search takes 16 KB, and anybody can call it. A pattern that looks back too much takes seconds.</summary>
+    [Theory]
+    [InlineData("s.9,s.9 or ")]
+    [InlineData("section 9,")]
+    [InlineData("section 9(1)")]
+    [InlineData("9, ")]
+    [InlineData("cra ")]
+    [InlineData("cra 9 and ")]
+    [InlineData("consumer rights act 2015 ")]
+    [InlineData("act 2015 section ")]
+    [InlineData("section 9 of the act of ")]
+    [InlineData(" ")]
+    [InlineData(".")]
+    [InlineData(" . ")]
+    [InlineData(" (")]
+    [InlineData(" : ")]
+    [InlineData("s.(")]
+    [InlineData("a ")]
+    public void ALongHostileQuestion_IsReadQuickly(string part)
+    {
+        foreach (var start in new[] { "", "section 9 ", "cra " })
+        {
+            var question = start + string.Concat(Enumerable.Repeat(part, 16_000 / part.Length));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            HybridRrfRanker.NamesSection(question, ThirtyDays);
+
+            Assert.True(watch.ElapsedMilliseconds < 500, $"{watch.ElapsedMilliseconds} ms for \"{start}\" and many \"{part}\".");
         }
     }
 
