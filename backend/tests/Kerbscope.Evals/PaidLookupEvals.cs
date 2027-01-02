@@ -13,9 +13,10 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
 {
     /// <summary>
     /// The limits together are what the owner approved, before VAT: £1.50, with 10p for the look first. The look has 2p for each.
+    /// Each limit is above what the first run suggests, with room for the calls that are under way: Terra needs 61p to 76p, and 9p for those.
     /// </summary>
     private const decimal LookPounds = 0.02m;
-    private const decimal SharedPounds = 0.13m;
+    private const decimal SharedPounds = 0.08m;
 
     /// <summary>
     /// A few older questions (#283) for each way and model, with what the AI replied. Look at these before the run below: the
@@ -79,10 +80,10 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         public IReadOnlyList<LookupEntrant> Entrants =>
         [
             new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m),
-            new("Agent, Claude Haiku 5.5", ChooseFactsWith.Agent, _withTools, Llm, 0.20m),
-            new("All guides, Claude Haiku 5.5", ChooseFactsWith.AllGuides, Claude, Llm, 0.12m),
-            OpenAi("gpt-6-luna", 0.15m),
-            OpenAi("gpt-6.1-terra", 0.80m)
+            new("Agent, Claude Haiku 5.5", ChooseFactsWith.Agent, _withTools, Llm, 0.16m),
+            new("All guides, Claude Haiku 5.5", ChooseFactsWith.AllGuides, Claude, Llm, 0.10m),
+            OpenAi("gpt-6-luna", 0.12m),
+            OpenAi("gpt-6.1-terra", 0.94m)
         ];
 
         private LookupEntrant OpenAi(string model, decimal limitPounds) =>
