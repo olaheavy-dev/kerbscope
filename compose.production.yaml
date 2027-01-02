@@ -62,7 +62,8 @@ services:
 
   # Loads DVSA's recalls for the recall card (#698) and the tables of the new search (#670), and ends. Its profile keeps it
   # out of `up`: tools/release.sh starts it for our own passages, and a timer on the server for the recalls. Without its
-  # two files it does nothing. `--only recall-card` needs the database login alone, and is free. EACH OTHER RUN WITH NEW TEXTS
+  # two files it does nothing. With the database login alone, `--only recall-card` works and is free, and `--only passages`
+  # does nothing. EACH OTHER RUN WITH NEW TEXTS
   # COSTS MONEY, up to the job's own limit. It can read the database login and the key that no other service gets.
   kerbscope-ingest:
     image: ${KERBSCOPE_API_IMAGE:?Set it to the API image of the release, with its digest}
@@ -74,6 +75,9 @@ services:
         cd /run/secrets
         if [ ! -s ConnectionStrings__kerbscope ] && [ ! -s Embeddings__ApiKey ]; then
           echo "This job has no login and no key, so it is off and did nothing."; exit 0
+        fi
+        if [ "$$*" = "--only passages" ] && [ ! -s Embeddings__ApiKey ]; then
+          echo "This job has no key of OpenAI, so the passages of the search stay as they are."; exit 0
         fi
         needs=(ConnectionStrings__kerbscope Embeddings__ApiKey)
         [ "$$*" != "--only recall-card" ] || needs=(ConnectionStrings__kerbscope)

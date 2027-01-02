@@ -56,13 +56,13 @@ public static class IngestStep
                 // One download for the card and the search, so that both have the same file.
                 Task<byte[]>? download = null;
                 Task<byte[]> RecallsOnceAsync(CancellationToken ct) => download ??= RecallsAsync(command.RecallsFile, toDvsa ?? Downloads, ct);
-                var passages = Directory.EnumerateFiles(passagesDirectory, "*.md", SearchOption.AllDirectories)
+                var passages = !command.WithSearch ? null : Directory.EnumerateFiles(passagesDirectory, "*.md", SearchOption.AllDirectories)
                     .ToDictionary(path => Path.GetRelativePath(passagesDirectory, path), File.ReadAllText, StringComparer.Ordinal);
                 var isDone = await new RagIngestion(connectionString, embeddings, EmbeddingOptions.Model, TimeProvider.System, Console.WriteLine)
                     .RunAsync(
-                        command.WithSearch ? passages : null,
+                        passages,
                         command is { WithSearch: true, WithRecalls: true } ? RecallsOnceAsync : null,
-                        FixedQuestion.Read(passagesDirectory),
+                        command.WithSearch ? FixedQuestion.Read(passagesDirectory) : null,
                         command.WithRecalls ? new RecallCardFile(RecallsOnceAsync, command.DownloadedOn) : null);
                 if (embeddings is not null) Console.WriteLine($"The embeddings of this run cost at most £{embeddings.SpentPounds:0.0000}, before any VAT.");
                 return isDone ? 0 : 1;

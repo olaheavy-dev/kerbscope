@@ -136,6 +136,8 @@ Before new passages show, the job asks one fixed question for each passage, from
 
 Measured on 1 January 2027 with DVSA's file of that day and a stand-in for OpenAI, in a container with 2 processors and 256 MB: the first run took 61 seconds and at most 217 MB, and a run with nothing new took 1 second and 126 MB. The first run also fitted in 192 MB. `rag_recall_chunks` then has 77 MB, 36 of them for its indexes. OpenAI itself takes longer to answer than the stand-in.
 
+Measured again on 2 January 2027 with the same file, after the job began to store it for the recall card (#698): 57 seconds and at most 210 MB for the first run, and 1 second and 129 MB for a run with nothing new. `recall_files` has 3.7 MB.
+
 ## 5. Retrieval and Citation Contract
 
 1. **Two searches, and only the first is live:**

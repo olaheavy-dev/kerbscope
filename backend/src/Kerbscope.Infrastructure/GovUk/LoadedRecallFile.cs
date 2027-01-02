@@ -54,7 +54,8 @@ public sealed partial class LoadedRecallFile(
             var file = db.RecallFiles.AsNoTracking().Where(row => row.SourceId == RagIngestion.RecallCardSource);
             if (await file.Select(row => new { row.ContentHash, row.DownloadedOn }).SingleOrDefaultAsync(ct) is not { } stored)
             {
-                LogNoFile(logger);
+                if (_latest is { } kept) LogFileGone(logger, kept.DownloadedOn);
+                else LogNoFile(logger);
                 return true;
             }
 
@@ -70,16 +71,23 @@ public sealed partial class LoadedRecallFile(
                 return false;
             }
 
+            RecallCatalogue fresh;
+            try
+            {
+                using var text = new StreamReader(new MemoryStream(content));
+                fresh = RecallCatalogue.Read(text, stored.DownloadedOn);
+            }
+            // The same bytes give the same fault, so they are not read again. After any other fault they are.
+            catch (InvalidDataException error)
+            {
+                _lastHash = stored.ContentHash;
+                LogNotRead(logger, error, _latest?.DownloadedOn);
+                return true;
+            }
+
             _lastHash = stored.ContentHash;
-            using var text = new StreamReader(new MemoryStream(content));
-            var fresh = RecallCatalogue.Read(text, stored.DownloadedOn);
             _latest = new Copy(fresh, stored.ContentHash, stored.DownloadedOn);
             LogRead(logger, fresh.Count, stored.DownloadedOn);
-            return true;
-        }
-        catch (InvalidDataException error)
-        {
-            LogNotRead(logger, error, _latest?.DownloadedOn);
             return true;
         }
         // Any fault: this runs in a hosted service, where one that gets out stops the whole server.
@@ -103,6 +111,9 @@ public sealed partial class LoadedRecallFile(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The database has no recall file yet, so cars get no recalls. Run \"ingest --only recall-card\".")]
     private static partial void LogNoFile(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The database has no recall file any more. We keep the copy of {DownloadedOn:yyyy-MM-dd}.")]
+    private static partial void LogFileGone(ILogger logger, DateOnly downloadedOn);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "There is no database, so cars get no recalls.")]
     private static partial void LogNoDatabase(ILogger logger);

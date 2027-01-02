@@ -161,6 +161,19 @@ public sealed class RecallCardTests
         Assert.Equal(1, openAi.Calls);
     }
 
+    /// <summary>The search pays for each new text, and the day shows that this may be the wrong file.</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task ACopyThatTheCardRefuses_IsNotPaidForByTheSearch()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        using var openAi = new Broken();
+
+        Assert.False(await new RagIngestion(tables.Connection, openAi, "model", new Clock(Morning), _ => { }, leastRecalls: 1)
+            .RunAsync(null, _ => Task.FromResult(Lines(20)), card: new RecallCardFile(_ => Task.FromResult(Lines(20)), new DateOnly(2027, 1, 3), LeastLines: 1)));
+
+        Assert.Equal(0, openAi.Calls);
+    }
+
     private static void AssertCard(LoadedRecallFile server, int recalls, DateOnly day)
     {
         var card = server.Find(Fiesta);

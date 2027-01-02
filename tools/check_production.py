@@ -332,14 +332,20 @@ def ingest_problems(live: Live, sql: Callable[[str], subprocess.CompletedProcess
 
     # One file without the other is a mistake, and a timer must not stay green.
     for name, file in files.items():
-        code, said = ingest("--only", "passages", **{name: file})
+        code, said = ingest(**{name: file})
         if code != 1 or "so it did nothing" not in said:
             problems.append(f"with only {name}, the search's job does not fail: {code} {said}")
 
+    # Before the owner approves a run that costs money, a release has the login alone, and is no failure (#698).
+    login = files["KERBSCOPE_INGEST_LOGIN_FILE"]
+    code, said = ingest("--only", "passages", KERBSCOPE_INGEST_LOGIN_FILE=login)
+    if code or "stay as they are" not in said:
+        problems.append(f"a release without OpenAI's key reports a failure: {code} {said}")
+
     # The recall card needs the login alone (#698). No network here reaches DVSA, so the download fails, and only that.
-    code, said = ingest("--only", "recall-card", KERBSCOPE_INGEST_LOGIN_FILE=files["KERBSCOPE_INGEST_LOGIN_FILE"])
-    failed = sql("SELECT string_agg(source_id, ',') FROM rag_ingestion_runs WHERE result = 'Failed'").stdout
-    if code != 1 or "so it did nothing" in said or "dvsa-recalls-card" not in failed or "dvsa-recalls," in failed:
+    code, said = ingest("--only", "recall-card", KERBSCOPE_INGEST_LOGIN_FILE=login)
+    failed = sql("SELECT string_agg(source_id, ',') FROM rag_ingestion_runs WHERE result = 'Failed'").stdout.strip().split(",")
+    if code != 1 or "so it did nothing" in said or failed != ["dvsa-recalls-card"]:
         problems.append(f"the recall card's part of the job needs more than the database login: {code} {failed} {said}")
 
     # A file of recalls that a person downloaded comes in as input, so the server needs no folder for it.

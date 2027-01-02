@@ -119,6 +119,22 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+for (const theme of ["light", "dark"] as const) {
+  test(`with no recall in the list, the card gives the day of the list (${theme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 320, height: 640 });
+    const card = await openCard(page, { modelRecalls: { ...AUDIT.modelRecalls, items: [] } });
+    await expect(card).toContainText("There may still be one");
+    await expect(card).toContainText("From DVSA's recall file, read on 24 December 2026");
+    await expectNoAccessProblems(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+  });
+}
+
 test("nothing is wider than a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const card = await openCard(page);

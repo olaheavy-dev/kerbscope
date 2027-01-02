@@ -464,11 +464,7 @@ public sealed partial class DatabaseStepTests
         Task<int> IngestAsync() => IngestStep.RunAsync(
             IngestStep.Read(["ingest", "--recalls-file", file, "--downloaded-on", "2027-01-01"])!, settings, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), toOpenAi);
 
-        Task WriteAsync(string fault, int count) => File.WriteAllLinesAsync(file,
-        [
-            "Launch Date,Recalls Number,Make,Concern,Defect,Remedy,Vehicle Numbers,Model,Build Start,Build End",
-            .. Enumerable.Range(1, count).Select(i => $"05/05/2020,R/2020/{i},FORD,RISK OF FIRE,THE PUMP MAY {fault},REPLACE IT,1,FIESTA,,")
-        ]);
+        Task WriteAsync(string fault, int count) => File.WriteAllLinesAsync(file, RecallLines(fault, count));
     }
 
     /// <summary>It costs nothing, so it can run before the owner approves a run that does (#698).</summary>
@@ -483,26 +479,93 @@ public sealed partial class DatabaseStepTests
         }).Build();
         using var service = new StandInForOpenAi();
         using var toOpenAi = new HttpClient(service);
-        var refusing = new Refusing();
-        using var toDvsa = new HttpClient(refusing);
+        var dvsa = new StandInForDvsa();
+        using var toDvsa = new HttpClient(dvsa);
 
         // DVSA refuses, so the command fails and says so.
-        Assert.Equal(1, await IngestStep.RunAsync(
-            IngestStep.Read(["ingest", "--only", "recall-card"])!, settings, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), toOpenAi, toDvsa));
-
-        Assert.Equal((1, 0), (refusing.Calls, service.Calls));
+        Assert.Equal(1, await LoadAsync());
+        Assert.Equal((1, 0), (dvsa.Calls, service.Calls));
         Assert.Equal("dvsa-recalls-card: The download was refused (403).",
             await schema.ReadAsync("SELECT string_agg(source_id || ': ' || problem, ',') FROM rag_ingestion_runs"));
+
+        dvsa.File = RecallLines("LEAK", 10_001);
+        Assert.Equal(0, await LoadAsync());
+        Assert.Equal((2, 0), (dvsa.Calls, service.Calls));
+        Assert.Equal("10001", await schema.ReadAsync("SELECT line_count FROM recall_files"));
+        Assert.Equal("0", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks"));
+
+        // No folder of passages: they belong to the search, and must not stop this.
+        Task<int> LoadAsync() => IngestStep.RunAsync(
+            IngestStep.Read(["ingest", "--only", "recall-card"])!, settings, Path.Combine(AppContext.BaseDirectory, "no-such-folder"), toOpenAi, toDvsa);
     }
 
-    private sealed class Refusing : HttpMessageHandler
+    /// <summary>The card and the search get the same file, and DVSA is asked once.</summary>
+    [DatabaseFact]
+    public Task TheWholeJob_DownloadsTheRecallsOnce() => TheWholeJobAsync(isRefused: false);
+
+    [DatabaseFact]
+    public Task WhenDvsaRefuses_TheWholeJobAsksOnce_AndBothSourcesSaySo() => TheWholeJobAsync(isRefused: true);
+
+    private static async Task TheWholeJobAsync(bool isRefused)
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:kerbscope"] = await schema.MakeRoleAsync("ingestion"),
+            ["Embeddings:ApiKey"] = "made-up"
+        }).Build();
+        using var service = new StandInForOpenAi();
+        using var toOpenAi = new HttpClient(service);
+        var dvsa = new StandInForDvsa { File = isRefused ? null : RecallLines("LEAK", 10_001) };
+        using var toDvsa = new HttpClient(dvsa);
+
+        var code = await IngestStep.RunAsync(
+            IngestStep.Read(["ingest"])!, settings, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), toOpenAi, toDvsa);
+
+        Assert.Equal((isRefused ? 1 : 0, 1), (code, dvsa.Calls));
+        Assert.Equal(
+            isRefused
+                ? "dvsa-recalls: The download was refused (403)., dvsa-recalls-card: The download was refused (403)."
+                : "dvsa-recalls: , dvsa-recalls-card: ",
+            await schema.ReadAsync("SELECT string_agg(concat(source_id, ': ', problem), ', ' ORDER BY source_id) FROM rag_ingestion_runs WHERE source_id IN ('dvsa-recalls', 'dvsa-recalls-card')"));
+    }
+
+    /// <summary>The likely mistake of a first release (docs/architecture/PRODUCTION.md).</summary>
+    [DatabaseFact]
+    public async Task WithoutItsRight_TheJobNamesTheFault()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var job = await schema.MakeRoleAsync("ingestion");
+        await Schema.RunAsync(schema.Owner, "REVOKE ALL ON recall_files FROM " + new NpgsqlConnectionStringBuilder(job).Username);
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:kerbscope"] = job }).Build();
+        using var toDvsa = new HttpClient(new StandInForDvsa { File = RecallLines("LEAK", 10_001) });
+
+        Assert.Equal(1, await IngestStep.RunAsync(IngestStep.Read(["ingest", "--only", "recall-card"])!, settings, "", toDvsa: toDvsa));
+
+        Assert.Equal("The database refused it (42501).", await schema.ReadAsync("SELECT problem FROM rag_ingestion_runs"));
+    }
+
+    private static string[] RecallLines(string fault, int count) =>
+    [
+        "Launch Date,Recalls Number,Make,Concern,Defect,Remedy,Vehicle Numbers,Model,Build Start,Build End",
+        .. Enumerable.Range(1, count).Select(i => $"05/05/2020,R/2020/{i},FORD,RISK OF FIRE,THE PUMP MAY {fault},REPLACE IT,1,FIESTA,,")
+    ];
+
+    private sealed class StandInForDvsa : HttpMessageHandler
     {
         public int Calls { get; private set; }
+
+        /// <summary>Null when it refuses.</summary>
+        public string[]? File { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Calls++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+            return Task.FromResult(File is null
+                ? new HttpResponseMessage(HttpStatusCode.Forbidden)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Join('\n', File)) });
         }
     }
 

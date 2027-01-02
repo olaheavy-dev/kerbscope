@@ -35,26 +35,33 @@ The API stops before serving requests if a required DVLA or DVSA setting is miss
 
 ## The job that fills the search
 
-`kerbscope-ingest` loads DVSA's recall file for the recall card (#698) and fills the tables of the new search ([what it does](RAG_CORPUS.md#the-job-that-fills-the-tables), #670). **Without it, no car gets recalls:** the API does not download the file itself. It is off until the server has its files. Each holds one value, and user 1654 must be able to read it:
+`kerbscope-ingest` loads DVSA's recall file for the recall card (#698) and fills the tables of the new search ([what it does](RAG_CORPUS.md#the-job-that-fills-the-tables), #670). **Without it, no car gets recalls:** the API does not download the file itself. It is off until the server has its login, the database with [the job's own role](../DATABASE.md#the-tables-of-the-new-search). The file holds one value, and user 1654 must be able to read it:
 
 ```bash
 export KERBSCOPE_INGEST_LOGIN_FILE=/folder/with/the/key/files/ConnectionStrings__kerbscope_ingest
+```
+
+With the login alone the job can load the recall card, which is free. The search also needs the job's key of OpenAI. **Do not set it before the owner approves the first run that costs money:** with both files, each run with new texts costs money, up to the limit of the job, and so does a release.
+
+```bash
 export KERBSCOPE_INGEST_KEY_FILE=/folder/with/the/key/files/Embeddings__ApiKey
 ```
 
-The first is the database with [the job's own role](../DATABASE.md#the-tables-of-the-new-search), and the second is its key of OpenAI. No other service gets them. **With both files, each run with new texts costs money,** up to the limit of the job.
+No other service gets these two files.
 
 - **The recall card alone:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest --only recall-card`. It needs only the first file, and is free. A timer runs this each day until the owner approves the first run that costs money.
-- **The first time, before the release that has #698,** so that the new API never starts without recalls:
+- **The first time, before the release that has #698,** so that the new API never starts without recalls. Set the login and no key of OpenAI:
   1. `tools/release.sh tables`, which makes the table
   2. the rights for both logins ([the recall card's lines](../DATABASE.md#the-apps-role))
   3. the recall card alone, as above
   4. `tools/release.sh`
-- **Our own passages:** `tools/release.sh` brings them up to date in each release. This comes last, when the new site answers. When it fails, the release says so and is good all the same, because people still find the passages from before.
+- **Our own passages:** `tools/release.sh` brings them up to date in each release. This comes last, when the new site answers. When it fails, the release says so and is good all the same, because people still find the passages from before. Without the key of OpenAI it changes nothing and is no failure.
 - **All sources, with DVSA's recalls:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest`. After that approval, the timer runs this each day in its place. **It must read the same settings as the release, with the two image lines.** With an older image it would put the older passages back.
 - **A recalls file that a person downloaded,** when DVSA refuses the server (#693): `docker compose -f compose.production.yaml run --rm -T kerbscope-ingest --recalls-file /dev/stdin --downloaded-on 2027-01-02 < RecallsFile.csv`, with the day of the download. The recall card shows that day.
 
-The job ends with 0 when every source is as it should be, and with 1 when not. With neither of its two files it is off and ends with 0. With only one of them it ends with 1, other than for the recall card alone. Its 256 MB come on top of the other services while it runs.
+The job ends with 0 when every source is as it should be, and with 1 when not. With neither of its two files it is off and ends with 0. With only one of them it ends with 1, other than with the login alone for the recall card or for our own passages.
+
+**When DVSA really makes its file more than a tenth shorter,** the job refuses each new one. Look at the file first. Then delete the row with the role that owns the tables, `DELETE FROM recall_files;`, and run the recall card alone. The API keeps its copy until then, if it does not restart. Its 256 MB come on top of the other services while it runs.
 
 ## Records of AI calls
 
@@ -175,6 +182,8 @@ The difference is smaller than the difference between two runs, so checking toke
 
 **The API is inside its limit, but close to it:** 90% with 8 processors. `DOTNET_gcServer: "0"` in the Compose file is part of this ([Microsoft's page](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector)). With .NET's usual setting for servers, the API went over the limit in an earlier run with 8 processors. Measure again before something new is kept in its memory.
 
+**With the recall file from the database** (#698), one run on 2 January 2027 with 2 processors for each server and sign-in off: 2,560 new visitors a second in step 3, 460 MB (488) for the API and 168 MB (172) for the web server. Neither reached its limit. The run has a database now, and this API has the search by meaning (#671) too, so do not compare it with the rows above.
+
 Two faults that this measurement found were mended first (#388): finished calls stayed in the web server's memory for 130 seconds, and very large calls stopped the API.
 
-**Not measured:** the AI, connections to the database, sending traces, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.
+**Not measured:** the AI, connections to the database other than for the recall file, sending traces, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.

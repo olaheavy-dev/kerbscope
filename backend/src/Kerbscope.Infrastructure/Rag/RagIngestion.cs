@@ -1,3 +1,4 @@
+using Npgsql;
 using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
@@ -84,9 +85,15 @@ public sealed class RagIngestion(
 
         var isDone = true;
         // First, so that nothing at OpenAI can keep the card waiting. It also stores the bytes before the search changes some.
-        if (card is not null) isDone &= await WatchedAsync(RecallFile(RecallCardSource), run => CardAsync(run, card, StillAloneAsync, ct), ct);
+        var isCardDone = card is null || await WatchedAsync(RecallFile(RecallCardSource), run => CardAsync(run, card, StillAloneAsync, ct), ct);
+        isDone &= isCardDone;
         if (passages is not null) isDone &= await PassagesAsync(passages, questions ?? [], StillAloneAsync, ct);
-        if (recalls is not null)
+        // A copy that a person brought can have the wrong day or be the wrong file, and the search pays for each new text in it.
+        if (recalls is not null && !isCardDone && card?.DownloadedOn is not null)
+        {
+            say("The recalls of the search stay as they are, because the recall card refused this file.");
+        }
+        else if (recalls is not null)
         {
             isDone &= await WatchedAsync(
                 RecallFile(RecallsSource),
@@ -268,6 +275,9 @@ public sealed class RagIngestion(
     {
         IngestionException or InvalidDataException => error.Message,
         HttpRequestException { StatusCode: { } status } => $"The download was refused ({(int)status}).",
+        // The code says what is wrong, such as 42501 for a missing right, and holds no secret.
+        PostgresException { SqlState: var state } => $"The database refused it ({state}).",
+        { InnerException: PostgresException inner } => Reason(inner),
         _ => error.GetType().Name
     };
 
