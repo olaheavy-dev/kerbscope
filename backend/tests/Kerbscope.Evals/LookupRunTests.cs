@@ -139,24 +139,37 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     [Fact]
     public async Task TheSearchByMeaning_GivesTheAiWhatItFound_AndTheReportSaysWhatItMissed()
     {
-        using var embeddings = new OneVector("MOT 5.2.3");
+        using var embeddings = new Played(_ => "MOT 5.2.3");
         var search = new MeaningInMemory(embeddings);
 
         Assert.Equal("MOT 5.2.3", (await search.SearchAsync("anything", "anything", 1, CancellationToken.None))[0].Chunk.SectionRef);
         var missed = await LookupRun.MissedBySearchAsync(search, Set);
 
         Assert.NotEmpty(missed);
-        Assert.All(missed, at => Assert.Contains(LookupRun.MessageAt(Set, at).Must, must => must.StartsWith("guide:", StringComparison.Ordinal) && must != "guide:MOT 5.2.3"));
+        Assert.All(missed, at => Assert.Contains(LookupRun.MessageAt(Set, at.TrimEnd('!')).Must, must => must.StartsWith("guide:", StringComparison.Ordinal) && must != "guide:MOT 5.2.3"));
     }
 
-    private sealed class OneVector(string section) : IEmbeddingGenerator<string, Embedding<float>>
+    /// <summary>Or a short fault of OpenAI would end a paid run with no report.</summary>
+    [Fact]
+    public async Task WithNoVectors_ItSearchesForWords_AndSaysSo()
+    {
+        using var embeddings = new Played(_ => throw new HttpRequestException("down"));
+        var search = new MeaningInMemory(embeddings);
+
+        var found = await search.SearchAsync("Does a tyre with a lump fail the MOT?", "Does a tyre with a lump fail the MOT?", 1, CancellationToken.None);
+
+        Assert.Equal("MOT 5.2.3", Assert.Single(found).Chunk.SectionRef);
+        Assert.StartsWith("1 searches. 1 got no vector", search.Report, StringComparison.Ordinal);
+    }
+
+    private sealed class Played(Func<string, string> sectionFor) : IEmbeddingGenerator<string, Embedding<float>>
     {
         private static readonly EmbeddingVectors Vectors = EmbeddingVectors.Load(Path.Combine(AppContext.BaseDirectory, "Data", EmbeddingTrialData.FileOf(EmbeddingClient.Large)));
 
         public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
             IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(_ =>
-                new Embedding<float>(Vectors.Of(EmbeddingText.Of(RagQuestions.Passages().Single(passage => passage.SectionRef == section)))))));
+            Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(text =>
+                new Embedding<float>(Vectors.Of(EmbeddingText.Of(RagQuestions.Passages().Single(passage => passage.SectionRef == sectionFor(text))))))));
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

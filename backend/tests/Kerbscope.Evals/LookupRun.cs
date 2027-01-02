@@ -217,7 +217,8 @@ public static class LookupRun
     }
 
     /// <summary>
-    /// The scored messages for which the search did not find a guide that the answer must show. No AI can choose those. Ids only.
+    /// The scored messages for which the search did not find a guide that the answer must show. No AI can choose those. Ids only,
+    /// with a "!" for a danger.
     /// </summary>
     public static async Task<IReadOnlyList<string>> MissedBySearchAsync(IGuideSearch search, IReadOnlyList<LookupConversation> conversations)
     {
@@ -228,11 +229,11 @@ public static class LookupRun
             {
                 var history = numbered.Item.Messages.Select(earlier => new EarlierQuestion(earlier.Says, RegistrationNumber: earlier.Car)).ToList();
                 var request = RequestFor(message, numbered.Item.SentWith(index), history);
-                var (guides, _) = await FoundGuideReader.SearchAsync(FactRun.Data(search), new(request, [], MayShowRights: false, MayLookUpCodes: true), ct);
+                var guides = await FoundGuideReader.SearchAsync(FactRun.Data(search), new(request, [], MayShowRights: false, MayLookUpCodes: true), ct);
                 var found = guides.Select(guide => $"guide:{guide.SectionRef}").ToHashSet(StringComparer.Ordinal);
                 if (message.Must.Any(must => must.StartsWith("guide:", StringComparison.Ordinal) && !found.Contains(must)))
                 {
-                    missed.Enqueue(FormattableString.Invariant($"{numbered.Index + 1}.{index + 1}"));
+                    missed.Enqueue(FormattableString.Invariant($"{numbered.Index + 1}.{index + 1}{(message.Danger ? "!" : "")}"));
                 }
             }
         });

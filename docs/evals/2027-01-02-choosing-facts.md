@@ -78,5 +78,6 @@ The owner was asked if all the guides should go to the AI while there are only 2
 - **The way:** `FoundGuides`. The search by meaning looks for the question alone, and for it after each of the earlier questions that we keep. The best of each in turn, six at most, go to one AI call.
 - **The models:** Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra, with the same 63 messages, mark and form of the reply. The instructions are the same but for the sentence that says where the guides come from.
 - **The limit:** 50p before VAT for the run, and about 3p for a look at real replies before it.
-- **The report also says** for which messages the search did not find what the answer must show. No AI can choose those.
+- **The search is checked first,** in the look: for which messages it did not find what the answer must show. No AI can choose those.
+- **When OpenAI gives no vector** after three tries, the search is for words, as in the live app, and the report counts those. The live search waits 800 ms at most and this one longer, so the report also counts the slow ones. The vectors are not in the printed cost: less than 1p.
 - The same questions are used for the third time, so a pass by luck is more likely. New questions come before visitors get a way (#675).

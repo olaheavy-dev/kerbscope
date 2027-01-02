@@ -53,6 +53,22 @@ public sealed class MeaningSearchScoreTests
         }
     }
 
+    /// <summary>The paid trial of #674 has no database, so its search must find the same.</summary>
+    [Fact]
+    public async Task TheSearchOfTheTrial_FindsTheSame()
+    {
+        using var openAi = new Saved();
+        var search = new MeaningInMemory(openAi);
+
+        foreach (var question in EmbeddingTrialData.ToChooseWith())
+        {
+            var hits = await search.SearchAsync(question.Question, EmbeddingTrial.Typed(question), RagQuestions.Shown, CancellationToken.None);
+            Assert.Equal((await PostgresWordsTests.AloneAsync(question)).Take(RagQuestions.Shown), hits.Select(hit => hit.Chunk.SectionRef));
+        }
+
+        Assert.Contains(" 0 got no vector", search.Report, StringComparison.Ordinal);
+    }
+
     private static async Task RunAsync(string statement)
     {
         await using var source = NpgsqlDataSource.Create(TestDatabase.In("public").ConnectionString);

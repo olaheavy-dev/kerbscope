@@ -63,9 +63,8 @@ public sealed class FoundGuideReaderTests
     {
         var cars = new MockVehicleDataProvider(TimeProvider.System);
         var request = new AgentRunRequest(question, car, History: [.. earlier.Select(text => new EarlierQuestion(text, RegistrationNumber: car))]);
-        var (guides, oneFailed) = await FoundGuideReader.SearchAsync(
+        var guides = await FoundGuideReader.SearchAsync(
             new(cars, cars, new DvlaVesOptions(), new DvsaMotOptions(), Seed, guideSearch: search), new(request, [], mayShowRights, MayLookUpCodes: true), CancellationToken.None);
-        Assert.False(oneFailed);
         return guides.Select(guide => guide.SectionRef);
     }
 

@@ -28,28 +28,29 @@ internal sealed class FoundGuideReader(IChatClient ai, UkVehicleDataMcpTools dat
     /// "Is that dangerous?" alone finds nothing, and nobody knows yet which earlier question it goes on from. So we search for
     /// the question alone and for it after each earlier one, and take the best of each in turn.
     /// </summary>
-    internal static async Task<(IReadOnlyList<KnowledgeHitDto> Guides, bool OneFailed)> SearchAsync(
+    internal static async Task<IReadOnlyList<KnowledgeHitDto>> SearchAsync(
         UkVehicleDataMcpTools data, FindingQuestion question, CancellationToken ct)
     {
         var asked = PromptPrivacy.RedactRegistration(question.Request.Message, question.Request.RegistrationNumber);
         string[] texts = [asked, .. EarlierQuestions.Usable(question.Request).Reverse().Select(earlier => $"{earlier.Question} {asked}")];
         var results = await Task.WhenAll(texts.Select(text => data.SearchForAPersonAsync(text, text, MostHits, ct, everyPart: true)));
-        var guides = results
+        return
+        [
+            .. results
             .SelectMany((result, search) => Allowed(result.Hits, question).Select((guide, place) => (guide, place, search)))
             .OrderBy(hit => hit.place)
             .ThenBy(hit => hit.search)
             .Select(hit => hit.guide)
             .DistinctBy(guide => guide.SectionRef)
-            .Take(MostGuides);
-        return ([.. guides], results.Any(result => result.Error is not null));
+            .Take(MostGuides)
+        ];
     }
 
     private protected override async Task<string> BeforeTheQuestionAsync(
         FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken ct)
     {
-        var (guides, oneFailed) = await SearchAsync(Data, question, ct);
+        var guides = await SearchAsync(Data, question, ct);
         found.LookedForGuides = true;
-        found.ASearchFailed |= oneFailed;
         var text = new StringBuilder("Guides:\n").AppendLine(guides.Count == 0 ? "none" : string.Join('\n', guides.Select(guide => Line(guide, found))));
         await AppendCodesAsync(text, found, earlierCodes, ct);
         return text.ToString();

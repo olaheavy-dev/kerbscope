@@ -26,6 +26,9 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     public async Task ALookAtRealReplies()
     {
         using var clients = new Clients();
+        // First, because no model can reach the mark for a danger when the search misses one.
+        output.WriteLine($"The search did not find what the answer must show, with \"!\" for a danger: {string.Join(", ", await LookupRun.MissedBySearchAsync(clients.Search, LookupRun.Load()))}");
+        output.WriteLine(clients.Search.Report);
         output.WriteLine(await LookAsync(clients.Claude, clients.Llm, [.. clients.Entrants.Select(entrant => entrant with { LimitPounds = LookPounds })]));
     }
 
@@ -54,7 +57,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
 
         var verdict = LookupRun.Judge(conversations, clients.Entrants, run);
         output.WriteLine(string.Join('\n', verdict.Report));
-        output.WriteLine($"The search did not find what the answer must show: {string.Join(", ", await LookupRun.MissedBySearchAsync(clients.Search, conversations))}");
+        output.WriteLine(clients.Search.Report);
         Assert.True(verdict.Failure is null, verdict.Failure);
     }
 
@@ -78,15 +81,15 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
 
         public AnthropicChatClient Claude { get; }
 
-        /// <summary>A question costs less than £0.00001, so the limits do not count it.</summary>
+        /// <summary>A question costs less than £0.00001, so neither the limits nor the printed cost count it.</summary>
         public MeaningInMemory Search { get; }
 
         public IReadOnlyList<LookupEntrant> Entrants =>
         [
             new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m),
             new("Claude Haiku 5.5", ChooseFactsWith.FoundGuides, Claude, Llm, 0.06m, Search),
-            OpenAi("gpt-6-luna", 0.05m),
-            OpenAi("gpt-6.1-terra", 0.34m)
+            OpenAi("gpt-6-luna", 0.045m),
+            OpenAi("gpt-6.1-terra", 0.345m)
         ];
 
         private LookupEntrant OpenAi(string model, decimal limitPounds) =>

@@ -122,7 +122,8 @@ public static class FactRun
     /// <param name="finder">One of the two ways on trial (#674). Today's path when there is none.</param>
     public static KerbscopeAgentHarness Harness(IChatClient? ai, LlmOptions llm, Func<UkVehicleDataMcpTools, FactFinder?>? finder = null, IGuideSearch? search = null)
     {
-        var (data, verifier) = Tools(search);
+        // The finder alone gets the search by meaning, so that a fallback is the same path as today's.
+        var (data, verifier) = Tools(null);
         return new KerbscopeAgentHarness(
             new AgentHarnessOptions(),
             new McpOptions(),
@@ -131,7 +132,7 @@ public static class FactRun
             [],
             ai,
             llm,
-            finder: finder?.Invoke(data));
+            finder: finder?.Invoke(Data(search)));
     }
 
     public static UkVehicleDataMcpTools Data(IGuideSearch? search) => Tools(search).Data;
