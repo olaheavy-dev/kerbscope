@@ -6,7 +6,7 @@
 
 ## What changes from the approved design
 
-1. **Perhaps no word search in the database. A test decides.** Decision 0004, point 3, asks for a search by meaning and by words, joined, and so do #653 and #671. The [trial](../../evals/2027-01-01-embedding-trial.md) came later. With the model that won, meaning alone put the right rule in the first two for 92 of 112 questions, and the best search joined with today's word search for 90. PostgreSQL's own word search was never tried. The owner chose "Test the database's words first" on 1 January 2027, over "Meaning only (Recommended)" and "Keep both joined". See [The test of the database's words](#the-test-of-the-databases-words).
+1. **No word search in the database.** Decision 0004, point 3, asked for a search by meaning and by words, joined, and so did #653 and #671. The [trial](../../evals/2027-01-01-embedding-trial.md) came later, and joining with today's word search did not help. PostgreSQL's own word search was not tried then. The owner chose "Test the database's words first" on 1 January 2027, over "Meaning only (Recommended)" and "Keep both joined". [That test](#the-test-of-the-databases-words) did not help either, so decision [0013](../../decisions/0013-search-by-meaning.md) replaces point 3.
 2. **One fallback.** When OpenAI or the database does not answer, today's search answers from memory. Decision 0011, points 9 to 11, allows it: one line in the register. The column `search_words` stays unused.
 3. **Recalls are not searched yet.** #653 puts the search over recall texts in step 8, with its own question set. The rule "recalls that are not about cars come last, or not at all" moves from #671 to #675.
 4. **No index for vectors is used for passages.** The criterion "each query uses its index" becomes "the query reads every live passage, and its time is measured". With 20 passages that is exact and fast. In the review's trial, PostgreSQL read the whole table even with 10,000 rows, in 8 to 42 ms. Look again when step 10 brings the whole MOT manual.
@@ -28,8 +28,9 @@ The first version of this table gave the last row as 87, 92 and 9. That was meas
 
 The rule is now `HybridRrfRanker.ForTheSituation`, which both searches use.
 
-**A section that the question names comes first,** as in today's search. Decision 0004 warned that a search by meaning confuses exact references, and it did: "Section 99 voluntary termination 50%" found section 100 first and 99 second. So code finds a named section, also below the cut-off, and meaning orders the rest. Only 2 of the 112 questions name a section by number, so unit tests cover more forms.
- This changes the search, so the held-back questions that scored the winner cannot score it again: step 8a (#675) writes a new held-back set first.
+**A section that the question names comes first,** as in today's search. Decision 0004 warned that a search by meaning confuses exact references, and it did: "Section 99 voluntary termination 50%" found section 100 first and 99 second. So code finds a named section, also below the cut-off, and meaning orders the rest. Only 3 of the 112 questions name a section by number, so unit tests cover more forms.
+
+The rule of the situation and the named section both change the search, so the held-back questions that scored the winner cannot score it again: step 8a (#675) writes a new held-back set first.
 
 ## The test of the database's words
 

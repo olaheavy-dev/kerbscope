@@ -3,10 +3,9 @@ using System.Text.RegularExpressions;
 namespace Kerbscope.Core.Rag;
 
 /// <summary>
-/// Deterministic hybrid ranker combining lexical token scoring (analogous to
-/// PostgreSQL tsvector) with character-trigram cosine similarity via Reciprocal
-/// Rank Fusion (RRF, k = 60). Used directly for local and CI execution without
-/// external embedding keys, while preserving the exact RRF contract used with pgvector.
+/// Today's search, in memory and with no key: a word score and the likeness of groups of three characters, joined by
+/// Reciprocal Rank Fusion (RRF, k = 60). The search by meaning falls back on it, and shares its rules for the situation and
+/// for a section that the question names (decision 0013).
 /// </summary>
 public static partial class HybridRrfRanker
 {

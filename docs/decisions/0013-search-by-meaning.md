@@ -14,7 +14,7 @@ Two tests have now been made, on 112 questions and our 20 passages:
 - The [trial](../evals/2027-01-01-embedding-trial.md) chose OpenAI's `text-embedding-3-large`. Joining it with today's word search made it slightly worse.
 - The [second test](../superpowers/plans/2027-01-01-rag-database-search.md#the-test-of-the-databases-words) joined it with PostgreSQL's own word search, in four ways. The rule for winning was written first. Meaning alone had the right rule in the first two for 91 questions, and no joined way had more. The joined ways showed only wrong rules for 15 to 28 questions, and meaning alone for 10.
 
-0004 was right about exact references: meaning alone put section 100 before section 99 for "Section 99 voluntary termination 50%".
+0004 was right about exact references: meaning alone put section 100 before section 99 for "Section 99 voluntary termination 50%". So a named section was put first, for every way alike. That was added after a first run of the second test, and did not change which way won. Meaning alone had 92 in the trial. It has 91 here, because passages for another situation are now left out or moved (#626).
 
 ## Decision
 
@@ -28,6 +28,7 @@ The owner chose "Yes, meaning plus named sections (Recommended)" on 1 January 20
 
 - One query for each question, and less to keep fast and correct.
 - The column `search_words` and its index stay, unused, so a word search can be added with no change to the tables.
+- Code finds sections, regulations and the names of the Acts. An MOT item such as "1.1.14" and a category such as "Cat S" depend on meaning alone. The 8 of the 112 questions that name one have the right rule first, but the whole MOT manual has many items with similar numbers. So #679 must measure them.
 - The test is small: 112 questions, 20 passages, and labels written by AI. Each new collection, such as recalls (#675) and the whole MOT manual (#679), brings its own questions. The choice is measured again there, because exact words may matter more in a larger collection.
 
 ## Alternatives considered
