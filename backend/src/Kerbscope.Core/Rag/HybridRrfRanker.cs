@@ -38,6 +38,10 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ActNameRegex();
 
+    // A law that we have nothing from. "Act 1979" alone is enough, and "how does a dealer act" is no law.
+    [GeneratedRegex(@"(?<!\b(?:consumer rights|consumer credit)\s+)\bact\s+(?:of\s+)?(?:19|20)\d\d\b|\b(?:sale of goods|goods and services|road traffic|misrepresentation|consumer protection|contract terms|limitation)\s+act\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OtherActRegex();
+
     // The numbers straight after an Act, such as "CRA 23", "CCA 1974 s99" or "CRA 22 and 24". "CRA 2015" is a year, and
     // "under the CRA 24 days" a time. So the question must end there, or go on with a word that a number cannot count.
     [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:(?:s\.?\s*)?(\d{1,3})(?!\w|\.\d)(?:\s*(?:,|&|and|or)\s*(?=(?:s\.?\s*)?\d))?)+(?=\s*(?:$|[?!.,;)](?!\d)|(?:says?|said|means?|appl(?:y|ies)|covers?|helps?|protects?|works?|gives?|claims?|rights?|if|when|for|about|please|is|are|does|do)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -102,13 +106,13 @@ public static partial class HybridRrfRanker
         var named = NamedReferences(query);
         // These help to find a passage, but they are not words of the question, so they do not count as such below.
         var also = OneSpelling.AlsoAsks(query);
-        var matchableTokens = MatchableTokens(query, queryTokens, named).Concat(Tokenize(also)).Distinct(StringComparer.Ordinal).ToList();
+        var matchableTokens = MatchableTokens(query, queryTokens, named.Numbers).Concat(Tokenize(also)).Distinct(StringComparer.Ordinal).ToList();
         var queryTrigrams = BuildTrigramVector(OneSpelling.OfQuestion(query));
 
         var lexicalScored = corpus
             .Select((chunk, idx) =>
             {
-                var match = ScoreLexical(query, matchableTokens, chunk);
+                var match = ScoreLexical(query, matchableTokens, chunk, named.CanBe(chunk));
                 return (Index: idx, match.Score, match.MatchedTokens, match.MatchedSectionRef, match.MatchedSpecificToken);
             })
             .OrderByDescending(x => x.Score)
@@ -200,7 +204,7 @@ public static partial class HybridRrfRanker
 
         // The chat shows two. The 14 days of a car bought at a distance end before every other right, so they are one of them.
         // For a fault, the 30-day right comes before them, or the best other rule when the question counts months.
-        if (named.Count == 0 && isAtADistance && hits.Find(h => h.Chunk.SecondFor.Count > 0) is { } note)
+        if (named.Numbers.Count == 0 && isAtADistance && hits.Find(h => h.Chunk.SecondFor.Count > 0) is { } note)
         {
             var namesAFault = OneSpelling.NamesAFault(notDenied);
             var rule = (namesAFault && !OneSpelling.CountsMonths(notDenied) ? hits.Find(h => h.Chunk.SectionRef == ThirtyDays) : null)
@@ -227,7 +231,23 @@ public static partial class HybridRrfRanker
     /// </summary>
     public static bool NamesSection(string query, RagDocumentChunk chunk) => NamesSection(chunk, NamedReferences(query));
 
-    private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);
+    private static bool NamesSection(RagDocumentChunk chunk, NamedSections named) =>
+        named.CanBe(chunk) && Tokenize(chunk.SectionRef).Any(named.Numbers.Contains);
+
+    /// <param name="Numbers">Written as the corpus writes them, such as "s.23" or "reg.29".</param>
+    /// <param name="Laws">The laws that the question names, by their short names. "other" is one that we have nothing from.</param>
+    private sealed record NamedSections(HashSet<string> Numbers, HashSet<string> Laws)
+    {
+        /// <summary>
+        /// Section 9 of the Consumer Credit Act is not section 9 of the Consumer Rights Act (#597). With no law in the
+        /// question, a number can be of any.
+        /// </summary>
+        public bool CanBe(RagDocumentChunk chunk) =>
+            Laws.Count == 0 || LawOf(chunk) is not { } law || Laws.Contains(law);
+    }
+
+    private static string? LawOf(RagDocumentChunk chunk) =>
+        chunk.SectionRef.Split(' ')[0] is var law && LawNames.ContainsKey(law) ? law : null;
 
     /// <summary>The laws in our sources as people write them, by the short name that starts a section, such as "CCR 2013 reg.29".</summary>
     private static readonly Dictionary<string, string[]> LawNames = new(StringComparer.Ordinal)
@@ -238,13 +258,14 @@ public static partial class HybridRrfRanker
     };
 
     // The name of the law alone is enough, such as "What is the CCR 2013?" or "What are the Consumer Contracts Regulations?".
-    private static bool IsNamed(string query, RagDocumentChunk chunk, HashSet<string> named) =>
-        NamesSection(chunk, named) || (LawNames.TryGetValue(chunk.SectionRef.Split(' ')[0], out var names) && ShortPart.HasOneOf(query, names));
+    private static bool IsNamed(string query, RagDocumentChunk chunk, NamedSections named) =>
+        NamesSection(chunk, named) || (LawOf(chunk) is { } law && ShortPart.HasOneOf(query, LawNames[law]));
 
     private static (double Score, int MatchedTokens, bool MatchedSectionRef, bool MatchedSpecificToken) ScoreLexical(
         string rawQuery,
         List<string> queryTokens,
-        RagDocumentChunk chunk)
+        RagDocumentChunk chunk,
+        bool canBeNamed)
     {
         if (queryTokens.Count == 0)
         {
@@ -271,7 +292,7 @@ public static partial class HybridRrfRanker
         {
             var tokenMatched = false;
 
-            if (sectionTokens.Contains(token))
+            if (sectionTokens.Contains(token) && (canBeNamed || !token.Any(char.IsDigit)))
             {
                 score += token.Any(char.IsDigit) ? 4.0 : 1.0;
                 tokenMatched = true;
@@ -328,8 +349,7 @@ public static partial class HybridRrfRanker
         return tokens.Distinct(StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>The sections that the question names, written as the corpus writes them, such as "s.23" or "reg.29".</summary>
-    private static HashSet<string> NamedReferences(string query)
+    private static NamedSections NamedReferences(string query)
     {
         var named = ReferenceNumbers(SectionNumbersRegex(), query).Select(n => n.Contains('.') ? n : "s." + n)
             .Concat(ReferenceNumbers(RegulationNumbersRegex(), query).Select(n => "reg." + n))
@@ -339,7 +359,15 @@ public static partial class HybridRrfRanker
             named = named.Concat(ReferenceNumbers(ShortSectionRegex(), query).Select(n => "s." + n));
         }
 
-        return named.ToHashSet(StringComparer.Ordinal);
+        var laws = ActNameRegex().Matches(query).Select(m => m.Value.ToUpperInvariant() switch
+        {
+            "CRA" or "CONSUMER RIGHTS ACT" => "CRA",
+            "CCA" or "CONSUMER CREDIT ACT" => "CCA",
+            _ => "CCR"
+        });
+        return new(
+            named.ToHashSet(StringComparer.Ordinal),
+            (OtherActRegex().IsMatch(query) ? laws.Append("other") : laws).ToHashSet(StringComparer.Ordinal));
     }
 
     private static IEnumerable<string> ReferenceNumbers(Regex regex, string query) =>

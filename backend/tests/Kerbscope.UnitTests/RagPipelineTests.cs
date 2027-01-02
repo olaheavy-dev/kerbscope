@@ -772,6 +772,39 @@ public sealed class RagPipelineTests
         Assert.Contains(hits, h => h.Chunk.SectionRef == expectedSectionRef);
     }
 
+    /// <summary>We hold no section with this number in the law that the question names, so another law must not take its place (#597).</summary>
+    [Theory]
+    [InlineData("What does section 9 of the Consumer Credit Act say?", "CCA")]
+    [InlineData("What does section 75 of the Consumer Rights Act say?", "CRA")]
+    [InlineData("CCA 22", "CCA")]
+    [InlineData("s.99 CRA 2015", "CRA")]
+    public async Task ASectionOfAnotherLaw_DoesNotComeFirst(string query, string law)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(query, TopK: 3));
+
+        // Another section of the same law, or nothing.
+        Assert.All(hits.Take(1), hit => Assert.StartsWith(law, hit.Chunk.SectionRef, StringComparison.Ordinal));
+    }
+
+    /// <summary>Many people give the wrong law for section 75. Their other words still find it.</summary>
+    [Fact]
+    public async Task ASectionOfAnotherLaw_IsStillFoundByItsSubject()
+    {
+        var hits = await CreateSeedStore().SearchAsync(
+            new RagSearchRequest("does section 75 of the consumer rights act cover my credit card deposit", TopK: 1));
+
+        Assert.Equal("CCA 1974 s.75", hits[0].Chunk.SectionRef);
+    }
+
+    [Fact]
+    public async Task TwoLawsAndTheirSections_AreBothFound()
+    {
+        var hits = await CreateSeedStore().SearchAsync(
+            new RagSearchRequest("section 75 of the Consumer Credit Act and section 22 of the Consumer Rights Act", TopK: 2));
+
+        Assert.Equal(["CCA 1974 s.75", "CRA 2015 s.22"], hits.Select(h => h.Chunk.SectionRef).Order(StringComparer.Ordinal));
+    }
+
     [Theory]
     [InlineData("Vehicle Excise Duty Expensive Car Supplement electric £50,000", "UK-VED-V149", "https://www.gov.uk/vehicle-tax-rate-tables")]
     [InlineData("Category S structural insurance write-off", "UK-WRITEOFF-CAT", "https://www.gov.uk/scrapped-and-written-off-vehicles/insurance-writeoffs")]

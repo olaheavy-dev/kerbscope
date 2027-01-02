@@ -27,6 +27,19 @@ public sealed class ForTheSituationTests
     [InlineData("does reg 29 apply", "CCR 2013 reg.29")]
     [InlineData("CCA 1974 s99", "CCA 1974 s.99")]
     [InlineData("i have 22 days and 99 pounds", "")]
+    // The law that the question names must be the law of the section (#597).
+    [InlineData("What does section 22 of the Consumer Rights Act say?", "CRA 2015 s.22")]
+    [InlineData("What does section 22 of the Consumer Credit Act say?", "")]
+    [InlineData("In the Consumer Credit Act 1974, what is section 22?", "")]
+    [InlineData("cca s22", "")]
+    [InlineData("section 99 of the consumer rights act 2015", "")]
+    [InlineData("regulation 29 of the CRA", "")]
+    [InlineData("section 22 of the Sale of Goods Act", "")]
+    [InlineData("section 99 of the Companies Act 2006", "")]
+    [InlineData("section 22 of the act", "CRA 2015 s.22")]
+    [InlineData("How must a dealer act under section 22?", "CRA 2015 s.22")]
+    [InlineData("section 99 of the CCA and section 22 of the CRA", "CRA 2015 s.22, CCA 1974 s.99")]
+    [InlineData("Consumer Rights Act section 22 or Consumer Contracts Regulations reg 29", "CCR 2013 reg.29, CRA 2015 s.22")]
     public void TheQuestionNamesASection(string question, string expected) =>
         Assert.Equal(expected, string.Join(", ", new[] { FourteenDays, ThirtyDays, Ending }
             .Where(passage => HybridRrfRanker.NamesSection(question, passage)).Select(passage => passage.SectionRef)));
