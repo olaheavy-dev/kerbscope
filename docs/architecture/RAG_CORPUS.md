@@ -135,7 +135,8 @@ Measured on 1 January 2027 with DVSA's file of that day and a stand-in for OpenA
 
 1. **Two searches, and only the first is live:**
    - **Today's search** runs in memory. It joins a word score with the likeness of groups of three characters by Reciprocal Rank Fusion (`k = 60`).
-   - **The new search (#671)** is being built, switched off. It finds passages by meaning with `pgvector`, and has no word search in the database ([0013](../decisions/0013-search-by-meaning.md)). When OpenAI or the database does not answer, today's search does.
+   - **The new search (#671)** is built and switched off (`GuideSearch__IsOn`). It finds passages by meaning with `pgvector`, and has no word search in the database ([0013](../decisions/0013-search-by-meaning.md)). Today's search answers when OpenAI or the database does not answer within 0.8 seconds, when a daily limit is reached, or when the database does not hold exactly the passages of the release.
+   - **Only a person's own question in our chat** may reach the new search, because each one can cost money. Letters, lookups by section, `/v1/knowledge/search` and the tools for other programs stay on today's search.
    - **Both** put a section that the question names first, such as `Section 99`, and leave out a passage for another situation (`HybridRrfRanker.ForTheSituation`).
    - The free question sets in `backend/tests/Kerbscope.Evals/` score them.
 2. **Mandatory citation payload:**

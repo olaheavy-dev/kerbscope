@@ -48,7 +48,7 @@ public sealed class MeteredChatClient(
         AiHold hold;
         try
         {
-            hold = await HoldAsync(price.Pounds(mostIn, mostOut, llmOptions.DollarsPerPound), cancellationToken);
+            hold = await dailyLimit.HoldAsync(price.Pounds(mostIn, mostOut, llmOptions.DollarsPerPound), visitorCount, cancellationToken);
         }
         catch (Exception error)
         {
@@ -146,34 +146,6 @@ public sealed class MeteredChatClient(
             _ => AiResult.Failed
         }
     };
-
-    /// <summary>
-    /// A visitor at today's limit (#62) is treated as the money limit is: no call, and the same fallback. The
-    /// visitor's place is taken first, and given back when there is no money for the call.
-    /// </summary>
-    private async Task<AiHold> HoldAsync(decimal pounds, CancellationToken ct)
-    {
-        var wasCounted = visitorCount?.IsCounted ?? false;
-        if (visitorCount?.TryCount() == false)
-        {
-            throw new AiLimitReachedException(AiStop.Visitor);
-        }
-
-        var isHeld = false;
-        try
-        {
-            var hold = await dailyLimit.HoldAsync(pounds, ct);
-            isHeld = true;
-            return hold;
-        }
-        finally
-        {
-            if (!isHeld && !wasCounted)
-            {
-                visitorCount?.Uncount();
-            }
-        }
-    }
 
     /// <summary>The service answered with an error in place of a reply, or the question never reached it.</summary>
     private static bool NothingToPay(HttpRequestException error) => error.StatusCode is not null || error.HttpRequestError is

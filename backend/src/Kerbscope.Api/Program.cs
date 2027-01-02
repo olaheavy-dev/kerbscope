@@ -205,8 +205,8 @@ else
         new SampleModelRecalls(Path.Combine(AppContext.BaseDirectory, "data", "recalls", "sample.csv")));
 }
 
-builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
-    new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
+builder.Services.AddSingleton(_ => new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
+builder.Services.AddSingleton<IRagKnowledgeStore>(sp => sp.GetRequiredService<SeedCorpusKnowledgeStore>());
 
 var postgresConnectionString = DatabaseStep.ConnectionString(builder.Configuration);
 var savedLimits = builder.Configuration.GetSection(SavedLimits.SectionName).Get<SavedLimits>() ?? new SavedLimits();
@@ -254,7 +254,8 @@ builder.Services.AddSingleton<SaveSeals>();
 builder.Services.AddSingleton(harnessOptions);
 builder.Services.AddSingleton(multiAgentOptions);
 builder.Services.AddSingleton(llmOptions);
-if (llmOptions.IsAnthropicConfigured)
+var searchesByMeaning = builder.AddGuideSearch(postgresConnectionString);
+if (llmOptions.IsAnthropicConfigured || searchesByMeaning)
 {
     llmOptions.Validate();
     if (!string.IsNullOrWhiteSpace(postgresConnectionString))
@@ -273,6 +274,10 @@ if (llmOptions.IsAnthropicConfigured)
     }
 
     builder.Services.AddSingleton<AiDailyLimit>();
+}
+
+if (llmOptions.IsAnthropicConfigured)
+{
     builder.Services.AddHttpClient<AnthropicChatClient>(client =>
     {
         client.BaseAddress = new Uri(llmOptions.BaseUrl);

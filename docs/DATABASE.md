@@ -64,7 +64,7 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 
 ## The tables of the new search
 
-They come with step 4 of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). Only the ingestion job writes them, and nothing reads them before step 6. [RAG_CORPUS.md](architecture/RAG_CORPUS.md#4-postgresql-17-and-pgvector-storage-contract) lists the columns.
+They come with step 4 of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). Only the ingestion job writes them. The search by meaning (#671) reads `rag_sources` and `rag_chunks` with one statement for each question, and is switched off. It reads every live passage, so there is no index to miss: PostgreSQL 17 took 0.2 ms with our 20 passages and 20 ms with 5,000, measured on a Mac on 2 January 2027. [RAG_CORPUS.md](architecture/RAG_CORPUS.md#4-postgresql-17-and-pgvector-storage-contract) lists the columns.
 
 The app only reads, and only three of them. The [ingestion job](architecture/RAG_CORPUS.md#the-job-that-fills-the-tables) (#670) gets a login of its own, which reaches none of the other tables. This is done once on the server, before [that job runs](architecture/PRODUCTION.md#the-job-that-fills-the-search):
 

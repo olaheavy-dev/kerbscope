@@ -46,6 +46,34 @@ public sealed class AiDailyLimit(
     private DateOnly _stoppedOn;
     private DateOnly _lateOn;
 
+    /// <summary>
+    /// A visitor at today's limit (#62) is treated as the money limit is: no call, and the same fallback. The
+    /// visitor's place is taken first, and given back when there is no money for the call.
+    /// </summary>
+    /// <exception cref="AiLimitReachedException">There is no room for this call.</exception>
+    public async Task<AiHold> HoldAsync(decimal pounds, IPaidQuestionCount? visitorCount, CancellationToken ct)
+    {
+        if (visitorCount?.TryCount() == false)
+        {
+            throw new AiLimitReachedException(AiStop.Visitor);
+        }
+
+        var isHeld = false;
+        try
+        {
+            var hold = await HoldAsync(pounds, ct);
+            isHeld = true;
+            return hold;
+        }
+        finally
+        {
+            if (!isHeld)
+            {
+                visitorCount?.Uncount();
+            }
+        }
+    }
+
     /// <exception cref="AiLimitReachedException">There is no room for this call.</exception>
     public async Task<AiHold> HoldAsync(decimal pounds, CancellationToken ct)
     {

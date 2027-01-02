@@ -431,7 +431,8 @@ public sealed class RagIngestion(
         return new HalfVector(halves);
     }
 
-    private static string HashOf(RagDocumentChunk chunk) => Hash(JsonSerializer.Serialize(
+    /// <summary>The search compares it with the passages of its own release (#671).</summary>
+    internal static string HashOf(RagDocumentChunk chunk) => Hash(JsonSerializer.Serialize(
         new { chunk.Collection, chunk.SectionRef, chunk.Title, chunk.Content, chunk.SearchText, chunk.CanonicalUrl, chunk.EffectiveDate }));
 
     private static string HashOf(RecallText recall) => Hash(JsonSerializer.Serialize(

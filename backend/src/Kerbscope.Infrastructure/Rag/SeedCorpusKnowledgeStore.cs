@@ -34,6 +34,8 @@ public sealed class SeedCorpusKnowledgeStore : IRagKnowledgeStore
         _chunks = loaded;
     }
 
+    public IReadOnlyList<RagDocumentChunk> Passages => _chunks;
+
     public int ChunkCount => _chunks.Count;
 
     public Task<IReadOnlyList<RagSearchHit>> SearchAsync(

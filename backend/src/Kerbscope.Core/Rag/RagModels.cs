@@ -66,6 +66,18 @@ public sealed record RagSearchRequest(
     RagCollection? Collection = null,
     int TopK = 5);
 
+/// <summary>
+/// The search for a person's own question in our chat (#671). It can pay for each question, so nothing else may call it: not a
+/// letter, a lookup by section, an endpoint or another program.
+/// </summary>
+public interface IGuideSearch
+{
+    /// <param name="question">For the rules in our code only. It never leaves the server.</param>
+    /// <param name="withoutPlate">The same question with every number plate hidden. This is what the AI provider gets.</param>
+    /// <returns>Best first. Empty when nothing fits, and never because something failed.</returns>
+    Task<IReadOnlyList<RagSearchHit>> SearchAsync(string question, string withoutPlate, int topK, CancellationToken ct);
+}
+
 public interface IRagKnowledgeStore
 {
     int ChunkCount { get; }

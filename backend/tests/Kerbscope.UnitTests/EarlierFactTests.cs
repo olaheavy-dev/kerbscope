@@ -356,16 +356,39 @@ public sealed class EarlierFactTests(ITestOutputHelper output)
 
     private static readonly IRagKnowledgeStore Found = new RememberedGuides();
 
+    /// <summary>It was asked and paid for before, and its rule is known by its number (#671).</summary>
+    [Fact]
+    public async Task TheEarlierQuestion_IsNotSentToTheSearchThatCostsMoney()
+    {
+        var paid = new PaidSearch();
+
+        var result = await AskAsync("would it fail on that", null, Tyre, paid: paid);
+
+        Assert.Equal("MOT 5.2.3", result.Earlier?.Guide?.Citation.SectionRef);
+        Assert.DoesNotContain(paid.Sent, question => question.Contains("tyre", StringComparison.Ordinal));
+    }
+
+    private sealed class PaidSearch : IGuideSearch
+    {
+        public List<string> Sent { get; } = [];
+
+        public Task<IReadOnlyList<RagSearchHit>> SearchAsync(string question, string withoutPlate, int topK, CancellationToken ct)
+        {
+            Sent.Add(question);
+            return Found.SearchAsync(new RagSearchRequest(question, TopK: topK), ct);
+        }
+    }
+
     private static async Task<AgentRunResult> AskAsync(
         string says, string? car, string? earlier, string specialist = History,
-        Func<AgentRunRequest, AgentRunRequest>? with = null, AgentHarnessOptions? limits = null)
+        Func<AgentRunRequest, AgentRunRequest>? with = null, AgentHarnessOptions? limits = null, IGuideSearch? paid = null)
     {
         using var ai = new LinkingAi(specialist);
         var cars = new MockVehicleDataProvider();
         var (multi, dvla, dvsa) = (new MultiAgentOptions(), new DvlaVesOptions(), new DvsaMotOptions());
         limits ??= new AgentHarnessOptions();
         var harness = new KerbscopeAgentHarness(
-            limits, new McpOptions(), new UkVehicleDataMcpTools(cars, cars, dvla, dvsa, Found),
+            limits, new McpOptions(), new UkVehicleDataMcpTools(cars, cars, dvla, dvsa, Found, guideSearch: paid),
             new CarVerifierMcpTools(cars, cars, dvla, dvsa), [], ai);
         var request = new AgentRunRequest(says, car, History: earlier is null ? null : [new(earlier, HelpTopic.History, null, car)]);
         return await new KerbscopeMultiAgentOrchestrator(multi, new SpecialistChooser(multi, limits, ai), harness)
