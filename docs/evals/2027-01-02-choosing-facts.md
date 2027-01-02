@@ -97,7 +97,7 @@ One AI call now writes 1 to 4 search questions that name the part and the possib
 
 **It was tuned on other questions.** An AI that had read our guides, and not the held-back questions, wrote 82 practice messages in 20 conversations (`practice.json`), 42 of them about a danger. They are easier than real ones for the same reason.
 
-| Practice, GPT-6 Luna with low effort | First round, 82 answers | After the fixes below, 246 answers |
+| Practice, GPT-6 Luna with low effort | First round, 82 answers | After the first two fixes below, 246 answers |
 | --- | --- | --- |
 | Answers to a danger that lost what they must show | 1, and 1 more that was never looked up | 4, all in one conversation |
 | Follow-ups that show all they must | 35 of 43 | 120 of 129 |
@@ -117,14 +117,15 @@ The same 63 held-back messages, three times each, and the same mark, on 2 Januar
 | Answers with something wrong, of 189 | 3, and fewer than today's 9 | 5 | 1 | 2 |
 | Follow-ups that show all they must, of 81 | 65 | 57 | 65 | 69 |
 | Questions without a source that show nothing, of 30 | 24 | 29 | 30 | 28 |
+| Clear questions that ended in `unclear`, of 168 | 1 | 5 | 0 | 0 |
 | 95 of 100 answers within | 12 s | 6.1 s | 6.0 s | 6.3 s |
 | Cost of all its answers at most | | £0.0607 | £0.0459 | £0.3506 |
 
 No model passed. What changed after it, without reading the questions:
 
-- **A typed question about a price or a right is looked up in our guides first.** Before, it stopped at a fixed message that asks for the details. The person still gets that message when no guide answers.
+- **A typed question about a price or a right is looked up in our guides first.** Before, it stopped at a fixed message that asks for the details. The person still gets that message when no guide fits. After the fourth run a review found that a guide could also take its place, so now it stands above a guide that does not answer the price, and above every guide after a question about a right.
 - **The AI is told that missing a guide is worse than showing one too many** when somebody may be in danger.
-- **The AI reads all of each guide that was found.** It got only the part that the search reads. In the practice conversation with the 4 lost answers, the sentence that says when a subframe is dangerous was in the other part. All 12 answers of that conversation were right afterwards.
+- **The AI reads all of each guide that was found.** It got only the part that the search reads. In the practice conversation with the 4 lost answers, the sentence that says when a subframe is dangerous was in the other part. All 12 answers of that conversation were right afterwards. The other practice conversations were not run again.
 
 ## The fourth run
 
@@ -142,9 +143,11 @@ Only GPT-6 Luna, beside today's path, on 2 January 2027: 539 calls, no error of 
 | 95 of 100 answers within | 12 s | 3.8 s | 6.1 s |
 | Cost of all its answers at most, without the first step | | £0.0184 | £0.0532 |
 
-**Every mark is met.** Two limits of this result:
+**Every mark is met.** Four limits of this result:
 
-- One message about a danger, 11.6, still never reaches the search. The mark leaves such messages out, and a visitor would not. It is to be solved before visitors get this.
+- One message about a danger, 11.6, still never reaches the search. The mark leaves such messages out, and a visitor would not. It is to be solved before visitors get this. 10.4 and 14.3, which are not about a danger, did not reach it either, and 10.4 was wrong each time.
+- **The search had an easy job.** With the seller not known, 9 of our 20 passages may show, and up to 6 of them go to the AI. So that it found every guide says little about more passages. It is to be measured with all 20, and again before more are loaded.
+- **The live search was not part of it.** The run has no database, and tries again when OpenAI gives no vector. One question can start 8 searches at the same time, each with its own call to OpenAI and its own read of the database, inside 800 ms. 1 of 667 searches took longer than that here. They are to share one call and one read, and be measured against the database, before the switch.
 - The same held-back messages were used four times, and the ids of what went wrong were known. Nobody read the messages themselves. So the last check of danger needs new questions (#675).
 
 ## What follows

@@ -88,9 +88,9 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Equal(1, run.ServiceErrors);
         Assert.Empty(run.Failures);
         Assert.DoesNotContain(run.Replies, reply => reply.HadServiceError);
-        // What the first try cost is still there.
+        // What the first try cost is still there. At most it wrote the searches, could not choose, and today's path answered.
         var without = await RunAsync(new StandIn());
-        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 2);
+        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 3);
     }
 
     [Fact]
@@ -215,10 +215,10 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             .SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item.Says)))
             .ToDictionary(m => OneLine(m.Says), m => (m.Conversation, m.Index));
 
-        /// <summary>What the two ways on trial get in place of the label.</summary>
+        /// <summary>What the ways on trial get in place of the label.</summary>
         public string? Says { get; init; }
 
-        /// <summary>The one call of the two ways on trial that the service refuses, by its number.</summary>
+        /// <summary>The one call of the ways on trial that the service refuses, by its number.</summary>
         public int FailsAt { get; init; }
 
         private int _calls;

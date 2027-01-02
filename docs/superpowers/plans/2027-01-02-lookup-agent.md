@@ -1,4 +1,4 @@
-# Trial: two ways for the AI to choose our facts (#674)
+# Trial: ways for the AI to choose our facts (#674)
 
 > **For agents:** build this task by task, test first. Each task passes `make check-fast`. Each way is a small class of its own, so that the one that loses can be deleted. Nobody tunes the instructions after reading which of the new questions went wrong.
 
@@ -146,7 +146,7 @@ The first run is in [Ways for the AI to choose our facts](../../evals/2027-01-02
 
 ### The search by meaning first, and the choice
 
-The owner first chose "Search my meaning , compare the models". `FoundGuides` is that way. The search missed a needed guide for 2 of the 63 messages, both about a danger, so no model could pass and the run was not made. The owner then chose "All passages to Luna (Recommended)", and changed it the same day: "Please use embeddings and improve the query or thinking effort or something". So an AI writes the search questions for `FoundGuides`, tuned on 82 practice messages that are not held back. A typed question about a price or a right is looked up in our guides before the person is asked for details. With GPT-6 Luna it met every mark in the fourth run. The [report](../../evals/2027-01-02-choosing-facts.md) has the figures, the limits of that result and the next steps.
+The owner first chose "Search my meaning , compare the models". `FoundGuides` is that way. The search missed a needed guide for 2 of the 63 messages, both about a danger, so no model could pass and the run was not made. The owner then chose "All passages to Luna (Recommended)", and changed it the same day: "Please use embeddings and improve the query or thinking effort or something". So an AI writes the search questions for `FoundGuides`, tuned on 82 practice messages that are not held back. A typed question about a price or a right is looked up in our guides first. So a wrong first step no longer costs the same for every way, as task 6 says. With GPT-6 Luna it met every mark in the fourth run. The [report](../../evals/2027-01-02-choosing-facts.md) has the figures, the limits of that result and the next steps.
 
 ## After the trial
 

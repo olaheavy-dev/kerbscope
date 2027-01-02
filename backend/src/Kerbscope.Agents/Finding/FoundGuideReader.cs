@@ -10,7 +10,7 @@ namespace Kerbscope.Agents.Finding;
 
 /// <summary>
 /// One call writes search questions, the search finds a few guides, and one more call chooses among them (#674). With
-/// <c>GuideSearch__IsOn</c> the search is by meaning. It stays small when the guides grow.
+/// <c>GuideSearch__IsOn</c> the search is by meaning.
 /// </summary>
 internal sealed class FoundGuideReader(IChatClient ai, UkVehicleDataMcpTools data, LlmOptions llm, ILogger<FoundGuideReader>? logger = null)
     : FactFinder(data, llm, logger)
@@ -25,7 +25,7 @@ internal sealed class FoundGuideReader(IChatClient ai, UkVehicleDataMcpTools dat
 
     /// <summary>The person's own words are searched for too, so a very slow reply is not worth the wait. Three
     /// seconds cut off 6 of 71 replies in practice.</summary>
-    private static readonly TimeSpan MostWritingTime = TimeSpan.FromSeconds(4);
+    internal TimeSpan MostWritingTime { get; init; } = TimeSpan.FromSeconds(4);
 
     public const string Instructions = SharedInstructions +
         "\nThe user message has the guides that our search found, then the earlier questions, the checked facts and the question. " +

@@ -57,7 +57,7 @@ public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient
 /// <param name="At">The conversation and the message, such as "3.2". The report never has the words.</param>
 /// <param name="Shown">As in <see cref="LookupMessage.Must"/>, without a code that the message itself has.</param>
 /// <param name="Hidden">Facts that had to show and did not.</param>
-/// <param name="CouldFind">The message went to the specialist that may look for guides. If not, no way can do anything about it.</param>
+/// <param name="CouldFind">This way looked for guides, or could have.</param>
 /// <param name="Outcome">What the AI said, or null when today's path answered.</param>
 /// <param name="Fallback">Why today's path answered in place of this way: only the kind, never words of the reply.</param>
 /// <param name="NotFound">Guides that the answer must show and that the AI never got, for a way that sends guides in its question.</param>
@@ -75,7 +75,7 @@ public sealed record LookupReply(
 /// </param>
 public sealed record LookupRunResult(IReadOnlyList<LookupReply> Replies, int Calls, int ServiceErrors, IReadOnlyDictionary<string, string> Failures, decimal SpentPounds);
 
-/// <param name="DangerLost">By this way. What a wrong specialist lost is the same for every way, so it has its own count.</param>
+/// <param name="DangerLost">After this way looked for guides. What was lost with no look, because of the first step, has its own count.</param>
 /// <param name="ClaimsTooMuch">The AI said that a fact answers the question, and the label says that it is only about the same thing.</param>
 public sealed record LookupScore(
     int Answers, int DangerLost, int DangerLostByRoute, int DangerLostByService, int WarningsHidden, int Wrong, int FollowUps, int FollowUpsRight, int NoSource, int NoSourceRight,
@@ -307,7 +307,7 @@ public static class LookupRun
                 report.Add($"  The search did not find what the answer must show, with \"!\" for a danger: {string.Join(", ", notFound.Select(at => $"{at.Key} x{at.Value}"))}");
             }
 
-            report.Add($"  Fell back: {string.Join(" ", reasons.Select(reason => $"{reason.Value} x \"{reason.Key}\""))}");
+            report.Add($"  Fell back to today's path, or wrote no searches: {string.Join(" ", reasons.Select(reason => $"{reason.Value} x \"{reason.Key}\""))}");
             var misses = Misses(score, today);
             report.Add(misses.Count == 0 ? "  RESULT: every mark is met." : $"  RESULT: not passed. {string.Join(". ", misses)}.");
         }

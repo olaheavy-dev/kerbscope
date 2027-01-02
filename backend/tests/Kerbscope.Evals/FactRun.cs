@@ -119,7 +119,7 @@ public static class FactRun
             agents, new AgentHarnessOptions { RewriteFollowUps = rewrites }, choosesSpecialist, llm, limit: limit), Harness(ai, llm));
     }
 
-    /// <param name="finder">One of the two ways on trial (#674). Today's path when there is none.</param>
+    /// <param name="finder">One of the ways on trial (#674). Today's path when there is none.</param>
     public static KerbscopeAgentHarness Harness(IChatClient? ai, LlmOptions llm, Func<UkVehicleDataMcpTools, FactFinder?>? finder = null, IGuideSearch? search = null)
     {
         // The finder alone gets the search by meaning, so that a fallback is the same path as today's.

@@ -295,8 +295,62 @@ public sealed class FactFinderTests
         var today = await new Chat(null) { Specialist = specialist }.AskAsync(new AgentRunRequest(Lump));
 
         Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        // The AI gets no buyer rights law, so a guide never answers a right.
+        Assert.Equal(specialist == KerbscopeAgentCatalog.ConsumerRightsSpecialistId, found.Summary.Contains(asks, StringComparison.Ordinal));
         Assert.All([notFound, broken, today], result => Assert.Contains(asks, result.Summary, StringComparison.Ordinal));
         Assert.Empty(notFound.Guides);
+    }
+
+    [Theory]
+    [InlineData(KerbscopeAgentCatalog.MechanicQuoteAuditorId, "needs its line items")]
+    [InlineData(KerbscopeAgentCatalog.ConsumerRightsSpecialistId, "needs the purchase date")]
+    public async Task AGuideThatIsOnlyRelated_ShowsWithTheRequestForDetails(string specialist, string asks)
+    {
+        var result = await new Chat(sent => Reply([IdOf(sent, Tyres)], outcome: "related")) { Specialist = specialist }
+            .AskAsync("The dealer sold me a car with a lump in the tyre, can I get my money back?");
+
+        Assert.Equal(Tyres, Assert.Single(result.Guides).Citation.SectionRef);
+        Assert.Contains(asks, result.Summary, StringComparison.Ordinal);
+        // The page shows the words that stand before the first guide.
+        Assert.True(result.Summary.IndexOf(asks, StringComparison.Ordinal) < result.Summary.IndexOf(Tyres, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AFaultCodeInAQuestionAboutAPrice_IsExplained()
+    {
+        var result = await new Chat(_ => Reply(["obd.code"])) { Specialist = KerbscopeAgentCatalog.MechanicQuoteAuditorId }.AskAsync("garage wants 500 for P0420, what is it");
+
+        Assert.Contains("obd.code", result.FactIds);
+        Assert.Contains("P0420", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"searches":["Does a tyre with a lump fail the MOT?"]}""")]
+    [InlineData("""{"searches":"a lump"}""")]
+    [InlineData("""{"searches":[null,""]}""")]
+    [InlineData("sorry")]
+    [InlineData("THROWS")]
+    [InlineData("SLOW")]
+    public async Task WhateverTheSearchWriterSays_ThePersonGetsTheGuide_AndNoPlateIsSent(string searches)
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)]), searches: searches);
+
+        var result = await chat.AskAsync("LD21 VWI has a lump in the tyre", ["is ld21vwi any good"], "LD21 VWI");
+
+        Assert.Equal(Tyres, Assert.Single(result.Guides).Citation.SectionRef);
+        Assert.Contains("lump", chat.Ai.SentToTheWriter, StringComparison.Ordinal);
+        Assert.All([chat.Ai.SentToTheWriter, chat.Ai.Sent, .. chat.Log], text => Assert.DoesNotContain("VWI", text, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task ThePersonLeaves_WhileTheSearchesAreWritten_AndNothingIsChosen()
+    {
+        using var person = new CancellationTokenSource(50);
+        var chat = new Chat(_ => Reply([]), searches: "SLOW");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chat.AskAsync(new AgentRunRequest(Lump), person.Token));
+
+        Assert.Empty(chat.Ai.Sent);
     }
 
     [Fact]
@@ -334,13 +388,14 @@ public sealed class FactFinderTests
     });
 
     /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
+    /// <param name="searches">What the AI that writes the searches says, for the way that searches first.</param>
     private sealed class Chat
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
 
-        public Chat(Func<string, string>? reply, McpOptions? allowed = null)
+        public Chat(Func<string, string>? reply, McpOptions? allowed = null, string? searches = null)
         {
-            Ai = new(this, reply);
+            Ai = new(this, reply, searches);
             var clock = new FixedClock();
             var cars = new MockVehicleDataProvider(clock);
             var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions(), new DvlaVesOptions(), new DvsaMotOptions());
@@ -348,7 +403,9 @@ public sealed class FactFinderTests
             var harness = new KerbscopeAgentHarness(
                 limits, allowed ?? new McpOptions(), Data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
                 [new LoggingAgentRunObserver(new Logger<LoggingAgentRunObserver>(Log))], Ai, logger: new Logger<KerbscopeAgentHarness>(Log), timeProvider: clock,
-                finder: reply is null ? null : new GuideReader(Ai, Data, new LlmOptions(), new Logger<GuideReader>(Log)) { MostTime = TimeSpan.FromMilliseconds(500) });
+                finder: reply is null ? null
+                    : searches is null ? new GuideReader(Ai, Data, new LlmOptions(), new Logger<GuideReader>(Log)) { MostTime = TimeSpan.FromMilliseconds(500) }
+                    : new FoundGuideReader(Ai, Data, new LlmOptions(), new Logger<FoundGuideReader>(Log)) { MostWritingTime = TimeSpan.FromMilliseconds(200) });
             _orchestrator = new(multi, new SpecialistChooser(multi, limits, Ai, logger: new Logger<SpecialistChooser>(Log)), harness);
         }
 
@@ -366,10 +423,12 @@ public sealed class FactFinderTests
         public Task<AgentRunResult> AskAsync(AgentRunRequest request, CancellationToken person = default) => _orchestrator.RunAsync(request, cancellationToken: person);
     }
 
-    private sealed class StandIn(Chat chat, Func<string, string>? reply) : IChatClient
+    private sealed class StandIn(Chat chat, Func<string, string>? reply, string? searches) : IChatClient
     {
         /// <summary>All that the AI on trial got.</summary>
         public string Sent { get; private set; } = string.Empty;
+
+        public string SentToTheWriter { get; private set; } = string.Empty;
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -379,6 +438,18 @@ public sealed class FactFinderTests
             if (asksFor.TryGetProperty("specialist", out _))
             {
                 yield return new(ChatRole.Assistant, $$"""{"follows":"none","specialist":"{{chat.Specialist}}"}""");
+                yield break;
+            }
+
+            if (asksFor.TryGetProperty("searches", out _))
+            {
+                SentToTheWriter = string.Join('\n', messages.Select(m => m.Text));
+                if (searches == "SLOW")
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+
+                yield return searches == "THROWS" ? throw new HttpRequestException("529") : new(ChatRole.Assistant, searches);
                 yield break;
             }
 

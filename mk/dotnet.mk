@@ -57,7 +57,7 @@ evals-rewrites-paid: ## PAID: the same conversations with follow-ups written out
 evals-lookup-paid: ## PAID: the search by meaning, then one call with GPT-6 Luna (#674), on 100 messages, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
-evals-practice-paid: ## PAID: the practice questions (#674), with every reply that went wrong, for tuning, stopping at 20p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+evals-practice-paid: ## PAID: the practice questions (#674), with every reply that went wrong, for tuning, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
 evals-embeddings-paid: ## PAID: save the vectors of the search questions (#668), stopping at £1. Needs OPENAI_API_KEY and the owner's approval

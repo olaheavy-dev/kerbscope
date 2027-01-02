@@ -272,7 +272,7 @@ public sealed partial class KerbscopeAgentHarness(
         var records = new AnswerRecords();
 
         // A typed question about a price or a right can still be one that our guides answer (#674). So with the finder on, it is
-        // looked up first, and the person is asked for the details only when no guide answers.
+        // looked up first. What was found does not answer a right, so the person is still asked for the details then.
         (string Message, string Reason)? asksForDetails = agent.Id switch
         {
             KerbscopeAgentCatalog.MechanicQuoteAuditorId when request.QuoteItems is null or { Count: 0 } => (Message: MissingQuoteItemsMessage, Reason: "missing-quote-items"),
@@ -575,11 +575,17 @@ public sealed partial class KerbscopeAgentHarness(
             : null;
         ct.ThrowIfCancellationRequested();
         if (triesGuidesFirst && asksForDetails is { } details && dealerRemediesAllowed
-            && chosenByAi is null or { Guides.Count: 0, Earlier: null })
+            && chosenByAi is null or { Outcome: FindingOutcome.NoSource or FindingOutcome.Unclear })
         {
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, details.Message, details.Reason) with { Found = chosenByAi };
         }
+
+        // The AI got no buyer rights law, so "answered" can only mean the other part of a question about a right.
+        var alsoAsks = triesGuidesFirst && chosenByAi is not null
+            && (agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId || chosenByAi.Outcome != FindingOutcome.Answered)
+                ? asksForDetails?.Message
+                : null;
 
         var afterAFaultCode = CodesIn(request.Follows?.Question).Count > 0;
         var mayShowEarlier = request.Follows is not null && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId && !request.RecallQuestion
@@ -805,7 +811,7 @@ public sealed partial class KerbscopeAgentHarness(
         if (chosenByAi is not null)
         {
             shown = chosenByAi.Shown;
-            finalSummary = AnswerFacts.JoinRecorded("\n", earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
+            finalSummary = AnswerFacts.JoinRecorded("\n", alsoAsks, earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
         }
         else if (earlierFact is { ComesFirst: true })
         {
@@ -893,7 +899,7 @@ public sealed partial class KerbscopeAgentHarness(
             // The answer can show the same words already. The same guide is not enough: it can show another part of it.
             Earlier = earlierFact?.Guide is { } earlierGuide && shown.Any(fact => fact.Guide?.ShowsAllOf(earlierGuide) == true) ? null : earlierFact,
             GoesOnFrom = earlierFact is { ComesFirst: true } ? earlierFact.Number : null,
-            Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
+            Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady ?? alsoAsks),
             UnusableReply = unusableReply,
             Found = chosenByAi,
             MustShow = [.. checkedFacts.Where(fact => fact.AlwaysShow).Select(fact => fact.Id)]

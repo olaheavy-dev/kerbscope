@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Kerbscope.AcceptanceTests;
 
-/// <summary>The switch between today's path and the two ways on trial (#674), on the real server. No call leaves it.</summary>
+/// <summary>The switch between today's path and the ways on trial (#674), on the real server. No call leaves it.</summary>
 public sealed class ChooseFactsStartTests
 {
     private static WebApplicationFactory<Program> With(string? way, HttpMessageHandler? service = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
