@@ -542,7 +542,7 @@ public sealed class FactFinderTests
             return Nothing;
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chat.AskAsync(new AgentRunRequest("so is that ok", null, History: [new EarlierQuestion(Lump)]), person.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chat.AskAsync(new AgentRunRequest("so is that ok", History: [new EarlierQuestion(Lump)]), person.Token));
         Assert.Equal(2, asked);
         // A person who leaves is no fault of the AI.
         Assert.DoesNotContain(chat.Log, line => line.Contains("second time", StringComparison.Ordinal));
