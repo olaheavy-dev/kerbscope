@@ -30,7 +30,12 @@ Number plates are taken out of the sentence again, because an AI could put one t
 
 `APerfectAiThatRewrites_ShowsWhatRewritingCanGain` runs our 9 conversations with a stand-in that links every question right and puts the earlier question before the new one. It measures our code and not a real AI.
 
-RESULTS
+| 11 follow-ups that depend on the earlier question | The needed fact is shown |
+| --- | --- |
+| Today | 4 |
+| With rewriting | 8 |
+
+Three stay lost. Two need the fault code of the earlier question, and a code is never taken from the AI's text. One, "would you buy one", was not linked by our own code.
 
 ## Tests
 

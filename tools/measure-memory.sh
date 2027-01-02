@@ -2,8 +2,8 @@
 # Measures the memory of the API and the web server inside the limits of compose.production.yaml (#274).
 # docs/architecture/PRODUCTION.md has the figures and says what they do not cover.
 #
-# It builds both images, starts the production Compose file with stand-ins for DVLA, DVSA, Langfuse, Neon and the recall file
-# (tools/measure-memory/), and then, while made-up records of AI calls go to a stand-in for Langfuse: keeps as many cars as the API keeps, counts 50,000 visitors, and sends new
+# It builds both images, starts the production Compose file with a database, and stand-ins for DVLA, DVSA, Langfuse, Neon and
+# the recall file (tools/measure-memory/), which the ingestion job loads, and then, while made-up records of AI calls go to a stand-in for Langfuse: keeps as many cars as the API keeps, counts 50,000 visitors, and sends new
 # visitors as fast as the servers answer while the API reads the recall file again. Nothing reaches the internet
 # while it measures, and it opens no port. It takes a few minutes, and removes the containers, networks and images
 # that it made, also after a failure. The build cache and the base images stay.
@@ -70,7 +70,11 @@ docker build --quiet --build-arg "SDK_IMAGE=$sdk" --build-arg "API_IMAGE=$KERBSC
 chmod 755 "$MEASURE_FILES"
 
 mkdir "$KERBSCOPE_SECRETS"
-for key in ConnectionStrings__kerbscope ConnectionStrings__kerbscope_owner Llm__ApiKey; do : >"$KERBSCOPE_SECRETS/$key"; done
+for key in ConnectionStrings__kerbscope ConnectionStrings__kerbscope_owner; do
+  printf 'Host=db;Database=postgres;Username=postgres;Password=made-up' >"$KERBSCOPE_SECRETS/$key"
+done
+export KERBSCOPE_INGEST_LOGIN_FILE="$KERBSCOPE_SECRETS/ConnectionStrings__kerbscope"
+: >"$KERBSCOPE_SECRETS/Llm__ApiKey"
 for key in DvlaVes__ProductionApiKey DvsaMot__ApiKey DvsaMot__ClientId DvsaMot__ClientSecret; do
   printf 'made-up' >"$KERBSCOPE_SECRETS/$key"
 done
@@ -80,6 +84,11 @@ export KERBSCOPE_LANGFUSE_KEY_FILE="$work/langfuse-key" KERBSCOPE_LANGFUSE_PROJE
 printf 'made-up' >"$KERBSCOPE_LANGFUSE_KEY_FILE"
 chmod 644 "$KERBSCOPE_LANGFUSE_KEY_FILE"
 
+load_recalls() { compose run --rm -T kerbscope-ingest --only recall-card; }
+
+compose up --detach --wait db standin
+compose run --rm -T kerbscope-migrate >/dev/null
+load_recalls
 compose up --detach --wait kerbscope-web
 api="$(compose ps --quiet kerbscope-api)"
 web="$(compose ps --quiet kerbscope-web)"
@@ -105,7 +114,7 @@ docker stats --format '{{.ID}} {{.MemUsage}}' "$api" "$web" 2>/dev/null |
 stats=$!
 phase() { echo "$1" >"$work/phase"; }
 
-wait_for "Read DVSA's recall file"
+wait_for "Read the recall file"
 sleep 5
 failed=0
 phase cars
@@ -118,10 +127,12 @@ echo "$full"
 phase crowd
 compose run --rm --no-deps load crowd "$crowd" "$cars" "$sign_in" &
 load=$!
-sleep $((crowd / 2))
+sleep $((crowd / 4))
+load_recalls || failed=1
 docker kill --signal USR2 "$api" >/dev/null
+# Looked for at once: the log is small, and the crowd soon pushes these lines out. The stand-in's second file has a line more.
+wait_for "Read the recall file: 15002 lines" || { docker logs "$api" 2>&1 | grep -i "recall file" | tail -5 >&2 || true; failed=1; }
 wait "$load" || failed=1
-wait_for '^MEASURE recall file read again' || failed=1
 phase after
 sleep 15
 

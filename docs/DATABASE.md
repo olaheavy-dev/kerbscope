@@ -1,6 +1,6 @@
 # The database
 
-Kerbscope keeps five things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, saved cars and conversations, and the passages that the new search will read ([below](#the-tables-of-the-new-search)). All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
+Kerbscope keeps six things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, saved cars and conversations, DVSA's recall file, and the passages that the new search will read ([below](#the-tables-of-the-new-search)). All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
 
 ## Before a release
 
@@ -27,7 +27,7 @@ On the live site, `tools/release.sh` does step 1 in every release, before it rep
 
 A live server stops at its start when the role or password is refused, the database does not exist, the role may not use the schema, a migration is not applied, or a column, a key or a right is missing, or a column has another type, may be empty where the app needs a value, or needs a value where the app may leave it empty. The message names what is wrong. A database that is newer than the app is fine, so an older app can start during a release. When the database has a later migration than the app knows, the app does not compare types or empty values, so a release may widen a type. `migrate` says so in its last line. It still stops when a table, a column, a key or a right is missing.
 
-A server that cannot reach the database at its start still starts, and writes an error to its log. Car checks need no database, and no paid AI call is made when the day's total cannot be read.
+A server that cannot reach the database at its start still starts, and writes an error to its log. Car checks need no database, but the recall card says that it cannot check until the server has read the recall file once (#698). It asks again every 5 minutes. No paid AI call is made when the day's total cannot be read.
 
 ## The app's role
 
@@ -42,7 +42,7 @@ GRANT SELECT, INSERT, UPDATE ON public.ai_spend_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.answer_ratings, public.answer_rating_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.vehicle_case_files TO <app_role>;
 GRANT SELECT, INSERT, DELETE ON public.vehicle_case_runs TO <app_role>;
-GRANT SELECT ON public.rag_sources, public.rag_chunks, public.rag_recall_chunks TO <app_role>;
+GRANT SELECT ON public.rag_sources, public.rag_chunks, public.rag_recall_chunks, public.recall_files TO <app_role>;
 ```
 
 On Neon, make this role with SQL as above. A role made in Neon's console or API gets the `neon_superuser` rights, which are far more than these ([Neon: manage roles](https://neon.com/docs/manage/roles)).
@@ -60,19 +60,28 @@ GRANT DELETE ON public.vehicle_case_runs TO <app_role>;
 GRANT SELECT ON public.rag_sources, public.rag_chunks, public.rag_recall_chunks TO <app_role>;
 ```
 
+**For the recall card (#698),** one line more for each login, after the `migrate` that makes the table and before the new server starts:
+
+```sql
+GRANT SELECT ON public.recall_files TO <app_role>;
+GRANT SELECT, INSERT, UPDATE ON public.recall_files TO <ingestion_role>;
+```
+
 The ratings report (`make ratings`) reads `answer_ratings`, so it works with this role.
 
 ## The tables of the new search
 
 They come with step 4 of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). Only the ingestion job writes them. The search by meaning (#671) reads `rag_sources` and `rag_chunks` with one statement for each question, and is switched off. It reads every live passage, so there is no index to miss: PostgreSQL 17 took 0.2 ms with our 20 passages and 20 ms with 5,000, measured on a Mac on 2 January 2027. [RAG_CORPUS.md](architecture/RAG_CORPUS.md#4-postgresql-17-and-pgvector-storage-contract) lists the columns.
 
-The app only reads, and only three of them. The [ingestion job](architecture/RAG_CORPUS.md#the-job-that-fills-the-tables) (#670) gets a login of its own, which reaches none of the other tables. This is done once on the server, before [that job runs](architecture/PRODUCTION.md#the-job-that-fills-the-search):
+`recall_files` came later (#698). It has one row, DVSA's whole recall file, which the server reads into memory for the recall card. The server asks for its hash 4 times a day, and reads the 8 MB only when that is new, because a question for each car would read up to 549 KB, and keep a hosted database awake.
+
+The app only reads, and only four of them. The [ingestion job](architecture/RAG_CORPUS.md#the-job-that-fills-the-tables) (#670) gets a login of its own, which reaches none of the other tables. This is done once on the server, before [that job runs](architecture/PRODUCTION.md#the-job-that-fills-the-search):
 
 ```sql
 CREATE ROLE <ingestion_role> LOGIN PASSWORD '<ingestion_password>';
 GRANT CONNECT ON DATABASE <database> TO <ingestion_role>;
 GRANT USAGE ON SCHEMA public TO <ingestion_role>;
-GRANT SELECT, INSERT, UPDATE ON public.rag_sources, public.rag_ingestion_runs TO <ingestion_role>;
+GRANT SELECT, INSERT, UPDATE ON public.rag_sources, public.rag_ingestion_runs, public.recall_files TO <ingestion_role>;
 GRANT SELECT, INSERT ON public.rag_document_versions TO <ingestion_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.rag_chunks, public.rag_recall_chunks, public.rag_embedding_cache TO <ingestion_role>;
 ```

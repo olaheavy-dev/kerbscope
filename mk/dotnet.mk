@@ -1,10 +1,20 @@
 # Kerbscope .NET 11 backend targets, auto-included by Makefile.
 # Locally runs .NET 11 build & tests; on GitHub Actions CI, backend-dotnet.yml runs with setup-dotnet.
 
+INSTALLS += install-dotnet
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-rewrites-paid evals-embeddings-paid dev-aspire ratings
+.PHONY: install-dotnet check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-rewrites-paid evals-embeddings-paid dev-aspire ratings
+
+install-dotnet: ## Restore the backend's packages, which check-fast needs in a new worktree
+	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
+		echo "install-dotnet: runs in dedicated Backend (.NET 11) workflow on CI"; \
+	elif [ -f backend/Kerbscope.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		dotnet restore backend/Kerbscope.slnx; \
+	else \
+		echo "install-dotnet: skipped (.NET 11 SDK not found)"; \
+	fi
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + the pages on http://localhost:3000 + Dashboard)
 	dotnet run --project backend/src/Kerbscope.AppHost/Kerbscope.AppHost.csproj

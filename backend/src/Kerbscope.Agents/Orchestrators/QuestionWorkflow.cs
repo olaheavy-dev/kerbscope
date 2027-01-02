@@ -13,8 +13,8 @@ public sealed record UnderstoodQuestion(AgentRunRequest Request, RoutingChoice C
 /// specialist or a reply in our own words. Each later step of #653 is a step here.
 /// </summary>
 /// <remarks>
-/// Nobody may add <c>WithOpenTelemetry</c> to this workflow: the framework then writes the words of our errors into traces,
-/// and they can hold a question. <c>TheFrameworkWritesNoTraceAndNoLog</c> fails when anybody does. Read in the source of
+/// Nobody may add <c>WithOpenTelemetry</c> to this workflow: the framework then adds its own spans to our traces, and can
+/// write the words of an error into them. <c>TheFrameworkWritesNoTraceAndNoLog</c> fails when anybody does. Read in the source of
 /// version 1.29.0. <c>QuestionWorkflowTests</c> has what the framework changes, and what we undo.
 /// </remarks>
 public static class QuestionWorkflow
@@ -73,7 +73,7 @@ public static class QuestionWorkflow
                 Activity.Current = trace;
                 try
                 {
-                    // The caller's own token, not the framework's copy: it tells a person who left from a time limit of ours.
+                    // The caller's own token, so that nothing depends on how the framework links its copy.
                     return await worksAsync(message, cancellationToken);
                 }
                 catch (Exception error)

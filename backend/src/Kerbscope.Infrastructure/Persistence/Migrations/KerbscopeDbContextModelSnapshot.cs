@@ -18,7 +18,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101222648_FixRagWords";
+    public override string LastMigrationId => "20270102010109_AddRecallFiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -625,6 +625,36 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RecallFileRow", b =>
+            {
+                b.Property<string>("SourceId")
+                    .HasColumnType("text")
+                    .HasColumnName("source_id");
+
+                b.Property<byte[]>("Content")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("content");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content_hash");
+
+                b.Property<DateOnly>("DownloadedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("downloaded_on");
+
+                b.Property<int>("LineCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_count");
+
+                b.HasKey("SourceId")
+                    .HasName("recall_files_pkey");
+
+                b.ToTable("recall_files");
+            });
+
         modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.CaseRunRow", b =>
             {
                 b.HasOne("Kerbscope.Infrastructure.Persistence.CaseFileRow", null)
@@ -681,6 +711,16 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("rag_recall_chunks_source_id_fkey");
+            });
+
+        modelBuilder.Entity("Kerbscope.Infrastructure.Persistence.RecallFileRow", b =>
+            {
+                b.HasOne("Kerbscope.Infrastructure.Persistence.RagSourceRow", null)
+                    .WithMany()
+                    .HasForeignKey("SourceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("recall_files_source_id_fkey");
             });
 #pragma warning restore 612, 618
     }

@@ -35,7 +35,7 @@ public class QuestionWorkflowTests
 
         Assert.Same(error, thrown);
         // The log of an unexpected error says where it happened.
-        Assert.Contains(nameof(Specialist), thrown.StackTrace, StringComparison.Ordinal);
+        Assert.Contains("Specialist.RunAsync", thrown.StackTrace, StringComparison.Ordinal);
     }
 
     [Theory]

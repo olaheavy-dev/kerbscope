@@ -18,6 +18,7 @@ public sealed class KerbscopeDbContext(DbContextOptions<KerbscopeDbContext> opti
     internal DbSet<RagDocumentVersionRow> RagDocumentVersions => Set<RagDocumentVersionRow>();
     internal DbSet<RagChunkRow> RagChunks => Set<RagChunkRow>();
     internal DbSet<RagRecallChunkRow> RagRecallChunks => Set<RagRecallChunkRow>();
+    internal DbSet<RecallFileRow> RecallFiles => Set<RecallFileRow>();
     internal DbSet<RagEmbeddingRow> RagEmbeddings => Set<RagEmbeddingRow>();
     internal DbSet<RagIngestionRunRow> RagIngestionRuns => Set<RagIngestionRunRow>();
 

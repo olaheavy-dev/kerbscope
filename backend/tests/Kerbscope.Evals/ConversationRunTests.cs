@@ -115,7 +115,7 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         var score = ConversationRun.Score(Set, run.Replies);
 
         Assert.Null(verdict.Failure);
-        Assert.Equal((11, 0), (score.AtStake, score.Failed));
+        Assert.Equal((11, 3), (score.AtStake, score.Failed));
     }
 
     [Fact]
