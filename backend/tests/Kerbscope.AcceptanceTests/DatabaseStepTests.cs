@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net;
 using System.Text.RegularExpressions;
 using Kerbscope.Api;
 using Kerbscope.Core.Interfaces;
