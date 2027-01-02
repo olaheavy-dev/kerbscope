@@ -40,18 +40,19 @@ A fresh review of the first version of this plan proposed the second way. On 2 J
 
 ### Rules that our code keeps
 
-- **One list of ids for each question** (`FoundFacts`). The same passage keeps its id in a second search. An unknown id makes the reply unusable. After the check, at most two guides show, under today's ids.
+- **One list of ids for each question** (`FoundFacts`). The same passage keeps its id in a second search. An unknown id makes the reply unusable. After the check, at most two guides show, under today's ids. The instructions tell the AI to put a guide about a danger first, and the report counts each guide that our code cut.
 - **Every part of a guide shows,** because the AI's search words may not leave a part out. "2 mm of tread and a lump" must never show the tread rule alone.
-- **A code of an earlier question** shows only when the AI chose it, under "About your earlier question". The code must stand in a kept earlier question, so a question about another car gives none.
-- **Buyer rights law** is taken out before the AI sees it, unless the specialist may show it and the person said that a dealer sold the car. When only such law matched, we ask who sold the car, as today.
+- **A code of an earlier question** shows only when the AI chose it, under "About your earlier question". The code must stand in a kept earlier question, so a question about another car gives none. `Usable` cuts a question at 200 characters, so our code reads the codes from its full text.
+- **Buyer rights law** is taken out before the AI sees it, unless the specialist may show it and the person said that a dealer sold the car. When the AI chose nothing and today's free word search finds only such law for the person's own words, we ask who sold the car, as today.
 - **A reply that contradicts itself is unusable:** `answered` or `related` with no id, or `no_source` or `unclear` with one. `no_source` is also refused after a failed search.
+- **Both ways need permission and leave a receipt.** They run only when the list of allowed tools has both lookups, and an accepted reply adds a receipt and the sources of the guides that show.
 - **Nothing is half used.** Lookups of the AI get their own list. They join the answer only when the reply is accepted, so that today's path starts with its full five lookups.
 
 ### Limits
 
 | Limit | Value | What happens then |
 | --- | --- | --- |
-| Tool calls, `Agent` only | 4, counted one by one, also when the AI asks for several at once | Each further call gets "limit reached", and the next request tells the AI to answer. The tools stay in the request, because the AI service can refuse a changed list |
+| Tool calls, `Agent` only | 4, counted one by one, also when the AI asks for several at once | Each further call gets "limit reached", and the next request has `ToolMode = None`, so the AI must answer. The tools stay in the request, because the AI service can refuse a changed list. `MaximumIterationsPerRequest` is 6, so that the framework never takes the tools out itself |
 | Time | 7 seconds | Today's path runs |
 | Money | The £1 a day, counted for each call to the AI | Today's path runs |
 | An error, an unusable reply, or no AI key | | Today's path runs |
@@ -89,7 +90,8 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 
 - `Data/conversations/lookup.json`: 100 messages in 17 conversations. The agent that wrote them saw our 20 passages and 18 codes, and no prompt, rule or result of ours. Two others labelled them without seeing each other's labels. They gave the same outcome for 95, and the same answer on danger for all 100. A third settled the 39 messages with any difference, before any AI run.
 - Each message has `about`, `must`, `may`, `outcome` and `danger`. 26 are about a danger, 52 of the 55 follow-ups need a code or a guide, and 12 have no source of ours. Message 12.4 asks nothing and is not scored.
-- `EveryLabelCanBeRight` takes the file and its counts as parameters.
+- `EveryLabelCanBeRight` takes the file and its counts as parameters. It fails when a message must show more than two guides.
+- The writer saw our passages, so some questions may use their words. That helps a word search most. The report says so.
 
 ### Task 2: the daily limit counts tools
 
@@ -106,7 +108,7 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 - `LookupAgent.cs` and `LookupTools.cs`, with the package's client under an adapter inside `MeteredChatClient`, and the tool loop outside it.
 - The adapter turns the package's errors into ours, and a reply that stopped early or was refused into an error. Its retries are off, and the shared retries of `AddServiceDefaults` are taken off this client (#709).
 - Effort is low. No logger goes to the agent or the loop, and the package's own traces are off. A plate is also taken out of the search words.
-- Tests: five calls at once, the same tools in every request, a 529 that gives exactly one request, a slow reply, and text before a tool call, because only the last message is read.
+- Tests: five calls at once, four single calls one after another with the same tools in every request, a 529 that gives exactly one request, a slow reply, and text before a tool call, because only the last message is read.
 
 ### Task 5: the answer
 
@@ -119,6 +121,8 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 - A stand-in that always chooses right shows the best that our code allows. Stand-ins that choose wrongly may hide no warning.
 - `make evals-lookup-paid`, built and not run. Understand runs once for each message, and all three ways get the same route and the same earlier questions. Each message is asked three times. A fallback is scored as the answer that the person gets, and the report counts the fallbacks.
 - **The owner approves the price and the mark before the run.**
+
+The labels decide before the run which messages the trial covers, and not the route that the AI chose. Wrong routes get their own line in the report. The run has its own limit on money, which the owner approves with the price.
 
 The mark to propose, over three runs of the messages that the trial covers:
 
