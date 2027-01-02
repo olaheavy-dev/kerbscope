@@ -108,10 +108,12 @@ One question of the 112 is only 0.00006 from the cut-off, so a live vector can g
 
 The owner's rule is "Make sure we set up a proper job for anything we are loading". Passages and recalls are loaded by the job of #670. This step adds to it, as #671 asks: before a new generation shows, a small fixed set of questions must still find its passages.
 
-- **Which:** one question from `search.json` for each of the 20 passages, in a data file that is in the image. Their vectors are kept in the cache, because they are our own texts.
-- **How:** all 20 run over the new generation together with every other live passage, in memory. A source alone would prove nothing, because most have one passage, and it would always come first. So a changed source cannot push out the passage of another one unseen.
-- **The first load,** when other sources are not there yet: only the questions whose passages are loaded count, and all 20 run once after the last source.
-- **When one is lost,** the pointer does not move, the run is written down as failed, and it names the question.
+- **Which:** one question for each of the 20 passages, in `backend/data/rag-seed/questions.json`, which is in the image. They come from the questions that may shape the search, never from the held-back ones. Most are from `search.json`. Two are from the tuning set: the one in `search.json` for section 9 does not find its passage, and of the two for section 24 one finds it in second place and the other is only 0.05 more alike than the next passage. Their vectors are kept in the cache, because they are our own texts.
+- **How:** before the first source of a run shows, all are asked of all passages of the release together, in memory, with the same rules as the search. A source alone would prove nothing, because most have one passage, and it would always come first. So a changed source cannot push out the passage of another one unseen.
+- **When it passes:** the passage is one of the two that an answer shows.
+- **The first load** needs no rule of its own. The first version of this plan asked after each source, and all 20 after the last one. Asking once, before anything shows, is simpler, and the search uses only a whole release anyway.
+- **When one is lost,** or OpenAI does not answer, none of our passages changes and no old one goes. The run of each source is written down as failed and names the question. The recalls are loaded as usual.
+- **Tests:** `RagIngestionTests` on a real database, for a question whose passage changed, one whose passage is pushed out by others, a refused file, a service that fails, a lock that is lost, and that each passage has one question. `DatabaseStepTests` holds that the job asks them. `MeaningSearchScoreTests` runs the real job with the real vectors.
 
 ## Measured
 

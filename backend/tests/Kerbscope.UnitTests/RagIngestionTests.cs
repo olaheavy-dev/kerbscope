@@ -98,6 +98,105 @@ public sealed class RagIngestionTests
         Assert.Equal(3, (await StateAsync(tables)).Versions.Count);
     }
 
+    /// <summary>Its own passage changed.</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task WhenAFixedQuestionLosesItsPassage_NothingChanges_AndTheRunNamesIt()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        var one = Passage("a", "Brakes");
+        FixedQuestion[] questions = [Alike(one)];
+        var openAi = new StandIn();
+        var files = Files(one, Passage("b", "Something else"), Passage("c", "And a third one"));
+        Assert.True(await RunAsync(tables, openAi, files, questions: questions));
+        Assert.True(await RunAsync(tables, openAi, files, questions: questions));
+        Assert.Equal(1, openAi.Calls);
+        var before = await StateAsync(tables);
+
+        // Another length: it is not alike any more. File "b" is gone, and its passage must stay as well.
+        Assert.False(await RunAsync(tables, openAi, Files(Passage("a", "Brakes and much more"), Passage("c", "And a third one")), questions: questions));
+
+        var after = await StateAsync(tables);
+        Assert.Equal(before.Passages, after.Passages);
+        Assert.Equal(3, (await LiveAsync(tables)).Count);
+        var failed = after.Runs.Skip(before.Runs.Count).ToList();
+        Assert.Equal(2, failed.Count);
+        Assert.All(failed, run => Assert.Equal(
+            (RagRunResult.Failed, $"\"{questions[0].Question}\" no longer finds {questions[0].Section}."), (run.Result, run.Problem)));
+    }
+
+    /// <summary>An answer shows two passages, so two changed files can push out the passage of a third that did not change.</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task WhenOtherPassagesPushOneOut_NothingChanges()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        var openAi = new StandIn();
+        var last = Passage("z", "Brakes");
+        FixedQuestion[] questions = [Alike(last)];
+        Assert.True(await RunAsync(tables, openAi, Files(Passage("a", "Something else"), Passage("b", "And a third one"), last), questions: questions));
+        // One other passage that is as alike leaves room for it.
+        Assert.True(await RunAsync(tables, openAi, Files(Passage("a", "Wheels"), Passage("b", "And a third one"), last), questions: questions));
+        var before = await LiveAsync(tables);
+
+        Assert.False(await RunAsync(tables, openAi, Files(Passage("a", "Wheels"), Passage("b", "Lights"), last), questions: questions));
+
+        Assert.Equal(before, await LiveAsync(tables));
+    }
+
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task AQuestionWhoseFileWasRefused_DoesNotBlockTheOthers()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        var (good, other) = (Passage("a", "Brakes"), Passage("b", "Second one"));
+        FixedQuestion[] questions = [Alike(good), Alike(other)];
+        var refused = other.Replace("licence: OGL-3.0", "licence: All rights reserved", StringComparison.Ordinal);
+
+        Assert.False(await RunAsync(tables, new StandIn(), Files(good, refused), questions: questions));
+
+        Assert.Equal(["Brakes."], await LiveAsync(tables));
+    }
+
+    /// <summary>OpenAI takes 2,048 texts in one request at most.</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task ManyNewPassages_AreSentInParts()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        var openAi = new StandIn();
+
+        Assert.True(await RunAsync(tables, openAi, Files(Passage("a", [.. Enumerable.Range(1, 501).Select(i => $"Part {i}")]))));
+
+        Assert.Equal((2, 501), (openAi.Calls, openAi.Texts.Count));
+    }
+
+    /// <summary>The stand-in gives texts of the same length the same vector, and others nothing in common.</summary>
+    private static FixedQuestion Alike(string file)
+    {
+        var passage = MarkdownRagChunker.ParseDocument(file)[0];
+        return new(new string('q', EmbeddingText.Of(passage).Length), passage.SectionRef);
+    }
+
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task WhenTheFixedQuestionsCannotBeAsked_NothingChanges()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        var one = Passage("a", "Brakes");
+        FixedQuestion[] questions = [new("anything", MarkdownRagChunker.ParseDocument(one)[0].SectionRef)];
+
+        Assert.False(await RunAsync(tables, new StandIn { FailsAt = 1 }, Files(one), questions: questions));
+
+        Assert.Empty(await LiveAsync(tables));
+        Assert.Equal("HttpRequestException", Assert.Single((await StateAsync(tables)).Runs).Problem);
+    }
+
+    [Fact]
+    public void EachPassageOfOurs_HasOneFixedQuestion()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "data", "rag-seed");
+
+        Assert.Equal(
+            new SeedCorpusKnowledgeStore(folder).Passages.Select(passage => passage.SectionRef).Order(StringComparer.Ordinal),
+            FixedQuestion.Read(folder).Select(question => question.Section).Order(StringComparer.Ordinal));
+    }
+
     [DatabaseAccessTests.DatabaseFact]
     public async Task AFileThatIsGone_IsNotFound_AndCanComeBack()
     {
@@ -205,8 +304,10 @@ public sealed class RagIngestionTests
         Assert.Equal(100, (await StateAsync(tables)).RecallRows.Count);
     }
 
-    [DatabaseAccessTests.DatabaseFact]
-    public async Task ARunThatLosesItsLock_WritesNothingMore()
+    [DatabaseAccessTests.DatabaseTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARunThatLosesItsLock_WritesNothingMore(bool hasQuestions)
     {
         await using var tables = await RagTablesTests.Tables.MakeAsync();
         var openAi = new StandIn();
@@ -222,12 +323,15 @@ public sealed class RagIngestionTests
         };
 
         // By the next step EF Core has a new connection, without the lock. The whole run stops there.
-        var error = await Assert.ThrowsAsync<IngestionException>(() => RunAsync(tables, openAi, Files(Passage("a")), Recalls(100)));
+        var error = await Assert.ThrowsAsync<IngestionException>(() => RunAsync(
+            tables, openAi, Files(Passage("a")), Recalls(100), questions: hasQuestions ? [Alike(Passage("a"))] : null));
 
         Assert.Equal("This run lost its lock, so it stopped.", error.Message);
 
         var state = await StateAsync(tables);
         Assert.Equal((1, 0, 0, 0), (openAi.Calls, state.Passages.Count, state.RecallRows.Count, state.Cached));
+        // Only a source that had already begun says that it failed.
+        Assert.Equal(hasQuestions ? 0 : 1, state.Runs.Count(run => run.Result == RagRunResult.Failed));
     }
 
     [DatabaseAccessTests.DatabaseFact]
@@ -413,8 +517,9 @@ public sealed class RagIngestionTests
         Func<CancellationToken, Task<byte[]>>? recalls = null,
         string model = Model,
         int least = 1,
-        Action<string>? say = null) =>
-        new RagIngestion(tables.Connection, openAi, model, TimeProvider.System, say ?? (_ => { }), least).RunAsync(passages, recalls);
+        Action<string>? say = null,
+        IReadOnlyList<FixedQuestion>? questions = null) =>
+        new RagIngestion(tables.Connection, openAi, model, TimeProvider.System, say ?? (_ => { }), least).RunAsync(passages, recalls, questions);
 
     private static Dictionary<string, string> Files(params string[] texts) =>
         texts.Select((text, place) => (text, place)).ToDictionary(file => $"{file.place}.md", file => file.text, StringComparer.Ordinal);

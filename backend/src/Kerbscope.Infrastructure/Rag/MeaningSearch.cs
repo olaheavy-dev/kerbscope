@@ -32,7 +32,7 @@ public sealed class MeaningSearch(
         {
             // A frozen database can ignore the token for a while, so the wait ends by itself.
             var found = await FindAsync(stop.Token).WaitAsync(stop.Token);
-            if (Likenesses(found) is { } likeness) return Best(question, likeness, topK);
+            if (Likenesses(found) is { } likeness) return Best(question, today.Passages, passage => likeness[passage.SectionRef], topK);
             logger.LogWarning("The database does not hold the passages of this release, so today's search answered.");
         }
         catch (Exception error) when (!ct.IsCancellationRequested)
@@ -66,10 +66,12 @@ public sealed class MeaningSearch(
             : null;
     }
 
-    private IReadOnlyList<RagSearchHit> Best(string question, Dictionary<string, double> likeness, int topK)
+    /// <summary>The ingestion job asks its fixed questions with this too, so that it tests what people get.</summary>
+    internal static IReadOnlyList<RagSearchHit> Best(
+        string question, IReadOnlyList<RagDocumentChunk> passages, Func<RagDocumentChunk, double> likeness, int topK)
     {
-        var bestFirst = today.Passages
-            .Select(passage => (Passage: passage, IsNamed: HybridRrfRanker.NamesSection(question, passage), Likeness: likeness[passage.SectionRef]))
+        var bestFirst = passages
+            .Select(passage => (Passage: passage, IsNamed: HybridRrfRanker.NamesSection(question, passage), Likeness: likeness(passage)))
             .Where(hit => hit.IsNamed || hit.Likeness >= CutOff)
             .OrderByDescending(hit => hit.IsNamed)
             .ThenByDescending(hit => hit.Likeness)

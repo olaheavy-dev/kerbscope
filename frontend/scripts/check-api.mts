@@ -14,7 +14,7 @@ export const STAMP = `${API}/bin/Release/net11.0/source-stamp.txt`;
 // The same files as the target "ReadSourceStamp" in Kerbscope.Api.csproj. When the two differ, the journeys stop.
 const FOLDERS: [folder: string, files: RegExp][] = [
   ["backend/src", /\.(cs|csproj|json)$/],
-  ["backend/data", /\.(md|csv)$/],
+  ["backend/data", /\.(md|csv|json)$/],
 ];
 const SINGLE = ["global.json", "backend/Directory.Build.props"];
 const NOT_BUILT =

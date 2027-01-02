@@ -109,6 +109,8 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 
 `dotnet Kerbscope.Api.dll ingest` reads our passages and DVSA's recalls, asks OpenAI for a vector for each new or changed text, writes the tables and ends. It gives 0 when every source is as it should be, and 1 when not. `RagIngestion.cs` has the rules.
 
+Before new passages show, the job asks one fixed question for each passage, from `backend/data/rag-seed/questions.json`. When one no longer finds its passage, none of our passages changes, and the run fails and names the question (#671). A new passage needs a question there too, or a test fails.
+
 | Command | What it does |
 | :--- | :--- |
 | `ingest` | Our passages, and DVSA's file from its website |
@@ -123,7 +125,7 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 | `Embeddings__Address` | OpenAI's address, `https://api.openai.com/v1` if it is not set |
 
 - **A run that is repeated** writes nothing but the line that it ran, and calls nobody. A run that failed carries on from what was saved. Only a batch of recalls that was paid for and could not be written is paid for again.
-- **Our files:** one that is gone is no longer found. When one cannot be read, two have the same source, or there are none, no source is taken away.
+- **Our files:** one that is gone is no longer found. When one cannot be read, two have the same source, or there are none, no source is taken away. The same holds when a fixed question is lost or cannot be asked, and then no passage changes either.
 - **People see a new generation of passages at once or not at all.** The one before stays, to go back to.
 - **One run at a time.** Another one says so and ends with 1.
 - **A recalls file is refused** with fewer than 8,000 recalls, with a tenth fewer than the table, or when its newest recall is older than the newest in the table. Days still to come do not count. The table then stays as it is. So when DVSA takes its newest recall back, files are refused until the next one comes. **Download a file by hand just before you use it:** one that is a little older, with the same newest day, is not noticed.

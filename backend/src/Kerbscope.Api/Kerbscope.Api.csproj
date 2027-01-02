@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <Content Include="..\..\data\rag-seed\**\*.md" Link="data\rag-seed\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\rag-seed\questions.json" Link="data\rag-seed\questions.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\data\recalls\sample.csv" Link="data\recalls\sample.csv" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\data\similar-cars\*.csv" Link="data\similar-cars\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -35,7 +36,7 @@
   <Target Name="ReadSourceStamp" BeforeTargets="BeforeBuild">
     <ItemGroup>
       <SourceStampFile Include="..\**\*.cs;..\**\*.csproj;..\**\*.json" Exclude="..\**\bin\**;..\**\obj\**;..\**\.*;..\**\.*\**;..\Kerbscope.AppHost\**;..\**\launchSettings.json" />
-      <SourceStampFile Include="..\..\data\**\*.md;..\..\data\**\*.csv;..\..\Directory.Build.props" />
+      <SourceStampFile Include="..\..\data\**\*.md;..\..\data\**\*.csv;..\..\data\**\*.json;..\..\Directory.Build.props" />
       <SourceStampFile Include="..\..\..\global.json" Condition="Exists('..\..\..\global.json')" />
     </ItemGroup>
     <GetFileHash Files="@(SourceStampFile)">
