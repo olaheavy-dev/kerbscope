@@ -146,7 +146,7 @@ The first run is in [Ways for the AI to choose our facts](../../evals/2027-01-02
 
 ### The search by meaning first, and the choice
 
-The owner first chose "Search my meaning , compare the models". `FoundGuides` is that way. The search missed a needed guide for 2 of the 63 messages, both about a danger, so no model could pass and the run was not made. The owner then chose "All passages to Luna (Recommended)": one call to GPT-6 Luna that reads every guide. The [report](../../evals/2027-01-02-choosing-facts.md) has the figures and the next steps. `FoundGuides` stays, switched off, for when there are more guides than fit in one call.
+The owner first chose "Search my meaning , compare the models". `FoundGuides` is that way. The search missed a needed guide for 2 of the 63 messages, both about a danger, so no model could pass and the run was not made. The owner then chose "All passages to Luna (Recommended)", and changed it the same day: "Please use embeddings and improve the query or thinking effort or something". So an AI writes the search questions for `FoundGuides`, tuned on 82 practice messages that are not held back. A typed question about a price or a right is looked up in our guides before the person is asked for details. With GPT-6 Luna it met every mark in the fourth run. The [report](../../evals/2027-01-02-choosing-facts.md) has the figures, the limits of that result and the next steps.
 
 ## After the trial
 

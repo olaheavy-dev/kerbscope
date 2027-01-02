@@ -14,7 +14,7 @@ public enum ChooseFactsWith
     /// <summary>On trial: one AI call reads every guide.</summary>
     AllGuides,
 
-    /// <summary>On trial: the search finds a few guides, and one AI call chooses among them.</summary>
+    /// <summary>On trial: one AI call writes the searches, the search finds a few guides, and one more call chooses among them.</summary>
     FoundGuides
 }
 

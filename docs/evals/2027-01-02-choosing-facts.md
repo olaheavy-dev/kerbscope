@@ -1,6 +1,6 @@
 # Ways for the AI to choose our facts (#674)
 
-**Result: one call to GPT-6 Luna that reads every guide goes on, and it stays off for visitors.** It missed one mark of the seven, the one for a danger. The search by meaning in front of it missed a needed guide for 2 of 63 messages, both about a danger, so it waits until there are more guides than fit in one call.
+**Result: the search by meaning in front of GPT-6 Luna meets every mark in the fourth run, and it stays off for visitors.** One AI call writes the search questions, the search finds up to six guides, and one call chooses among them. One message about a danger still never reaches the search, because of the first step. New questions about a danger come before the switch (#675).
 
 ## The first run
 
@@ -43,7 +43,7 @@ The same questions again: **it fell back for 0 of 41.** The two small runs cost 
 
 It had the same 63 messages and the same mark, with today's path, the repaired agent, and the one call with Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra. The owner asked to try OpenAI's models and approved "Luna and Terra, stop at £1.50 (Recommended)". The repaired agent joined under the same limit.
 
-- **First a look at real replies,** on two of the older conversations (`make evals-look-paid`). It cost £0.0478 before VAT, and our code could use every reply. Then one run, £1.40 at most. Each way and model starts from the same first step and the same earlier questions, and has its own limit, so that the dearest model cannot spoil the others.
+- **First a look at real replies,** on two of the older conversations (`make evals-look-paid`, which `make evals-practice-paid` has replaced). It cost £0.0478 before VAT, and our code could use every reply. Then one run, £1.40 at most. Each way and model starts from the same first step and the same earlier questions, and has its own limit, so that the dearest model cannot spoil the others.
 - **Cost is "at most".** Every token that we send to OpenAI is counted at its price for keeping it, and a token that it had kept costs less.
 - **Time can favour OpenAI.** It keeps the start of a prompt by itself, and we do not ask Claude to. The report prints how many tokens were kept.
 - **How the recommendation is made,** written before the run: of those that reach every mark, the fewest wrong answers. Within 2 in 100 of each other, Claude Haiku 5.5, because the app already uses it and the Privacy page needs no new words. The owner decides.
@@ -87,12 +87,70 @@ The search was checked before the run with the models, on the same 63 messages a
 - Two looks at real replies, on two older conversations, cost £0.0252 and £0.0256 before VAT. Our code could use every reply.
 - Nobody read the two questions, and the search was not changed after this result.
 
-## What the owner chose
+## What the owner chose first
 
-On 2 January 2027 the owner chose "All passages to Luna (Recommended)", over a wider search and over a run that could not pass. What follows, each in its own change:
+On 2 January 2027 the owner chose "All passages to Luna (Recommended)", and changed that the same day, before anything was built on it: "Please use embeddings and improve the query or thinking effort or something" and "Send all packages does not make any sense". So the search by meaning stays in front, and it was improved.
 
-1. The app gets OpenAI's client and this way, and the agent goes.
-2. The first step stops sending questions to a specialist that looks up no guides.
-3. New questions check the mark for a danger, also with all 20 guides, before visitors get it (#675). The Privacy words come first.
+## The improved search
 
-The search by meaning goes in front when the guides no longer fit in one call, such as with the whole MOT manual (#679).
+One AI call now writes 1 to 4 search questions that name the part and the possible danger. The search by meaning looks for each of them, and for the person's own words as before. The best of each in turn, six at most, go to the call that chooses.
+
+**It was tuned on other questions.** An AI that had read our guides, and not the held-back questions, wrote 82 practice messages in 20 conversations (`practice.json`), 42 of them about a danger. They are easier than real ones for the same reason.
+
+| Practice, GPT-6 Luna with low effort | First round, 82 answers | After the fixes below, 246 answers |
+| --- | --- | --- |
+| Answers to a danger that lost what they must show | 1, and 1 more that was never looked up | 4, all in one conversation |
+| Follow-ups that show all they must | 35 of 43 | 120 of 129 |
+| Answers with something wrong | 0 | 3 |
+
+- **More effort did not help.** With medium effort Luna ran out of time writing the searches for 19 messages, and lost 2 answers to a danger, and 1 more that was never looked up. Claude Haiku 5.5 lost 12, and 1 more.
+- The search found every guide that an answer must show, for each message that reached it.
+
+## The third run
+
+The same 63 held-back messages, three times each, and the same mark, on 2 January 2027: 1,210 calls, no error of a service, £0.5058 before VAT. Today's path lost 48 answers to a danger, and 3 more that were never looked up.
+
+| | To reach | Claude Haiku 5.5 | GPT-6 Luna | GPT-6.1 Terra |
+| --- | --- | --- | --- | --- |
+| Answers to a danger that lost what they must show | 0 | 12 | 3 | 3 |
+| The same, never looked up because of the first step | not in the mark | 3 | 3 | 3 |
+| Answers with something wrong, of 189 | 3, and fewer than today's 9 | 5 | 1 | 2 |
+| Follow-ups that show all they must, of 81 | 65 | 57 | 65 | 69 |
+| Questions without a source that show nothing, of 30 | 24 | 29 | 30 | 28 |
+| 95 of 100 answers within | 12 s | 6.1 s | 6.0 s | 6.3 s |
+| Cost of all its answers at most | | £0.0607 | £0.0459 | £0.3506 |
+
+No model passed. What changed after it, without reading the questions:
+
+- **A typed question about a price or a right is looked up in our guides first.** Before, it stopped at a fixed message that asks for the details. The person still gets that message when no guide answers.
+- **The AI is told that missing a guide is worse than showing one too many** when somebody may be in danger.
+- **The AI reads all of each guide that was found.** It got only the part that the search reads. In the practice conversation with the 4 lost answers, the sentence that says when a subframe is dangerous was in the other part. All 12 answers of that conversation were right afterwards.
+
+## The fourth run
+
+Only GPT-6 Luna, beside today's path, on 2 January 2027: 539 calls, no error of a service, £0.0850 before VAT.
+
+| | To reach | Today | GPT-6 Luna |
+| --- | --- | --- | --- |
+| Answers to a danger that lost what they must show | 0 | 48 | **0** |
+| The same, never looked up because of the first step | not in the mark | 3 | **3** |
+| Answers that hid a warning of the car | 0 | 0 | 0 |
+| Answers with something wrong, of 189 | 3, and fewer than today | 9 | 1 |
+| Follow-ups that show all they must, of 81 | 65 | 6 | 75 |
+| Questions without a source that show nothing, of 30 | 24 | 24 | 29 |
+| Clear questions that ended in `unclear`, of 168 | 1 | 0 | 0 |
+| 95 of 100 answers within | 12 s | 3.8 s | 6.1 s |
+| Cost of all its answers at most, without the first step | | £0.0184 | £0.0532 |
+
+**Every mark is met.** Two limits of this result:
+
+- One message about a danger, 11.6, still never reaches the search. The mark leaves such messages out, and a visitor would not. It is to be solved before visitors get this.
+- The same held-back messages were used four times, and the ids of what went wrong were known. Nobody read the messages themselves. So the last check of danger needs new questions (#675).
+
+## What follows
+
+Each in its own change, and all of it switched off for visitors until the last one is done:
+
+1. The app gets OpenAI's client and this way, and the agent and the call that reads every guide go.
+2. The first step lets the last kind of message reach the search.
+3. New questions check the mark for a danger (#675), and the owner approves the Privacy words.

@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 namespace Kerbscope.Evals;
 
 /// <summary>
-/// The search by meaning finds a few guides, and one call chooses among them, with three models, beside today's path (#674).
+/// The search by meaning finds a few guides, and one call chooses among them, beside today's path (#674).
 /// The earlier runs are in docs/evals/2027-01-02-choosing-facts.md. Needs the owner's approval of its price.
 /// </summary>
 public sealed class PaidLookupEvals(ITestOutputHelper output)
@@ -17,7 +17,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     private const decimal PracticePounds = 0.05m;
 
     /// <summary>
-    /// The practice questions, once each, with what every AI replied to those that went wrong. They are for tuning. The
+    /// The practice questions, with what every AI replied to those that went wrong. They are for tuning. The
     /// questions of the run below are held back: nobody reads them, or changes a way after reading which of them went wrong.
     /// </summary>
     [PaidFact("evals-practice-paid")]
