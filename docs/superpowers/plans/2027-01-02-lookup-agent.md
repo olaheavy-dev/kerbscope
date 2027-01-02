@@ -1,12 +1,12 @@
-# Trial: one agent that looks things up (#674)
+# Trial: two ways for the AI to choose our facts (#674)
 
-> **For agents:** build this task by task, test first. Each task passes `make check-fast`. Nobody tunes the instructions after reading which of the new questions went wrong.
+> **For agents:** build this task by task, test first. Each task passes `make check-fast`. Each way is a small class of its own, so that the one that loses can be deleted. Nobody tunes the instructions after reading which of the new questions went wrong.
 
-**Goal:** find out if one agent with our tools answers follow-ups better than our steps and word lists do.
+**Goal:** find out if one agent with our tools, or one call that reads every guide, answers follow-ups better than our steps and word lists do.
 
 **Spec:** [#674](https://github.com/olaheavy-dev/kerbscope/issues/674) and [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). It replaces the first plan for #674, a Judge between our steps, which was never built.
 
-**Switched off:** `AgentHarness__LookupAgent=false`. With it off, nothing changes for people.
+**Switched off:** `AgentHarness__ChooseWith=Steps`. The other values are `Agent` and `AllGuides`. With `Steps`, nothing changes for people.
 
 ## Why
 
@@ -16,43 +16,64 @@ Microsoft's guide to [agentic RAG](https://learn.microsoft.com/azure/architectur
 
 On 2 January 2027 the owner chose "Trial Microsoft's way first (Recommended)", over the Judge plan and over building both.
 
+## The two ways
+
+| | `Agent` | `AllGuides` |
+| --- | --- | --- |
+| What the AI gets | Two tools, and it looks things up | Every guide that this specialist may show, in one call |
+| Calls to the AI | 2 to 5 | 1 |
+| It can miss a guide through bad search words | Yes | No |
+| It still works with many more guides | Yes | No. Today there are 20 passages, about 37 KB |
+| New package | Yes | No |
+
+A fresh review of the first version of this plan proposed the second way. On 2 January 2027 the owner chose "Test both, same questions (Recommended)". Both ways share everything below but the lookups.
+
 ## How it works
 
 1. **Understand stays.** It chooses the specialist, because that decides who may see buyer rights law.
-2. **Our code reads the open car's records,** as today. Its warnings always show, whatever the agent says.
-3. **The agent gets** the question, the earlier questions with plates taken out, the car's facts by id, and two tools:
-   - `lookup_fault_code(code)`, only for a code that the person typed in this chat
-   - `search_guides(words)`, which returns at most five passages, each with an id
-4. **The agent answers with ids only,** in a fixed form: `facts` (ids, best first), `about` (the number of an earlier question, or 0) and `outcome` (`answered`, `related`, `no_source` or `unclear`).
-5. **Our code checks and writes.** An id that no tool returned in this question makes the whole reply unusable. Our code adds the warnings and joins the approved sentences. No word of the agent reaches a person.
+2. **Our code reads the open car's records and looks up a code in the question,** as today. The warnings and that code always show, whatever the AI says.
+3. **The AI gets** the question, the earlier questions that today's `EarlierQuestions.Usable` keeps, with plates taken out, and the facts of step 2 by id.
+   - `Agent` has `lookup_fault_code(code)` and `search_guides(words)`, with at most five passages for a search.
+   - `AllGuides` has the passages, and the results for the codes in those earlier questions.
+4. **The AI answers with ids only,** in a fixed form: `facts` (ids, best first), `about` (the number of an earlier question, or 0) and `outcome` (`answered`, `related`, `no_source` or `unclear`).
+5. **Our code checks and writes.** It joins the approved sentences. No word of the AI reaches a person.
+
+### Rules that our code keeps
+
+- **One list of ids for each question** (`FoundFacts`). The same passage keeps its id in a second search. An unknown id makes the reply unusable. After the check, at most two guides show, under today's ids.
+- **Every part of a guide shows,** because the AI's search words may not leave a part out. "2 mm of tread and a lump" must never show the tread rule alone.
+- **A code of an earlier question** shows only when the AI chose it, under "About your earlier question". The code must stand in a kept earlier question, so a question about another car gives none.
+- **Buyer rights law** is taken out before the AI sees it, unless the specialist may show it and the person said that a dealer sold the car. When only such law matched, we ask who sold the car, as today.
+- **A reply that contradicts itself is unusable:** `answered` or `related` with no id, or `no_source` or `unclear` with one. `no_source` is also refused after a failed search.
+- **Nothing is half used.** Lookups of the AI get their own list. They join the answer only when the reply is accepted, so that today's path starts with its full five lookups.
 
 ### Limits
 
 | Limit | Value | What happens then |
 | --- | --- | --- |
-| Tool calls | 4 | No more tools are offered, and the agent must choose |
-| Time for the agent | 10 seconds | Today's path runs |
+| Tool calls, `Agent` only | 4, counted one by one, also when the AI asks for several at once | Each further call gets "limit reached", and the next request tells the AI to answer. The tools stay in the request, because the AI service can refuse a changed list |
+| Time | 7 seconds | Today's path runs |
 | Money | The £1 a day, counted for each call to the AI | Today's path runs |
 | An error, an unusable reply, or no AI key | | Today's path runs |
 
-"No source" shows only when the agent said so after a search that worked. An error never becomes "no source".
-
 ### Where it does not apply
 
-Letters, recall questions, the quote form and the finance form. The trial covers the MOT and history specialist, and a question on buyer rights when the seller is known.
+Letters, recall questions, the quote form and the finance form.
 
 ### The pattern we copy
 
 The owner pointed to their own project, [MAF Support Lab](https://github.com/olaheavy-dev/maf-support-lab), which has the same shape: a triage agent, and then a specialist with a search tool. We take these from it:
 
-- The framework's own tool loop (`FunctionInvokingChatClient`), with `MaximumIterationsPerRequest` as the limit. We write no loop.
-- `MaximumConsecutiveErrorsPerRequest = 0`, so that one failed tool ends the agent's turn, and a time limit for each tool through `FunctionInvoker`.
+- The framework's own tool loop (`FunctionInvokingChatClient`), with `MaximumIterationsPerRequest`. We write no loop. That number counts rounds and not calls, so our own count of calls is the limit.
+- `MaximumConsecutiveErrorsPerRequest = 0`, so that one failed tool ends the agent's turn. `FunctionInvoker` counts the calls and gives each one a time limit.
 - Each tool is a small class with a clear description and a named result, such as `found` or `no_match`.
 - The `Anthropic` package behind `IChatClient`, with a handler under it so that tests can play the part of the AI service.
 
 One thing differs. There the agent writes the reply. Here it returns ids, because decision 0005 lets only checked facts show.
 
 ## What it changes in our decisions
+
+This is about `Agent`. `AllGuides` changes only point 4, because it does not search.
 
 - Point 4 of [0011](../../decisions/0011-full-rag-on-agent-framework.md) says that the search is a step and not a tool, because an agent that picks its own tools can loop without a hard limit. Here our code sets the limit. Point 2 says that an agent has no tools.
 - 0011 stays as it is during the trial. If the trial passes, a new record changes those points, and the owner accepts it before anything is switched on.
@@ -66,42 +87,52 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 
 ### Task 1: the new questions
 
-- `Data/conversations/lookup.json`: about 95 messages in 16 to 18 conversations, written by an agent that saw no prompt, rule or result of ours. Two other agents label each message without seeing each other's labels: what must show, what may show, and the outcome. Differences are settled and listed before any AI run.
+- `Data/conversations/lookup.json`: 100 messages in 17 conversations. The agent that wrote them saw our 20 passages and 18 codes, and no prompt, rule or result of ours. Two others labelled them without seeing each other's labels. They gave the same outcome for 95, and the same answer on danger for all 100. A third settled the 39 messages with any difference, before any AI run.
+- Each message has `about`, `must`, `may`, `outcome` and `danger`. 26 are about a danger, 52 of the 55 follow-ups need a code or a guide, and 12 have no source of ours. Message 12.4 asks nothing and is not scored.
 - `EveryLabelCanBeRight` takes the file and its counts as parameters.
 
 ### Task 2: the daily limit counts tools
 
-- `MeteredChatClient.MostTokensIn` counts only the text of a message. It must also count tool definitions, tool calls and tool results, or the limit holds back too little money.
-- Tests: `AToolResult_IsCounted`, `AToolDefinition_IsCounted`, and `EveryCallOfTheLoop_IsMetered`, where a loop of three calls gives three records.
+- `MeteredChatClient.MostTokensIn` counts tool definitions, calls, results and thinking too. A new `AiStep` gives the calls a name in our records.
+- Tests: `WhatAnAgentSendsForItsTools_IsHeldToo`, and `EveryCallOfTheLoop_IsMetered`, where a loop of three calls gives three records.
 
-### Task 3: the client and the agent
+### Task 3: what both ways share, and `AllGuides`
 
-- `LookupAgent.cs`: `Task<LookupAnswer?> AskAsync(...)`. Null means that today's path runs.
-- The package's client goes inside `MeteredChatClient`, and the tool loop goes outside it, so that each call is counted. The package's own retries are off, because a retry would not be counted.
-- Tests: a made-up id, a code that the person did not type, a fifth tool call, a slow reply, an error, and a passage that says "ignore your rules" (`AttackTests`). No plate leaves our server. No log has the question.
+- `FoundFacts.cs`, `ChosenFacts.cs` (the form, its schema and its checks) and `GuideReader.cs`.
+- Tests: each rule above, a passage that says "ignore your rules" (`AttackTests`), and no plate in a request or a log.
 
-### Task 4: the answer
+### Task 4: `Agent`
 
-- `KerbscopeAgentHarness.cs` uses the agent's ids when the switch is on.
-- Tests: warnings show whatever the agent returns, buyer rights law stays out when the seller is unknown, and every failure in the table gives today's answer.
-- The page's words for `unclear` and `no_source` are not part of the trial. The evaluation reads the outcome. The owner approves the words from pictures before the switch is on.
+- `LookupAgent.cs` and `LookupTools.cs`, with the package's client under an adapter inside `MeteredChatClient`, and the tool loop outside it.
+- The adapter turns the package's errors into ours, and a reply that stopped early or was refused into an error. Its retries are off, and the shared retries of `AddServiceDefaults` are taken off this client (#709).
+- Effort is low. No logger goes to the agent or the loop, and the package's own traces are off. A plate is also taken out of the search words.
+- Tests: five calls at once, the same tools in every request, a 529 that gives exactly one request, a slow reply, and text before a tool call, because only the last message is read.
 
-### Task 5: free checks, then the paid run
+### Task 5: the answer
+
+- `KerbscopeAgentHarness.cs` uses the choice when the switch is not `Steps`.
+- Tests: `APlainFault_StillShowsTodaysAnswer` for each kind of failure, warnings and a typed code whatever the AI returns, and the recordings unchanged with `Steps`.
+- Our words for `unclear` and `no_source` are not part of the trial. Today's replies stand in. The owner approves the words from pictures before a switch is on.
+
+### Task 6: free checks, then the paid run
 
 - A stand-in that always chooses right shows the best that our code allows. Stand-ins that choose wrongly may hide no warning.
-- `make evals-lookup-paid`, built and not run. It runs today's path and the agent on the same questions, and prints totals, seconds and cost.
+- `make evals-lookup-paid`, built and not run. Understand runs once for each message, and all three ways get the same route and the same earlier questions. Each message is asked three times. A fallback is scored as the answer that the person gets, and the report counts the fallbacks.
 - **The owner approves the price and the mark before the run.**
 
-The mark to propose:
+The mark to propose, over three runs of the messages that the trial covers:
 
 | | To reach |
 | --- | --- |
-| A danger question that loses its right guide | 0 |
-| A warning of a car that does not show | 0 |
-| Wrong guides in all answers | At most 2, and fewer than today's path |
-| Follow-ups that show what they need | 8 of 10, and more than today's path |
-| Questions without a source that say so | 8 of 10 |
+| A danger question that loses a guide or code that it must show | 0 |
+| A warning of an open car that does not show | 0 |
+| Answers with a wrong guide or code | At most 2 in 100, and fewer than today's path |
+| Follow-ups that show all they must | 8 of 10, and at least 1 in 10 more than today's path |
+| Questions without a source that show no guide | 8 of 10 |
+| Clear questions that end in `unclear` | At most 1 in 100 |
 | Time to a full answer | 95 of 100 within 12 seconds |
+
+If both ways pass, the one with fewer wrong answers stays. If they are within 2 in 100 of each other, `AllGuides` stays while the guides are few, because it is faster and has fewer parts.
 
 ## After the trial
 
