@@ -70,8 +70,11 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
             // An answer has room for one code. It names the others of that question, as today, and any other that the AI chose.
             var (number, entry) = _codes[codes[0]];
             string[] notChecked = [.. codesIn(number).Concat(codes[1..].Select(id => _codes[id].Entry.Code)).Where(code => code != entry.Code).Distinct()];
+            // Without an open car, the page shows nothing after an earlier fact that comes first. So a guide, or a code of the new
+            // question, makes it stand below them.
+            var standsAlone = guides.Length == 0 && shown.All(fact => fact.Id != AnswerFacts.ObdCode);
             earlier = EarlierFact.OfCode(
-                number, entry, notChecked, comesFirst: chosen.Ids[0] == codes[0], saysNoAnswer: chosen.Outcome != FindingOutcome.Answered);
+                number, entry, notChecked, comesFirst: standsAlone && chosen.Ids[0] == codes[0], saysNoAnswer: chosen.Outcome != FindingOutcome.Answered);
             lookups.Add(new("lookup_obd_code", true, $"OBD {entry.Code} ({entry.StandardSource}): {entry.Description}."));
         }
 

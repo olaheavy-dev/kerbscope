@@ -81,6 +81,38 @@ public sealed class FactFinderTests
         Assert.Contains("Fault code P0300 was not checked.", result.Summary, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The page shows an earlier fact that comes first, and then only the card of an open car (ChatCards.tsx). So nothing else may
+    /// stand beside one, whatever the AI chose and in any order.
+    /// </summary>
+    [Fact]
+    public async Task ThePage_HidesNothingThatTheAiChose()
+    {
+        string[] ids = ["code.P0420", "code.P0300", "guide.1", "guide.2", "obd.code"];
+        var orders = ids.SelectMany(one => ids.Where(two => two != one).SelectMany(two =>
+            (string[][])[[one], [one, two], .. ids.Where(three => three != one && three != two).Select(three => (string[])[one, two, three])])).ToList();
+        Assert.Contains(orders, order => order is ["code.P0420", "guide.1"]);
+        foreach (var order in orders)
+        {
+            // Without a code in the question there is no "obd.code", and the whole reply is refused.
+            await CheckAsync(order, null, "is P0171 worse");
+            await CheckAsync(order, "YP17 KRI", "is P0171 worse");
+            if (!order.Contains("obd.code"))
+            {
+                await CheckAsync(order, null, "is that bad");
+                await CheckAsync(order, "YP17 KRI", "is that bad");
+            }
+        }
+
+        static async Task CheckAsync(string[] order, string? car, string question)
+        {
+            var result = await new Chat(_ => Reply(order, 1)).AskAsync(question, ["what are P0420 and P0300"], car);
+
+            var hidden = string.Join(", ", result.Earlier is { ComesFirst: true } && result.Card is null ? result.FactIds.Skip(1) : []);
+            Assert.True(hidden.Length == 0, $"{string.Join(", ", order)} with {car ?? "no car"}, \"{question}\": the page hides {hidden}.");
+        }
+    }
+
     [Fact]
     public async Task ACodeAtTheEndOfALongEarlierQuestion_IsFound_UnderItsOwnNumber()
     {
