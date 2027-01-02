@@ -185,7 +185,8 @@ export function RecallCard({
           You do not usually have to pay for a recall repair.
         </p>
       </section>
-      {isToFix || items.length === 0 ? null : <SourceLine readOn={modelRecalls?.readOn} />}
+      {/* Also with no recall in the list: an old list can miss a new one, and only its day tells (#698). */}
+      {isToFix ? null : <SourceLine readOn={modelRecalls?.readOn} />}
     </article>
   );
 }

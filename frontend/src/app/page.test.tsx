@@ -1011,6 +1011,11 @@ describe("safety recalls", () => {
     const recalls = await recallCard();
     expect(recalls).toHaveTextContent(about);
     expect(recalls).toHaveTextContent(model);
+    // The day of DVSA's list, whenever we have a list: an old one can miss a new recall.
+    const readOn = "modelRecalls" in change ? change.modelRecalls?.readOn : null;
+    const day = "From DVSA's recall file, read on 26 December 2026";
+    if (readOn) expect(recalls).toHaveTextContent(day);
+    else expect(recalls).not.toHaveTextContent("From DVSA's recall file");
   });
 
   it("asks which car, then answers without an AI", async () => {

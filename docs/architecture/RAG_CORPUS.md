@@ -34,7 +34,7 @@ Every external source in this corpus is public, authoritative, and published und
 
 - **Source:** GOV.UK *Check if a vehicle, part or accessory has been recalled* bulk CSV dataset (1992 to present) and accompanying metadata guide
 - **Licence:** Open Government Licence v3.0
-- **Built (#131):** the API fetches the file once a day and keeps it in memory. It matches make, model and build dates. The VIN columns in the file are empty. A small part of the file, `backend/data/recalls/sample.csv`, serves the sample cars.
+- **Built (#131):** the ingestion job stores the file in `recall_files`, and the API reads it from there when it starts and then 4 times a day, and keeps it in memory (#698). The API never asks DVSA for it. It matches make, model and build dates. The VIN columns in the file are empty. A small part of the file, `backend/data/recalls/sample.csv`, serves the sample cars.
 - **Not built:** a vector index over the recall texts, for questions about a kind of fault. [Decision 0011](../decisions/0011-full-rag-on-agent-framework.md) gives them their own table, `rag_recall_chunks`, in place of `rag_chunks`.
 
 ### Collection 4: UK Motoring Rules, Tax, Clean Air Zones and Write-Offs
@@ -77,9 +77,10 @@ The tables are made by a migration (#669), and [a job](#the-job-that-fills-the-t
 | Table | One row is | Notes |
 | :--- | :--- | :--- |
 | `rag_sources` | An official page, an Act or a file of ours | Its `licence` cannot be empty. `live_generation` says which generation of its passages people see, and is empty until the first is published |
-| `rag_document_versions` | A file of ours, or a recall as it was before DVSA changed or removed it | Never changed after it is written. A text that comes back has one row, with the day we first had it. DVSA's whole file is not kept |
+| `rag_document_versions` | A file of ours, or a recall as it was before DVSA changed or removed it | Never changed after it is written. A text that comes back has one row, with the day we first had it. The old versions of DVSA's whole file are not kept |
 | `rag_chunks` | One passage in one generation | A refresh writes a new generation beside the live one. The key of source, section and generation is unique |
 | `rag_recall_chunks` | One recall, by its number and the model of its vector | Changed in place. `kind` says if it is about a vehicle, a motorcycle, a tyre and so on, from the letters of its number (`RecallKind`). A new model gets its own rows beside the old ones. Its vector is half size, `halfvec(1536)` |
+| `recall_files` | DVSA's whole recall file, for the recall card (#698) | There is one row, and the next file takes its place. It has the bytes as they came, and the UK day on which we last had them from DVSA |
 | `rag_embedding_cache` | A vector that we paid for, by the hash of its text and the model | Texts of ours only, never a person's question |
 | `rag_ingestion_runs` | One look at one source | What it added, changed and removed, and any problem |
 
@@ -107,15 +108,16 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 
 ### The job that fills the tables
 
-`dotnet Kerbscope.Api.dll ingest` reads our passages and DVSA's recalls, asks OpenAI for a vector for each new or changed text, writes the tables and ends. It gives 0 when every source is as it should be, and 1 when not. `RagIngestion.cs` has the rules.
+`dotnet Kerbscope.Api.dll ingest` stores DVSA's file for the recall card, reads our passages and DVSA's recalls for the search, asks OpenAI for a vector for each new or changed text, writes the tables and ends. It gives 0 when every source is as it should be, and 1 when not. `RagIngestion.cs` has the rules.
 
 Before new passages show, the job asks one fixed question for each passage, from `backend/data/rag-seed/questions.json`. When one no longer finds its passage, none of our passages changes, and the run fails and names the question (#671). A new passage needs a question there too, or a test fails.
 
 | Command | What it does |
 | :--- | :--- |
-| `ingest` | Our passages, and DVSA's file from its website |
+| `ingest` | The recall card, our passages, and the recalls for the search, with one download of DVSA's file |
+| `ingest --only recall-card` | DVSA's file for the recall card only. It needs no key of OpenAI, and is free |
 | `ingest --only passages` | Our passages only |
-| `ingest --recalls-file <path>` | Our passages, and a copy of DVSA's file that a person downloaded, because DVSA can refuse a program (#693) |
+| `ingest --recalls-file <path> --downloaded-on <yyyy-MM-dd>` | As `ingest`, with a copy of DVSA's file that a person downloaded on that day, because DVSA can refuse a program (#693). The card shows the day |
 
 | Setting | What it is |
 | :--- | :--- |
@@ -124,14 +126,17 @@ Before new passages show, the job asks one fixed question for each passage, from
 | `Embeddings__RunLimitPounds` | The most that one run may cost, 20p if it is not set. A call that could pass it is not made |
 | `Embeddings__Address` | OpenAI's address, `https://api.openai.com/v1` if it is not set |
 
-- **A run that is repeated** writes nothing but the line that it ran, and calls nobody. A run that failed carries on from what was saved. Only a batch of recalls that was paid for and could not be written is paid for again.
+- **A run that is repeated** writes nothing but the line that it ran and the day of DVSA's file, and asks OpenAI nothing. A run that failed carries on from what was saved. Only a batch of recalls that was paid for and could not be written is paid for again.
 - **Our files:** one that is gone is no longer found. When one cannot be read, two have the same source, or there are none, no source is taken away. The same holds when a fixed question is lost or cannot be asked, and then no passage changes either.
 - **People see a new generation of passages at once or not at all.** The one before stays, to go back to.
 - **One run at a time.** Another one says so and ends with 1.
-- **A recalls file is refused** with fewer than 8,000 recalls, with a tenth fewer than the table, or when its newest recall is older than the newest in the table. Days still to come do not count. The table then stays as it is. So when DVSA takes its newest recall back, files are refused until the next one comes. **Download a file by hand just before you use it:** one that is a little older, with the same newest day, is not noticed.
+- **The recall card comes first** and is a source of its own, `dvsa-recalls-card`, so a failure at OpenAI does not stop it. Its file is refused with fewer than 10,000 lines that the card uses, with a tenth fewer than the last one, or when it was downloaded before the last one. The card then keeps the last one, with its day.
+- **For the search, a recalls file is refused** with fewer than 8,000 recalls, with a tenth fewer than the table, or when its newest recall is older than the newest in the table. Days still to come do not count. The table then stays as it is. So when DVSA takes its newest recall back, files are refused until the next one comes. **Download a file by hand just before you use it:** one that is a little older, with the same newest day, is not noticed.
 - **`rag_ingestion_runs`** has a line for each source in each run. One that still says `Running` the day after was cut off.
 
 Measured on 1 January 2027 with DVSA's file of that day and a stand-in for OpenAI, in a container with 2 processors and 256 MB: the first run took 61 seconds and at most 217 MB, and a run with nothing new took 1 second and 126 MB. The first run also fitted in 192 MB. `rag_recall_chunks` then has 77 MB, 36 of them for its indexes. OpenAI itself takes longer to answer than the stand-in.
+
+Measured again on 2 January 2027 with the same file, after the job began to store it for the recall card (#698): 57 seconds and at most 210 MB for the first run, and 1 second and 129 MB for a run with nothing new. `recall_files` has 3.7 MB.
 
 ## 5. Retrieval and Citation Contract
 

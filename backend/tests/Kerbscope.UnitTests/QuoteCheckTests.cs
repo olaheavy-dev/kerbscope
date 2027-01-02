@@ -1,3 +1,4 @@
+using System.Globalization;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Verifiers;
 
@@ -180,6 +181,28 @@ public sealed class QuoteCheckTests
 
         Assert.Null(QuoteCheck.Problem(quote));
         Assert.Equal(QuoteCheckResult.Matches, QuoteCheck.Check(quote).Result);
+    }
+
+    /// <summary>£100,000 itself is allowed, and a penny more is not (#610).</summary>
+    [Theory]
+    [InlineData("99999.99", "20000.00", "119999.99")]
+    [InlineData("100000", "20000.00", "120000.00")]
+    [InlineData("100000.01", null, null)]
+    public void TheHighestAmount_IsAllowed(string amount, string? vat, string? total)
+    {
+        static decimal Pounds(string text) => decimal.Parse(text, CultureInfo.InvariantCulture);
+        var quote = new QuoteCheckRequest([Line(Pounds(amount))], QuoteVatMode.Added, null, null);
+
+        if (vat is null || total is null)
+        {
+            Assert.Equal("Each amount must be £100,000 or less.", QuoteCheck.Problem(quote));
+            return;
+        }
+
+        Assert.Null(QuoteCheck.Problem(quote));
+        var report = QuoteCheck.Check(quote);
+        Assert.Equal(Pounds(vat), report.VatAmountGbp);
+        Assert.Equal(Pounds(total), report.TotalGbp);
     }
 
     [Fact]

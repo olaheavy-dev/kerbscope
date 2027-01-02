@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text.RegularExpressions;
 using Kerbscope.Api;
 using Kerbscope.Core.Interfaces;
@@ -143,7 +144,9 @@ public sealed partial class DatabaseStepTests
     [InlineData("--ingest")]
     [InlineData("ingest", "--only", "recalls")]
     [InlineData("ingest", "--recalls-file")]
-    [InlineData("ingest", "--recalls-file", "")]
+    [InlineData("ingest", "--recalls-file", "", "--downloaded-on", "2027-01-01")]
+    [InlineData("ingest", "--recalls-file", "RecallsFile.csv")]
+    [InlineData("ingest", "--recalls-file", "RecallsFile.csv", "--downloaded-on", "1 January")]
     [InlineData("migrate", "ingest")]
     public async Task AnUnknownArgument_EndsWith2_AndNoServerStarts(params string[] args)
     {
@@ -197,7 +200,7 @@ public sealed partial class DatabaseStepTests
         Assert.EndsWith("Kerbscope's tables are ready.", again.Output.TrimEnd(), StringComparison.Ordinal);
         Assert.Equal(
             "__EFMigrationsHistory,ai_spend_days,answer_rating_days,answer_ratings,rag_chunks,rag_document_versions,rag_embedding_cache," +
-            "rag_ingestion_runs,rag_recall_chunks,rag_sources,vehicle_case_files,vehicle_case_runs",
+            "rag_ingestion_runs,rag_recall_chunks,rag_sources,recall_files,vehicle_case_files,vehicle_case_runs",
             await schema.ReadAsync($"SELECT string_agg(tablename, ',' ORDER BY tablename COLLATE \"C\") FROM pg_tables WHERE schemaname = '{schema.Name}'"));
     }
 
@@ -411,7 +414,8 @@ public sealed partial class DatabaseStepTests
                      "DELETE FROM rag_recall_chunks",
                      "SELECT FROM rag_document_versions",
                      "SELECT FROM rag_embedding_cache",
-                     "SELECT FROM rag_ingestion_runs"
+                     "SELECT FROM rag_ingestion_runs",
+                     "UPDATE recall_files SET downloaded_on = now()"
                  ])
         {
             var error = await Assert.ThrowsAsync<PostgresException>(() => Schema.RunAsync(app, forbidden));
@@ -435,21 +439,22 @@ public sealed partial class DatabaseStepTests
         using var toOpenAi = new HttpClient(service);
         try
         {
-            await WriteAsync("LEAK", 8_001);
+            await WriteAsync("LEAK", 10_001);
             Assert.Equal(0, await IngestAsync());
             Assert.Empty(FixedQuestion.Read(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")).Select(one => one.Question).Except(service.Texts));
             var calls = service.Calls;
             Assert.Equal("20", await schema.ReadAsync("SELECT count(*) FROM rag_chunks c JOIN rag_sources s ON s.source_id = c.source_id AND s.live_generation = c.generation"));
-            Assert.Equal("8001", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks"));
+            Assert.Equal("10001", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks"));
+            Assert.Equal("10001 2027-01-01", await schema.ReadAsync("SELECT concat(line_count, ' ', downloaded_on) FROM recall_files"));
 
             Assert.Equal(0, await IngestAsync());
             Assert.Equal(calls, service.Calls);
 
             // Other words for every recall, and one recall less.
-            await WriteAsync("BREAK", 8_000);
+            await WriteAsync("BREAK", 10_000);
             Assert.Equal(0, await IngestAsync());
-            Assert.Equal("8000", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks WHERE content LIKE '%break%'"));
-            Assert.Equal("8001", await schema.ReadAsync("SELECT count(*) FROM rag_document_versions WHERE content LIKE '%leak%' AND source_id = 'dvsa-recalls'"));
+            Assert.Equal("10000", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks WHERE content LIKE '%break%'"));
+            Assert.Equal("10001", await schema.ReadAsync("SELECT count(*) FROM rag_document_versions WHERE content LIKE '%leak%' AND source_id = 'dvsa-recalls'"));
         }
         finally
         {
@@ -457,13 +462,111 @@ public sealed partial class DatabaseStepTests
         }
 
         Task<int> IngestAsync() => IngestStep.RunAsync(
-            IngestStep.Read(["ingest", "--recalls-file", file])!, settings, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), toOpenAi);
+            IngestStep.Read(["ingest", "--recalls-file", file, "--downloaded-on", "2027-01-01"])!, settings, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), toOpenAi);
 
-        Task WriteAsync(string fault, int count) => File.WriteAllLinesAsync(file,
-        [
-            "Launch Date,Recalls Number,Make,Concern,Defect,Remedy,Vehicle Numbers,Model,Build Start,Build End",
-            .. Enumerable.Range(1, count).Select(i => $"05/05/2020,R/2020/{i},FORD,RISK OF FIRE,THE PUMP MAY {fault},REPLACE IT,1,FIESTA,,")
-        ]);
+        Task WriteAsync(string fault, int count) => File.WriteAllLinesAsync(file, RecallLines(fault, count));
+    }
+
+    /// <summary>It costs nothing, so it can run before the owner approves a run that does (#698).</summary>
+    [DatabaseFact]
+    public async Task TheRecallCardAlone_NeedsNoKey_AndHasOneDownload()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:kerbscope"] = await schema.MakeRoleAsync("ingestion")
+        }).Build();
+        using var service = new StandInForOpenAi();
+        using var toOpenAi = new HttpClient(service);
+        var dvsa = new StandInForDvsa();
+        using var toDvsa = new HttpClient(dvsa);
+
+        // DVSA refuses, so the command fails and says so.
+        Assert.Equal(1, await LoadAsync());
+        Assert.Equal((1, 0), (dvsa.Calls, service.Calls));
+        Assert.Equal("dvsa-recalls-card: The download was refused (403).",
+            await schema.ReadAsync("SELECT string_agg(source_id || ': ' || problem, ',') FROM rag_ingestion_runs"));
+
+        dvsa.File = RecallLines("LEAK", 10_001);
+        Assert.Equal(0, await LoadAsync());
+        Assert.Equal((2, 0), (dvsa.Calls, service.Calls));
+        Assert.Equal("10001", await schema.ReadAsync("SELECT line_count FROM recall_files"));
+        Assert.Equal("0", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks"));
+
+        // No folder of passages: they belong to the search, and must not stop this.
+        Task<int> LoadAsync() => IngestStep.RunAsync(
+            IngestStep.Read(["ingest", "--only", "recall-card"])!, settings, Path.Combine(AppContext.BaseDirectory, "no-such-folder"), toOpenAi, toDvsa);
+    }
+
+    /// <summary>The card and the search get the same file, and DVSA is asked once.</summary>
+    [DatabaseFact]
+    public Task TheWholeJob_DownloadsTheRecallsOnce() => TheWholeJobAsync(isRefused: false);
+
+    [DatabaseFact]
+    public Task WhenDvsaRefuses_TheWholeJobAsksOnce_AndBothSourcesSaySo() => TheWholeJobAsync(isRefused: true);
+
+    private static async Task TheWholeJobAsync(bool isRefused)
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:kerbscope"] = await schema.MakeRoleAsync("ingestion"),
+            ["Embeddings:ApiKey"] = "made-up"
+        }).Build();
+        using var service = new StandInForOpenAi();
+        using var toOpenAi = new HttpClient(service);
+        var dvsa = new StandInForDvsa { File = isRefused ? null : RecallLines("LEAK", 10_001) };
+        using var toDvsa = new HttpClient(dvsa);
+
+        var code = await IngestStep.RunAsync(
+            IngestStep.Read(["ingest"])!, settings, Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), toOpenAi, toDvsa);
+
+        Assert.Equal((isRefused ? 1 : 0, 1), (code, dvsa.Calls));
+        Assert.Equal(
+            isRefused
+                ? "dvsa-recalls: The download was refused (403)., dvsa-recalls-card: The download was refused (403)."
+                : "dvsa-recalls: , dvsa-recalls-card: ",
+            await schema.ReadAsync("SELECT string_agg(concat(source_id, ': ', problem), ', ' ORDER BY source_id) FROM rag_ingestion_runs WHERE source_id IN ('dvsa-recalls', 'dvsa-recalls-card')"));
+    }
+
+    /// <summary>The likely mistake of a first release (docs/architecture/PRODUCTION.md).</summary>
+    [DatabaseFact]
+    public async Task WithoutItsRight_TheJobNamesTheFault()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var job = await schema.MakeRoleAsync("ingestion");
+        await Schema.RunAsync(schema.Owner, "REVOKE ALL ON recall_files FROM " + new NpgsqlConnectionStringBuilder(job).Username);
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:kerbscope"] = job }).Build();
+        using var toDvsa = new HttpClient(new StandInForDvsa { File = RecallLines("LEAK", 10_001) });
+
+        Assert.Equal(1, await IngestStep.RunAsync(IngestStep.Read(["ingest", "--only", "recall-card"])!, settings, "", toDvsa: toDvsa));
+
+        Assert.Equal("The database refused it (42501).", await schema.ReadAsync("SELECT problem FROM rag_ingestion_runs"));
+    }
+
+    private static string[] RecallLines(string fault, int count) =>
+    [
+        "Launch Date,Recalls Number,Make,Concern,Defect,Remedy,Vehicle Numbers,Model,Build Start,Build End",
+        .. Enumerable.Range(1, count).Select(i => $"05/05/2020,R/2020/{i},FORD,RISK OF FIRE,THE PUMP MAY {fault},REPLACE IT,1,FIESTA,,")
+    ];
+
+    private sealed class StandInForDvsa : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        /// <summary>Null when it refuses.</summary>
+        public string[]? File { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(File is null
+                ? new HttpResponseMessage(HttpStatusCode.Forbidden)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Join('\n', File)) });
+        }
     }
 
     /// <summary>The login of the ingestion job (#670) fills the tables of the new search, and reaches nothing of a person.</summary>
@@ -487,6 +590,8 @@ public sealed partial class DatabaseStepTests
             DELETE FROM rag_chunks WHERE generation = 1;
             DELETE FROM rag_recall_chunks WHERE recall_number = 'x';
             DELETE FROM rag_embedding_cache WHERE embedding_model = 'x';
+            INSERT INTO recall_files (source_id, content, content_hash, line_count, downloaded_on) VALUES ('s', 'c', 'h', 1, now());
+            UPDATE recall_files SET downloaded_on = now() WHERE source_id = 's';
             """);
 
         foreach (var forbidden in (string[])
@@ -498,6 +603,7 @@ public sealed partial class DatabaseStepTests
                      "UPDATE rag_document_versions SET content = 'x'",
                      "DELETE FROM rag_document_versions",
                      "DELETE FROM rag_sources",
+                     "DELETE FROM recall_files",
                      "CREATE TABLE anything (id int)"
                  ])
         {
@@ -527,8 +633,8 @@ public sealed partial class DatabaseStepTests
         await schema.RunAsync($"REVOKE DELETE ON vehicle_case_runs FROM {schema.Role}");
         AssertStops(app, "may not DELETE vehicle_case_runs");
 
-        // And the three that the new search needs (#669).
-        foreach (var table in (string[])["rag_sources", "rag_chunks", "rag_recall_chunks"])
+        // And the three that the new search needs (#669), and the one of the recall card (#698).
+        foreach (var table in (string[])["rag_sources", "rag_chunks", "rag_recall_chunks", "recall_files"])
         {
             await schema.RunAsync($"REVOKE SELECT ON {table} FROM {schema.Role}");
             AssertStops(app, $"may not SELECT {table}");
@@ -545,7 +651,7 @@ public sealed partial class DatabaseStepTests
             "DROP COLUMN short_answer_count");
         await schema.RunAsync("ALTER TABLE vehicle_case_runs DROP COLUMN conversation_id");
         await schema.RunAsync(
-            "DROP TABLE rag_chunks, rag_recall_chunks, rag_document_versions, rag_ingestion_runs, rag_embedding_cache, rag_sources");
+            "DROP TABLE recall_files, rag_chunks, rag_recall_chunks, rag_document_versions, rag_ingestion_runs, rag_embedding_cache, rag_sources");
         AssertStops(schema.Owner, "_InitialCreate is not applied");
         Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
 
@@ -767,7 +873,7 @@ public sealed partial class DatabaseStepTests
         await using var server = Live(schema.Owner, "Testing");
         using var client = server.CreateClient();
 
-        Assert.Equal("12", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+        Assert.Equal("13", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
     }
 
     /// <summary>A schema and a role of a test's own, so a database in use is not touched.</summary>

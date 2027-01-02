@@ -13,8 +13,8 @@ using Microsoft.Extensions.Hosting;
 /// so the image itself is not changed. It does four things:
 /// it lets more than 2 requests a second go to the stand-in for DVLA, or filling the memory with cars would take
 /// over 30 minutes; it writes made-up records of AI calls without end, so that the sender to Langfuse is as busy as it
-/// can be; on the signal USR1 it writes how much is kept; and on USR2 it reads the recall file again, which
-/// the API does once a day.
+/// can be; on the signal USR1 it writes how much is kept; and on USR2 it looks for a new recall file in the database, which
+/// the API does 4 times a day.
 /// </summary>
 internal static class StartupHook
 {
@@ -77,8 +77,15 @@ internal static class StartupHook
 
     private static async Task ReadRecallFileAsync(IServiceProvider services)
     {
-        var isRead = await services.GetRequiredService<DvsaRecallFile>().RefreshAsync(CancellationToken.None);
-        Console.WriteLine($"MEASURE recall file {(isRead ? "read again" : "NOT read")}");
+        try
+        {
+            var isAnswered = await services.GetRequiredService<LoadedRecallFile>().RefreshAsync(CancellationToken.None);
+            Console.WriteLine($"MEASURE recall file {(isAnswered ? "looked for" : "NOT looked for")}");
+        }
+        catch (Exception error)
+        {
+            Console.WriteLine($"MEASURE recall file NOT looked for: {error}");
+        }
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_turns")]

@@ -132,6 +132,18 @@ internal static class RagTables
                 .HasDatabaseName("ix_rag_recall_chunks_embedding");
         });
 
+        modelBuilder.Entity<RecallFileRow>(table =>
+        {
+            table.ToTable("recall_files");
+            table.HasKey(row => row.SourceId).HasName("recall_files_pkey");
+            table.Property(row => row.SourceId).HasColumnName("source_id");
+            table.Property(row => row.Content).HasColumnName("content");
+            table.Property(row => row.ContentHash).HasColumnName("content_hash");
+            table.Property(row => row.LineCount).HasColumnName("line_count");
+            table.Property(row => row.DownloadedOn).HasColumnName("downloaded_on");
+            OfSource(table, row => row.SourceId, "recall_files_source_id_fkey");
+        });
+
         modelBuilder.Entity<RagEmbeddingRow>(table =>
         {
             table.ToTable("rag_embedding_cache");
@@ -257,6 +269,23 @@ internal sealed class RagRecallChunkRow
     public required string EmbeddingModel { get; set; }
     public required HalfVector Embedding { get; set; }
     public DateTimeOffset IngestedAt { get; set; }
+}
+
+/// <summary>DVSA's whole recall file, for the recall card (#698). There is one row, and the next file takes its place.</summary>
+internal sealed class RecallFileRow
+{
+    public required string SourceId { get; set; }
+
+    /// <summary>The bytes as they came. PostgreSQL's text refuses some characters, and one of them would stop the load.</summary>
+    public required byte[] Content { get; set; }
+
+    public required string ContentHash { get; set; }
+
+    /// <summary>The lines that the card uses.</summary>
+    public int LineCount { get; set; }
+
+    /// <summary>The UK day on which we last had these bytes from DVSA.</summary>
+    public DateOnly DownloadedOn { get; set; }
 }
 
 /// <summary>A vector that we paid for. Texts of ours only, never a person's question.</summary>
