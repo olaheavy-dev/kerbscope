@@ -29,7 +29,10 @@ internal sealed class FoundGuideReader(IChatClient ai, UkVehicleDataMcpTools dat
 
     public const string Instructions = SharedInstructions +
         "\nThe user message has the guides that our search found, then the earlier questions, the checked facts and the question. " +
-        "Each guide and each fact starts with its id. A guide that was found can be about something else.";
+        "Each guide and each fact starts with its id. A guide that was found can be about something else.\n" +
+        "When the person may be in danger, missing a guide is worse than showing one too many. If two guides are about the part that " +
+        "is at fault, choose both. A guide that says when a fault is dangerous also answers a question such as \"can I still " +
+        "drive it?\" or \"can it wait?\".";
 
     public const string SearchInstructions =
         "You write search questions for a UK car app. Its guides are short passages of the MOT inspection manual, consumer and " +

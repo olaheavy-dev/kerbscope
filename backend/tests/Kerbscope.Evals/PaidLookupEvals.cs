@@ -33,7 +33,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     internal static async Task<string> PracticeAsync(
         IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants, IReadOnlyList<LookupConversation> conversations)
     {
-        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds, repeats: 1);
+        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds);
 
         var verdict = LookupRun.Judge(conversations, entrants, run);
         return string.Join('\n', (IEnumerable<string>)
@@ -90,13 +90,11 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
             OpenAi("gpt-6.1-terra", 0.51m)
         ];
 
-        /// <summary>Small models only, with two amounts of thinking.</summary>
+        /// <summary>The model that the exam favours. More thinking was tried here, and ran out of time.</summary>
         public IEnumerable<LookupEntrant> ForPractice =>
         [
             Entrants[0],
-            Entrants[1],
-            OpenAi("gpt-6-luna", 0.05m),
-            OpenAi("gpt-6-luna", 0.05m, ReasoningEffort.Medium)
+            OpenAi("gpt-6-luna", 0.08m)
         ];
 
         private LookupEntrant OpenAi(string model, decimal limitPounds, ReasoningEffort effort = ReasoningEffort.Low) =>

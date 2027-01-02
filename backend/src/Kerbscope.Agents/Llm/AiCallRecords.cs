@@ -36,7 +36,7 @@ public sealed record AiStep
     public static AiStep WriteSearches { get; } = new("write-searches", 1);
 
     /// <summary>One call that reads the guides that the search found (#674).</summary>
-    public static AiStep ReadFoundGuides { get; } = new("read-found-guides", 1);
+    public static AiStep ReadFoundGuides { get; } = new("read-found-guides", 2);
 
     public string Name { get; }
 

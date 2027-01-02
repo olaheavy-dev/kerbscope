@@ -285,7 +285,7 @@ public static class LookupRun
 
         report.Add("The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.");
         report.Add("Every way starts from today's earlier answers. Who sold the car is never sent, as in the chat today.");
-        report.Add($"Sent to a specialist that looks up no guides, the same for every way: {string.Join(", ", run.Replies.Where(reply => !reply.CouldFind).Select(reply => reply.At).Distinct())}");
+        report.Add($"Never looked up in our guides: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind).Select(reply => reply.At).Distinct())}"))}");
         var today = Score(conversations, run.Replies, entrants[0]);
         foreach (var entrant in entrants.Where(entrant => !run.Failures.ContainsKey(entrant.Name)))
         {
@@ -361,7 +361,7 @@ public static class LookupRun
             [.. shown.Except(typed).Except(message.Must).Except(message.May).Distinct()],
             [.. (result?.MustShow ?? []).Except(result?.FactIds ?? [])],
             [.. message.Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal) && !made.Any(call => call.Sent.Any(sent => sent.Text.Contains($": {id["guide:".Length..]} (", StringComparison.Ordinal))))],
-            route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId,
+            route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId || result?.Found is not null || fallback is not null,
             result?.Found?.Outcome.ToString(),
             fallback,
             string.Join(" | ", made.Select(call => call.Reply)),

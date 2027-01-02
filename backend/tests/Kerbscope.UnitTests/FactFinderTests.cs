@@ -284,6 +284,33 @@ public sealed class FactFinderTests
     [InlineData("77")]
     public void AWayThatDoesNotExist_StopsTheStart(string value) => Assert.Throws<InvalidOperationException>(() => With(value));
 
+    [Theory]
+    [InlineData(KerbscopeAgentCatalog.MechanicQuoteAuditorId, "needs its line items")]
+    [InlineData(KerbscopeAgentCatalog.ConsumerRightsSpecialistId, "needs the purchase date")]
+    public async Task APriceOrARight_IsLookedUpFirst_AndThenThePersonIsAskedForTheDetails(string specialist, string asks)
+    {
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)])) { Specialist = specialist }.AskAsync(new AgentRunRequest(Lump));
+        var notFound = await new Chat(_ => Reply([], outcome: "no_source")) { Specialist = specialist }.AskAsync(new AgentRunRequest(Lump));
+        var broken = await new Chat(_ => "sorry") { Specialist = specialist }.AskAsync(new AgentRunRequest(Lump));
+        var today = await new Chat(null) { Specialist = specialist }.AskAsync(new AgentRunRequest(Lump));
+
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.All([notFound, broken, today], result => Assert.Contains(asks, result.Summary, StringComparison.Ordinal));
+        Assert.Empty(notFound.Guides);
+    }
+
+    [Fact]
+    public async Task ARight_IsLookedUpWithoutBuyerRightsLaw_BeforeTheSellerIsKnown()
+    {
+        var sentToTheAi = string.Empty;
+        var chat = new Chat(sent => { sentToTheAi = sent; return Reply([], outcome: "no_source"); }) { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId };
+
+        await chat.AskAsync(new AgentRunRequest("Can I reject the car and get my money back?"));
+
+        Assert.NotEmpty(IdOf(sentToTheAi, Tyres));
+        Assert.DoesNotMatch(@"(?m)^guide\.\d+: CRA 2015", sentToTheAi);
+    }
+
     private static AgentHarnessOptions With(string? value) => AgentHarnessOptions.BindFrom(new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?> { ["AgentHarness:ChooseWith"] = value }).Build());
 
