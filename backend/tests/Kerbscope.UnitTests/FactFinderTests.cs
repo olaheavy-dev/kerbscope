@@ -55,6 +55,15 @@ public sealed class FactFinderTests
     }
 
     [Fact]
+    public async Task OfTwoEarlierCodes_TheSecondIsNamedAsNotChecked()
+    {
+        var result = await new Chat(_ => Reply(["code.P0420", "code.P0300"], 1)).AskAsync("are they bad", ["what are P0420 and P0300"]);
+
+        Assert.Equal("P0420", result.Earlier!.Names);
+        Assert.Contains("Fault code P0300 was not checked.", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ACodeAtTheEndOfALongEarlierQuestion_IsFound_UnderItsOwnNumber()
     {
         var chat = new Chat(_ => Reply(["code.P0420"], 1));

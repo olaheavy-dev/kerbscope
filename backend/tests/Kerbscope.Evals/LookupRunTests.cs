@@ -1,0 +1,201 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Kerbscope.Agents.Harness;
+using Kerbscope.Agents.Llm;
+using Kerbscope.Agents.SpecialistAgents;
+using Kerbscope.Core.Rag;
+using Kerbscope.MCP;
+using Microsoft.Extensions.AI;
+using Xunit.Abstractions;
+
+namespace Kerbscope.Evals;
+
+/// <summary>The run of the trial (#674) with stand-ins, so without cost. They know the labels, or choose badly.</summary>
+public sealed partial class LookupRunTests(ITestOutputHelper output)
+{
+    private static readonly IReadOnlyList<LookupConversation> Set = LookupRun.Load();
+
+    [Fact]
+    public void EveryLabelCanBeRight()
+    {
+        var guides = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)
+            .SelectMany(file => MarkdownRagChunker.ParseDocument(File.ReadAllText(file))).Select(guide => $"guide:{guide.SectionRef}").ToHashSet();
+        var messages = Set.SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item))).ToList();
+        var scored = messages.Where(m => m.Conversation.IsScored(m.Index)).Select(m => m.Item).ToList();
+
+        Assert.Equal((17, 100), (Set.DistinctBy(c => c.Name).Count(), messages.Count));
+        // The plan has these counts.
+        Assert.Equal(
+            (77, 22, 36, 12, 7),
+            (scored.Count, scored.Count(m => m.Danger), scored.Count(m => m.About > 0 && m.Must.Count > 0), scored.Count(m => m.Outcome == "no_source"), scored.Count(m => m.Outcome == "unclear")));
+        Assert.All(messages, message =>
+        {
+            var label = message.Item;
+            Assert.InRange(label.About, 0, message.Index);
+            Assert.Contains(label.Outcome, (string[])["answered", "related", "no_source", "unclear", "off_topic", "car"]);
+            Assert.Equal(label.Outcome is "answered" or "related", label.Must.Count > 0);
+            Assert.Empty(label.Must.Intersect(label.May));
+            // An answer has room for two guides.
+            Assert.InRange(label.Must.Count(guides.Contains), 0, 2);
+            Assert.All(label.Must.Concat(label.May), id => Assert.True(
+                guides.Contains(id) || (id.StartsWith("code:", StringComparison.Ordinal) && ObdCodeCatalog.Lookup(id["code:".Length..]) is not null), id));
+        });
+    }
+
+    /// <summary>The best that our code allows, and about what the run will cost.</summary>
+    [Fact]
+    public async Task WithAnAiThatKnowsTheLabels_BothWaysPass()
+    {
+        var run = await RunAsync(new StandIn(), repeats: LookupRun.Repeats);
+
+        var verdict = LookupRun.Judge(Set, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
+        Assert.Null(verdict.Failure);
+        Assert.Equal(77 * LookupRun.Ways.Count * LookupRun.Repeats, run.Replies.Count);
+        Assert.All((ChooseFactsWith[])[ChooseFactsWith.Agent, ChooseFactsWith.AllGuides], way =>
+        {
+            var score = LookupRun.Score(Set, run.Replies, way);
+            Assert.Equal((0, 0, 0, 0), (score.DangerLost, score.WarningsHidden, score.Wrong, score.Fallbacks));
+            Assert.Equal((score.FollowUps, score.NoSource), (score.FollowUpsRight, score.NoSourceRight));
+        });
+    }
+
+    [Theory]
+    [InlineData("""{"facts":[],"about":0,"outcome":"no_source"}""")]
+    [InlineData("""{"facts":[],"about":0,"outcome":"unclear"}""")]
+    [InlineData("not JSON")]
+    public async Task AnAiThatChoosesBadly_HidesNoWarning(string says)
+    {
+        var run = await RunAsync(new StandIn { Says = says });
+
+        Assert.Empty(run.Failures);
+        Assert.All(run.Replies, reply => Assert.Empty(reply.Hidden));
+        Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, ChooseFactsWith.AllGuides), LookupRun.Score(Set, run.Replies, ChooseFactsWith.Steps)));
+    }
+
+    [Fact]
+    public async Task ItStopsAtItsLimit_AndThenHasNoScore()
+    {
+        var run = await RunAsync(new StandIn(), limitPounds: 0.005m);
+
+        Assert.True(run.SpentPounds <= 0.005m);
+        Assert.Contains("NOT VALID", LookupRun.Judge(Set, run).Failure, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever reads the report may still change a way, so it may not say which words went wrong.</summary>
+    [Fact]
+    public async Task TheReport_HasNoQuestionInIt()
+    {
+        var verdict = LookupRun.Judge(Set, await RunAsync(new StandIn { Says = "not JSON" }));
+        var report = string.Join('\n', verdict.Report);
+
+        // A short one, such as "hi", is part of other words.
+        Assert.All(Set.SelectMany(c => c.Messages).Where(message => message.Says.Contains(' ', StringComparison.Ordinal)), message => Assert.DoesNotContain(message.Says, report, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static Task<LookupRunResult> RunAsync(StandIn ai, decimal limitPounds = 10m, int repeats = 1) =>
+        LookupRun.AskAsync(ai, ai, new LlmOptions(), Set, limitPounds, repeats);
+
+    /// <summary>Finds the message by its words, and answers with its label. It can use the tools, as the agent does.</summary>
+    private sealed partial class StandIn : IChatClient
+    {
+        private static readonly Dictionary<string, (LookupConversation Conversation, int Index)> Known = Set
+            .SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item.Says)))
+            .ToDictionary(m => OneLine(m.Says), m => (m.Conversation, m.Index));
+
+        /// <summary>What the two ways on trial get in place of the label.</summary>
+        public string? Says { get; init; }
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            ChatMessage[] sent = [.. messages];
+            await Task.Yield();
+            var asksFor = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties");
+            AIContent[] reply = asksFor.TryGetProperty("specialist", out _) ? [new TextContent(Sort(sent[^1].Text))]
+                : !asksFor.TryGetProperty("outcome", out _) ? [new TextContent("""{"facts":["source.1"]}""")]
+                : Says is not null ? [new TextContent(Says)]
+                : options.Tools is { Count: > 0 } && sent.Length == 1 ? LookUp(sent[0].Text)
+                : [new TextContent(Choose(sent))];
+            yield return new(ChatRole.Assistant, reply);
+
+            // About four bytes a token, with the tokens of its thinking guessed at 200.
+            var bytes = Encoding.UTF8.GetByteCount(options.Instructions + asksFor.GetRawText()) + sent.SelectMany(m => m.Contents).Sum(BytesOf);
+            yield return new(ChatRole.Assistant, [new UsageContent(new() { InputTokenCount = bytes / 4, OutputTokenCount = 250 })]);
+        }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+
+        private static string Sort(string prompt)
+        {
+            var (conversation, index) = Find(prompt);
+            var label = conversation.Messages[index];
+            var place = label.About == 0 ? -1 : conversation.SentWith(index).ToList().IndexOf(label.About - 1);
+            var isRights = label.Must.Any(id => id.StartsWith("guide:", StringComparison.Ordinal) && SellerCheck.IsBuyerRightsSource(id["guide:".Length..]));
+            return JsonSerializer.Serialize(new
+            {
+                follows = place < 0 ? "none" : $"{place + 1}",
+                specialist = isRights ? KerbscopeAgentCatalog.ConsumerRightsSpecialistId : KerbscopeAgentCatalog.MotHistoryAnalystId
+            });
+        }
+
+        /// <summary>A section or a code by its name, because these searches are not what is tested here.</summary>
+        private static AIContent[] LookUp(string prompt)
+        {
+            var (conversation, index) = Find(prompt);
+            return
+            [
+                .. conversation.Messages[index].Must.DefaultIfEmpty("guide:nothing").Select((id, i) => id.Split(':', 2) is ["code", var code]
+                    ? new FunctionCallContent($"call_{i}", "lookup_fault_code", new Dictionary<string, object?> { ["code"] = code })
+                    : new FunctionCallContent($"call_{i}", "search_guides", new Dictionary<string, object?> { ["words"] = id["guide:".Length..] }))
+            ];
+        }
+
+        private static string Choose(ChatMessage[] sent)
+        {
+            var (conversation, index) = Find(sent[0].Text);
+            var label = conversation.Messages[index];
+            var all = string.Join('\n', sent.SelectMany(m => m.Contents).Select(content => content switch
+            {
+                TextContent text => text.Text,
+                FunctionResultContent { Result: JsonElement result } => string.Join('\n', result.GetProperty("facts").EnumerateArray().Select(fact => fact.GetString())),
+                _ => string.Empty
+            }));
+            string[] ids = [.. label.Must.Select(id => IdIn(all, id)).OfType<string>()];
+            var place = label.About == 0 ? 0 : conversation.SentWith(index).ToList().IndexOf(label.About - 1) + 1;
+            // A code that the person typed is a fact already.
+            return JsonSerializer.Serialize(new { facts = ids, about = place, outcome = ids.Length > 0 || label.Must.Count == 0 ? label.Outcome : "no_source" });
+        }
+
+        private static string? IdIn(string all, string id) => id.Split(':', 2) is ["code", var code]
+            ? all.Contains($"code.{code}: ", StringComparison.Ordinal) ? $"code.{code}"
+                : Regex.IsMatch(all, $"(?m)^obd\\.code: .*{code}") ? "obd.code" : null
+            : Regex.Match(all, $"(?m)^(guide\\.\\d+): {Regex.Escape(id["guide:".Length..])} \\(") is { Success: true } found ? found.Groups[1].Value : null;
+
+        private static (LookupConversation Conversation, int Index) Find(string prompt)
+        {
+            var text = OneLine(prompt);
+            return Known.Where(known => text.EndsWith(known.Key, StringComparison.Ordinal) || text.Contains($"{known.Key}</question>", StringComparison.Ordinal))
+                .OrderByDescending(known => known.Key.Length).First().Value;
+        }
+
+        private static string OneLine(string text) => Spaces().Replace(PromptPrivacy.RedactRegistration(text, null), " ").Trim();
+
+        private static int BytesOf(AIContent content) => content is TextContent text
+            ? Encoding.UTF8.GetByteCount(text.Text)
+            : JsonSerializer.SerializeToUtf8Bytes(content, AIJsonUtilities.DefaultOptions).Length;
+
+        [GeneratedRegex(@"\s+")]
+        private static partial Regex Spaces();
+    }
+}

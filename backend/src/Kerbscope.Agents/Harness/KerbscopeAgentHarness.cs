@@ -740,7 +740,7 @@ public sealed partial class KerbscopeAgentHarness(
         {
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
-                MissingRightsDetailsMessage, "missing-cra-input");
+                MissingRightsDetailsMessage, "missing-cra-input") with { Found = found };
         }
 
         // 4. Require at least one successful evidence receipt before declaring Completed
@@ -752,7 +752,7 @@ public sealed partial class KerbscopeAgentHarness(
                 : "Kerbscope could not find a checked answer to this question.";
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
-                unavailableMessage);
+                unavailableMessage) with { Found = found };
         }
 
         // 5. Advocate Letter Drafter: synthesize reviewable letter text from verified evidence
@@ -872,7 +872,9 @@ public sealed partial class KerbscopeAgentHarness(
             Earlier = earlierFact?.Guide is { } earlierGuide && shown.Any(fact => fact.Guide?.ShowsAllOf(earlierGuide) == true) ? null : earlierFact,
             GoesOnFrom = earlierFact is { ComesFirst: true } ? earlierFact.Number : null,
             Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
-            UnusableReply = unusableReply
+            UnusableReply = unusableReply,
+            Found = found,
+            MustShow = [.. checkedFacts.Where(fact => fact.AlwaysShow).Select(fact => fact.Id)]
         };
     }
 

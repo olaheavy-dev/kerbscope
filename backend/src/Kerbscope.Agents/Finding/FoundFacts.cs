@@ -9,9 +9,10 @@ namespace Kerbscope.Agents.Finding;
 internal sealed record FindingLookup(string Tool, bool Succeeded, string Summary);
 
 /// <summary>What the AI chose, in our own facts and words.</summary>
+/// <param name="CutGuides">Guides that the AI chose and that had no room.</param>
 internal sealed record FoundAnswer(
     IReadOnlyList<AnswerFact> Shown, EarlierFact? Earlier, IReadOnlyList<KnowledgeHitDto> Guides, IReadOnlyList<FindingLookup> Lookups,
-    FindingOutcome Outcome, string? ModelId);
+    FindingOutcome Outcome, string? ModelId, int CutGuides);
 
 /// <summary>
 /// Everything that the AI may choose from for one question, each with one id. Nothing here reaches the answer until the
@@ -54,16 +55,18 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
     /// <summary>The warnings always show. Then what the AI chose, in the order of every answer (decision 0006).</summary>
     public FoundAnswer Take(ChosenFacts chosen, string? modelId)
     {
-        KnowledgeHitDto[] guides = [.. chosen.Ids.Select(GuideOf).OfType<KnowledgeHitDto>().Take(MostGuides)];
+        KnowledgeHitDto[] all = [.. chosen.Ids.Select(GuideOf).OfType<KnowledgeHitDto>()];
+        KnowledgeHitDto[] guides = [.. all.Take(MostGuides)];
         var shown = FactSelection.InOrder(ours.Where(fact => fact.AlwaysShow || chosen.Ids.Contains(fact.Id)).Concat(AnswerFacts.FromPassages(guides)));
-        var codeId = chosen.Ids.FirstOrDefault(_codes.ContainsKey);
+        string[] codes = [.. chosen.Ids.Where(_codes.ContainsKey)];
         List<FindingLookup> lookups = [];
         EarlierFact? earlier = null;
-        if (codeId is not null)
+        if (codes.Length > 0)
         {
-            var (number, entry) = _codes[codeId];
+            // An answer has room for one code, and names the others, as it does for the codes in a question.
+            var (number, entry) = _codes[codes[0]];
             earlier = EarlierFact.OfCode(
-                number, entry, [], comesFirst: chosen.Ids[0] == codeId, saysNoAnswer: chosen.Outcome != FindingOutcome.Answered);
+                number, entry, [.. codes[1..].Select(id => _codes[id].Entry.Code)], comesFirst: chosen.Ids[0] == codes[0], saysNoAnswer: chosen.Outcome != FindingOutcome.Answered);
             lookups.Add(new("lookup_obd_code", true, $"OBD {entry.Code} ({entry.StandardSource}): {entry.Description}."));
         }
 
@@ -72,7 +75,7 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
             : $"Sources found: {guides.Length}. {string.Join(", ", guides.Select(g => $"{g.SectionRef} ({g.Citation.Licence})"))}."));
 
         // Without a choice, a car's records are still the answer that the person gets today.
-        return new(shown.Count == 0 && earlier is null ? FactSelection.InOrder(ours) : shown, earlier, guides, lookups, chosen.Outcome, modelId);
+        return new(shown.Count == 0 && earlier is null ? FactSelection.InOrder(ours) : shown, earlier, guides, lookups, chosen.Outcome, modelId, all.Length - guides.Length);
     }
 
     private KnowledgeHitDto? GuideOf(string id) => _guides.Where((_, at) => id == Invariant($"guide.{at + 1}")).FirstOrDefault();

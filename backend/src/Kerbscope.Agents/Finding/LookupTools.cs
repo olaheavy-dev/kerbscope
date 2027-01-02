@@ -26,7 +26,7 @@ internal sealed class LookupTools(
     ];
 
     [Description(
-        "Searches our guides to UK law, MOT rules, clean air zones and car problems. It matches words and meaning. Each result is a " +
+        "Searches our guides to UK law, MOT rules, clean air zones and car problems. Each result is a " +
         "guide that starts with its id. A result can be about something else, so read it before you choose it.")]
     public async Task<LookupResult> SearchAsync(
         [Description("A short question that names the part, the fault or the right, such as: Does a tyre with a lump fail the MOT?")] string words,

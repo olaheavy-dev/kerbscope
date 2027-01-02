@@ -101,13 +101,19 @@ public static class PaidRun
     /// <summary>A client that makes no call past the limit, and what it has counted so far.</summary>
     internal static (MeteredChatClient Meter, Func<Task<decimal>> Spent) Metered(IChatClient ai, LlmOptions llm, decimal limitPounds)
     {
+        var (meterFor, spent) = OneLimit(llm, limitPounds);
+        return (meterFor(ai), spent);
+    }
+
+    /// <summary>The same for a run with more than one client: together they stay under the limit.</summary>
+    internal static (Func<IChatClient, MeteredChatClient> MeterFor, Func<Task<decimal>> Spent) OneLimit(LlmOptions llm, decimal limitPounds)
+    {
         // The limit is for a UK day. A clock that stands still makes it a limit for this run, also over midnight.
         var clock = new StoppedClock(TimeProvider.System.GetUtcNow());
         var store = new InMemoryAiSpendStore();
         var options = new LlmOptions { DailyLimitPounds = limitPounds, DollarsPerPound = llm.DollarsPerPound };
         var limit = new AiDailyLimit(store, options, clock, NullLogger<AiDailyLimit>.Instance);
-        var meter = new MeteredChatClient(ai, limit, llm, clock, NullLogger<MeteredChatClient>.Instance);
-        return (meter, async () => (await store.ReadAsync(JevVerifiers.GetUkToday(clock), CancellationToken.None)).Spent);
+        return (ai => new MeteredChatClient(ai, limit, llm, clock, NullLogger<MeteredChatClient>.Instance), async () => (await store.ReadAsync(JevVerifiers.GetUkToday(clock), CancellationToken.None)).Spent);
     }
 
     /// <summary>

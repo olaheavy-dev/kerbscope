@@ -1,3 +1,4 @@
+using Kerbscope.Agents.Finding;
 using System.Text.Json.Serialization;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Rag;
@@ -180,6 +181,12 @@ public sealed record AgentRunResult(
     bool VerificationPassed = true,
     string VerificationReasonCode = "deterministic-tool-summary")
 {
+    /// <summary>For the trial's report (#674): what the AI found, or null when today's path answered.</summary>
+    internal FoundAnswer? Found { get; init; }
+
+    /// <summary>For the trial's report (#674): the facts that had to show, whatever an AI chose.</summary>
+    internal IReadOnlyList<string> MustShow { get; init; } = [];
+
     /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
     public IReadOnlyList<string> FactIds { get; init; } = [];
 
