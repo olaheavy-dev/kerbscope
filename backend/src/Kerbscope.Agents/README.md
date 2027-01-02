@@ -17,6 +17,8 @@ Code turns tool results into checked facts and writes every sentence. A configur
 
 Both calls to the AI, the one that chooses the specialist and the one that chooses the facts, are agents of Microsoft Agent Framework (`AiAgent`). The framework adds no tool, history, second call, log or trace of its own ([decision 0011](../../../docs/decisions/0011-full-rag-on-agent-framework.md), which keeps this rule of 0010).
 
+The path of a question is a workflow of the same framework (`QuestionWorkflow`): understand the question, then ask one specialist or reply in our own words. The same rule covers it ([plan](../../../docs/superpowers/plans/2027-01-02-question-workflow.md)).
+
 A question can bring the last 3 questions of the open chat (`history`), so that the AI understands a follow-up. `EarlierQuestions` cleans and limits them. They are never evidence, never choose a car and are never saved ([plan](../../../docs/superpowers/plans/2026-12-30-chat-memory.md)). The checked fact of the earlier question can stand in a part of its own, `earlier`, first or under the answer ([plan](../../../docs/superpowers/plans/2026-12-31-earlier-fact-first.md)).
 
 ## Governance & Endpoints

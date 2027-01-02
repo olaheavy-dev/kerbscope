@@ -286,7 +286,7 @@ public sealed partial class AiRecordingTests
         var written = (await traces.OfAsync(1)).Concat(logs.All).ToList();
         // Shows that the most detailed lines are read.
         Assert.Contains(written, line => line.StartsWith("Microsoft.AspNetCore.Routing", StringComparison.Ordinal));
-        string[] never = ["gen_ai", "Microsoft.Agents", "Microsoft.Extensions.AI", "zzquestion", "YP17", "54,120 miles"];
+        string[] never = ["gen_ai", "workflow.", "executor.", "Microsoft.Agents", "Microsoft.Extensions.AI", "zzquestion", "YP17", "54,120 miles"];
         Assert.All(written, line => Assert.DoesNotContain(never, words => line.Contains(words, StringComparison.OrdinalIgnoreCase)));
     }
 
