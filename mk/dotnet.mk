@@ -5,7 +5,7 @@ INSTALLS += install-dotnet
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: install-dotnet check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-rewrites-paid evals-lookup-paid evals-look-paid evals-embeddings-paid dev-aspire ratings
+.PHONY: install-dotnet check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-rewrites-paid evals-lookup-paid evals-practice-paid evals-embeddings-paid dev-aspire ratings
 
 install-dotnet: ## Restore the backend's packages, which check-fast needs in a new worktree
 	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
@@ -54,10 +54,10 @@ evals-conversations-paid: ## PAID: score whole conversations (#283), 59 messages
 evals-rewrites-paid: ## PAID: the same conversations with follow-ups written out again (#673), stopping at 10p. Needs Llm__ApiKey and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
 
-evals-lookup-paid: ## PAID: the agent with tools, and one call with three models (#674), on 100 messages, stopping at £1.40. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+evals-lookup-paid: ## PAID: the search by meaning, then one call with GPT-6 Luna (#674), on 100 messages, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
-evals-look-paid: ## PAID: a few real replies of each way and model (#674), stopping at 25p. Look at them before evals-lookup-paid. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+evals-practice-paid: ## PAID: the practice questions (#674), with every reply that went wrong, for tuning, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
 evals-embeddings-paid: ## PAID: save the vectors of the search questions (#668), stopping at £1. Needs OPENAI_API_KEY and the owner's approval

@@ -12,7 +12,10 @@ public enum ChooseFactsWith
     Agent,
 
     /// <summary>On trial: one AI call reads every guide.</summary>
-    AllGuides
+    AllGuides,
+
+    /// <summary>On trial: one AI call writes the searches, the search finds a few guides, and one more call chooses among them.</summary>
+    FoundGuides
 }
 
 /// <summary>

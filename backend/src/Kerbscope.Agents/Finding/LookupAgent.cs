@@ -25,7 +25,7 @@ internal sealed class LookupAgent(IChatClient ai, UkVehicleDataMcpTools data, Ll
         "waiting, so ask for lookups that do not depend on each other at the same time. Look up nothing that you have already.";
 
     private protected override Task<string> BeforeTheQuestionAsync(
-        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken ct) =>
+        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken person, CancellationToken ct) =>
         // A long question reaches the AI cut, and the code can stand in the rest of it.
         Task.FromResult(earlierCodes.Count == 0 ? string.Empty : $"Fault codes in the earlier questions: {string.Join(", ", earlierCodes.Keys)}\n");
 

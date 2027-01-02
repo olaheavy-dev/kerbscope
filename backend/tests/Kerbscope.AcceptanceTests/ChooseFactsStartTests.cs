@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Kerbscope.AcceptanceTests;
 
-/// <summary>The switch between today's path and the two ways on trial (#674), on the real server. No call leaves it.</summary>
+/// <summary>The switch between today's path and the ways on trial (#674), on the real server. No call leaves it.</summary>
 public sealed class ChooseFactsStartTests
 {
     private static WebApplicationFactory<Program> With(string? way, HttpMessageHandler? service = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -34,6 +34,7 @@ public sealed class ChooseFactsStartTests
     [InlineData("Steps", null)]
     [InlineData("Agent", "LookupAgent")]
     [InlineData("AllGuides", "GuideReader")]
+    [InlineData("FoundGuides", "FoundGuideReader")]
     public async Task TheServer_StartsWithEachWay(string? way, string? finder)
     {
         await using var factory = With(way);
@@ -45,9 +46,11 @@ public sealed class ChooseFactsStartTests
 
     /// <summary>A hidden retry is a request that the daily limit does not see (#709).</summary>
     [Theory]
-    [InlineData("Agent")]
-    [InlineData("AllGuides")]
-    public async Task ABusyService_GetsOneRequestForEachCountedCall(string way)
+    [InlineData("Agent", 1)]
+    [InlineData("AllGuides", 1)]
+    // One call writes the searches, and one chooses.
+    [InlineData("FoundGuides", 2)]
+    public async Task ABusyService_GetsOneRequestForEachCountedCall(string way, int calls)
     {
         using var busy = new BusyService();
         await using var factory = With(way, busy);
@@ -57,7 +60,7 @@ public sealed class ChooseFactsStartTests
             new(new AgentRunRequest("Does a tyre with a lump fail the MOT?"), [], MayShowRights: false, MayLookUpCodes: true), CancellationToken.None, CancellationToken.None);
 
         Assert.Null(found);
-        Assert.Equal(1, busy.Requests);
+        Assert.Equal(calls, busy.Requests);
     }
 
     private sealed class BusyService : HttpMessageHandler

@@ -54,6 +54,9 @@ public sealed partial class KerbscopeAgentHarness(
     internal static bool AsksKerbscopeToSend(string? message) =>
         AutonomousExternalActionPhrases.Any(p => (message ?? string.Empty).Contains(p, StringComparison.OrdinalIgnoreCase));
 
+    private const string MissingQuoteItemsMessage =
+        "To check a garage quote, Kerbscope needs its line items: what each one is and its price before VAT. The website has no place to enter them yet.";
+
     private const string MissingRightsDetailsMessage =
         "To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \"Your rights\" in the chat to enter them.";
 
@@ -268,8 +271,19 @@ public sealed partial class KerbscopeAgentHarness(
         // What the answer's card is drawn from.
         var records = new AnswerRecords();
 
+        // A typed question about a price or a right can still be one that our guides answer (#674). So with the finder on, it is
+        // looked up first. What was found does not answer a right, so the person is still asked for the details then.
+        (string Message, string Reason)? asksForDetails = agent.Id switch
+        {
+            KerbscopeAgentCatalog.MechanicQuoteAuditorId when request.QuoteItems is null or { Count: 0 } => (Message: MissingQuoteItemsMessage, Reason: "missing-quote-items"),
+            KerbscopeAgentCatalog.ConsumerRightsSpecialistId when request.CraInput is null => (Message: MissingRightsDetailsMessage, Reason: "missing-cra-input"),
+            _ => null
+        };
+        var triesGuidesFirst = finder is not null && asksForDetails is not null && handoff.ReasonCode == Orchestrators.SpecialistChooser.AiReasonCode
+            && !string.IsNullOrWhiteSpace(request.Message) && effectiveSet.Contains("search_uk_knowledge");
+
         // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
-        if (agent.Id == KerbscopeAgentCatalog.MechanicQuoteAuditorId)
+        if (agent.Id == KerbscopeAgentCatalog.MechanicQuoteAuditorId && !triesGuidesFirst)
         {
             if (request.QuoteItems is null || request.QuoteItems.Count == 0)
             {
@@ -281,7 +295,7 @@ public sealed partial class KerbscopeAgentHarness(
                     citations,
                     events,
                     EmitAsync,
-                    "To check a garage quote, Kerbscope needs its line items: what each one is and its price before VAT. The website has no place to enter them yet.",
+                    MissingQuoteItemsMessage,
                     "missing-quote-items");
             }
 
@@ -331,7 +345,8 @@ public sealed partial class KerbscopeAgentHarness(
         // Ask for dates & seller type if missing on Consumer Rights Specialist without calling AI (#52).
         if (agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId &&
             dealerRemediesAllowed &&
-            request.CraInput is null)
+            request.CraInput is null &&
+            !triesGuidesFirst)
         {
             return await FailClosedAsync(
                 runId,
@@ -549,16 +564,29 @@ public sealed partial class KerbscopeAgentHarness(
         // On trial and switched off (#674): one AI finds the facts, in place of the steps below. Null leaves everything to them.
         var mayFind = agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
             ? !request.RecallQuestion
-            : agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId && request.CraInput?.SellerType == SellerType.Dealer;
+            : triesGuidesFirst || (agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId && request.CraInput?.SellerType == SellerType.Dealer);
         var chosenByAi = finder is not null && mayFind && dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message)
             && effectiveSet.Contains("search_uk_knowledge")
             ? await finder.FindAsync(
                 new(request, facts,
-                    MayShowRights: agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId,
+                    MayShowRights: agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId && !triesGuidesFirst,
                     MayLookUpCodes: effectiveSet.Contains("lookup_obd_code")),
                 person, aiCts.Token)
             : null;
         ct.ThrowIfCancellationRequested();
+        if (triesGuidesFirst && asksForDetails is { } details && dealerRemediesAllowed
+            && chosenByAi is null or { Outcome: FindingOutcome.NoSource or FindingOutcome.Unclear })
+        {
+            return await FailClosedAsync(
+                runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, details.Message, details.Reason) with { Found = chosenByAi };
+        }
+
+        // The AI got no buyer rights law, so "answered" can only mean the other part of a question about a right.
+        var alsoAsks = triesGuidesFirst && chosenByAi is not null
+            && (agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId || chosenByAi.Outcome != FindingOutcome.Answered)
+                ? asksForDetails?.Message
+                : null;
+
         var afterAFaultCode = CodesIn(request.Follows?.Question).Count > 0;
         var mayShowEarlier = request.Follows is not null && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId && !request.RecallQuestion
             && !ASubjectCameBetween(request);
@@ -783,7 +811,7 @@ public sealed partial class KerbscopeAgentHarness(
         if (chosenByAi is not null)
         {
             shown = chosenByAi.Shown;
-            finalSummary = AnswerFacts.JoinRecorded("\n", earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
+            finalSummary = AnswerFacts.JoinRecorded("\n", alsoAsks, earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
         }
         else if (earlierFact is { ComesFirst: true })
         {
@@ -871,7 +899,7 @@ public sealed partial class KerbscopeAgentHarness(
             // The answer can show the same words already. The same guide is not enough: it can show another part of it.
             Earlier = earlierFact?.Guide is { } earlierGuide && shown.Any(fact => fact.Guide?.ShowsAllOf(earlierGuide) == true) ? null : earlierFact,
             GoesOnFrom = earlierFact is { ComesFirst: true } ? earlierFact.Number : null,
-            Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady),
+            Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady ?? alsoAsks),
             UnusableReply = unusableReply,
             Found = chosenByAi,
             MustShow = [.. checkedFacts.Where(fact => fact.AlwaysShow).Select(fact => fact.Id)]

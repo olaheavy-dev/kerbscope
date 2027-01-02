@@ -6,64 +6,62 @@ using Xunit.Abstractions;
 namespace Kerbscope.Evals;
 
 /// <summary>
-/// One call that reads every guide, with three models, and the agent with tools, beside today's path (#674). The first run is in
-/// docs/evals/2027-01-02-choosing-facts.md. Needs the owner's approval of its price.
+/// The search by meaning finds a few guides, and one call chooses among them, beside today's path (#674).
+/// The earlier runs are in docs/evals/2027-01-02-choosing-facts.md. Needs the owner's approval of its price.
 /// </summary>
 public sealed class PaidLookupEvals(ITestOutputHelper output)
 {
-    /// <summary>
-    /// The limits together are what the owner approved, before VAT: £1.50, with 10p for the look that came first.
-    /// That look cost £0.0478. Another one has 5p for each, because one call of Terra sets 1.5p aside, and needs a new yes.
-    /// Each limit is above what the first run suggests, with room for the calls that are under way: Terra needs 61p to 76p, and 9p for those.
-    /// </summary>
-    private const decimal LookPounds = 0.05m;
-    private const decimal SharedPounds = 0.08m;
+    /// <summary>The limits of the exam together: 11.5p before VAT, inside the 12p that the owner approved on 2 January 2027.</summary>
+    private const decimal SharedPounds = 0.05m;
+    private const decimal LunaPounds = 0.065m;
+    private const decimal PracticePounds = 0.05m;
 
     /// <summary>
-    /// A few older questions (#283) for each way and model, with what the AI replied. Look at these before the run below: the
-    /// first run was spent on an agent whose good replies our own check refused. They are not held back, and give no score.
+    /// The practice questions, with what every AI replied to those that went wrong. They are for tuning. The
+    /// questions of the run below are held back: nobody reads them, or changes a way after reading which of them went wrong.
     /// </summary>
-    [PaidFact("evals-look-paid")]
-    public async Task ALookAtRealReplies()
+    [PaidFact("evals-practice-paid")]
+    public async Task Practice()
     {
         using var clients = new Clients();
-        output.WriteLine(await LookAsync(clients.Claude, clients.Llm, [.. clients.Entrants.Select(entrant => entrant with { LimitPounds = LookPounds })]));
+        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, clients.Entrants, LookupRun.Load("practice.json")));
+        output.WriteLine(clients.Search.Report);
     }
 
-    internal static async Task<string> LookAsync(IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants)
+    internal static async Task<string> PracticeAsync(
+        IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants, IReadOnlyList<LookupConversation> conversations)
     {
-        var older = ConversationRun.Load().Take(2).Select(conversation => new LookupConversation(conversation.Name, [.. conversation.Messages.Select(
-            message => new LookupMessage(message.Says, 0, [], [], message.Topic is "off-topic" or "greeting" ? "off_topic" : "answered", false, message.Car))])).ToList();
+        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds);
 
-        var run = await LookupRun.AskAsync(claude, llm, entrants, older, LookPounds, repeats: 1);
-
+        var verdict = LookupRun.Judge(conversations, entrants, run);
         return string.Join('\n', (IEnumerable<string>)
         [
-            FormattableString.Invariant($"{run.Calls} calls, {run.ServiceErrors} errors from the service, £{run.SpentPounds:0.0000} before VAT. {string.Join(' ', run.Failures)}"),
-            .. run.Replies.Where(reply => reply.CouldFind).Select(reply => FormattableString.Invariant(
-                $"{reply.At} {reply.Entrant}, {reply.Time.TotalSeconds:0.0} s, shows [{string.Join(", ", reply.Shown)}]. {reply.Fallback} Last reply: {reply.LastReply}"))
+            .. verdict.Report,
+            verdict.Failure ?? string.Empty,
+            .. run.Replies.Where(reply => reply.Entrant != "Today" && reply.CouldFind && (reply.Missing.Count + reply.Wrong.Count > 0 || reply.Fallback is not null)).Select(reply =>
+                $"{reply.At} {reply.Entrant}: \"{LookupRun.MessageAt(conversations, reply.At).Says}\" missing [{string.Join(", ", reply.Missing)}], not found [{string.Join(", ", reply.NotFound)}], wrong [{string.Join(", ", reply.Wrong)}]. {reply.Fallback} Replies: {reply.Written}")
         ]);
     }
 
     [PaidFact("evals-lookup-paid")]
-    public async Task TheAgent_AndOneCallWithThreeModels()
+    public async Task TheSearchFirst_ThenOneCallWithLuna()
     {
         using var clients = new Clients();
         var conversations = LookupRun.Load();
 
-        var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, clients.Entrants, conversations, SharedPounds);
+        var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, clients.Entrants, conversations, SharedPounds, parallel: 3);
 
         var verdict = LookupRun.Judge(conversations, clients.Entrants, run);
         output.WriteLine(string.Join('\n', verdict.Report));
+        output.WriteLine(clients.Search.Report);
         Assert.True(verdict.Failure is null, verdict.Failure);
     }
 
     private sealed class Clients : IDisposable
     {
         private readonly HttpClient _forClaude;
-        private readonly HttpClient _forTools = new() { Timeout = Timeout.InfiniteTimeSpan };
         private readonly HttpClient _forOpenAi = new();
-        private readonly AnthropicToolClient _withTools;
+        private readonly IEmbeddingGenerator<string, Embedding<float>> _embeddings;
         private readonly string _openAiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY")?.Trim() ?? string.Empty;
 
         public Clients()
@@ -71,31 +69,28 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
             Assert.True(Llm.IsAnthropicConfigured && _openAiKey.Length > 0, "Set Llm__ApiKey and OPENAI_API_KEY in the shell first.");
             _forClaude = new() { BaseAddress = new Uri(Llm.BaseUrl) };
             Claude = new(_forClaude, Llm);
-            _withTools = new(_forTools, Llm);
+            _embeddings = new EmbeddingOptions { ApiKey = _openAiKey }.Connect(_forOpenAi);
+            Search = new(_embeddings);
         }
 
         public LlmOptions Llm { get; } = new() { ApiKey = Environment.GetEnvironmentVariable("Llm__ApiKey") ?? string.Empty };
 
         public AnthropicChatClient Claude { get; }
 
-        public IReadOnlyList<LookupEntrant> Entrants =>
-        [
-            new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m),
-            new("Agent, Claude Haiku 5.5", ChooseFactsWith.Agent, _withTools, Llm, 0.16m),
-            new("All guides, Claude Haiku 5.5", ChooseFactsWith.AllGuides, Claude, Llm, 0.10m),
-            OpenAi("gpt-6-luna", 0.12m),
-            OpenAi("gpt-6.1-terra", 0.94m)
-        ];
+        /// <summary>A question costs less than £0.00001, so neither the limits nor the printed cost count it.</summary>
+        public MeaningInMemory Search { get; }
 
-        private LookupEntrant OpenAi(string model, decimal limitPounds) =>
-            new($"All guides, {model}", ChooseFactsWith.AllGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi), new LlmOptions { Model = model }, limitPounds);
+        /// <summary>Only the model that the last run favours. That run also had Claude Haiku 5.5 and GPT-6.1 Terra.</summary>
+        public IReadOnlyList<LookupEntrant> Entrants => [new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m), OpenAi("gpt-6-luna", LunaPounds)];
+
+        private LookupEntrant OpenAi(string model, decimal limitPounds, ReasoningEffort effort = ReasoningEffort.Low) =>
+            new($"{model}, {effort}", ChooseFactsWith.FoundGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi, effort), new LlmOptions { Model = model }, limitPounds, Search);
 
         public void Dispose()
         {
-            _withTools.Dispose();
+            _embeddings.Dispose();
             Claude.Dispose();
             _forClaude.Dispose();
-            _forTools.Dispose();
             _forOpenAi.Dispose();
         }
     }

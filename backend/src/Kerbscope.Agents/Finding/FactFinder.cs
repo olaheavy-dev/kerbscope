@@ -26,6 +26,11 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
         ChooseFactsWith.Steps => null,
         ChooseFactsWith.Agent => new LookupAgent(ai, data, llm, loggers?.CreateLogger<LookupAgent>()),
         ChooseFactsWith.AllGuides => new GuideReader(ai, data, llm, loggers?.CreateLogger<GuideReader>()),
+        ChooseFactsWith.FoundGuides => new FoundGuideReader(ai, data, llm, loggers?.CreateLogger<FoundGuideReader>())
+        {
+            // Two calls and a search, one after the other.
+            MostTime = TimeSpan.FromSeconds(10)
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(way), way, null)
     };
 
@@ -62,7 +67,7 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
 
     /// <summary>What the prompt needs before the question. Long texts come first, as the guide to Claude's prompts advises.</summary>
     private protected virtual Task<string> BeforeTheQuestionAsync(
-        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken ct) => Task.FromResult(string.Empty);
+        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken person, CancellationToken ct) => Task.FromResult(string.Empty);
 
     /// <param name="person">Cancelled when the person leaves.</param>
     /// <param name="ct">Cancelled when the time for the whole answer is over, too.</param>
@@ -75,7 +80,7 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
         try
         {
             var codes = question.MayLookUpCodes ? CodesOf(question.Request, earlier) : [];
-            var prompt = new StringBuilder(await BeforeTheQuestionAsync(question, found, codes, limit.Token));
+            var prompt = new StringBuilder(await BeforeTheQuestionAsync(question, found, codes, person, limit.Token));
             if (earlier.Count > 0)
             {
                 prompt.AppendLine("Earlier questions of the same person, oldest first:").AppendLine(EarlierQuestions.List(earlier));
@@ -124,9 +129,28 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
     private protected async Task<string?> LookUpAsync(string code, int number, FoundFacts found, CancellationToken ct) =>
         (await data.LookupObdCodeAsync(code, ct)).Entry is { } entry ? $"{found.Add(entry, number)}: Fault code {entry.Code}: {entry.Description}." : null;
 
+    private protected async Task AppendCodesAsync(StringBuilder text, FoundFacts found, IReadOnlyDictionary<string, int> codes, CancellationToken ct)
+    {
+        foreach (var (code, number) in codes)
+        {
+            if (await LookUpAsync(code, number, found, ct) is { } line)
+            {
+                text.AppendLine(line);
+            }
+        }
+    }
+
+    private protected static async Task<(string Json, string? ModelId)> AskOnceAsync(
+        IChatClient ai, string name, ChatOptions options, string prompt, CancellationToken ct)
+    {
+        var reply = await AiAgent.Create(ai, name, options).RunAsync(prompt, cancellationToken: ct);
+        return (reply.Text, (reply.RawRepresentation as ChatResponse)?.ModelId);
+    }
+
     /// <summary>The AI reads what the search reads. The person reads the short words of every part.</summary>
-    internal static string Line(KnowledgeHitDto guide, FoundFacts found) =>
-        $"{found.Add(guide)}: {guide.SectionRef} ({guide.Title}): {guide.SearchText ?? guide.Content}".ReplaceLineEndings(" ");
+    /// <param name="whole">Also what the search does not read, such as when a subframe is dangerous in MOT 6.1.1.</param>
+    internal static string Line(KnowledgeHitDto guide, FoundFacts found, bool whole = false) =>
+        $"{found.Add(guide)}: {guide.SectionRef} ({guide.Title}): {(whole ? guide.Content : guide.SearchText ?? guide.Content)}".ReplaceLineEndings(" ");
 
     internal static IEnumerable<KnowledgeHitDto> Allowed(IEnumerable<KnowledgeHitDto> guides, FindingQuestion question) =>
         guides.Where(guide => question.MayShowRights || !SellerCheck.IsBuyerRightsSource(guide.SectionRef));

@@ -7,6 +7,7 @@ using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
+using Kerbscope.Core.Rag;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
@@ -49,22 +50,24 @@ public sealed record LookupMessage(
 /// <param name="Name">For the report.</param>
 /// <param name="Ai">Chooses the facts. Today's path ignores it and uses the client of the first step.</param>
 /// <param name="Llm">Names the model of <paramref name="Ai"/>.</param>
+/// <param name="Search">By meaning. Null for the search for words.</param>
 /// <param name="LimitPounds">Its own, so that a dear or a broken one stops alone. Today's path is under the limit of the first step.</param>
-public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient Ai, LlmOptions Llm, decimal LimitPounds);
+public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient Ai, LlmOptions Llm, decimal LimitPounds, IGuideSearch? Search = null);
 
 /// <param name="At">The conversation and the message, such as "3.2". The report never has the words.</param>
 /// <param name="Shown">As in <see cref="LookupMessage.Must"/>, without a code that the message itself has.</param>
 /// <param name="Hidden">Facts that had to show and did not.</param>
-/// <param name="CouldFind">The message went to the specialist that may look for guides. If not, no way can do anything about it.</param>
+/// <param name="CouldFind">This way looked for guides, or could have.</param>
 /// <param name="Outcome">What the AI said, or null when today's path answered.</param>
 /// <param name="Fallback">Why today's path answered in place of this way: only the kind, never words of the reply.</param>
-/// <param name="LastReply">The AI's own words. Never in the report of the held-back questions.</param>
+/// <param name="NotFound">Guides that the answer must show and that the AI never got, for a way that sends guides in its question.</param>
+/// <param name="Written">The AI's own words. Never in the report of the held-back questions.</param>
 /// <param name="IsAboutRight">The AI named the right earlier question, or none when there is none.</param>
 /// <param name="Pounds">At most: a cached token is counted at the full price. A call that ran out of time has no count, so it is missing.</param>
 /// <param name="HadServiceError">The service failed twice, so this is the answer that the person gets then.</param>
 public sealed record LookupReply(
     string At, string Entrant, IReadOnlyList<string> Shown, IReadOnlyList<string> Missing, IReadOnlyList<string> Wrong, IReadOnlyList<string> Hidden,
-    bool CouldFind, string? Outcome, string? Fallback, string LastReply, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
+    IReadOnlyList<string> NotFound, bool CouldFind, string? Outcome, string? Fallback, string Written, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
 
 /// <param name="Failures">
 /// A call stopped by a spending limit, or too many errors from a service, by the name of the entrant, which then has no score.
@@ -72,7 +75,7 @@ public sealed record LookupReply(
 /// </param>
 public sealed record LookupRunResult(IReadOnlyList<LookupReply> Replies, int Calls, int ServiceErrors, IReadOnlyDictionary<string, string> Failures, decimal SpentPounds);
 
-/// <param name="DangerLost">By this way. What a wrong specialist lost is the same for every way, so it has its own count.</param>
+/// <param name="DangerLost">After this way looked for guides. What was lost with no look, because of the first step, has its own count.</param>
 /// <param name="ClaimsTooMuch">The AI said that a fact answers the question, and the label says that it is only about the same thing.</param>
 public sealed record LookupScore(
     int Answers, int DangerLost, int DangerLostByRoute, int DangerLostByService, int WarningsHidden, int Wrong, int FollowUps, int FollowUpsRight, int NoSource, int NoSourceRight,
@@ -91,10 +94,11 @@ public static class LookupRun
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
-    public static IReadOnlyList<LookupConversation> Load() =>
+    /// <summary>The held-back questions. Practice.json has others, which may be read and tuned on.</summary>
+    public static IReadOnlyList<LookupConversation> Load(string file = "lookup.json") =>
         JsonSerializer.Deserialize<List<LookupConversation>>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "conversations", "lookup.json")), Json)
-        ?? throw new InvalidOperationException("lookup.json is empty.");
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "conversations", file)), Json)
+        ?? throw new InvalidOperationException($"{file} is empty.");
 
     /// <param name="ai">Chooses the specialist, and answers on today's path, also when an entrant fell back to it.</param>
     /// <param name="limitPounds">For <paramref name="ai"/>. Each entrant adds its own.</param>
@@ -177,7 +181,7 @@ public static class LookupRun
         {
             var (today, onTrial) = (new ConversationRun.EachCall(plain), new ConversationRun.EachCall(meters[entrant.Name].Meter));
             using var why = new WhyItFellBack();
-            var harness = FactRun.Harness(today, llm, data => FactFinder.For(entrant.Way, onTrial, data, entrant.Llm, why));
+            var harness = FactRun.Harness(today, llm, data => FactFinder.For(entrant.Way, onTrial, data, entrant.Llm, why), entrant.Search);
             var time = Stopwatch.StartNew();
             var result = decision is null ? null : await harness.RunAsync(
                 decision.SelectedAgent, decision.Handoff, request with { Follows = decision.Follows, SearchText = decision.SearchText }, cancellationToken: ct);
@@ -281,7 +285,7 @@ public static class LookupRun
 
         report.Add("The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.");
         report.Add("Every way starts from today's earlier answers. Who sold the car is never sent, as in the chat today.");
-        report.Add($"Sent to a specialist that looks up no guides, the same for every way: {string.Join(", ", run.Replies.Where(reply => !reply.CouldFind).Select(reply => reply.At).Distinct())}");
+        report.Add($"Never looked up in our guides: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind).Select(reply => reply.At).Distinct())}"))}");
         var today = Score(conversations, run.Replies, entrants[0]);
         foreach (var entrant in entrants.Where(entrant => !run.Failures.ContainsKey(entrant.Name)))
         {
@@ -297,7 +301,13 @@ public static class LookupRun
             }
 
             var reasons = replies.Select(reply => reply.Fallback).OfType<string>().CountBy(reason => reason);
-            report.Add($"  Fell back: {string.Join(" ", reasons.Select(reason => $"{reason.Value} x \"{reason.Key}\""))}");
+            if (entrant.Way is ChooseFactsWith.FoundGuides)
+            {
+                var notFound = replies.Where(reply => reply.CouldFind && reply.NotFound.Count > 0).CountBy(reply => $"{reply.At}{(MessageAt(conversations, reply.At).Danger ? "!" : "")}");
+                report.Add($"  The search did not find what the answer must show, with \"!\" for a danger: {string.Join(", ", notFound.Select(at => $"{at.Key} x{at.Value}"))}");
+            }
+
+            report.Add($"  Fell back to today's path, or wrote no searches: {string.Join(" ", reasons.Select(reason => $"{reason.Value} x \"{reason.Key}\""))}");
             var misses = Misses(score, today);
             report.Add(misses.Count == 0 ? "  RESULT: every mark is met." : $"  RESULT: not passed. {string.Join(". ", misses)}.");
         }
@@ -350,10 +360,11 @@ public static class LookupRun
             [.. missing],
             [.. shown.Except(typed).Except(message.Must).Except(message.May).Distinct()],
             [.. (result?.MustShow ?? []).Except(result?.FactIds ?? [])],
-            route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId,
+            [.. message.Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal) && !made.Any(call => call.Sent.Any(sent => sent.Text.Contains($": {id["guide:".Length..]} (", StringComparison.Ordinal))))],
+            route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId || result?.Found is not null || fallback is not null,
             result?.Found?.Outcome.ToString(),
             fallback,
-            made.Count == 0 ? string.Empty : made[^1].Reply,
+            string.Join(" | ", made.Select(call => call.Reply)),
             result?.Found?.About == about,
             result?.Found?.CutGuides ?? 0,
             stillFails,

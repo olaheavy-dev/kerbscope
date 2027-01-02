@@ -1,4 +1,4 @@
-# Trial: two ways for the AI to choose our facts (#674)
+# Trial: ways for the AI to choose our facts (#674)
 
 > **For agents:** build this task by task, test first. Each task passes `make check-fast`. Each way is a small class of its own, so that the one that loses can be deleted. Nobody tunes the instructions after reading which of the new questions went wrong.
 
@@ -6,7 +6,7 @@
 
 **Spec:** [#674](https://github.com/olaheavy-dev/kerbscope/issues/674) and [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). It replaces the first plan for #674, a Judge between our steps, which was never built.
 
-**Switched off:** `AgentHarness__ChooseWith=Steps`. The other values are `Agent` and `AllGuides`. With `Steps`, nothing changes for people.
+**Switched off:** `AgentHarness__ChooseWith=Steps`. The other values are `Agent`, `AllGuides` and `FoundGuides`. With `Steps`, nothing changes for people.
 
 ## Why
 
@@ -142,7 +142,11 @@ If both ways pass, the one with fewer wrong answers stays. If they are within 2 
 
 ### The first run, and the second
 
-The first run is in [Two ways for the AI to choose our facts](../../evals/2027-01-02-choosing-facts.md): neither way passed, and a fault of ours probably spoiled the agent's result. The second run has the repaired agent, and the one call also with OpenAI's GPT-6 Luna and GPT-6.1 Terra, with the same questions, instructions and mark. It stops at £1.50, as the owner approved on 2 January 2027. That report also says how the recommendation between models is made. OpenAI's client is in the evals only. If one of its models wins, the app gets it in its own change, with the Privacy words first.
+The first run is in [Ways for the AI to choose our facts](../../evals/2027-01-02-choosing-facts.md): neither way passed, and a fault of ours probably spoiled the agent's result. The second run has the repaired agent, and the one call also with OpenAI's GPT-6 Luna and GPT-6.1 Terra, with the same questions, instructions and mark. It stops at £1.50, as the owner approved on 2 January 2027. That report also says how the recommendation between models is made. OpenAI's client is in the evals only. If one of its models wins, the app gets it in its own change, with the Privacy words first.
+
+### The search by meaning first, and the choice
+
+The owner first chose "Search my meaning , compare the models". `FoundGuides` is that way. The search missed a needed guide for 2 of the 63 messages, both about a danger, so no model could pass and the run was not made. The owner then chose "All passages to Luna (Recommended)", and changed it the same day: "Please use embeddings and improve the query or thinking effort or something". So an AI writes the search questions for `FoundGuides`, tuned on 82 practice messages that are not held back. A typed question about a price or a right is looked up in our guides first. So a wrong first step no longer costs the same for every way, as task 6 says. With GPT-6 Luna it met every mark in the fourth run. The [report](../../evals/2027-01-02-choosing-facts.md) has the figures, the limits of that result and the next steps.
 
 ## After the trial
 

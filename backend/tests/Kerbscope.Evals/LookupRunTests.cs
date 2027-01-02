@@ -88,20 +88,20 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Equal(1, run.ServiceErrors);
         Assert.Empty(run.Failures);
         Assert.DoesNotContain(run.Replies, reply => reply.HadServiceError);
-        // What the first try cost is still there.
+        // What the first try cost is still there. At most it wrote the searches, could not choose, and today's path answered.
         var without = await RunAsync(new StandIn());
-        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 2);
+        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 3);
     }
 
     [Fact]
-    public async Task TheLook_SaysWhyAWayFellBack_AndWhatTheAiReplied()
+    public async Task ThePractice_SaysWhyAWayFellBack_AndWhatTheAiReplied()
     {
         using var ai = new Unusable();
 
-        var report = await PaidLookupEvals.LookAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions(), 1m)]);
+        var report = await PaidLookupEvals.PracticeAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions(), 1m)], Set);
 
         Assert.Contains("not the JSON format asked for", report, StringComparison.Ordinal);
-        Assert.Contains("Last reply: sorry", report, StringComparison.Ordinal);
+        Assert.Contains("Replies: sorry", report, StringComparison.Ordinal);
     }
 
     private sealed class Unusable : IChatClient
@@ -134,6 +134,49 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Contains("NOT VALID", LookupRun.Judge(Set, Entrants(), run).Failure, StringComparison.Ordinal);
     }
 
+    /// <summary>With a stand-in that gives every text the vector of one passage, so only that passage is found.</summary>
+    [Fact]
+    public async Task TheReport_SaysWhatTheSearchDidNotFind()
+    {
+        using var embeddings = new Played(_ => "MOT 5.2.3");
+        IReadOnlyList<LookupEntrant> entrants = [new("Found", ChooseFactsWith.FoundGuides, new StandIn(), new LlmOptions(), 10m, new MeaningInMemory(embeddings))];
+
+        var run = await LookupRun.AskAsync(new StandIn(), new LlmOptions(), entrants, Set, 10m, repeats: 1);
+
+        Assert.DoesNotContain(run.Replies, reply => reply.NotFound.Contains("guide:MOT 5.2.3"));
+        Assert.Contains(run.Replies, reply => reply.NotFound.Count > 0);
+        Assert.Contains(LookupRun.Judge(Set, entrants, run).Report, line => line.Contains("The search did not find what the answer must show", StringComparison.Ordinal) && line.Contains('!', StringComparison.Ordinal));
+    }
+
+    /// <summary>Or a short fault of OpenAI would end a paid run with no report.</summary>
+    [Fact]
+    public async Task WithNoVectors_ItSearchesForWords_AndSaysSo()
+    {
+        using var embeddings = new Played(_ => throw new HttpRequestException("down"));
+        var search = new MeaningInMemory(embeddings);
+
+        var found = await search.SearchAsync("Does a tyre with a lump fail the MOT?", "Does a tyre with a lump fail the MOT?", 1, CancellationToken.None);
+
+        Assert.Equal("MOT 5.2.3", Assert.Single(found).Chunk.SectionRef);
+        Assert.StartsWith("1 searches. 1 got no vector", search.Report, StringComparison.Ordinal);
+    }
+
+    private sealed class Played(Func<string, string> sectionFor) : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        private static readonly EmbeddingVectors Vectors = EmbeddingVectors.Load(Path.Combine(AppContext.BaseDirectory, "Data", EmbeddingTrialData.FileOf(EmbeddingClient.Large)));
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(text =>
+                new Embedding<float>(Vectors.Of(EmbeddingText.Of(RagQuestions.Passages().Single(passage => passage.SectionRef == sectionFor(text))))))));
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
     /// <summary>A dear model that reaches its limit must not take the others with it, and they all start from the same place.</summary>
     [Fact]
     public async Task AnEntrantThatReachesItsOwnLimit_StopsAlone()
@@ -145,7 +188,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         var verdict = LookupRun.Judge(Set, entrants, run);
         Assert.StartsWith("Agent: NOT VALID", verdict.Failure, StringComparison.Ordinal);
         Assert.DoesNotContain(verdict.Report, line => line.StartsWith("Agent:", StringComparison.Ordinal));
-        Assert.Equal(2 * 63, run.Replies.Count(reply => reply.Entrant != "Agent"));
+        Assert.Equal(3 * 63, run.Replies.Count(reply => reply.Entrant != "Agent"));
     }
 
     /// <summary>Whoever reads the report may still change a way, so it may not say which words went wrong.</summary>
@@ -163,7 +206,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), Set, limitPounds, repeats);
 
     private static IReadOnlyList<LookupEntrant> Entrants(StandIn? ai = null) =>
-        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
+        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides, ChooseFactsWith.FoundGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
 
     /// <summary>Finds the message by its words, and answers with its label. It can use the tools, as the agent does.</summary>
     private sealed partial class StandIn : IChatClient
@@ -172,10 +215,10 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             .SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item.Says)))
             .ToDictionary(m => OneLine(m.Says), m => (m.Conversation, m.Index));
 
-        /// <summary>What the two ways on trial get in place of the label.</summary>
+        /// <summary>What the ways on trial get in place of the label.</summary>
         public string? Says { get; init; }
 
-        /// <summary>The one call of the two ways on trial that the service refuses, by its number.</summary>
+        /// <summary>The one call of the ways on trial that the service refuses, by its number.</summary>
         public int FailsAt { get; init; }
 
         private int _calls;
@@ -192,6 +235,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             }
 
             AIContent[] reply = asksFor.TryGetProperty("specialist", out _) ? [new TextContent(Sort(sent[^1].Text))]
+                : asksFor.TryGetProperty("searches", out _) ? [new TextContent(WriteSearches(sent[^1].Text))]
                 : !asksFor.TryGetProperty("outcome", out _) ? [new TextContent("""{"facts":["source.1"]}""")]
                 : Says is not null ? [new TextContent(Says)]
                 : options.Tools is { Count: > 0 } && sent.Length == 1 ? LookUp(sent[0].Text)
@@ -224,6 +268,12 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
                 follows = place < 0 ? "none" : $"{place + 1}",
                 specialist = isRights ? KerbscopeAgentCatalog.ConsumerRightsSpecialistId : KerbscopeAgentCatalog.MotHistoryAnalystId
             });
+        }
+
+        private static string WriteSearches(string prompt)
+        {
+            var (conversation, index) = Find(prompt.Replace("Last question: ", "Question: ", StringComparison.Ordinal));
+            return JsonSerializer.Serialize(new { searches = conversation.Messages[index].Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal)).Select(id => id["guide:".Length..]) });
         }
 
         /// <summary>A section or a code by its name, because these searches are not what is tested here.</summary>
