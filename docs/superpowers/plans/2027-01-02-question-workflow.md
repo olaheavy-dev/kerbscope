@@ -20,11 +20,13 @@ Read in the [source of version 1.29.0](https://github.com/microsoft/agent-framew
 | The framework | What would go wrong | What we do |
 | --- | --- | --- |
 | Puts an error of ours inside its own (`TargetInvocationException`) and returns as if all were well | The page and our log would get another error, or none | Keep the first error and throw it again, with the place where it happened |
-| Ends quietly when the person leaves | We would see "no answer" and call it a fault | Throw as before |
-| Gives each step its own copy of the signal that the person has left | The record of costs could not tell a person who left from our own time limit | Give each step the caller's own signal |
+| Ends quietly when the person leaves | We would see "no answer" and call it a fault | Throw, as our steps do |
+| Gives each step its own copy of the signal that the person has left | The record of costs compares that signal, so it would depend on how the framework links its copy | Give each step the caller's own signal |
 | Sets no current trace inside a step | Calls to the database and to DVSA would lose the request that they belong to. The recordings leave the trace header out, so they could not show this | Set the trace again in each step |
 
 We run it the `Lockstep` way: the steps run in the call itself. The default starts a background task for each question, which we do not need. Both wait for a step that is still working when the person leaves, and `NoStepIsStillWorking_WhenThePersonHasLeft` checks that.
+
+**One small difference, on purpose.** When the person leaves after the last check of a step, or between two steps, the run now ends there. Before, it went on to an answer that nobody got. The log can then show a request that was cancelled in place of one that was answered.
 
 Its own traces stay off. `TheFrameworkWritesNoTraceAndNoLog` fails when anybody adds `WithOpenTelemetry`.
 

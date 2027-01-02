@@ -184,6 +184,8 @@ The difference is smaller than the difference between two runs, so checking toke
 
 **With the recall file from the database** (#698), one run on 2 January 2027 with 2 processors for each server and sign-in off: 2,560 new visitors a second in step 3, 460 MB (488) for the API and 168 MB (172) for the web server. Neither reached its limit. The run has a database now, and this API has the search by meaning (#671) too, so do not compare it with the rows above.
 
+**With the question as a workflow** (#672), on 2 January 2027, the same set-up: 460 MB (482) for the API, and 459 MB (478) for `main` without the workflow in a run just after it. With 8 processors for each server it used 472 MB (492). No run reached the limit. The runs have no AI key, so the AI calls are not in these figures.
+
 Two faults that this measurement found were mended first (#388): finished calls stayed in the web server's memory for 130 seconds, and very large calls stopped the API.
 
 **Not measured:** the AI, connections to the database other than for the recall file, sending traces, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.
