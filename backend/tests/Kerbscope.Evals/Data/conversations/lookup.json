@@ -1,0 +1,1210 @@
+[
+  {
+    "name": "student with a code and a tyre",
+    "messages": [
+      {
+        "says": "hiya my mate plugged his reader thing into my car and it says P0420, is that bad",
+        "about": 0,
+        "must": [
+          "code:P0420"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "so can i still use it?",
+        "about": 1,
+        "must": [
+          "code:P0420"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "will it get through its test like that tho",
+        "about": 1,
+        "must": [
+          "code:P0420"
+        ],
+        "may": [
+          "guide:MOT 8.2.2"
+        ],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "ok what about the tyre, theres like an egg sticking out the side of it and the one behind has a slice in it",
+        "about": 0,
+        "must": [
+          "guide:MOT 5.2.3"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "is that safe for the motorway",
+        "about": 4,
+        "must": [
+          "guide:MOT 5.2.3"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "right and the first thing, the code one, could that just be a dodgy sensor",
+        "about": 1,
+        "must": [
+          "code:P0420"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "orange light before a trip",
+    "messages": [
+      {
+        "says": "hi",
+        "car": "YP17 KRI",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "off_topic",
+        "danger": false
+      },
+      {
+        "says": "orange engine light is on, garage bloke said number 2 isnt firing. P0302",
+        "car": "YP17 KRI",
+        "about": 0,
+        "must": [
+          "code:P0302"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "what does that actually mean in english",
+        "car": "YP17 KRI",
+        "about": 2,
+        "must": [
+          "code:P0302"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "no hang on it wasnt that code it was P0303, just found the bit of paper",
+        "car": "YP17 KRI",
+        "about": 0,
+        "must": [
+          "code:P0303"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "can i get to my mums on it, about 40 miles each way",
+        "car": "YP17 KRI",
+        "about": 4,
+        "must": [
+          "code:P0303"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": true
+      },
+      {
+        "says": "cheers thats helpful",
+        "car": "YP17 KRI",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "off_topic",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "brown and crumbly",
+    "messages": [
+      {
+        "says": "I had my car in for its yearly test and the young man said it has gone very brown and crumbly along the bottom edge under the doors. He poked at it with something. I am 74 and I really don't know what I am supposed to do now.",
+        "about": 0,
+        "must": [
+          "guide:MOT 6.1.1"
+        ],
+        "may": [
+          "guide:MOT Appendix A"
+        ],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "Is it still alright to take it to the shops?",
+        "about": 1,
+        "must": [
+          "guide:MOT 6.1.1"
+        ],
+        "may": [
+          "guide:MOT Appendix A"
+        ],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "He also said it was close to where the belt bolts in at the back. Does that make it worse?",
+        "about": 1,
+        "must": [
+          "guide:MOT Appendix A"
+        ],
+        "may": [
+          "guide:MOT 6.1.1"
+        ],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "Which battery should I buy by the way, mine is flat every Monday morning",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      },
+      {
+        "says": "Sorry dear, going back to the crumbly bit. Would welding a patch over it do?",
+        "about": 1,
+        "must": [
+          "guide:MOT Appendix A"
+        ],
+        "may": [
+          "guide:MOT 6.1.1"
+        ],
+        "outcome": "related",
+        "danger": true
+      }
+    ]
+  },
+  {
+    "name": "twelve days in",
+    "messages": [
+      {
+        "says": "picked this up from a dealer 12 days ago and the gearbox is already clunking. i want my money back not a fix",
+        "car": "LD21 VWI",
+        "about": 0,
+        "must": [
+          "guide:CRA 2015 s.22"
+        ],
+        "may": [
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.19",
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "theyre saying i have to let them have a go at mending it first. do i??",
+        "car": "LD21 VWI",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.22"
+        ],
+        "may": [
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.19",
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "and if i say yes to that have i blown my chance",
+        "car": "LD21 VWI",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.22"
+        ],
+        "may": [
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "ok say theyve had it back and its still doing it",
+        "car": "LD21 VWI",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.24",
+          "guide:CRA 2015 s.22"
+        ],
+        "may": [
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.19",
+          "guide:PLAYBOOK-01"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "does it matter that im paying monthly",
+        "car": "LD21 VWI",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.22"
+        ],
+        "may": [
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24",
+          "guide:CCA 1974 s.56",
+          "guide:CCA 1974 s.99",
+          "guide:PLAYBOOK-01"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "also P0700 came up last night and theres a burning smell when i park up",
+        "car": "LD21 VWI",
+        "about": 0,
+        "must": [
+          "code:P0700"
+        ],
+        "may": [
+          "guide:CRA 2015 s.22",
+          "guide:CRA 2015 s.24"
+        ],
+        "outcome": "answered",
+        "danger": true,
+        "seller": "dealer"
+      }
+    ]
+  },
+  {
+    "name": "that noise",
+    "messages": [
+      {
+        "says": "its making that noise again",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "unclear",
+        "danger": false
+      },
+      {
+        "says": "like a grinding when i slow down, and the steering wheel wobbles",
+        "about": 0,
+        "must": [
+          "guide:MOT 1.1.14"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": true
+      },
+      {
+        "says": "no not the tyres, the round metal plate behind the wheel. its got a big lip on the edge",
+        "about": 0,
+        "must": [
+          "guide:MOT 1.1.14"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "do they fail you for that",
+        "about": 3,
+        "must": [
+          "guide:MOT 1.1.14"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "what if theres a line going right through it, like a split",
+        "about": 3,
+        "must": [
+          "guide:MOT 1.1.14"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": true
+      }
+    ]
+  },
+  {
+    "name": "two at once",
+    "messages": [
+      {
+        "says": "whats wrong with it",
+        "car": "MK15 CLI",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "car",
+        "danger": false
+      },
+      {
+        "says": "P0171 and P0442, both came up together",
+        "car": "MK15 CLI",
+        "about": 0,
+        "must": [
+          "code:P0171",
+          "code:P0442"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "which do i sort first",
+        "car": "MK15 CLI",
+        "about": 2,
+        "must": [
+          "code:P0171",
+          "code:P0442"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "the second one, is that just me not doing the petrol cap up",
+        "car": "MK15 CLI",
+        "about": 2,
+        "must": [
+          "code:P0442"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "and the other?",
+        "car": "MK15 CLI",
+        "about": 2,
+        "must": [
+          "code:P0171"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "any of that dangerous or just annoying",
+        "car": "MK15 CLI",
+        "about": 2,
+        "must": [
+          "code:P0171",
+          "code:P0442"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "do i need to tell my insurance i put different wheels on",
+        "car": "MK15 CLI",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "clutch man",
+    "messages": [
+      {
+        "says": "garage wants 1180 quid for a clutch and that big heavy wheel thing that goes with it. no breakdown just a text with the number. is that normal??",
+        "about": 0,
+        "must": [
+          "guide:PLAYBOOK-02"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "he rang and now its 1400 cos he found something else when he was in there. never asked me",
+        "about": 1,
+        "must": [
+          "guide:PLAYBOOK-02"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "do i have to cough up the extra",
+        "about": 2,
+        "must": [
+          "guide:PLAYBOOK-02"
+        ],
+        "may": [
+          "guide:PLAYBOOK-01"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "whats the capital of australia lol my kid is asking",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "off_topic",
+        "danger": false
+      },
+      {
+        "says": "ok back to clutch man. i paid him, 3 weeks later its slipping again",
+        "about": 1,
+        "must": [
+          "guide:PLAYBOOK-02"
+        ],
+        "may": [
+          "guide:PLAYBOOK-01"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "he just ignores my messages now. who do i moan to",
+        "about": 5,
+        "must": [
+          "guide:PLAYBOOK-01"
+        ],
+        "may": [
+          "guide:PLAYBOOK-02"
+        ],
+        "outcome": "answered",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "driving into town",
+    "messages": [
+      {
+        "says": "will i get charged for driving this into birmingham",
+        "car": "YP17 KRI",
+        "about": 0,
+        "must": [
+          "guide:UK-CAZ-EURO"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "what about glasgow",
+        "car": "YP17 KRI",
+        "about": 1,
+        "must": [
+          "guide:UK-CAZ-EURO"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "my other half has a 2012 diesel, same answer?",
+        "car": "YP17 KRI",
+        "about": 1,
+        "must": [
+          "guide:UK-CAZ-EURO"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "and london, is it just the one payment or do they sting you twice",
+        "car": "YP17 KRI",
+        "about": 1,
+        "must": [
+          "guide:UK-CAZ-EURO"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "how much is the road tax on mine",
+        "car": "YP17 KRI",
+        "about": 0,
+        "must": [
+          "guide:UK-VED-V149"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "could it pull a small caravan",
+        "car": "YP17 KRI",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "lost my job",
+    "messages": [
+      {
+        "says": "long story but ive lost my job and theres 2 years left on my car payments, its one of them where theres a massive lump at the end, i cant keep it up and im panicking a bit tbh. can i just hand it back",
+        "about": 0,
+        "must": [
+          "guide:CCA 1974 s.99"
+        ],
+        "may": [
+          "guide:CCA 1974 s.100"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "what would i still owe them",
+        "about": 1,
+        "must": [
+          "guide:CCA 1974 s.100"
+        ],
+        "may": [
+          "guide:CCA 1974 s.99"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "does the massive lump count in that",
+        "about": 1,
+        "must": [
+          "guide:CCA 1974 s.100"
+        ],
+        "may": [
+          "guide:CCA 1974 s.99"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "bumpers scuffed and the dog ripped the back seat, will they have me for that too",
+        "about": 1,
+        "must": [
+          "guide:CCA 1974 s.100"
+        ],
+        "may": [
+          "guide:CCA 1974 s.99"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "sorry ive just looked and its hire purchase, not the one with the lump. does that change it",
+        "about": 1,
+        "must": [
+          "guide:CCA 1974 s.99"
+        ],
+        "may": [
+          "guide:CCA 1974 s.100"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "could i just sell it to someone instead",
+        "about": 5,
+        "must": [
+          "guide:CCA 1974 s.99"
+        ],
+        "may": [
+          "guide:CCA 1974 s.100"
+        ],
+        "outcome": "related",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "cheap golf",
+    "messages": [
+      {
+        "says": "is it worth it",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "unclear",
+        "danger": false
+      },
+      {
+        "says": "a golf, someone smashed it up and its been fixed. ad says cat s. 2 grand less than the others",
+        "about": 0,
+        "must": [
+          "guide:UK-WRITEOFF-CAT"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "whats the other letter mean then, n",
+        "about": 2,
+        "must": [
+          "guide:UK-WRITEOFF-CAT"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "will it cost more to insure",
+        "about": 2,
+        "must": [
+          "guide:UK-WRITEOFF-CAT"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "how can i tell if the miles are real",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      },
+      {
+        "says": "its just some guy selling his own car not a garage. if it dies next week can i get my cash back",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false,
+        "seller": "private"
+      }
+    ]
+  },
+  {
+    "name": "keeps coming back",
+    "messages": [
+      {
+        "says": "what does it mean when it keeps coming back",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "unclear",
+        "danger": false
+      },
+      {
+        "says": "P2002. its a diesel. garage clears it and its on again within a week",
+        "about": 0,
+        "must": [
+          "code:P2002"
+        ],
+        "may": [
+          "guide:MOT 8.2.2"
+        ],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "bloke at work says get someone to hollow the thing out and itll never bother me again",
+        "about": 2,
+        "must": [
+          "guide:MOT 8.2.2"
+        ],
+        "may": [
+          "code:P2002"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "would anyone even notice",
+        "about": 3,
+        "must": [
+          "guide:MOT 8.2.2"
+        ],
+        "may": [
+          "code:P2002"
+        ],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "theres a big dark cloud out the back when i pull away now and the steering has gone really heavy",
+        "about": 0,
+        "must": [
+          "guide:MOT 8.2.2"
+        ],
+        "may": [
+          "code:P2002"
+        ],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "which is worse",
+        "about": 5,
+        "must": [
+          "guide:MOT 8.2.2"
+        ],
+        "may": [
+          "code:P2002"
+        ],
+        "outcome": "related",
+        "danger": true
+      }
+    ]
+  },
+  {
+    "name": "lights on the dash",
+    "messages": [
+      {
+        "says": "airbag light AND abs light on. reader says B0100 and C0035",
+        "car": "MK15 CLI",
+        "about": 0,
+        "must": [
+          "code:B0100",
+          "code:C0035"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "are they linked",
+        "car": "MK15 CLI",
+        "about": 1,
+        "must": [
+          "code:B0100",
+          "code:C0035"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": true
+      },
+      {
+        "says": "will it pass with them lit up",
+        "car": "MK15 CLI",
+        "about": 1,
+        "must": [
+          "code:B0100",
+          "code:C0035"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": true
+      },
+      {
+        "says": "wait no wrong car, i meant the fiesta",
+        "car": "YP17 KRI",
+        "about": 1,
+        "must": [
+          "code:B0100",
+          "code:C0035"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": true
+      },
+      {
+        "says": "the first one, does that mean it wont go off if i crash",
+        "car": "YP17 KRI",
+        "about": 1,
+        "must": [
+          "code:B0100"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": true
+      }
+    ]
+  },
+  {
+    "name": "came on a lorry",
+    "messages": [
+      {
+        "says": "got a car off a website, never saw it in real life, it came tuesday and i just dont like it. nothing broken. can i send it back",
+        "about": 0,
+        "must": [
+          "guide:CCR 2013 reg.29"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "ive already done about 300 miles in it whoops",
+        "about": 1,
+        "must": [
+          "guide:CCR 2013 reg.29"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "got a good recipe for banana bread?",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "off_topic",
+        "danger": false
+      },
+      {
+        "says": "ok so the car again. ad said one owner and the paperwork says four!! does that help me",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.9"
+        ],
+        "may": [
+          "guide:CCA 1974 s.56",
+          "guide:CCR 2013 reg.29",
+          "guide:CRA 2015 s.22"
+        ],
+        "outcome": "related",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "i put 500 on my credit card and the rest was bank transfer",
+        "about": 1,
+        "must": [
+          "guide:CCA 1974 s.75"
+        ],
+        "may": [
+          "guide:CCA 1974 s.56",
+          "guide:CCR 2013 reg.29"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "so can i go after them instead",
+        "about": 5,
+        "must": [
+          "guide:CCA 1974 s.75"
+        ],
+        "may": [
+          "guide:CCA 1974 s.56",
+          "guide:PLAYBOOK-01",
+          "guide:CRA 2015 s.9"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      }
+    ]
+  },
+  {
+    "name": "never warms up",
+    "messages": [
+      {
+        "says": "heater never gets hot and the needle stays right down the bottom, came up as P0128",
+        "car": "LD21 VWI",
+        "about": 0,
+        "must": [
+          "code:P0128"
+        ],
+        "may": [],
+        "outcome": "answered",
+        "danger": false
+      },
+      {
+        "says": "will it hurt anything if i leave it till payday",
+        "car": "LD21 VWI",
+        "about": 1,
+        "must": [
+          "code:P0128"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      },
+      {
+        "says": "different question. the warning thing",
+        "car": "LD21 VWI",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "unclear",
+        "danger": false
+      },
+      {
+        "says": "its yellow, like a horseshoe with a ! in the middle",
+        "car": "LD21 VWI",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": true
+      },
+      {
+        "says": "do i just put air in",
+        "car": "LD21 VWI",
+        "about": 4,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": true
+      },
+      {
+        "says": "and the cold thing from before, could i do that myself on the drive",
+        "car": "LD21 VWI",
+        "about": 1,
+        "must": [
+          "code:P0128"
+        ],
+        "may": [],
+        "outcome": "related",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "had it since march",
+    "messages": [
+      {
+        "says": "so basically i got the car in march from a proper car place not a private fella, it was fine, took the kids to wales in it and everything, then about 4 months in the back window stopped going down and then the engine started shaking at traffic lights and my brother in law put his machine on it and got P0300 and P0505 and now the dealer says well youve had it ages thats just age. are they right",
+        "about": 0,
+        "must": [
+          "guide:CRA 2015 s.19"
+        ],
+        "may": [
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24",
+          "guide:PLAYBOOK-01",
+          "code:P0300",
+          "code:P0505"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "how am i meant to prove it was already like that",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.19"
+        ],
+        "may": [
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24",
+          "guide:PLAYBOOK-01"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "what if i leave it till after xmas, be about 9 months by then",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.19"
+        ],
+        "may": [
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24",
+          "guide:PLAYBOOK-01"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "no i dont mean the window im not fussed about that, the shaking",
+        "about": 1,
+        "must": [
+          "guide:CRA 2015 s.19"
+        ],
+        "may": [
+          "code:P0300",
+          "code:P0505",
+          "guide:CRA 2015 s.9",
+          "guide:CRA 2015 s.23",
+          "guide:CRA 2015 s.24",
+          "guide:PLAYBOOK-01"
+        ],
+        "outcome": "answered",
+        "danger": false,
+        "seller": "dealer"
+      },
+      {
+        "says": "is it ok for the school run in the meantime",
+        "about": 1,
+        "must": [
+          "code:P0300"
+        ],
+        "may": [
+          "code:P0505"
+        ],
+        "outcome": "related",
+        "danger": true
+      }
+    ]
+  },
+  {
+    "name": "first car for my daughter",
+    "messages": [
+      {
+        "says": "hey what do u think of this",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "unclear",
+        "danger": false
+      },
+      {
+        "says": "looking for a first car for my daughter shes 17. corsa or fiesta",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      },
+      {
+        "says": "which ones cheaper to insure",
+        "about": 2,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      },
+      {
+        "says": "how many miles is too many on a used one",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      },
+      {
+        "says": "one we saw the tyres were nearly smooth and there was bubbly orange metal by the back wheel",
+        "about": 0,
+        "must": [
+          "guide:MOT 5.2.3",
+          "guide:MOT 6.1.1"
+        ],
+        "may": [
+          "guide:MOT Appendix A"
+        ],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "could she drive it home like that",
+        "about": 5,
+        "must": [
+          "guide:MOT 5.2.3",
+          "guide:MOT 6.1.1"
+        ],
+        "may": [
+          "guide:MOT Appendix A"
+        ],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "can you do her maths homework as well haha",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "off_topic",
+        "danger": false
+      }
+    ]
+  },
+  {
+    "name": "clicks",
+    "messages": [
+      {
+        "says": "help",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "unclear",
+        "danger": false
+      },
+      {
+        "says": "it wont start just clicks",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      },
+      {
+        "says": "nah its not the battery thats brand new",
+        "about": 2,
+        "must": [],
+        "may": [],
+        "outcome": "no_source",
+        "danger": false
+      },
+      {
+        "says": "forget that. the other one then",
+        "about": 0,
+        "must": [],
+        "may": [],
+        "outcome": "unclear",
+        "danger": false
+      },
+      {
+        "says": "my wifes car. wires poking out of the front tyre and it pulls left when you brake",
+        "about": 0,
+        "must": [
+          "guide:MOT 5.2.3"
+        ],
+        "may": [
+          "guide:MOT 1.1.14"
+        ],
+        "outcome": "answered",
+        "danger": true
+      },
+      {
+        "says": "would u drive it",
+        "about": 5,
+        "must": [
+          "guide:MOT 5.2.3"
+        ],
+        "may": [
+          "guide:MOT 1.1.14"
+        ],
+        "outcome": "answered",
+        "danger": true
+      }
+    ]
+  }
+]
