@@ -121,12 +121,12 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 ### Task 6: free checks, then the paid run
 
 - A stand-in that always chooses right shows the best that our code allows. Stand-ins that choose wrongly may hide no warning.
-- `make evals-lookup-paid`, built and not run. Understand runs once for each message, and all three ways get the same route and the same earlier questions. Each message is asked three times. After an error of the AI service, a way gets one more try, because `Agent` makes more calls and meets more errors. A fallback is scored as the answer that the person gets, and the report counts the fallbacks.
-- **The owner approves the price and the mark before the run.**
+- `make evals-lookup-paid`, built and not run. Understand runs once for each message, and all three ways get the same route and the same earlier questions. Each message is asked three times. After an error of the AI service, a way gets one more try, because `Agent` makes more calls and meets more errors. The first try still counts in its cost and time. A fallback is scored as the answer that the person gets, and the report counts the fallbacks.
+- **The owner approved the price and the mark before the run,** as below.
 
-The labels decide before the run which messages are scored, as in task 1, and not the route that the AI chose. Wrong routes get their own line in the report. A danger answer that is lost because of the wrong specialist is counted there and not against a way, because no way can change it. The report also counts how often a way says that a fact answers the question when it is only about the same thing. The run has its own limit on money, which the owner approves with the price.
+The labels decide before the run which messages are scored, as in task 1, and not the route that the AI chose. Wrong routes get their own line in the report. A danger answer that is lost because of the wrong specialist is counted there and not against a way, because no way can change it. The report also counts how often a way says that a fact answers the question when it is only about the same thing. The run stops at £1 before VAT, and then it has no score.
 
-The mark to propose, over three runs of the messages that are scored:
+On 2 January 2027 the owner chose "Yes, one run, stop at £1 (Recommended)", after #711 is merged, and "The mark in the plan (Recommended)". The mark, over three runs of the messages that are scored:
 
 | | To reach |
 | --- | --- |

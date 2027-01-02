@@ -93,7 +93,7 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
                 return null;
             }
 
-            return found.Take(chosen, modelId);
+            return found.Take(chosen, modelId, number => KerbscopeAgentHarness.CodesIn(question.Request.History![number - 1].Question));
         }
         catch (Exception ex) when (!person.IsCancellationRequested)
         {

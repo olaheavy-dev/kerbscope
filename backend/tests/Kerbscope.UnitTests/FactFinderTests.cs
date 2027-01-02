@@ -69,10 +69,13 @@ public sealed class FactFinderTests
         Assert.DoesNotContain(chat.Log, line => line.Contains("today's path answers", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task OfTwoEarlierCodes_TheSecondIsNamedAsNotChecked()
+    [Theory]
+    [InlineData("code.P0420", "code.P0300")]
+    // The AI is told to choose the fewest facts, so it may leave one out.
+    [InlineData("code.P0420")]
+    public async Task OfTwoEarlierCodes_TheSecondIsNamedAsNotChecked(params string[] chosen)
     {
-        var result = await new Chat(_ => Reply(["code.P0420", "code.P0300"], 1)).AskAsync("are they bad", ["what are P0420 and P0300"]);
+        var result = await new Chat(_ => Reply(chosen, 1)).AskAsync("are they bad", ["what are P0420 and P0300"]);
 
         Assert.Equal("P0420", result.Earlier!.Names);
         Assert.Contains("Fault code P0300 was not checked.", result.Summary, StringComparison.Ordinal);

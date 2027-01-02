@@ -116,7 +116,6 @@ public static class LookupRun
                     // Every way would pay for this one fault, so it gets a second try.
                     Count(sorting.Calls, at);
                     sorting = new(plain);
-                    sorted.Restart();
                     route = await new SpecialistChooser(new(), new(), sorting, llm).ChooseAsync(request, ct);
                 }
 
@@ -128,18 +127,21 @@ public static class LookupRun
                     foreach (var way in isScored ? Ways : [ChooseFactsWith.Steps])
                     {
                         var (result, made, time) = await AnswerAsync(way, route.Decision, request, ct);
+                        var stillFails = false;
                         if (Count(made, at))
                         {
                             // As the first step gets: one more try, or the agent would lose more because it makes more calls.
-                            (result, made, time) = await AnswerAsync(way, route.Decision, request, ct);
-                            Count(made, at);
+                            // The first try was paid for and took its time, so both stay in the score.
+                            var again = await AnswerAsync(way, route.Decision, request, ct);
+                            stillFails = Count(again.Made, at);
+                            (result, made, time) = (again.Result, [.. made, .. again.Made], time + again.Time);
                         }
 
                         today ??= result;
                         if (isScored)
                         {
                             var about = Enumerable.Range(0, sent.Count).FirstOrDefault(number => sent[number] == message.About - 1, -1) + 1;
-                            replies.Enqueue(ReplyOf(at, way, message, route, result, about, made, llm, sortingTime + time));
+                            replies.Enqueue(ReplyOf(at, way, message, route, result, about, stillFails, made, llm, sortingTime + time));
                         }
                     }
                 }
@@ -214,7 +216,7 @@ public static class LookupRun
             times.Count == 0 ? 0 : times[(int)Math.Ceiling(times.Count * 0.95) - 1]);
     }
 
-    /// <summary>The marks that this way missed. Proposed: the owner approves them before the run.</summary>
+    /// <summary>The marks that this way missed. The owner approved them on 2 January 2027, before the run.</summary>
     public static IReadOnlyList<string> Misses(LookupScore score, LookupScore today)
     {
         List<string> misses = [];
@@ -289,7 +291,7 @@ public static class LookupRun
     }
 
     private static LookupReply ReplyOf(
-        string at, ChooseFactsWith way, LookupMessage message, RoutingChoice route, AgentRunResult? result, int about,
+        string at, ChooseFactsWith way, LookupMessage message, RoutingChoice route, AgentRunResult? result, int about, bool stillFails,
         IReadOnlyList<RecordingChatClient> made, LlmOptions llm, TimeSpan time)
     {
         var typed = KerbscopeAgentHarness.CodesIn(message.Says).Take(1).Select(code => $"code:{code}").ToList();
@@ -317,7 +319,7 @@ public static class LookupRun
             result?.Found?.Outcome.ToString(),
             result?.Found?.About == about,
             result?.Found?.CutGuides ?? 0,
-            made.Any(call => IsOfTheService(call.Error)),
+            stillFails,
             made.Count,
             made.Sum(call => call.Usage is { InputTokenCount: { } tokensIn, OutputTokenCount: { } tokensOut }
                 ? AiPrice.For(llm.Model).Pounds(tokensIn, tokensOut, llm.DollarsPerPound) : 0m),

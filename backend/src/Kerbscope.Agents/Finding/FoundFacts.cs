@@ -56,7 +56,8 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
     public bool Has(string id) => ours.Any(fact => fact.Id == id) || _codes.ContainsKey(id) || GuideOf(id) is not null;
 
     /// <summary>The warnings always show. Then what the AI chose, in the order of every answer (decision 0006).</summary>
-    public FoundAnswer Take(ChosenFacts chosen, string? modelId)
+    /// <param name="codesIn">Every code that the earlier question with this number has, also those that the AI left out.</param>
+    public FoundAnswer Take(ChosenFacts chosen, string? modelId, Func<int, IEnumerable<string>> codesIn)
     {
         KnowledgeHitDto[] all = [.. chosen.Ids.Select(GuideOf).OfType<KnowledgeHitDto>()];
         KnowledgeHitDto[] guides = [.. all.Take(MostGuides)];
@@ -66,10 +67,11 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
         EarlierFact? earlier = null;
         if (codes.Length > 0)
         {
-            // An answer has room for one code, and names the others, as it does for the codes in a question.
+            // An answer has room for one code. It names the others of that question, as today, and any other that the AI chose.
             var (number, entry) = _codes[codes[0]];
+            string[] notChecked = [.. codesIn(number).Concat(codes[1..].Select(id => _codes[id].Entry.Code)).Where(code => code != entry.Code).Distinct()];
             earlier = EarlierFact.OfCode(
-                number, entry, [.. codes[1..].Select(id => _codes[id].Entry.Code)], comesFirst: chosen.Ids[0] == codes[0], saysNoAnswer: chosen.Outcome != FindingOutcome.Answered);
+                number, entry, notChecked, comesFirst: chosen.Ids[0] == codes[0], saysNoAnswer: chosen.Outcome != FindingOutcome.Answered);
             lookups.Add(new("lookup_obd_code", true, $"OBD {entry.Code} ({entry.StandardSource}): {entry.Description}."));
         }
 

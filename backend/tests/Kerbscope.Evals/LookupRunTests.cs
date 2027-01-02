@@ -86,6 +86,9 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Equal(1, run.ServiceErrors);
         Assert.Empty(run.Failures);
         Assert.DoesNotContain(run.Replies, reply => reply.HadServiceError);
+        // What the first try cost is still there.
+        var without = await RunAsync(new StandIn());
+        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 2);
     }
 
     [Fact]
@@ -121,7 +124,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         /// <summary>What the two ways on trial get in place of the label.</summary>
         public string? Says { get; init; }
 
-        /// <summary>The number of the one call that the service refuses.</summary>
+        /// <summary>The one call of the two ways on trial that the service refuses, by its number.</summary>
         public int FailsAt { get; init; }
 
         private int _calls;
@@ -131,12 +134,12 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         {
             ChatMessage[] sent = [.. messages];
             await Task.Yield();
-            if (Interlocked.Increment(ref _calls) == FailsAt)
+            var asksFor = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties");
+            if (asksFor.TryGetProperty("outcome", out _) && Interlocked.Increment(ref _calls) == FailsAt)
             {
                 throw new HttpRequestException("busy", null, HttpStatusCode.ServiceUnavailable);
             }
 
-            var asksFor = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties");
             AIContent[] reply = asksFor.TryGetProperty("specialist", out _) ? [new TextContent(Sort(sent[^1].Text))]
                 : !asksFor.TryGetProperty("outcome", out _) ? [new TextContent("""{"facts":["source.1"]}""")]
                 : Says is not null ? [new TextContent(Says)]
