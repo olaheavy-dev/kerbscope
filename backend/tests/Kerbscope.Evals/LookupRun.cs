@@ -131,13 +131,13 @@ public static class LookupRun
                 var request = RequestFor(message, sent, history);
                 var sorting = new ConversationRun.EachCall(plain);
                 var sorted = Stopwatch.StartNew();
-                var route = await new SpecialistChooser(new(), new(), sorting, llm).ChooseAsync(request, ct);
+                var route = await new SpecialistChooser(new(), new() { ChooseWith = ChooseFactsWith.FoundGuides }, sorting, llm).ChooseAsync(request, ct);
                 if (sorting.Calls.Any(call => call.Error is not null))
                 {
                     // Every way would pay for this one fault, so it gets a second try.
                     Count(sorting.Calls, at, Shared);
                     sorting = new(plain);
-                    route = await new SpecialistChooser(new(), new(), sorting, llm).ChooseAsync(request, ct);
+                    route = await new SpecialistChooser(new(), new() { ChooseWith = ChooseFactsWith.FoundGuides }, sorting, llm).ChooseAsync(request, ct);
                 }
 
                 var sortingTime = sorted.Elapsed;
@@ -147,13 +147,13 @@ public static class LookupRun
                 {
                     foreach (var entrant in (isScored ? entrants : entrants.Take(1)).Where(entrant => !failures.ContainsKey(entrant.Name)))
                     {
-                        var (result, made, failed, pounds, fallback, time) = await AnswerAsync(at, entrant, route.Decision, request, ct);
+                        var (result, made, failed, pounds, fallback, time) = await AnswerAsync(at, entrant, DecisionFor(entrant, route), request, ct);
                         var stillFails = false;
                         if (failed)
                         {
                             // As the first step gets: one more try, or a way with more calls would lose more.
                             // The first try was paid for and took its time, so both stay in the score.
-                            var again = await AnswerAsync(at, entrant, route.Decision, request, ct);
+                            var again = await AnswerAsync(at, entrant, DecisionFor(entrant, route), request, ct);
                             stillFails = again.Failed;
                             (result, made, pounds, fallback, time) = (again.Result, [.. made, .. again.Made], pounds + again.Pounds, again.Fallback, time + again.Time);
                         }
@@ -189,6 +189,10 @@ public static class LookupRun
             var failed = Count(today.Calls, at, Shared) | Count(onTrial.Calls, at, entrant.Name);
             return (result, [.. today.Calls, .. onTrial.Calls], failed, PoundsOf(today, llm) + PoundsOf(onTrial, entrant.Llm), WhyOf(why.Reason, onTrial), time.Elapsed);
         }
+
+        // Today's path asks the person at once when the first step is unsure.
+        static AgentRoutingDecision? DecisionFor(LookupEntrant entrant, RoutingChoice route) =>
+            route.Kind == RoutingChoiceKind.AskPerson && entrant.Way == ChooseFactsWith.Steps ? null : route.Decision;
 
         // "InvalidOperationException" alone does not say that the AI service stopped the reply, and why.
         static string? WhyOf(string? reason, ConversationRun.EachCall made) => reason is null ? null
@@ -361,7 +365,7 @@ public static class LookupRun
             [.. shown.Except(typed).Except(message.Must).Except(message.May).Distinct()],
             [.. (result?.MustShow ?? []).Except(result?.FactIds ?? [])],
             [.. message.Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal) && !made.Any(call => call.Sent.Any(sent => sent.Text.Contains($": {id["guide:".Length..]} (", StringComparison.Ordinal))))],
-            route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId || result?.Found is not null || fallback is not null,
+            (route.Kind == RoutingChoiceKind.Specialist && route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId) || result?.Found is not null || fallback is not null,
             result?.Found?.Outcome.ToString(),
             fallback,
             string.Join(" | ", made.Select(call => call.Reply)),

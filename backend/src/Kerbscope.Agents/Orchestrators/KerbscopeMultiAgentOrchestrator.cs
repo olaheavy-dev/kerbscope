@@ -101,6 +101,11 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         CancellationToken ct)
     {
         var result = await harness.RunAsync(agent, handoff, request, onEvent, ct);
+        if (handoff.ReasonCode == SpecialistChooser.UnsureReasonCode && result.VerificationReasonCode == KerbscopeAgentHarness.NothingFoundReason)
+        {
+            return AskForTopic() with { Found = result.Found };
+        }
+
         // A refusal stays, because the person must see it.
         return result with
         {

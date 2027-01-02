@@ -353,6 +353,56 @@ public sealed class FactFinderTests
         Assert.Empty(chat.Ai.Sent);
     }
 
+    /// <summary>A danger was lost because the first step did not know who should answer (#674).</summary>
+    [Theory]
+    [InlineData("unclear")]
+    [InlineData("nobody we know")]
+    public async Task WhenTheFirstStepIsUnsure_OurGuidesAreLookedAt_BeforeThePersonIsAsked(string firstStep)
+    {
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1)) { Specialist = firstStep }.AskAsync("so is that ok", [Lump]);
+        var today = await new Chat(null) { Specialist = firstStep }.AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(AgentRunStatuses.Completed, found.Status);
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.DoesNotContain(KerbscopeMultiAgentOrchestrator.TopicQuestion, found.Summary, StringComparison.Ordinal);
+        Assert.Equal(AgentRunStatuses.TopicNeeded, today.Status);
+        foreach (var reply in (string[])[Reply([], outcome: "no_source"), Reply([], outcome: "unclear"), "sorry", "THROWS"])
+        {
+            var asked = await new Chat(_ => reply) { Specialist = firstStep }.AskAsync("so is that ok", [Lump]);
+            Assert.Equal((today.Status, today.Summary), (asked.Status, asked.Summary));
+        }
+    }
+
+    [Theory]
+    [InlineData("YP17 KRI")]
+    [InlineData(null)]
+    public async Task AQuestionTakenForALetter_GetsItsGuide_AndStillTheSameLetter(string? car)
+    {
+        const string question = "what should they write down about the lump in my tyre from a pothole";
+        var letter = KerbscopeAgentCatalog.AdvocateLetterDrafterId;
+
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)])) { Specialist = letter }.AskAsync(question, car: car);
+        var nothing = await new Chat(_ => Reply([], outcome: "no_source")) { Specialist = letter }.AskAsync(question, car: car);
+        var broken = await new Chat(_ => "sorry") { Specialist = letter }.AskAsync(question, car: car);
+        var today = await new Chat(null) { Specialist = letter }.AskAsync(question, car: car);
+
+        Assert.NotNull(today.DraftLetter);
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.StartsWith("A draft letter is ready for you to review.", found.Summary, StringComparison.Ordinal);
+        Assert.All([found, nothing, broken], result => Assert.Equal((today.DraftLetter, true), (result.DraftLetter, result.RequiresHumanApproval)));
+        Assert.All([nothing, broken], result => Assert.Equal(today.Summary, result.Summary));
+    }
+
+    [Fact]
+    public async Task TheLetterButton_LooksNothingUp()
+    {
+        var chat = new Chat(_ => Reply([], outcome: "no_source"));
+
+        await chat.AskAsync(new AgentRunRequest("Draft a letter", DealerLetter: true));
+
+        Assert.Empty(chat.Ai.Sent);
+    }
+
     [Fact]
     public async Task ARight_IsLookedUpWithoutBuyerRightsLaw_BeforeTheSellerIsKnown()
     {
@@ -398,7 +448,7 @@ public sealed class FactFinderTests
             Ai = new(this, reply, searches);
             var clock = new FixedClock();
             var cars = new MockVehicleDataProvider(clock);
-            var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions(), new DvlaVesOptions(), new DvsaMotOptions());
+            var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions { ChooseWith = reply is null ? ChooseFactsWith.Steps : ChooseFactsWith.FoundGuides }, new DvlaVesOptions(), new DvsaMotOptions());
             Data = new(cars, cars, dvla, dvsa, new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")), clock);
             var harness = new KerbscopeAgentHarness(
                 limits, allowed ?? new McpOptions(), Data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),

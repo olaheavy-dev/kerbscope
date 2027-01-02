@@ -273,13 +273,16 @@ public sealed partial class KerbscopeAgentHarness(
 
         // A typed question about a price or a right can still be one that our guides answer (#674). So with the finder on, it is
         // looked up first. What was found does not answer a right, so the person is still asked for the details then.
+        var isUnsure = handoff.ReasonCode == Orchestrators.SpecialistChooser.UnsureReasonCode;
         (string Message, string Reason)? asksForDetails = agent.Id switch
         {
             KerbscopeAgentCatalog.MechanicQuoteAuditorId when request.QuoteItems is null or { Count: 0 } => (Message: MissingQuoteItemsMessage, Reason: "missing-quote-items"),
             KerbscopeAgentCatalog.ConsumerRightsSpecialistId when request.CraInput is null => (Message: MissingRightsDetailsMessage, Reason: "missing-cra-input"),
+            // Nobody knows yet what the question is about. The page asks for a topic when our guides have nothing.
+            _ when isUnsure => (Message: Orchestrators.KerbscopeMultiAgentOrchestrator.TopicQuestion, Reason: NothingFoundReason),
             _ => null
         };
-        var triesGuidesFirst = finder is not null && asksForDetails is not null && handoff.ReasonCode == Orchestrators.SpecialistChooser.AiReasonCode
+        var triesGuidesFirst = finder is not null && asksForDetails is not null && (isUnsure || handoff.ReasonCode == Orchestrators.SpecialistChooser.AiReasonCode)
             && !string.IsNullOrWhiteSpace(request.Message) && effectiveSet.Contains("search_uk_knowledge");
 
         // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
@@ -564,8 +567,9 @@ public sealed partial class KerbscopeAgentHarness(
         // On trial and switched off (#674): one AI finds the facts, in place of the steps below. Null leaves everything to them.
         var mayFind = agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
             ? !request.RecallQuestion
-            : triesGuidesFirst || (agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId && request.CraInput?.SellerType == SellerType.Dealer);
-        var chosenByAi = finder is not null && mayFind && dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message)
+            // A request for a letter can hold a question too. The letter itself stays as it is.
+            : triesGuidesFirst || (isNeutralLetter && handoff.ReasonCode == Orchestrators.SpecialistChooser.AiReasonCode) || (agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId && request.CraInput?.SellerType == SellerType.Dealer);
+        var found = finder is not null && mayFind && dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message)
             && effectiveSet.Contains("search_uk_knowledge")
             ? await finder.FindAsync(
                 new(request, facts,
@@ -574,15 +578,16 @@ public sealed partial class KerbscopeAgentHarness(
                 person, aiCts.Token)
             : null;
         ct.ThrowIfCancellationRequested();
-        if (triesGuidesFirst && asksForDetails is { } details && dealerRemediesAllowed
-            && chosenByAi is null or { Outcome: FindingOutcome.NoSource or FindingOutcome.Unclear })
+        var foundNothing = found is null or { Outcome: FindingOutcome.NoSource or FindingOutcome.Unclear };
+        var chosenByAi = isLetter && foundNothing ? null : found;
+        if ((triesGuidesFirst || isUnsure) && asksForDetails is { } details && dealerRemediesAllowed && foundNothing)
         {
             return await FailClosedAsync(
-                runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, details.Message, details.Reason) with { Found = chosenByAi };
+                runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, details.Message, details.Reason) with { Found = found };
         }
 
         // The AI got no buyer rights law, so "answered" can only mean the other part of a question about a right.
-        var alsoAsks = triesGuidesFirst && chosenByAi is not null
+        var alsoAsks = triesGuidesFirst && !isUnsure && chosenByAi is not null
             && (agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId || chosenByAi.Outcome != FindingOutcome.Answered)
                 ? asksForDetails?.Message
                 : null;
@@ -811,7 +816,7 @@ public sealed partial class KerbscopeAgentHarness(
         if (chosenByAi is not null)
         {
             shown = chosenByAi.Shown;
-            finalSummary = AnswerFacts.JoinRecorded("\n", alsoAsks, earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
+            finalSummary = AnswerFacts.JoinRecorded("\n", letterReady ?? alsoAsks, earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
         }
         else if (earlierFact is { ComesFirst: true })
         {
@@ -901,10 +906,13 @@ public sealed partial class KerbscopeAgentHarness(
             GoesOnFrom = earlierFact is { ComesFirst: true } ? earlierFact.Number : null,
             Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(_timeProvider), letterReady ?? alsoAsks),
             UnusableReply = unusableReply,
-            Found = chosenByAi,
+            Found = found,
             MustShow = [.. checkedFacts.Where(fact => fact.AlwaysShow).Select(fact => fact.Id)]
         };
     }
+
+    /// <summary>Our guides had nothing for a question that nobody could place.</summary>
+    internal const string NothingFoundReason = "nothing-found-and-no-topic";
 
     private const string RightsLeftOut = "Buyer rights sources were left out because the seller is not known.";
 
