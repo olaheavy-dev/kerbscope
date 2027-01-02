@@ -60,7 +60,7 @@ public sealed class JevVerifiersTests
 
         Assert.Equal(falls, report.ClockingDetected);
         Assert.Equal(
-            falls ? [$"The mileage went down from 50,000 on 2024-03-14 to {miles[^1]:N0} on 2025-03-14."] : Array.Empty<string>(),
+            falls ? [Invariant($"The mileage went down from 50,000 on 2024-03-14 to {miles[^1]:N0} on 2025-03-14.")] : Array.Empty<string>(),
             report.ClockingFlags);
     }
 
