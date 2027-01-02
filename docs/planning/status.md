@@ -19,7 +19,7 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
    - **Step 6 (#671) is done:** the [search by meaning](../superpowers/plans/2027-01-01-rag-database-search.md), switched off. Joining it with PostgreSQL's word search was tested and did not help, so decision [0013](../decisions/0013-search-by-meaning.md) replaces point 3 of 0004. The counted generator, the search, and the fixed questions in the job are built. The search changed after its held-back score, so #675 needs a new held-back set.
    - **#698 is done:** the [recall card reads what the job loaded](../superpowers/plans/2027-01-02-recall-card-from-the-job.md), and the server downloads nothing itself. The owner said "Make sure we set up a proper job for anything we are loading". **The live site has no recalls until the job has run once there** (#685): `ingest --only recall-card` is free and needs no OpenAI key. #269 has the alerts for a load that fails or stops.
    - **Step 7a (#672) is done:** a question runs as [one workflow](../superpowers/plans/2027-01-02-question-workflow.md) of the agent framework, with today's answers. The API used at most 460 MB of its 512, the same as without it.
-   - **Step 7b (#673), the free part, is done and switched off:** the AI that sorts a follow-up can also [write it out again](../superpowers/plans/2027-01-02-rewrite-a-follow-up.md) for the search. With a stand-in, the needed fact shows for 8 of 11 follow-ups in place of 4. **It waits for the owner's yes to two paid runs,** `make evals-conversations-paid` and `make evals-rewrites-paid`, each stopping at 10p. Then the owner decides about the switch, and about the word rule of #590.
+   - **Step 7b (#673), the free part, is done and switched off:** the AI that sorts a follow-up can also [write it out again](../superpowers/plans/2027-01-02-rewrite-a-follow-up.md) for the search. With a stand-in, the needed fact shows for 8 of 11 follow-ups in place of 4. **The two paid runs of 2 January 2027 cost 2.8p, and it did not pass** ([result](../evals/2027-01-02-rewriting.md)): the real AI also reached 8 of 11, but one wrong guide stood above a safety answer, and the owner's mark allows none. It stays off. A free test replays the AI's texts after a change of our word search or our own code. The Judge and the search by meaning need a new approved run. The owner decides if our code may take a fault code from the earlier question that the AI linked (the word rule of #590).
    - **Next: step 7c (#674), the Judge.**
    - **A final check for the release (#683):** where OpenAI keeps our data. The owner said "Leave the open Ai check as final checks for release". Until then the Privacy words name OpenAI and no place.
    - **DVSA refuses a plain download of the recalls file (#693).** A browser gets it. Test the job's download from the server before launch.
@@ -140,7 +140,7 @@ The issues have them word for word, and the register has the ones that change th
    - **The words that are still missing on the Privacy page** (#564), and the rights check (#525, #618).
    - **Look at how pictures are sent to the browser (#649), and five people try the site (#170).** The speed and accessibility check is done, with [good results](../reviews/speed-and-accessibility.md) (#169). Then open the site.
 
-**Conversation tests that cost money** wait for the owner's yes each time: whole conversations (#283), then #278, #282 and #285. The [plan of #283](../superpowers/plans/2026-12-31-whole-conversations.md) says likely 1.7p before VAT, for the design before the strict rule, and the run stops at 10p. Work it out again first. It cannot pass its old mark any more, because the strict rule helps in fewer cases on purpose. Set a new mark first.
+**Conversation tests that cost money** wait for the owner's yes each time. Whole conversations (#283) ran on 2 January 2027 for 1.3p before VAT, and with rewriting for 1.5p ([result](../evals/2027-01-02-rewriting.md)). #278, #282 and #285 are left.
 
 **After launch** ("Yes move to after launch"): running costs (#289) and buying a full check (#233). A quote from a photo or PDF (#145) moved back to before launch on 1 January 2027, as step 12 of #653: "All twelve, with #145". Videos (#171) are made beside the work and posted after launch.
 
@@ -200,7 +200,7 @@ Take an issue that nobody has claimed, and comment first.
 - Look at the painted cars (#383): "You choose, I review (Recommended)".
 - The words of the rights check and the dealer letter (#525), and the day of delivery (#618).
 - Should the rights card show the plain words of the law (#525)?
-- Say yes or no to the paid test of whole conversations (#283), after a new mark is set.
+- May our code take a fault code from the earlier question that the AI linked (#673, the word rule of #590)? Three of the 11 test follow-ups need it.
 - Make the build of the Docker images a required check on GitHub. It is a repository setting.
 - A decision on the business side: `olaheavy-dev/kerbscope-business#2`.
 

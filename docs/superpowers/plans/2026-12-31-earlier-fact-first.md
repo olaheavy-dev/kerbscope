@@ -61,7 +61,7 @@ The server sends back the number of the earlier question and never its words. Th
 
 ## The paid run
 
-Prepared, and **not** run. It needs the owner's approval of the price first. `make evals-conversations-paid` is the test of [whole conversations](2026-12-31-whole-conversations.md), with the same limit. It now also counts the wrong links that reach an answer, and says for each one if the wrong fact came first or stood in a closed row. A wrong fact that comes first counts as a failed answer. One in a closed row does not, because the right answer is above it.
+It ran on 2 January 2027 ([result](../../evals/2027-01-02-rewriting.md)). `make evals-conversations-paid` is the test of [whole conversations](2026-12-31-whole-conversations.md), with the same limit. It now also counts the wrong links that reach an answer, and says for each one if the wrong fact came first or stood in a closed row. A wrong fact that comes first counts as a failed answer. One in a closed row does not, because the right answer is above it.
 
 With an AI that always chooses right, which costs nothing, our own code now shows 35 of the 42 facts that the messages need. The first version showed 41, and the code before it 32. Of the 11 messages that depend on the link, 4 show what they need. The 7 missing facts are those of the seven messages under "What this gives up".
 

@@ -43,7 +43,14 @@ public sealed record DriverMessage(
 /// <param name="TimedOut">Both tries took too long. The message counts as failed.</param>
 public sealed record DriverReply(
     string Conversation, int Number, string Topic, int Linked, int Used, IReadOnlyList<string> Missing, bool TimedOut = false,
-    EarlierPlace Place = EarlierPlace.None, string? Written = null, bool IsWrittenUsable = false);
+    EarlierPlace Place = EarlierPlace.None, string? Written = null, bool IsWrittenUsable = false)
+{
+    /// <summary>The ids of the facts that the answer shows, without the earlier fact.</summary>
+    public IReadOnlyList<string> Facts { get; init; } = [];
+
+    /// <summary>The sections of our guides that the answer shows, without the earlier fact.</summary>
+    public IReadOnlyList<string> Guides { get; init; } = [];
+}
 
 public enum EarlierPlace
 {
@@ -65,16 +72,21 @@ public sealed record ConversationRunResult(IReadOnlyList<DriverReply> Replies, i
 /// <param name="WrongUnder">Those of them where it is only a closed row under the answer. The answer itself is the one with no link.</param>
 /// <param name="AtStake">Follow-ups that need a fault code or a guide. The others need nothing, or only the records of the open car.</param>
 /// <param name="Failed">Those of them whose answer does not show all that it needs, and every message with a mistaken link, but for a closed row.</param>
+/// <param name="WrongAbove">
+/// Follow-ups that need something and whose answer shows only guides about something else: what it needs is in a closed row
+/// under them, or nowhere. It does not look at the order of a wrong guide and a right one in the same answer.
+/// </param>
 /// <param name="TimedOut">Messages that took too long twice. They count as wrong, never as a right or a lost link.</param>
 /// <param name="TimedOutAtStake">Those of them that depend on the link, so they are in <paramref name="Failed"/> too.</param>
 public sealed record ConversationScore(
     int Messages, int RightTopics, int RightLinks, int FollowUps, int Lost, int LostByOurCode, int Mistaken, int Needed, int MissingFacts,
-    int AtStake, int Failed, int TimedOut, int TimedOutAtStake, int RightFollowUpLinks, int WrongFirst = 0, int WrongUnder = 0);
+    int AtStake, int Failed, int TimedOut, int TimedOutAtStake, int RightFollowUpLinks, int WrongFirst = 0, int WrongUnder = 0,
+    int WrongAbove = 0);
 
 /// <summary>Whole conversations through both AI steps, as the page has them (#283). It stops at its own limit.</summary>
 public static class ConversationRun
 {
-    /// <summary>The most that one run may cost, before VAT. The owner has not approved a run.</summary>
+    /// <summary>The most that one run may cost, before VAT. Each run needs the owner's yes.</summary>
     public const decimal LimitPounds = 0.10m;
 
     /// <summary>Proposed, not decided. Up to this share of the follow-ups that depend on the link may fail.</summary>
@@ -166,7 +178,12 @@ public static class ConversationRun
                         [.. message.Needs.Where(need => !IsShown(need, result))],
                         Place: result.Earlier is null ? EarlierPlace.None : result.Earlier.ComesFirst ? EarlierPlace.First : EarlierPlace.Under,
                         Written: written,
-                        IsWrittenUsable: SpecialistChooser.UsableSearchText(written, request) is not null));
+                        IsWrittenUsable: SpecialistChooser.UsableSearchText(written, request) is not null)
+                    {
+                        // "source.1" says nothing to a reader of the report. Its section does.
+                        Facts = [.. result.FactIds.Where(id => !id.StartsWith("source", StringComparison.Ordinal))],
+                        Guides = [.. result.Guides.Select(guide => guide.Citation.SectionRef)]
+                    });
                     if (result.Status == AgentRunStatuses.Greeting
                         || (message.Car is null && result.Status == AgentRunStatuses.EvidenceUnavailable && result.Handoff.ToAgentId == KerbscopeAgentCatalog.MotHistoryAnalystId))
                     {
@@ -209,7 +226,9 @@ public static class ConversationRun
             rows.Count(row => row.Reply.TimedOut && Label(row).IsAtStake),
             followUps.Count(row => IsRight(row.Reply.Linked, row.Reply.Number, row.Messages)),
             rows.Count(row => row.Reply.Place == EarlierPlace.First && IsMistaken(row.Reply, row.Messages)),
-            rows.Count(row => row.Reply.Place == EarlierPlace.Under && IsMistaken(row.Reply, row.Messages)));
+            rows.Count(row => row.Reply.Place == EarlierPlace.Under && IsMistaken(row.Reply, row.Messages)),
+            followUps.Count(row => row.Reply.Place != EarlierPlace.First && Label(row).Needs.Count > 0 && row.Reply.Guides.Count > 0
+                && !row.Reply.Facts.Concat(row.Reply.Guides).Any(Label(row).Needs.Contains)));
 
         static DriverMessage Label((DriverReply Reply, IReadOnlyList<DriverMessage> Messages) row) => row.Messages[row.Reply.Number - 1];
     }
@@ -231,7 +250,8 @@ public static class ConversationRun
                 reply.Missing.Count == 0 ? null : $"does not show {string.Join(", ", reply.Missing)}"
             ];
             return $"{reply.Conversation}, {reply.Number}: \"{label.Says}\" {(wrong.All(w => w is null) ? "right" : string.Join("; ", wrong.OfType<string>()))}."
-                + (reply.Written is null ? "" : $" The AI wrote \"{reply.Written}\"{(reply.IsWrittenUsable ? "" : ", REFUSED by our check")}.");
+                + (reply.Written is null ? "" : $" The AI wrote \"{reply.Written}\"{(reply.IsWrittenUsable ? "" : ", REFUSED by our check")}.")
+                + $" Shows: {string.Join(", ", reply.Facts.Concat(reply.Guides).DefaultIfEmpty("no fact"))}.";
         }));
         if (!run.IsValid)
         {
@@ -248,10 +268,13 @@ public static class ConversationRun
         report.Add($"Right links by the AI: {score.RightLinks} of {score.Messages}, and {score.RightFollowUpLinks} of the {score.FollowUps} follow-ups.");
         report.Add($"Lost subjects: {score.Lost} of {score.FollowUps} follow-ups. The AI linked {score.LostByOurCode} of them right, and our code did not use the link.");
         report.Add($"Mistaken links that reached an answer: {score.Mistaken}. The wrong fact came first in {score.WrongFirst}, and stood in a closed row in {score.WrongUnder}.");
+        report.Add($"Follow-ups that showed only guides about something else, above what they needed or without it: {score.WrongAbove}.");
         report.Add($"Needed facts that did not show: {score.MissingFacts} of {score.Needed}.");
         report.Add($"Messages that took too long twice: {score.TimedOut}, and {score.TimedOutAtStake} of them depend on the link.");
         report.Add($"Failed: {score.Failed}. {score.AtStake} follow-ups depend on the link.");
-        report.Add($"RESULT: {Advice(score)}");
+        report.Add(run.Replies.Any(reply => reply.Written is not null)
+            ? "RESULT: compare it with the run without rewriting."
+            : $"RESULT: {Advice(score)}");
         return new(report, null);
     }
 
