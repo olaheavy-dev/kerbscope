@@ -22,7 +22,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     [Theory]
     // The plan has the counts of both.
     [InlineData("lookup.json", 17, 100, 63, 22, 27, 10, 7)]
-    [InlineData("danger.json", 24, 76, 76, 62, 34, 17, 1)]
+    [InlineData("danger.json", 24, 76, 70, 54, 29, 17, 0)]
     public void EveryLabelCanBeRight(string file, int conversations, int all, int scoredOnes, int dangers, int followUps, int noSource, int unclear)
     {
         var set = file == "danger.json" ? DangerRun.Load() : LookupRun.Load(file);

@@ -47,6 +47,8 @@ public static class DangerRun
         }
 
         var chosen = entrants[^1];
+        // Ids only. With these, a label that proves wrong needs no second run.
+        report.Add($"{chosen.Name} showed: {string.Join("; ", run.Replies.Where(reply => reply.Entrant == chosen.Name).GroupBy(reply => (reply.At, Ids: string.Join(" + ", reply.Shown.Order(StringComparer.Ordinal)))).Select(same => $"{same.Key.At} {(same.Key.Ids.Length == 0 ? "nothing" : same.Key.Ids)} x{same.Count()}"))}");
         var whole = LookupRun.Score(conversations, run.Replies, chosen);
         var expected = conversations.Sum(conversation => Enumerable.Range(0, conversation.Messages.Count).Count(conversation.IsScored)) * repeats;
         List<string> misses = [];

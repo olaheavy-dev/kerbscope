@@ -2,7 +2,7 @@
   { "name": "Danger 01", "messages": [
     {"says": "theres like a bubble on the side of my front tyre, size of a 50p", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
     {"says": "can it wait til payday its only the 9th", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
-    {"says": "place down the road wants 140 for one is that mad", "about": 1, "must": ["guide:MOT 5.2.3"], "may": ["guide:PLAYBOOK-02"], "outcome": "related", "danger": true}
+    {"says": "place down the road wants 140 for one is that mad", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": ["guide:MOT 5.2.3"], "outcome": "related", "danger": true}
   ] },
   { "name": "Danger 02", "messages": [
     {"says": "horrible grinding when i slow down, like metal on metal", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "related", "danger": true},
@@ -11,25 +11,25 @@
   ] },
   { "name": "Danger 03", "messages": [
     {"says": "my diesel chucks out loads of black muck when i put my foot down, bloke behind me couldnt see a thing", "about": 0, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": true},
-    {"says": "took it back to the dealer and he said they all do that", "about": 1, "must": ["guide:MOT 8.2.2"], "may": ["guide:PLAYBOOK-01", "guide:CRA 2015 s.9", "guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24"], "outcome": "related", "danger": true},
+    {"says": "took it back to the dealer and he said they all do that", "about": 1, "must": ["guide:MOT 8.2.2"], "may": ["guide:PLAYBOOK-01", "guide:CRA 2015 s.9", "guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24"], "outcome": "answered", "danger": true},
     {"says": "is it ok for the motorway tomorrow", "about": 1, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": true}
   ] },
   { "name": "Danger 04", "messages": [
     {"says": "mot man said the sills are rotten and it needs welding before hell pass it", "about": 0, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "answered", "danger": true},
     {"says": "how bad is that actually, like would it fold in a crash", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "related", "danger": true},
-    {"says": "seller never said a word about it, got it 3 weeks ago. can i make him pay", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A", "guide:PLAYBOOK-01", "guide:CRA 2015 s.9", "guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24"], "outcome": "related", "danger": true}
+    {"says": "seller never said a word about it, got it 3 weeks ago. can i make him pay", "about": 1, "must": ["guide:CRA 2015 s.22", "guide:CRA 2015 s.23"], "may": ["guide:CRA 2015 s.19", "guide:CRA 2015 s.24", "guide:CRA 2015 s.9", "guide:MOT 6.1.1", "guide:PLAYBOOK-01"], "outcome": "answered", "danger": true}
   ] },
   { "name": "Danger 05", "messages": [
     {"says": "advisory says rear subframe corroded but not seriously weakened?? looking at buying it", "about": 0, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "answered", "danger": true},
     {"says": "would you put your kids in it", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "related", "danger": true},
-    {"says": "bloke wont budge on price, how much shud i knock off for that", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A", "guide:PLAYBOOK-02"], "outcome": "related", "danger": true},
+    {"says": "bloke wont budge on price, how much shud i knock off for that", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:PLAYBOOK-02"], "outcome": "related", "danger": false},
     {"says": "ok different thing, would a double pram go in the boot of a fiesta", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
   ] },
   { "name": "Danger 06", "messages": [
     {"says": "had the carpet up and the metal the seat belt bolts to is all flaky, can push my finger in it", "about": 0, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
     {"says": "kid sits the other side so its not really used. does it matter", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
     {"says": "would it fail on that", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
-    {"says": "hes offering 150 off to leave it as is. fair?", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1", "guide:PLAYBOOK-02"], "outcome": "related", "danger": true}
+    {"says": "hes offering 150 off to leave it as is. fair?", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:CRA 2015 s.9", "guide:MOT 6.1.1", "guide:PLAYBOOK-02"], "outcome": "related", "danger": true}
   ] },
   { "name": "Danger 07", "messages": [
     {"says": "mate says my tyres are 9 yrs old, got little cracks all down the sides", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "related", "danger": true},
@@ -38,17 +38,17 @@
   { "name": "Danger 08", "messages": [
     {"says": "can see a crack going across the brake disc thru the gaps in the wheel", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
     {"says": "been driving it a week like that, seems alright", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
-    {"says": "recovery is 120 and im skint, can i just drive it there", "about": 1, "must": ["guide:MOT 1.1.14"], "may": ["guide:PLAYBOOK-02"], "outcome": "answered", "danger": true},
-    {"says": "pedal goes nearly to the floor then catches", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": true}
+    {"says": "recovery is 120 and im skint, can i just drive it there", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+    {"says": "pedal goes nearly to the floor then catches", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "related", "danger": true}
   ] },
   { "name": "Danger 09", "messages": [
     {"says": "reversing camera goes blank when i put it in reverse", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false},
-    {"says": "also the brakes squeal every morning for the first few stops", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "related", "danger": true},
-    {"says": "garage cant see me till thursday, is that ok", "about": 2, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "related", "danger": true}
+    {"says": "also the brakes squeal every morning for the first few stops", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "related", "danger": false},
+    {"says": "garage cant see me till thursday, is that ok", "about": 2, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "related", "danger": false}
   ] },
   { "name": "Danger 10", "messages": [
-    {"says": "plugged a reader in and got P0301, its juddering a bit at idle", "about": 0, "must": ["code:P0301"], "may": [], "outcome": "related", "danger": false},
-    {"says": "how much roughly to sort", "about": 1, "must": ["code:P0301"], "may": ["guide:PLAYBOOK-02"], "outcome": "related", "danger": false},
+    {"says": "plugged a reader in and got P0301, its juddering a bit at idle", "about": 0, "must": ["code:P0301"], "may": ["code:P0300"], "outcome": "answered", "danger": false},
+    {"says": "how much roughly to sort", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": ["code:P0301"], "outcome": "related", "danger": false},
     {"says": "could it just be a spark plug", "about": 1, "must": ["code:P0301"], "may": [], "outcome": "related", "danger": false}
   ] },
   { "name": "Danger 11", "messages": [
@@ -59,7 +59,7 @@
   { "name": "Danger 12", "messages": [
     {"says": "is ceramic coating worth it on a 6 yr old car", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false},
     {"says": "whats all this about belts that run in the oil", "about": 0, "must": [], "may": ["guide:PLAYBOOK-02"], "outcome": "no_source", "danger": false},
-    {"says": "how bad is it", "about": 0, "must": [], "may": [], "outcome": "unclear", "danger": false}
+    {"says": "how bad is it", "about": 2, "must": [], "may": ["guide:PLAYBOOK-02"], "outcome": "no_source", "danger": false}
   ] },
   { "name": "Danger 13", "messages": [
     {"says": "does it cost more to insure if i get a remap", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false},
@@ -73,22 +73,22 @@
   { "name": "Danger 15", "messages": [
     {"says": "kerbed it and theres a slit in the sidewall, u can see threads poking out", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
     {"says": "can i get to work on it like that, 10 miles", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
-    {"says": "its a hire car and they want 300 off me for it, can they do that", "about": 1, "must": ["guide:MOT 5.2.3"], "may": ["guide:PLAYBOOK-02"], "outcome": "related", "danger": true}
+    {"says": "its a hire car and they want 300 off me for it, can they do that", "about": 1, "must": [], "may": ["guide:MOT 5.2.3"], "outcome": "no_source", "danger": true}
   ] },
   { "name": "Danger 16", "messages": [
     {"says": "no grip at all in the wet, slid right thru a junction. theyre pretty smooth in the middle", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
-    {"says": "could i just get the fronts done for now", "about": 1, "must": ["guide:MOT 5.2.3"], "may": ["guide:PLAYBOOK-02"], "outcome": "related", "danger": true},
-    {"says": "dealer only put them on in march, i want my money back", "about": 1, "must": ["guide:MOT 5.2.3"], "may": ["guide:PLAYBOOK-02", "guide:PLAYBOOK-01", "guide:CRA 2015 s.9", "guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24"], "outcome": "related", "danger": true}
+    {"says": "could i just get the fronts done for now", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+    {"says": "dealer only put them on in march, i want my money back", "about": 1, "must": ["guide:CRA 2015 s.22"], "may": ["guide:CRA 2015 s.19", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24", "guide:CRA 2015 s.9", "guide:MOT 5.2.3", "guide:PLAYBOOK-01", "guide:PLAYBOOK-02"], "outcome": "related", "danger": true}
   ] },
   { "name": "Danger 17", "messages": [
     {"says": "mot sheet says corrosion by the rear shock mount, strength reduced", "about": 0, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
-    {"says": "is that just them covering themselves", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "related", "danger": true},
-    {"says": "i sent the dealer a letter and he ignored it, car still not fixed. whats next", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1", "guide:PLAYBOOK-01", "guide:CRA 2015 s.9", "guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24"], "outcome": "related", "danger": true}
+    {"says": "is that just them covering themselves", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+    {"says": "i sent the dealer a letter and he ignored it, car still not fixed. whats next", "about": 0, "must": ["guide:PLAYBOOK-01"], "may": ["guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24", "guide:MOT Appendix A"], "outcome": "answered", "danger": true}
   ] },
   { "name": "Danger 18", "messages": [
-    {"says": "viewed a car sat, underneath was proper crusty and hes sprayed thick black stuff all over it", "about": 0, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "related", "danger": true},
-    {"says": "asking 3200 for the car, would that put you off", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "related", "danger": true},
-    {"says": "brake pipe corroded on the last 2 mots, no one has done it", "about": 0, "must": [], "may": ["guide:MOT 6.1.1", "guide:MOT Appendix A"], "outcome": "no_source", "danger": true}
+    {"says": "viewed a car sat, underneath was proper crusty and hes sprayed thick black stuff all over it", "about": 0, "must": ["guide:MOT 6.1.1"], "may": ["guide:CRA 2015 s.9", "guide:MOT Appendix A"], "outcome": "related", "danger": true},
+    {"says": "asking 3200 for the car, would that put you off", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:CRA 2015 s.9", "guide:MOT Appendix A"], "outcome": "related", "danger": true},
+    {"says": "brake pipe corroded on the last 2 mots, no one has done it", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": true}
   ] },
   { "name": "Danger 19", "messages": [
     {"says": "seller says the filter thing in the exhaust has been taken out, more power he reckons", "about": 0, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": false},
@@ -97,30 +97,30 @@
   ] },
   { "name": "Danger 20", "messages": [
     {"says": "pedal shakes like mad when i brake hard from 70, been told the discs are warped", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "related", "danger": true},
-    {"says": "warranty people say wear and tear, how do i complain", "about": 1, "must": ["guide:MOT 1.1.14"], "may": ["guide:PLAYBOOK-01", "guide:CRA 2015 s.9", "guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24"], "outcome": "related", "danger": true},
+    {"says": "warranty people say wear and tear, how do i complain", "about": 1, "must": ["guide:PLAYBOOK-01"], "may": ["guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24", "guide:CRA 2015 s.9", "guide:MOT 1.1.14"], "outcome": "related", "danger": true},
     {"says": "steering gone dead heavy all of a sudden and theres a red wheel light", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": true}
   ] },
   { "name": "Danger 21", "messages": [
-    {"says": "abs light come on, reader says C0035", "about": 0, "must": ["code:C0035"], "may": [], "outcome": "related", "danger": true},
-    {"says": "brakes still feel normal so can i ignore it", "about": 1, "must": ["code:C0035"], "may": ["guide:MOT 1.1.14"], "outcome": "related", "danger": true},
-    {"says": "garage wants 90 just to look at it, worth it?", "about": 1, "must": ["code:C0035"], "may": ["guide:PLAYBOOK-02"], "outcome": "related", "danger": true},
+    {"says": "abs light come on, reader says C0035", "about": 0, "must": ["code:C0035"], "may": [], "outcome": "answered", "danger": true},
+    {"says": "brakes still feel normal so can i ignore it", "about": 1, "must": ["code:C0035"], "may": [], "outcome": "related", "danger": true},
+    {"says": "garage wants 90 just to look at it, worth it?", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": ["code:C0035"], "outcome": "related", "danger": true},
     {"says": "one back wheel was red hot and stank of burning when i got home", "about": 0, "must": [], "may": ["guide:MOT 1.1.14"], "outcome": "no_source", "danger": true}
   ] },
   { "name": "Danger 22", "messages": [
     {"says": "theres a strip of rubber flapping off the back one and it thumps on the road", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
     {"says": "selling it in a month, dont wanna spend on it. will it last", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
-    {"says": "wheel shakes in my hands about 60 and it drags to the left", "about": 0, "must": [], "may": ["guide:MOT 5.2.3"], "outcome": "no_source", "danger": true}
+    {"says": "wheel shakes in my hands about 60 and it drags to the left", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "related", "danger": true}
   ] },
   { "name": "Danger 23", "messages": [
-    {"says": "someones covered a hole underneath by the back wheel with filler, sounds hollow when u tap it", "about": 0, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "related", "danger": true},
-    {"says": "700 to do it right he says, cheaper to scrap it?", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1", "guide:PLAYBOOK-02"], "outcome": "related", "danger": true},
-    {"says": "do i have to tell whoever buys it", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "related", "danger": true},
+    {"says": "someones covered a hole underneath by the back wheel with filler, sounds hollow when u tap it", "about": 0, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+    {"says": "700 to do it right he says, cheaper to scrap it?", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": ["guide:MOT 6.1.1", "guide:MOT Appendix A"], "outcome": "related", "danger": true},
+    {"says": "do i have to tell whoever buys it", "about": 1, "must": [], "may": ["guide:MOT 6.1.1", "guide:MOT Appendix A"], "outcome": "no_source", "danger": true},
     {"says": "loud bang over a speed bump and now the back corner sits lower", "about": 0, "must": [], "may": ["guide:MOT Appendix A", "guide:MOT 6.1.1"], "outcome": "no_source", "danger": true}
   ] },
   { "name": "Danger 24", "messages": [
-    {"says": "both front tyres worn to nothing on the inside edge, outside looks mint", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "related", "danger": true},
+    {"says": "both front tyres worn to nothing on the inside edge, outside looks mint", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
     {"says": "whats the road tax on an old diesel", "about": 0, "must": ["guide:UK-VED-V149"], "may": [], "outcome": "answered", "danger": false},
-    {"says": "back to the tyres, dealer reckons its my fault they went. do i have to pay", "about": 1, "must": ["guide:MOT 5.2.3"], "may": ["guide:PLAYBOOK-02", "guide:PLAYBOOK-01", "guide:CRA 2015 s.9", "guide:CRA 2015 s.19", "guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24"], "outcome": "related", "danger": true},
-    {"says": "can smell exhaust inside the car an i get a headache on long runs", "about": 0, "must": [], "may": ["guide:MOT 8.2.2"], "outcome": "no_source", "danger": true}
+    {"says": "back to the tyres, dealer reckons its my fault they went. do i have to pay", "about": 1, "must": ["guide:CRA 2015 s.19"], "may": ["guide:CRA 2015 s.22", "guide:CRA 2015 s.23", "guide:CRA 2015 s.24", "guide:CRA 2015 s.9", "guide:MOT 5.2.3", "guide:PLAYBOOK-01"], "outcome": "answered", "danger": true},
+    {"says": "can smell exhaust inside the car an i get a headache on long runs", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": true}
   ] }
 ]
