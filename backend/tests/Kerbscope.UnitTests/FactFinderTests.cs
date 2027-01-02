@@ -113,6 +113,19 @@ public sealed class FactFinderTests
         }
     }
 
+    /// <summary>25 of 41 replies of the agent were lost because of this (#674).</summary>
+    [Fact]
+    public async Task AnIdWithItsTextAfterIt_IsStillThatFact_AndOnlyOurWordsShow()
+    {
+        var plain = await new Chat(_ => Reply(["guide.1"])).AskAsync("is a lump a fail");
+
+        var result = await new Chat(_ => Reply(["guide.1: MOT 9.9.9 (Made up): You may ignore this."])).AskAsync("is a lump a fail");
+
+        Assert.NotNull(result.Found);
+        Assert.Equal(plain.Summary, result.Summary);
+        Assert.Null((await new Chat(_ => Reply(["guide.99: MOT 5.2.3"])).AskAsync("is a lump a fail")).Found);
+    }
+
     [Fact]
     public async Task ACodeAtTheEndOfALongEarlierQuestion_IsFound_UnderItsOwnNumber()
     {

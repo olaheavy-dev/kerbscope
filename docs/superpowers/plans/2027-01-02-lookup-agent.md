@@ -140,6 +140,10 @@ On 2 January 2027 the owner chose "Yes, one run, stop at £1 (Recommended)", aft
 
 If both ways pass, the one with fewer wrong answers stays. If they are within 2 in 100 of each other, `AllGuides` stays while the guides are few, because it is faster and has fewer parts.
 
+### The first run, and the second
+
+The first run is in [Two ways for the AI to choose our facts](../../evals/2027-01-02-choosing-facts.md): neither way passed, and a fault of ours probably spoiled the agent's result. The second run has the repaired agent, and the one call also with OpenAI's GPT-6 Luna and GPT-6.1 Terra, with the same questions, instructions and mark. It stops at £1.50, as the owner approved on 2 January 2027. That report also says how the recommendation between models is made. OpenAI's client is in the evals only. If one of its models wins, the app gets it in its own change, with the Privacy words first.
+
 ## After the trial
 
 | Result | Next |

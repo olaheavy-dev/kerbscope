@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
@@ -42,7 +43,8 @@ public sealed class LookupAgentTests
         Assert.Equal("json_schema", first.GetProperty("output_config").GetProperty("format").GetProperty("type").GetString());
         // The AI service refuses a reply of its own that comes back changed.
         Assert.Contains("\"signature\":\"c2ln\"", second.GetRawText(), StringComparison.Ordinal);
-        Assert.Contains($"guide.1: {Tyres}", second.GetRawText(), StringComparison.Ordinal);
+        // Apart: the real AI copied the whole line when the id and the text were one.
+        Assert.Contains($"\"id\":\"guide.1\",\"text\":\"{Tyres}", Plain(second), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -133,7 +135,7 @@ public sealed class LookupAgentTests
         var found = await agent.AskAsync("is that bad", "what is P0420");
 
         Assert.Equal(isFound ? "P0420" : null, found?.Earlier?.Names);
-        Assert.Contains(isFound ? "code.P0420: Fault code P0420" : "no_match", agent.Web.Requests[1].GetRawText(), StringComparison.Ordinal);
+        Assert.Contains(isFound ? "\"id\":\"code.P0420\",\"text\":\"Fault code P0420" : "no_match", Plain(agent.Web.Requests[1]), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -155,7 +157,7 @@ public sealed class LookupAgentTests
 
         await agent.AskAsync("can I give it back", mayShowRights: mayShow);
 
-        Assert.Equal(mayShow, agent.Web.Requests[1].GetRawText().Contains(": CRA 2015", StringComparison.Ordinal));
+        Assert.Equal(mayShow, Plain(agent.Web.Requests[1]).Contains("\"text\":\"CRA 2015", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -203,6 +205,10 @@ public sealed class LookupAgentTests
         ];
         return string.Concat(events.Select(data => $"event: {JsonElement.Parse(data).GetProperty("type").GetString()}\ndata: {data}\n\n"));
     }
+
+    /// <summary>A result of a tool is JSON inside a text: its quotes are escaped, and it has lines and spaces.</summary>
+    private static string Plain(JsonElement sent) =>
+        Regex.Replace(Regex.Unescape(sent.GetRawText()), "\\n *", string.Empty).Replace("\": \"", "\":\"", StringComparison.Ordinal);
 
     private sealed class Agent
     {

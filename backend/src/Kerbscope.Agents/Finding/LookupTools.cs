@@ -6,11 +6,18 @@ using Microsoft.Extensions.AI;
 namespace Kerbscope.Agents.Finding;
 
 /// <param name="Result">"found" or "no_match".</param>
-/// <param name="Facts">Each one starts with its id.</param>
-internal sealed record LookupResult(string Result, IReadOnlyList<string> Facts)
+internal sealed record LookupResult(string Result, IReadOnlyList<LookupFact> Facts)
 {
-    public static LookupResult Of(IReadOnlyList<string> facts) => new(facts.Count == 0 ? "no_match" : "found", facts);
+    /// <param name="lines">Each one starts with its id and a colon.</param>
+    public static LookupResult Of(IEnumerable<string> lines)
+    {
+        LookupFact[] facts = [.. lines.Select(line => line.Split(": ", 2)).Select(parts => new LookupFact(parts[0], parts[1]))];
+        return new(facts.Length == 0 ? "no_match" : "found", facts);
+    }
 }
+
+/// <summary>Apart, because the AI copied the id with its text when it got them as one line, and the reply was lost (#674).</summary>
+internal sealed record LookupFact(string Id, string Text);
 
 /// <summary>What the agent may look up for one question. It reads our own data, and can change nothing.</summary>
 internal sealed class LookupTools(
@@ -27,7 +34,7 @@ internal sealed class LookupTools(
 
     [Description(
         "Searches our guides to UK law, MOT rules, clean air zones and car problems. Each result is a " +
-        "guide that starts with its id. A result can be about something else, so read it before you choose it.")]
+        "guide with its id. A result can be about something else, so read it before you choose it.")]
     public async Task<LookupResult> SearchAsync(
         [Description("A short question that names the part, the fault or the right, such as: Does a tyre with a lump fail the MOT?")] string words,
         CancellationToken cancellationToken)
@@ -42,7 +49,7 @@ internal sealed class LookupTools(
         var result = await data.SearchForAPersonAsync(safe, safe, MostPassages, cancellationToken, everyPart: true);
         found.LookedForGuides = true;
         found.ASearchFailed |= result.Error is not null;
-        return LookupResult.Of([.. FactFinder.Allowed(result.Hits, question).Select(guide => FactFinder.Line(guide, found))]);
+        return LookupResult.Of(FactFinder.Allowed(result.Hits, question).Select(guide => FactFinder.Line(guide, found)));
     }
 
     [Description("The meaning of a fault code that the person typed in an earlier question.")]
