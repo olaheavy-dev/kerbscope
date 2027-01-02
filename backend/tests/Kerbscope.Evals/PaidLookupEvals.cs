@@ -19,6 +19,8 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     private const decimal PracticeLunaPounds = 0.085m;
     private const int PracticeRepeats = 2;
 
+    private const decimal OffTopicPounds = 0.06m;
+
     /// <summary>For the questions about a danger, which are more: 15p together, before VAT.</summary>
     private const decimal DangerSharedPounds = 0.04m;
     private const decimal DangerLunaPounds = 0.11m;
@@ -75,6 +77,22 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, entrants, conversations, DangerSharedPounds, parallel: 3);
 
         var verdict = DangerRun.Judge(conversations, entrants, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
+        output.WriteLine(clients.Search.Report);
+        Assert.True(verdict.Failure is null, verdict.Failure);
+    }
+
+    /// <summary>Later questions that the first step calls off topic (#715). They are practice questions, so the report has them.</summary>
+    [PaidFact("evals-off-topic-paid")]
+    public async Task FollowUpsCalledOffTopic()
+    {
+        using var clients = new Clients();
+        var luna = clients.Entrants[1];
+        var questions = OffTopicRun.Load();
+
+        var (replies, pounds) = await OffTopicRun.AskAsync(luna.Ai, luna.Llm, questions, OffTopicPounds, luna.Search);
+
+        var verdict = OffTopicRun.Judge(questions, replies, pounds);
         output.WriteLine(string.Join('\n', verdict.Report));
         output.WriteLine(clients.Search.Report);
         Assert.True(verdict.Failure is null, verdict.Failure);
