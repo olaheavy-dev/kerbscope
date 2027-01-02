@@ -2,6 +2,16 @@ using Microsoft.Extensions.Configuration;
 
 namespace Kerbscope.Agents.Harness;
 
+/// <summary>Who finds and chooses the facts of an answer (#674).</summary>
+public enum ChooseFactsWith
+{
+    /// <summary>Our steps look things up, and the AI chooses among the results.</summary>
+    Steps,
+
+    /// <summary>On trial: one AI call reads every guide.</summary>
+    AllGuides
+}
+
 /// <summary>
 /// Server-owned runtime budgets and safety limits for the Kerbscope shared agent harness
 /// (following Module 11 Agent Harness Engineering).
@@ -18,6 +28,9 @@ public sealed class AgentHarnessOptions
 
     /// <summary>The AI that chooses the specialist also writes a follow-up out again, for the search of our guides (#673).</summary>
     public bool RewriteFollowUps { get; set; }
+
+    /// <summary>On trial (#674). Anything but the default is for a paid test only.</summary>
+    public ChooseFactsWith ChooseWith { get; set; } = ChooseFactsWith.Steps;
 
     public static AgentHarnessOptions BindFrom(IConfiguration configuration)
     {
@@ -53,6 +66,14 @@ public sealed class AgentHarnessOptions
         if (bool.TryParse(section[nameof(RewriteFollowUps)], out var rewrites))
         {
             options.RewriteFollowUps = rewrites;
+        }
+
+        if (section[nameof(ChooseWith)] is { Length: > 0 } way)
+        {
+            // A misspelt way would quietly be today's path, and then a trial would measure nothing.
+            options.ChooseWith = Enum.TryParse<ChooseFactsWith>(way, ignoreCase: true, out var chosen) && Enum.IsDefined(chosen)
+                ? chosen
+                : throw new InvalidOperationException($"AgentHarness:ChooseWith must be one of {string.Join(", ", Enum.GetNames<ChooseFactsWith>())}.");
         }
 
         return options;

@@ -2,6 +2,7 @@ using Kerbscope.Core.Interfaces;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Models;
@@ -30,7 +31,8 @@ public sealed partial class KerbscopeAgentHarness(
     LlmOptions? llmOptions = null,
     ILogger<KerbscopeAgentHarness>? logger = null,
     ILookupCount? lookups = null,
-    TimeProvider? timeProvider = null) : IKerbscopeAgentHarness
+    TimeProvider? timeProvider = null,
+    FactFinder? finder = null) : IKerbscopeAgentHarness
 {
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
@@ -543,16 +545,48 @@ public sealed partial class KerbscopeAgentHarness(
         // The one place that decides what the earlier question may do (#590). The AI can link the wrong one, so the default is
         // that the new question is answered alone. Only a question that names nothing at all gets the earlier fact as its answer.
         EarlierFact? earlierFact = null;
+
+        // On trial and switched off (#674): one AI finds the facts, in place of the steps below. Null leaves everything to them.
+        var mayFind = agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
+            ? !request.RecallQuestion
+            : agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId && request.CraInput?.SellerType == SellerType.Dealer;
+        var found = finder is not null && mayFind && dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message)
+            && effectiveSet.Contains("search_uk_knowledge")
+            ? await finder.FindAsync(
+                new(request, facts,
+                    MayShowRights: agent.Id == KerbscopeAgentCatalog.ConsumerRightsSpecialistId,
+                    MayLookUpCodes: effectiveSet.Contains("lookup_obd_code")),
+                person, aiCts.Token)
+            : null;
+        ct.ThrowIfCancellationRequested();
         var afterAFaultCode = CodesIn(request.Follows?.Question).Count > 0;
         var mayShowEarlier = request.Follows is not null && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId && !request.RecallQuestion
             && !ASubjectCameBetween(request);
         var namesNothing = mayShowEarlier && QuestionSubject.OnlyAsksAboutThat(request.Message, afterAFaultCode);
-        if (namesNothing)
+        if (found is not null)
+        {
+            earlierFact = found.Earlier;
+            foreach (var lookup in found.Lookups)
+            {
+                await AddReceiptAsync(lookup.Tool, lookup.Succeeded, lookup.Summary);
+            }
+
+            retrievedPassages.AddRange(found.Guides);
+            citations.AddRange(found.Guides.Select(guide => guide.Citation).Where(citation => citations.All(c => c.SectionRef != citation.SectionRef)));
+            if (found is { Shown: [], Earlier: null })
+            {
+                knowledgeSearchedWithoutHits = true;
+                // The AI never saw the law that this route may not show. Today the person is then asked who sold the car.
+                var law = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
+                onlyBuyerRightsSourcesMatched = law.Hits.Count > 0 && law.Hits.All(hit => SellerCheck.IsBuyerRightsSource(hit.SectionRef));
+            }
+        }
+        else if (namesNothing)
         {
             earlierFact = await FindEarlierFactAsync(request.Follows!, comesFirst: true);
         }
 
-        if (earlierFact is null && dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message))
+        if (found is null && earlierFact is null && dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message))
         {
             // A letter prints its sources, so it keeps to the person's own words.
             var written = isLetter ? null : request.SearchText;
@@ -585,11 +619,7 @@ public sealed partial class KerbscopeAgentHarness(
                 await AddReceiptAsync("lookup_obd_code", lookup.Found, sentence);
                 return lookup.Entry is not { } entry
                     ? null
-                    : new(earlier.Number, AnswerFacts.ObdCode, entry.Code, comesFirst, saysNoAnswer)
-                    {
-                        Code = new($"Fault code {entry.Code}", AnswerFacts.FromObd($"{entry.Description}.", codes[1..]).Text, entry.StandardSource),
-                        Sentence = AnswerFacts.FromObd(sentence, codes[1..]).Text
-                    };
+                    : EarlierFact.OfCode(earlier.Number, entry, codes[1..], comesFirst, saysNoAnswer);
             }
 
             if (rule is null || !CanInvokeTool("search_uk_knowledge", out _))
@@ -750,7 +780,12 @@ public sealed partial class KerbscopeAgentHarness(
         IReadOnlyList<AnswerFact> shown = sellerStatus == SellerStatus.Unclear ? []
             : checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts)
             : [.. sources.Take(1)];
-        if (earlierFact is { ComesFirst: true })
+        if (found is not null)
+        {
+            shown = found.Shown;
+            finalSummary = AnswerFacts.JoinRecorded("\n", earlierFact is { ComesFirst: true } ? earlierFact.Words : null, FactSelection.Join(shown));
+        }
+        else if (earlierFact is { ComesFirst: true })
         {
             // The question asks for none of the car's records. "Is it safe?" can still mean the car, so its warnings stay, under
             // the earlier fact, and there is nothing left to choose.
@@ -758,15 +793,16 @@ public sealed partial class KerbscopeAgentHarness(
             finalSummary = AnswerFacts.JoinRecorded("\n", earlierFact.Words, FactSelection.Join(shown));
         }
 
-        var synthesisMode = "deterministic-fallback";
-        string? modelId = null;
-        var verification = new AnswerVerificationResult(true, "deterministic-tool-summary");
+        var synthesisMode = found is null ? "deterministic-fallback" : "llm-anthropic";
+        var modelId = found?.ModelId;
+        var verification = new AnswerVerificationResult(true, found is null ? "deterministic-tool-summary" : "facts-selected");
 
         string? unusableReply = null;
 
         // A letter's text is fixed, so ordering adds nothing to it.
         AnswerFact[] offered = [.. checkedFacts, .. sources];
         if (chatClient is not null &&
+            found is null &&
             earlierFact is not { ComesFirst: true } &&
             dealerRemediesAllowed &&
             agent.Id != KerbscopeAgentCatalog.AdvocateLetterDrafterId &&
@@ -871,7 +907,7 @@ public sealed partial class KerbscopeAgentHarness(
         return AnswerFacts.JoinRecorded("\n", letterReady, shown);
     }
 
-    private static List<string> CodesIn(string? question) =>
+    internal static List<string> CodesIn(string? question) =>
         [.. ObdCodeRegex().Matches(question ?? string.Empty).Select(m => m.Value.ToUpperInvariant()).Distinct(StringComparer.Ordinal)];
 
     /// <summary>A question after the linked one that has a subject may be what "that" is about, whatever the AI linked (#590).</summary>

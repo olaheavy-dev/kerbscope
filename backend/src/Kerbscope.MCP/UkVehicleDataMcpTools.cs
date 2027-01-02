@@ -215,6 +215,10 @@ public sealed class UkVehicleDataMcpTools(
         return everyPart ? found with { Hits = [.. found.Hits.Select(WithEveryPart)] } : found;
     }
 
+    /// <summary>Every guide with every part, for an AI of ours that reads them all (#674). It is not a tool for other programs.</summary>
+    public IReadOnlyList<KnowledgeHitDto> AllGuides() =>
+        [.. knowledgeStore.Passages.Select(chunk => WithEveryPart(HitOf(chunk, 0, new(chunk.SectionRef, chunk.Title, chunk.CanonicalUrl, chunk.Licence), null)))];
+
     /// <summary>"Is it legal?" after "2 mm of tread and a lump": words about the tread alone would sound like an all clear.</summary>
     private KnowledgeHitDto WithEveryPart(KnowledgeHitDto hit) => hit with
     {
@@ -226,18 +230,11 @@ public sealed class UkVehicleDataMcpTools(
         var today = JevVerifiers.GetUkToday(timeProvider);
         // When only a word such as "missing" found a passage, those below it fit the question even less.
         var fitting = results.TakeWhile(r => query.Contains(r.Chunk.SectionRef, StringComparison.OrdinalIgnoreCase) || !ShortPart.IsOnlyAHappening(query, r.Chunk.ShortParts));
-        var hits = fitting.Select(r => new KnowledgeHitDto(
-            r.Chunk.SectionRef,
-            r.Chunk.Collection.ToString(),
-            r.Chunk.Title,
-            r.Chunk.Content,
-            r.Score,
-            r.Citation,
-            PassageWords.For(query, r.Chunk.ShortParts, today),
-            r.Chunk.Where,
-            r.Chunk.SearchText,
-            r.Chunk.ShortParts)).ToList();
+        var hits = fitting.Select(r => HitOf(r.Chunk, r.Score, r.Citation, PassageWords.For(query, r.Chunk.ShortParts, today))).ToList();
 
         return new KnowledgeSearchToolResult(query.Trim(), hits, null);
     }
+
+    private static KnowledgeHitDto HitOf(RagDocumentChunk chunk, double score, RagCitation citation, IReadOnlyList<PassageWords>? words) => new(
+        chunk.SectionRef, chunk.Collection.ToString(), chunk.Title, chunk.Content, score, citation, words, chunk.Where, chunk.SearchText, chunk.ShortParts);
 }

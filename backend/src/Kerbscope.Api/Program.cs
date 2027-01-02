@@ -2,6 +2,7 @@ using Kerbscope.Api;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
@@ -284,6 +285,15 @@ if (llmOptions.IsAnthropicConfigured)
         sp.GetRequiredService<ILogger<MeteredChatClient>>(),
         sp.GetRequiredService<IPaidQuestionCount>(),
         sp.GetService<AiCallRecords>()));
+    if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
+    {
+        builder.Services.AddScoped(sp => FactFinder.For(
+            harnessOptions.ChooseWith,
+            sp.GetRequiredService<IChatClient>(),
+            sp.GetRequiredService<UkVehicleDataMcpTools>(),
+            llmOptions,
+            sp.GetRequiredService<ILoggerFactory>())!);
+    }
 }
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbscopeAgentHarness>();

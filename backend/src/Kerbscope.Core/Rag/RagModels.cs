@@ -82,6 +82,9 @@ public interface IRagKnowledgeStore
 {
     int ChunkCount { get; }
 
+    /// <summary>Every passage, for the AI that reads them all (#674).</summary>
+    IReadOnlyList<RagDocumentChunk> Passages => [];
+
     Task<IReadOnlyList<RagSearchHit>> SearchAsync(
         RagSearchRequest request,
         CancellationToken ct = default);

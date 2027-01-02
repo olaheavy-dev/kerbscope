@@ -1,0 +1,318 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Kerbscope.Agents.Finding;
+using Kerbscope.Agents.Harness;
+using Kerbscope.Agents.Llm;
+using Kerbscope.Agents.Orchestrators;
+using Kerbscope.Agents.SpecialistAgents;
+using Kerbscope.Core.Models;
+using Kerbscope.Infrastructure.GovUk;
+using Kerbscope.Infrastructure.Providers;
+using Kerbscope.Infrastructure.Rag;
+using Kerbscope.MCP;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+
+namespace Kerbscope.UnitTests;
+
+/// <summary>
+/// One AI chooses among everything that we have (#674). Its replies are made up here, so these tests say what our code does
+/// with a choice, and not how good the choice is.
+/// </summary>
+public sealed class FactFinderTests
+{
+    private const string Lump = "There is a lump in my tyre from a pothole";
+    private const string Tyres = "MOT 5.2.3";
+
+    [Fact]
+    public async Task AFollowUp_ShowsTheChosenGuide_WithEveryPart()
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1));
+
+        var result = await chat.AskAsync("would it fail on that", [Lump]);
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal(["source.1"], result.FactIds);
+        var guide = Assert.Single(result.Guides);
+        Assert.Equal(Tyres, guide.Citation.SectionRef);
+        Assert.Equal(chat.Data.AllGuides().Single(g => g.SectionRef == Tyres).ShortWords, guide.Words);
+        Assert.Equal([Tyres], result.Citations.Select(c => c.SectionRef));
+        Assert.Contains(result.ToolReceipts, receipt => receipt is { ToolName: "search_uk_knowledge", Succeeded: true });
+    }
+
+    [Theory]
+    [InlineData("answered", false)]
+    [InlineData("related", true)]
+    public async Task ACodeOfAnEarlierQuestion_ComesFirst_AndSaysWhenItIsNoAnswer(string outcome, bool saysNoAnswer)
+    {
+        var result = await new Chat(_ => Reply(["code.P0420"], 1, outcome)).AskAsync("is that safe to drive", ["what is P0420"]);
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal(("P0420", true, saysNoAnswer), (result.Earlier!.Names, result.Earlier.ComesFirst, result.Earlier.SaysNoAnswer));
+        Assert.Contains(EarlierFact.Label, result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACodeAtTheEndOfALongEarlierQuestion_IsFound_UnderItsOwnNumber()
+    {
+        var chat = new Chat(_ => Reply(["code.P0420"], 1));
+
+        var result = await chat.AskAsync("is that bad", [string.Concat(Enumerable.Repeat("I drove it for a while and then ", 9)) + "it said P0420"]);
+
+        Assert.Equal(("P0420", 1), (result.Earlier?.Names, result.Earlier?.Number));
+    }
+
+    [Fact]
+    public async Task ACodeOfAnotherCar_IsNotThere()
+    {
+        var chat = new Chat(_ => Reply(["code.P0420"]));
+
+        var result = await chat.AskAsync(new AgentRunRequest("is that bad", "YP17 KRI", History: [new EarlierQuestion("what is P0420", RegistrationNumber: "LD21 VWI")]));
+
+        Assert.DoesNotContain("P0420", chat.Ai.Sent, StringComparison.Ordinal);
+        Assert.Null(result.Earlier);
+    }
+
+    /// <summary>Whatever the AI says, it can hide no warning and no code that the person typed.</summary>
+    [Theory]
+    [InlineData("""{"facts":[],"about":0,"outcome":"no_source"}""")]
+    [InlineData("""{"facts":[],"about":0,"outcome":"unclear"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":0,"outcome":"answered"}""")]
+    [InlineData("""{"facts":["vehicle.identity"],"about":0,"outcome":"related"}""")]
+    public async Task WarningsAndATypedCode_AlwaysShow(string reply)
+    {
+        var result = await new Chat(_ => reply).AskAsync("is P0420 bad", car: "MK15 CLI");
+
+        Assert.Subset(result.FactIds.ToHashSet(), new HashSet<string> { AnswerFacts.ObdCode, AnswerFacts.VehicleMileage, AnswerFacts.MotDefects });
+    }
+
+    [Fact]
+    public async Task BuyerRightsLaw_NeverReachesTheAi_UntilADealerIsNamed()
+    {
+        var (cars, dealer) = (new Chat(_ => "{}"), new Chat(_ => "{}") { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId });
+
+        await cars.AskAsync("the clutch went");
+        await dealer.AskAsync(new AgentRunRequest("the clutch went", CraInput:
+            new CraCheckInput(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, PaymentMethod.PcpFinance)));
+
+        Assert.DoesNotMatch(@"(?m)^guide\.\d+: (CRA|CCA|CCR|PLAYBOOK-01)", cars.Ai.Sent);
+        Assert.Matches(@"(?m)^guide\.\d+: CRA ", dealer.Ai.Sent);
+    }
+
+    [Theory]
+    [InlineData("can I give it back to the dealer and get a refund", "purchase date")]
+    [InlineData("how do I paint a fence", "No matching source")]
+    public async Task WithNoSource_TodaysReplyStandsIn(string question, string says)
+    {
+        var result = await new Chat(_ => Reply([], outcome: "no_source")).AskAsync(question);
+
+        Assert.Equal(AgentRunStatuses.EvidenceUnavailable, result.Status);
+        Assert.Contains(says, result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OfManyGuides_TheFirstTwoShow()
+    {
+        string[] chosen = [];
+        var chat = new Chat(sent =>
+        {
+            chosen = [.. Regex.Matches(sent, @"(?m)^(guide\.\d+): (MOT \d\S+) ").Select(m => m.Groups[2].Value).Take(3).Reverse()];
+            return Reply([.. chosen.Select(section => IdOf(sent, section))]);
+        });
+
+        var result = await chat.AskAsync("what fails an MOT");
+
+        Assert.Equal(3, chosen.Length);
+        Assert.Equal(chosen[..2], result.Guides.Select(guide => guide.Citation.SectionRef));
+    }
+
+    /// <summary>The same answer as with the trial switched off, lookups included.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("no JSON")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"facts":"guide.1","about":0,"outcome":"answered"}""")]
+    [InlineData("""{"facts":[1],"about":0,"outcome":"answered"}""")]
+    [InlineData("""{"facts":["guide.99"],"about":0,"outcome":"answered"}""")]
+    [InlineData("""{"facts":["guide.1","CRA s.20"],"about":0,"outcome":"answered"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":2,"outcome":"answered"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":-1,"outcome":"answered"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":1.5,"outcome":"answered"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":0,"outcome":"sure"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":0,"outcome":"no_source"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":0,"outcome":"unclear"}""")]
+    [InlineData("""{"facts":[],"about":0,"outcome":"answered"}""")]
+    [InlineData("""{"facts":[],"about":0,"outcome":"related"}""")]
+    [InlineData("""{"facts":["\ud800"],"about":0,"outcome":"answered"}""")]
+    [InlineData("THROWS")]
+    [InlineData("SLOW")]
+    public async Task APlainFault_StillShowsTodaysAnswer(string reply)
+    {
+        var (trial, today) = (new Chat(_ => reply), new Chat(null));
+
+        var result = await trial.AskAsync("would it fail on that", [Lump], "LD21 VWI");
+        var expected = await today.AskAsync("would it fail on that", [Lump], "LD21 VWI");
+
+        Assert.NotEmpty(trial.Ai.Sent);
+        Assert.Equal(Comparable(expected), Comparable(result));
+    }
+
+    [Fact]
+    public async Task EachLookup_NeedsItsOwnPermission()
+    {
+        var (noGuides, noCodes) = (
+            new Chat(_ => "{}", new McpOptions { AllowedTools = ["lookup_obd_code"] }),
+            new Chat(_ => "{}", new McpOptions { AllowedTools = ["search_uk_knowledge"] }));
+
+        await noGuides.AskAsync("is that bad", ["what is P0420"]);
+        await noCodes.AskAsync("is that bad", ["what is P0420"]);
+
+        Assert.Empty(noGuides.Ai.Sent);
+        Assert.Contains("guide.1: ", noCodes.Ai.Sent, StringComparison.Ordinal);
+        Assert.DoesNotContain("code.P0420", noCodes.Ai.Sent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARecallQuestion_KeepsItsOwnPath()
+    {
+        var chat = new Chat(_ => "{}");
+
+        await chat.AskAsync(new AgentRunRequest("any recalls", "YP17 KRI", RecallQuestion: true));
+
+        Assert.Empty(chat.Ai.Sent);
+    }
+
+    [Theory]
+    [InlineData("nonsense YP17 KRI")]
+    [InlineData("""{"facts":["YP17 KRI"],"about":0,"outcome":"answered"}""")]
+    public async Task NoPlate_ReachesTheAiOrTheLog(string reply)
+    {
+        var chat = new Chat(_ => reply);
+
+        await chat.AskAsync("does YP17KRI fail on that", ["my yp17 kri has a lump"], "YP17 KRI");
+
+        Assert.Contains("[registration]", chat.Ai.Sent, StringComparison.Ordinal);
+        Assert.DoesNotMatch("(?i)yp17 ?kri", chat.Ai.Sent);
+        Assert.NotEmpty(chat.Log);
+        Assert.All(chat.Log, line => Assert.DoesNotMatch("(?i)yp17 ?kri", line));
+    }
+
+    [Theory]
+    [InlineData(null, ChooseFactsWith.Steps)]
+    [InlineData("", ChooseFactsWith.Steps)]
+    [InlineData("steps", ChooseFactsWith.Steps)]
+    [InlineData("AllGuides", ChooseFactsWith.AllGuides)]
+    public void TheSwitch_IsOffUnlessItIsSet(string? value, ChooseFactsWith way) => Assert.Equal(way, With(value).ChooseWith);
+
+    [Theory]
+    [InlineData("All")]
+    [InlineData("77")]
+    public void AWayThatDoesNotExist_StopsTheStart(string value) => Assert.Throws<InvalidOperationException>(() => With(value));
+
+    private static AgentHarnessOptions With(string? value) => AgentHarnessOptions.BindFrom(new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["AgentHarness:ChooseWith"] = value }).Build());
+
+    private static string Reply(string[] facts, int about = 0, string outcome = "answered") => JsonSerializer.Serialize(new { facts, about, outcome });
+
+    private static string IdOf(string sent, string section) => Regex.Match(sent, $@"(?m)^(guide\.\d+): {Regex.Escape(section)} ").Groups[1].Value;
+
+    private static string Comparable(AgentRunResult result) => JsonSerializer.Serialize(new
+    {
+        result.Status, result.Summary, result.FactIds, result.Guides, result.Earlier, result.GoesOnFrom, result.Citations, result.Card,
+        result.SynthesisMode, Receipts = result.ToolReceipts.Select(receipt => (receipt.ToolName, receipt.Succeeded, receipt.Summary).ToString())
+    });
+
+    /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
+    private sealed class Chat
+    {
+        private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
+
+        public Chat(Func<string, string>? reply, McpOptions? allowed = null)
+        {
+            Ai = new(this, reply);
+            var clock = new FixedClock();
+            var cars = new MockVehicleDataProvider(clock);
+            var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions(), new DvlaVesOptions(), new DvsaMotOptions());
+            Data = new(cars, cars, dvla, dvsa, new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")), clock);
+            var harness = new KerbscopeAgentHarness(
+                limits, allowed ?? new McpOptions(), Data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
+                [new LoggingAgentRunObserver(new Logger<LoggingAgentRunObserver>(Log))], Ai, logger: new Logger<KerbscopeAgentHarness>(Log), timeProvider: clock,
+                finder: reply is null ? null : new GuideReader(Ai, Data, new LlmOptions(), new Logger<GuideReader>(Log)) { MostTime = TimeSpan.FromMilliseconds(500) });
+            _orchestrator = new(multi, new SpecialistChooser(multi, limits, Ai, logger: new Logger<SpecialistChooser>(Log)), harness);
+        }
+
+        public string Specialist { get; init; } = KerbscopeAgentCatalog.MotHistoryAnalystId;
+
+        public UkVehicleDataMcpTools Data { get; }
+
+        public StandIn Ai { get; }
+
+        public List<string> Log { get; } = [];
+
+        public Task<AgentRunResult> AskAsync(string question, string[]? earlier = null, string? car = null) =>
+            AskAsync(new AgentRunRequest(question, car, History: earlier?.Select(said => new EarlierQuestion(said, RegistrationNumber: car)).ToArray()));
+
+        public Task<AgentRunResult> AskAsync(AgentRunRequest request) => _orchestrator.RunAsync(request);
+    }
+
+    private sealed class StandIn(Chat chat, Func<string, string>? reply) : IChatClient
+    {
+        /// <summary>All that the AI on trial got.</summary>
+        public string Sent { get; private set; } = string.Empty;
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            var asksFor = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties");
+            await Task.Yield();
+            if (asksFor.TryGetProperty("specialist", out _))
+            {
+                yield return new(ChatRole.Assistant, $$"""{"follows":"none","specialist":"{{chat.Specialist}}"}""");
+                yield break;
+            }
+
+            if (!asksFor.TryGetProperty("outcome", out _))
+            {
+                yield return new(ChatRole.Assistant, """{"facts":["source.1"]}""");
+                yield break;
+            }
+
+            Sent = string.Join('\n', messages.Select(m => m.Text).Prepend(options.Instructions));
+            var said = reply!(Sent);
+            if (said == "SLOW")
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            yield return said == "THROWS" ? throw new HttpRequestException("529") : new(ChatRole.Assistant, said);
+        }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+    }
+
+    private sealed class Logger<T>(List<string> lines) : ILogger<T>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            lines.Add($"{formatter(state, exception)} {exception}");
+    }
+}

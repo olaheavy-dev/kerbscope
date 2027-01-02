@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Kerbscope.MCP;
 
 namespace Kerbscope.Agents.Harness;
 
@@ -23,6 +24,14 @@ public sealed record EarlierFact(int Number, string FactId, string Names, bool C
     public const string NoAnswer = "Kerbscope could not find a checked answer to your new question.";
 
     public EarlierCode? Code { get; init; }
+
+    /// <param name="notChecked">The other codes of that question, which the answer names as not checked.</param>
+    internal static EarlierFact OfCode(int number, ObdCodeEntry entry, IReadOnlyList<string> notChecked, bool comesFirst, bool saysNoAnswer) =>
+        new(number, AnswerFacts.ObdCode, entry.Code, comesFirst, saysNoAnswer)
+        {
+            Code = new($"Fault code {entry.Code}", AnswerFacts.FromObd($"{entry.Description}.", notChecked).Text, entry.StandardSource),
+            Sentence = AnswerFacts.FromObd($"OBD {entry.Code} ({entry.StandardSource}): {entry.Description}.", notChecked).Text
+        };
 
     public GuidePassage? Guide { get; init; }
 
