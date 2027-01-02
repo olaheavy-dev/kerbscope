@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Kerbscope.Agents.Llm;
+using Kerbscope.Core.Interfaces;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -47,6 +48,39 @@ public sealed class MeteredEmbeddingGeneratorTests
         Assert.Empty(service.Requests);
     }
 
+    /// <summary>A search that was given up ends late, after the chat's own call has the place (#671).</summary>
+    [Fact]
+    public async Task ACallThatIsNotMade_LeavesThePlaceOfAnotherOne()
+    {
+        using var service = new Service { LimitPounds = 5 * Token };
+        await service.AskAsync("12345");
+
+        await Assert.ThrowsAsync<AiLimitReachedException>(() => service.AskAsync("12345"));
+
+        Assert.Equal((1, 1), (service.Requests.Count, service.Person.Counted));
+    }
+
+    [Fact]
+    public async Task TheAnswerDoesNotWaitForTheCount()
+    {
+        var store = new NeverSettles();
+        using var service = new Service(store);
+
+        await service.AskAsync("can i return it").WaitAsync(TimeSpan.FromSeconds(1));
+
+        Assert.True(store.IsAsked);
+    }
+
+    [Fact]
+    public async Task ALostConnection_KeepsTheMostThatItCanCost()
+    {
+        using var service = new Service { IsLost = true };
+
+        await Assert.ThrowsAnyAsync<Exception>(() => service.AskAsync("12345678"));
+
+        Assert.Equal(new(8 * Token, 0m), await service.Store.ReadAsync(Today));
+    }
+
     [Fact]
     public async Task OneQuestionWithMoreCalls_CountsOnceForTheVisitor()
     {
@@ -88,17 +122,17 @@ public sealed class MeteredEmbeddingGeneratorTests
     private sealed class Visitor : IPaidQuestionCount
     {
         public int Most { get; set; } = 1;
-        public int Counted { get; private set; }
-        public bool IsCounted => Counted > 0;
+        public int Counted => Math.Min(_calls, 1);
+        private int _calls;
+
         public bool TryCount()
         {
-            if (IsCounted) return true;
             if (Most == 0) return false;
-            Counted++;
+            _calls++;
             return true;
         }
 
-        public void Uncount() => Counted--;
+        public void Uncount() => _calls--;
     }
 
     private sealed class Clock : TimeProvider
@@ -106,14 +140,31 @@ public sealed class MeteredEmbeddingGeneratorTests
         public override DateTimeOffset GetUtcNow() => new(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
     }
 
-    private sealed class Service : HttpMessageHandler
+    private sealed class NeverSettles : IAiSpendStore
+    {
+        public bool IsAsked { get; private set; }
+
+        public Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default) => Task.FromResult(true);
+
+        public async Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default)
+        {
+            IsAsked = true;
+            await Task.Delay(Timeout.Infinite, ct);
+            return new(0m, 0m);
+        }
+
+        public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => Task.FromResult(new AiSpend(0m, 0m));
+    }
+
+    private sealed class Service(IAiSpendStore? store = null) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
-        public InMemoryAiSpendStore Store { get; } = new();
+        public IAiSpendStore Store { get; } = store ?? new InMemoryAiSpendStore();
         public Visitor Person { get; } = new();
         public decimal LimitPounds { get; init; } = 1m;
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
         public bool IsSilent { get; init; }
+        public bool IsLost { get; init; }
         public bool HasUsage { get; init; } = true;
 
         public async Task AskAsync(string question, CancellationToken ct = default)
@@ -130,6 +181,7 @@ public sealed class MeteredEmbeddingGeneratorTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            if (IsLost) throw new HttpRequestException("The connection was lost.");
             if (IsSilent) await Task.Delay(Timeout.Infinite, cancellationToken);
             var vector = Convert.ToBase64String(new byte[EmbeddingOptions.Numbers * sizeof(float)]);
             var usage = HasUsage ? ""","usage":{"prompt_tokens":5,"total_tokens":5}""" : string.Empty;

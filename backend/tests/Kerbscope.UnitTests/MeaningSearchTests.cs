@@ -65,6 +65,59 @@ public sealed class MeaningSearchTests
         Assert.Empty(site.Log.Lines);
     }
 
+    /// <summary>Both are as alike, so the section decides, and the same question always gets the same answer.</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task EquallyAlike_GoesByTheSection()
+    {
+        await using var site = await Site.MakeAsync();
+        string[] sections = ["UK-WRITEOFF-CAT", "UK-VED-V149", "PLAYBOOK-01"];
+        var asked = new float[RagTables.Numbers];
+        foreach (var section in sections) asked[Place(section)] = 1f;
+        site.Asked = asked;
+
+        Assert.Equal(["PLAYBOOK-01", "UK-VED-V149"], Sections(await site.AskAsync(Question)));
+    }
+
+    /// <summary>A later step adds pages and Acts, which this release does not have in its files.</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task APassageThatIsNotFromOurFiles_ChangesNothing()
+    {
+        await using var site = await Site.MakeAsync();
+        await site.RunAsync("""
+            INSERT INTO rag_sources (source_id, collection, kind, address, licence, state, check_every_days, live_generation)
+                VALUES ('page', 'MotManual', 'GovUkPage', 'a', 'OGL-3.0', 'Watched', 1, 1);
+            INSERT INTO rag_document_versions (version_id, source_id, content, content_hash, fetched_at)
+                VALUES ('00000000-0000-0000-0000-000000000001', 'page', 'c', 'h', now());
+            INSERT INTO rag_chunks (chunk_id, source_id, generation, version_id, collection, section_ref, title, content, search_text, canonical_url,
+                effective_date, content_hash, review_state, embedding_model, embedding, ingested_at)
+            SELECT gen_random_uuid(), 'page', 1, '00000000-0000-0000-0000-000000000001', collection, 'MOT 9.9.9', title, content, search_text, canonical_url,
+                effective_date, content_hash, review_state, embedding_model, embedding, ingested_at FROM rag_chunks LIMIT 1
+            """);
+
+        Assert.Equal(["UK-VED-V149"], Sections(await site.AskAsync(Question)));
+        Assert.Empty(site.Log.Lines);
+    }
+
+    [Fact]
+    public async Task ABlankQuestion_AsksNobody()
+    {
+        await using var site = new Site("Host=127.0.0.1;Port=1");
+
+        Assert.Empty(await site.AskAsync(" "));
+        Assert.Empty(site.Texts);
+    }
+
+    [Fact]
+    public async Task TheLimitIsTheOneOfTheTimeBudget()
+    {
+        await using var site = new Site("Host=127.0.0.1;Port=1") { OpenAi = "fails" };
+        var clock = new Timers();
+
+        await site.Search(clock).SearchAsync(Question, Question, 2, CancellationToken.None);
+
+        Assert.Equal([TimeSpan.FromMilliseconds(800)], clock.Asked);
+    }
+
     /// <summary>So a release whose job has not run yet never loses a passage.</summary>
     [DatabaseAccessTests.DatabaseTheory]
     [InlineData("UPDATE rag_chunks SET content_hash = 'older' WHERE section_ref = 'MOT 5.2.3'")]
@@ -103,6 +156,13 @@ public sealed class MeaningSearchTests
 
         // Npgsql alone could wait 2 seconds more for the database to stop.
         Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0.7, 1.9);
+
+        // The query that nobody waits for is stopped too, or a busy database would use up the connections.
+        for (var i = 0; i < 50 && await WaitingAsync() > 0; i++) await Task.Delay(100);
+        Assert.Equal(0, await WaitingAsync());
+
+        Task<int> WaitingAsync() => other.Database
+            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE relation = 'rag_chunks'::regclass AND NOT granted").SingleAsync();
     }
 
     [Fact]
@@ -118,6 +178,8 @@ public sealed class MeaningSearchTests
     [InlineData("waits")]
     [InlineData("ignores the token")]
     [InlineData("zeros")]
+    [InlineData("almost zeros")]
+    [InlineData("no numbers")]
     [InlineData("nothing")]
     public async Task OpenAiThatDoesNotAnswer_MeansTodaysSearch(string how)
     {
@@ -201,8 +263,8 @@ public sealed class MeaningSearchTests
             return site;
         }
 
-        public MeaningSearch Search() =>
-            new(Passages, this, _live ??= new LivePassages(connection, Model, Commands), TimeProvider.System, Log);
+        public MeaningSearch Search(TimeProvider? clock = null) =>
+            new(Passages, this, _live ??= new LivePassages(connection, Model, Commands), clock ?? TimeProvider.System, Log);
 
         public Task<IReadOnlyList<RagSearchHit>> AskAsync(string question, CancellationToken ct = default) =>
             Search().SearchAsync(question, question, 2, ct);
@@ -230,6 +292,8 @@ public sealed class MeaningSearchTests
                 case "waits": await Task.Delay(Timeout.Infinite, cancellationToken); break;
                 case "ignores the token": await Task.Delay(TimeSpan.FromSeconds(3), CancellationToken.None); break;
                 case "zeros": return [new Embedding<float>(new float[RagTables.Numbers])];
+                case "almost zeros": return [new Embedding<float>(Enumerable.Repeat(1e-30f, RagTables.Numbers).ToArray())];
+                case "no numbers": return [new Embedding<float>(Enumerable.Repeat(float.NaN, RagTables.Numbers).ToArray())];
                 case "nothing": return [];
             }
 
@@ -261,6 +325,17 @@ public sealed class MeaningSearchTests
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
             Lines.Add($"{formatter(state, exception)} {exception}");
+    }
+
+    private sealed class Timers : TimeProvider
+    {
+        public List<TimeSpan> Asked { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Asked.Add(dueTime);
+            return base.CreateTimer(callback, state, dueTime, period);
+        }
     }
 
     private sealed class Counter : DbCommandInterceptor

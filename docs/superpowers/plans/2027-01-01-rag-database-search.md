@@ -77,7 +77,7 @@ The rule above was written when meaning alone stood at 92, so it asks for 95. Ag
 
 `MeteredEmbeddingGenerator` sets the most that the call can cost aside in `AiDailyLimit`, calls, and settles with the count that OpenAI gives. A call that ended with no count keeps the most.
 
-It also counts the visitor's question with `IPaidQuestionCount`, as `MeteredChatClient` does. That counts once for each request, so nobody pays twice. It is needed because a topic button can skip the AI calls. When the visitor's questions or the £1 are used up, no vector is asked for.
+It also counts the visitor's question with `IPaidQuestionCount`, as `MeteredChatClient` does. That counts once for each request, so nobody pays twice. A search that was given up can end after the chat's own call has begun, so the place goes back only when no call of the question needs it. It is needed because a topic button can skip the AI calls. When the visitor's questions or the £1 are used up, no vector is asked for.
 
 ## The switch
 
@@ -99,7 +99,7 @@ It also counts the visitor's question with `IPaidQuestionCount`, as `MeteredChat
 | The generator never sees a plate: YP17 KRI, and an old plate with no general shape that belongs to the open car | Test through the chat |
 | A person's question is never in a table or a log | Test on a real database, and of the log |
 | The person leaves: the work stops and nothing falls back | Unit test |
-| Letters, the lookup by section, the earlier question, the endpoint and the tool for other programs never ask for a vector | `GuideSearchRouteTests`. The endpoint uses `IRagKnowledgeStore`, which cannot reach OpenAI |
+| Letters, the lookup by section, the earlier question, the endpoint and the tool for other programs never ask for a vector | `GuideSearchRouteTests`, and `EarlierFactTests` for the earlier question. The endpoint uses `IRagKnowledgeStore`, which cannot reach OpenAI |
 | One command for each search | As the other query tests |
 
 One question of the 112 is only 0.00006 from the cut-off, so a live vector can give another result there than the saved one.

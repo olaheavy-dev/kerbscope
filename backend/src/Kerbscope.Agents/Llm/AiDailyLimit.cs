@@ -53,7 +53,6 @@ public sealed class AiDailyLimit(
     /// <exception cref="AiLimitReachedException">There is no room for this call.</exception>
     public async Task<AiHold> HoldAsync(decimal pounds, IPaidQuestionCount? visitorCount, CancellationToken ct)
     {
-        var wasCounted = visitorCount?.IsCounted ?? false;
         if (visitorCount?.TryCount() == false)
         {
             throw new AiLimitReachedException(AiStop.Visitor);
@@ -68,7 +67,7 @@ public sealed class AiDailyLimit(
         }
         finally
         {
-            if (!isHeld && !wasCounted)
+            if (!isHeld)
             {
                 visitorCount?.Uncount();
             }

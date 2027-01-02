@@ -269,27 +269,33 @@ internal static class VisitorCode
 /// <summary>One request's place among the visitor's questions with the paid AI.</summary>
 internal sealed class VisitorPaidQuestion(IHttpContextAccessor requests, VisitorDays days) : IPaidQuestionCount
 {
+    private readonly Lock _lock = new();
     private int[]? _counted;
-
-    public bool IsCounted => _counted is not null;
+    private int _calls;
 
     public bool TryCount()
     {
-        // Outside a request there is no visitor to count.
-        if (IsCounted || requests.HttpContext is not { } context)
+        lock (_lock)
         {
+            if (_counted is null)
+            {
+                // Outside a request there is no visitor to count.
+                if (requests.HttpContext is not { } context) return true;
+                _counted = days.TryCountAiQuestion(VisitorCode.KeyOf(context));
+                if (_counted is null) return false;
+            }
+
+            _calls++;
             return true;
         }
-
-        _counted = days.TryCountAiQuestion(VisitorCode.KeyOf(context));
-        return IsCounted;
     }
 
     public void Uncount()
     {
-        if (_counted is { } counted)
+        lock (_lock)
         {
-            days.UncountAiQuestion(counted);
+            if (_counted is null || --_calls > 0) return;
+            days.UncountAiQuestion(_counted);
             _counted = null;
         }
     }

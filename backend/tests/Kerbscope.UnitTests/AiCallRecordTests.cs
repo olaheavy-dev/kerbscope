@@ -89,8 +89,6 @@ public sealed class AiCallRecordTests : IDisposable
 
     private sealed class Visitor(bool hasRoom) : IPaidQuestionCount
     {
-        public bool IsCounted => false;
-
         public bool TryCount() => hasRoom;
 
         public void Uncount()

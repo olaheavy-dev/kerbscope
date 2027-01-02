@@ -46,8 +46,11 @@ public sealed class MeaningSearch(
         async Task<IReadOnlyList<LivePassage>> FindAsync(CancellationToken token)
         {
             var vector = (await embeddings.GenerateAsync([withoutPlate], cancellationToken: token)).Single().Vector;
-            // Only zeros have no direction, and every passage would then seem not to fit.
-            if (!vector.Span.ContainsAnyExcept(0f)) throw new InvalidDataException("The vector is empty.");
+            // OpenAI's vectors have length 1. One of almost no length has no direction, and the database can then call every
+            // passage a perfect match, or none.
+            var squares = 0d;
+            foreach (var number in vector.Span) squares += (double)number * number;
+            if (!(squares > 0.01)) throw new InvalidDataException("The vector has no direction.");
             step = "the database";
             return await live.ReadAsync(vector, today.ChunkCount + 1, token);
         }
