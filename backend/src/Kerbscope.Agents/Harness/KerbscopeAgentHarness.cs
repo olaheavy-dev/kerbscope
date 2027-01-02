@@ -273,12 +273,14 @@ public sealed partial class KerbscopeAgentHarness(
 
         // A typed question about a price or a right can still be one that our guides answer (#674). So with the finder on, it is
         // looked up first. What was found does not answer a right, so the person is still asked for the details then.
-        var isUnsure = handoff.ReasonCode == Orchestrators.SpecialistChooser.UnsureReasonCode;
+        var isUnsure = Orchestrators.SpecialistChooser.IsUnsure(handoff.ReasonCode);
+        var isOffTopic = handoff.ReasonCode == Orchestrators.SpecialistChooser.OffTopicFollowUpReasonCode;
         (string Message, string Reason)? asksForDetails = agent.Id switch
         {
             KerbscopeAgentCatalog.MechanicQuoteAuditorId when request.QuoteItems is null or { Count: 0 } => (Message: MissingQuoteItemsMessage, Reason: "missing-quote-items"),
             KerbscopeAgentCatalog.ConsumerRightsSpecialistId when request.CraInput is null => (Message: MissingRightsDetailsMessage, Reason: "missing-cra-input"),
-            // Nobody knows yet what the question is about. The page asks for a topic when our guides have nothing.
+            // Nobody knows yet what the question is about. When our guides have nothing, the page asks for a topic, or says that we cannot help.
+            _ when isOffTopic => (Message: Orchestrators.KerbscopeMultiAgentOrchestrator.OffTopicReply, Reason: NothingFoundReason),
             _ when isUnsure => (Message: Orchestrators.KerbscopeMultiAgentOrchestrator.TopicQuestion, Reason: NothingFoundReason),
             _ => null
         };
@@ -404,7 +406,10 @@ public sealed partial class KerbscopeAgentHarness(
         }
 
         // 3c. Vehicle DVLA lookup + required JEV mileage/ULEZ verification for MOT History Analyst
-        if (!string.IsNullOrWhiteSpace(request.RegistrationNumber) &&
+        // A question that the first step calls off topic is looked up in our guides alone. It uses no car check of the visitor, and the
+        // AI cannot answer it with a fact of the open car.
+        if (!isOffTopic &&
+            !string.IsNullOrWhiteSpace(request.RegistrationNumber) &&
             (agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId ||
              agent.Id == KerbscopeAgentCatalog.AdvocateLetterDrafterId))
         {

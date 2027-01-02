@@ -101,9 +101,15 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         CancellationToken ct)
     {
         var result = await harness.RunAsync(agent, handoff, request, onEvent, ct);
+        // The events of the stream have the id of the run.
+        if (handoff.ReasonCode == SpecialistChooser.OffTopicFollowUpReasonCode && result.Status != AgentRunStatuses.Completed)
+        {
+            // The question is probably not about a car, so no limit or fault of ours is worth a word.
+            return ReplyInOurOwnWords(RoutingChoiceKind.OffTopic) with { RunId = result.RunId, Found = result.Found };
+        }
+
         if (handoff.ReasonCode == SpecialistChooser.UnsureReasonCode && result.VerificationReasonCode == KerbscopeAgentHarness.NothingFoundReason)
         {
-            // The events of the stream have this id.
             return AskForTopic() with { RunId = result.RunId, Found = result.Found };
         }
 

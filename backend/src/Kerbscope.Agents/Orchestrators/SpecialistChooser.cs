@@ -28,7 +28,7 @@ public enum RoutingChoiceKind
 
 /// <param name="Decision">
 /// Set for <see cref="RoutingChoiceKind.Specialist"/>. With <see cref="RoutingChoiceKind.AskPerson"/> it says who looks in our guides
-/// first (#674), and the person is asked only when nothing is found.
+/// first (#674), and the person is asked only when nothing is found. The same with <see cref="RoutingChoiceKind.OffTopic"/> (#715).
 /// </param>
 public sealed record RoutingChoice(RoutingChoiceKind Kind, AgentRoutingDecision? Decision = null);
 
@@ -153,6 +153,15 @@ public sealed class SpecialistChooser(
     /// <summary>The AI did not know who should answer, so our guides are looked at before the person is asked (#674).</summary>
     public const string UnsureReasonCode = "ai-unsure";
 
+    /// <summary>
+    /// The AI called a later question of a chat off topic. What it is about can stand in the earlier ones, so our guides are looked at
+    /// before the person hears that we cannot help (#715).
+    /// </summary>
+    public const string OffTopicFollowUpReasonCode = "ai-off-topic-follow-up";
+
+    /// <summary>The first step could not say that the question is about a used car.</summary>
+    internal static bool IsUnsure(string reasonCode) => reasonCode is UnsureReasonCode or OffTopicFollowUpReasonCode;
+
     public async Task<RoutingChoice> ChooseAsync(AgentRunRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -196,7 +205,9 @@ public sealed class SpecialistChooser(
             null or UnclearId => harnessOptions.ChooseWith == ChooseFactsWith.FoundGuides
                 ? HandOffTo(KerbscopeAgentCatalog.MotHistoryAnalystId, UnsureReasonCode) with { Kind = RoutingChoiceKind.AskPerson }
                 : new(RoutingChoiceKind.AskPerson),
-            OffTopicId => new(RoutingChoiceKind.OffTopic),
+            OffTopicId => harnessOptions.ChooseWith == ChooseFactsWith.FoundGuides && EarlierQuestions.Usable(request).Count > 0
+                ? HandOffTo(KerbscopeAgentCatalog.MotHistoryAnalystId, OffTopicFollowUpReasonCode) with { Kind = RoutingChoiceKind.OffTopic }
+                : new(RoutingChoiceKind.OffTopic),
             GreetingId => new(RoutingChoiceKind.Greeting),
             _ => HandOffTo(chosen, AiReasonCode, follows, searchText)
         };

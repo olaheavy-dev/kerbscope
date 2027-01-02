@@ -223,7 +223,7 @@ public sealed class FactFinderTests
     [InlineData("SLOW")]
     public async Task APlainFault_StillShowsTodaysAnswer(string reply)
     {
-        var (trial, today) = (new Chat(_ => reply), new Chat(null));
+        var (trial, today) = (new Chat(_ => reply, isSlow: reply == "SLOW"), new Chat(null));
 
         var result = await trial.AskAsync("would it fail on that", [Lump], "LD21 VWI");
         var expected = await today.AskAsync("would it fail on that", [Lump], "LD21 VWI");
@@ -373,6 +373,80 @@ public sealed class FactFinderTests
         }
     }
 
+    /// <summary>The first step called a question about a car off topic, because what it is about stood in an earlier one (#715).</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("YP17 KRI")]
+    [InlineData("ZZ99 ZIZ")]
+    public async Task AFollowUpCalledOffTopic_IsLookedUp_BeforeWeSayThatWeCannotHelp(string? car)
+    {
+        const string offTopic = SpecialistChooser.OffTopicId;
+
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1)) { Specialist = offTopic }.AskAsync("so is that ok", [Lump], car);
+        var today = await new Chat(null) { Specialist = offTopic }.AskAsync("so is that ok", [Lump], car);
+
+        Assert.Equal(AgentRunStatuses.Completed, found.Status);
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.Equal(AgentRunStatuses.OffTopic, today.Status);
+        foreach (var reply in (string[])[Reply([], outcome: "no_source"), Reply([], outcome: "unclear"), "sorry", "THROWS"])
+        {
+            var nothing = await new Chat(_ => reply) { Specialist = offTopic }.AskAsync("so is that ok", [Lump], car);
+            Assert.Equal((AgentRunStatuses.OffTopic, KerbscopeMultiAgentOrchestrator.OffTopicReply), (nothing.Status, nothing.Summary));
+            Assert.Empty(nothing.Citations);
+        }
+    }
+
+    /// <summary>A first question has nothing before it, so "off topic" is all there is to say, and no more calls are paid.</summary>
+    [Fact]
+    public async Task AFirstQuestionCalledOffTopic_IsNotLookedUp()
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)])) { Specialist = SpecialistChooser.OffTopicId };
+
+        var result = await chat.AskAsync("is a lump in a tyre dangerous");
+
+        Assert.Equal(AgentRunStatuses.OffTopic, result.Status);
+        Assert.Empty(chat.Ai.SentToTheWriter + chat.Ai.Sent);
+    }
+
+    /// <summary>What was asked about another car says nothing about this question.</summary>
+    [Fact]
+    public async Task AFollowUpCalledOffTopic_AfterAnotherCar_IsNotLookedUp()
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)])) { Specialist = SpecialistChooser.OffTopicId };
+
+        var result = await chat.AskAsync(new AgentRunRequest("so is that ok", "YP17 KRI", History: [new EarlierQuestion(Lump, RegistrationNumber: "LD21 VWI")]));
+
+        Assert.Equal(AgentRunStatuses.OffTopic, result.Status);
+        Assert.Empty(chat.Ai.SentToTheWriter + chat.Ai.Sent);
+    }
+
+    /// <summary>The question is probably not about the open car. So no car check is used, and the AI cannot choose a fact of the car.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFollowUpCalledOffTopic_LooksAtNoRecordOfTheOpenCar(bool aboutRecalls)
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1)) { Specialist = SpecialistChooser.OffTopicId };
+
+        var result = await chat.AskAsync(new AgentRunRequest(
+            "so is that ok", "YP17 KRI", RecallQuestion: aboutRecalls, History: [new EarlierQuestion(Lump, RegistrationNumber: "YP17 KRI")]));
+
+        Assert.Equal(aboutRecalls ? AgentRunStatuses.OffTopic : AgentRunStatuses.Completed, result.Status);
+        Assert.DoesNotContain(result.ToolReceipts, receipt => receipt.ToolName is "dvla_ves_lookup" or "dvsa_mot_history");
+        Assert.DoesNotContain("mot.latest", chat.Ai.Sent, StringComparison.Ordinal);
+    }
+
+    /// <summary>That our own time ran out is nothing to tell somebody who asked about something else.</summary>
+    [Fact]
+    public async Task AFollowUpCalledOffTopic_WhenTheRunTakesTooLong_GetsTheShortReply()
+    {
+        var chat = new Chat(_ => "SLOW", mostSeconds: 1) { Specialist = SpecialistChooser.OffTopicId };
+
+        var result = await chat.AskAsync("so is that ok", [Lump], "YP17 KRI");
+
+        Assert.Equal((AgentRunStatuses.OffTopic, KerbscopeMultiAgentOrchestrator.OffTopicReply), (result.Status, result.Summary));
+    }
+
     /// <summary>The records of the open car can be missing or down, and the question need not be about that car.</summary>
     [Fact]
     public async Task WhenTheFirstStepIsUnsure_ACarThatIsNotFound_StopsNothing()
@@ -510,7 +584,7 @@ public sealed class FactFinderTests
     public async Task WhenTheSecondLookGivesNothing_TheFirstReplyCounts(string second)
     {
         var asked = 0;
-        var result = await new Chat(_ => ++asked == 1 ? Reply([], outcome: "unclear") : second).AskAsync("so is that ok", [Lump]);
+        var result = await new Chat(_ => ++asked == 1 ? Reply([], outcome: "unclear") : second, isSlow: second == "SLOW").AskAsync("so is that ok", [Lump]);
 
         Assert.Equal(2, asked);
         Assert.Equal(FindingOutcome.Unclear, result.Found?.Outcome);
@@ -550,16 +624,18 @@ public sealed class FactFinderTests
 
     /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
     /// <param name="searches">What the AI that writes the searches says. It writes none when this is null.</param>
+    /// <param name="isSlow">The AI on trial never replies, so its time is short. Any other test gets plenty, or a busy computer fails it.</param>
     private sealed class Chat
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
 
-        public Chat(Func<string, string>? reply, McpOptions? allowed = null, string? searches = null)
+        public Chat(Func<string, string>? reply, McpOptions? allowed = null, string? searches = null, bool isSlow = false, int? mostSeconds = null)
         {
             Ai = new(this, reply, searches);
             var clock = new FixedClock();
             var cars = new MockVehicleDataProvider(clock);
             var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions { ChooseWith = reply is null ? ChooseFactsWith.Steps : ChooseFactsWith.FoundGuides }, new DvlaVesOptions(), new DvsaMotOptions());
+            limits.MaximumRunDurationSeconds = mostSeconds ?? limits.MaximumRunDurationSeconds;
             Data = new(cars, cars, dvla, dvsa, new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")), clock);
             var harness = new KerbscopeAgentHarness(
                 limits, allowed ?? new McpOptions(), Data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
@@ -567,8 +643,8 @@ public sealed class FactFinderTests
                 finder: reply is null ? null
                     : new FactFinder(Ai, Data, logger: new Logger<FactFinder>(Log))
                     {
-                        MostWritingTime = TimeSpan.FromMilliseconds(200),
-                        MostTime = searches is null ? TimeSpan.FromMilliseconds(500) : TimeSpan.FromSeconds(10)
+                        MostWritingTime = searches == "SLOW" ? TimeSpan.FromMilliseconds(200) : TimeSpan.FromSeconds(10),
+                        MostTime = isSlow ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(10)
                     });
             _orchestrator = new(multi, new SpecialistChooser(multi, limits, Ai, logger: new Logger<SpecialistChooser>(Log)), harness);
         }
