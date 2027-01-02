@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using Kerbscope.Core.Verifiers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -156,6 +157,15 @@ public sealed class MeteredChatClient(
     {
         var schema = options?.ResponseFormat is ChatResponseFormatJson { Schema: { } json } ? json.GetRawText() : string.Empty;
         return ExtraTokensIn + Encoding.UTF8.GetByteCount(schema) + Encoding.UTF8.GetByteCount(options?.Instructions ?? string.Empty)
-            + messages.Sum(message => Encoding.UTF8.GetByteCount(message.Text));
+            + messages.SelectMany(message => message.Contents).Sum(BytesOf)
+            + (options?.Tools ?? []).Sum(BytesOf);
     }
+
+    /// <summary>An agent also sends its tool calls, their results and its thinking, and none of these is text (#674).</summary>
+    private static int BytesOf(AIContent content) => content is TextContent text
+        ? Encoding.UTF8.GetByteCount(text.Text)
+        : JsonSerializer.SerializeToUtf8Bytes(content, AIJsonUtilities.DefaultOptions).Length;
+
+    private static int BytesOf(AITool tool) => Encoding.UTF8.GetByteCount(tool.Name) + Encoding.UTF8.GetByteCount(tool.Description)
+        + (tool is AIFunctionDeclaration function ? Encoding.UTF8.GetByteCount(function.JsonSchema.GetRawText()) : 0);
 }

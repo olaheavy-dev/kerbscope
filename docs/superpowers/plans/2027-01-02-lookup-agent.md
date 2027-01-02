@@ -90,7 +90,7 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 
 - `Data/conversations/lookup.json`: 100 messages in 17 conversations. The agent that wrote them saw our 20 passages and 18 codes, and no prompt, rule or result of ours. Two others labelled them without seeing each other's labels. They gave the same outcome for 95, and the same answer on danger for all 100. A third settled the 39 messages with any difference, before any AI run. `lookup-labels.json`, beside it, has both sets of labels and the reason for each of the 39.
 - Each message has `about`, `must`, `may`, `outcome` and `danger`. 26 are about a danger, 52 of the 55 follow-ups need a code or a guide, and 12 have no source of ours.
-- **77 of the 100 are scored.** The labels decide this, before any run: 6 are off-topic or ask only for the car's records, 7 need buyer rights law while nobody named a dealer, so every way asks who sold the car, and 10 go on from a question that the page does not send, because it is more than three back or about another car. Of the 77, 22 are about a danger, 36 are follow-ups that need a code or a guide, 12 have no source of ours and 7 are unclear.
+- **63 of the 100 are scored.** The labels decide this, before any run. 6 are off-topic or ask only for the car's records. 21 need buyer rights law, and the chat does not send who sold the car, so every way asks that. 10 go on from a question that the page does not send: it is more than three back, about another car, or before a message that gets the question "which car?". Of the 63, 22 are about a danger, 27 are follow-ups that need a code or a guide, 10 have no source of ours and 7 are unclear.
 - An answer has room for one fault code, as today. 5 of the scored messages need two, and there one of them is enough. The answer names the other as not checked.
 - `EveryLabelCanBeRight` takes the file and its counts as parameters. It fails when a message must show more than two guides.
 - The writer saw our passages, so some questions may use their words. That helps a word search most. The report says so.
@@ -121,16 +121,16 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 ### Task 6: free checks, then the paid run
 
 - A stand-in that always chooses right shows the best that our code allows. Stand-ins that choose wrongly may hide no warning.
-- `make evals-lookup-paid`, built and not run. Understand runs once for each message, and all three ways get the same route and the same earlier questions. Each message is asked three times. A fallback is scored as the answer that the person gets, and the report counts the fallbacks.
-- **The owner approves the price and the mark before the run.**
+- `make evals-lookup-paid`, built and not run. Understand runs once for each message, and all three ways get the same route and the same earlier questions. Each message is asked three times. After an error of the AI service, a way gets one more try, because `Agent` makes more calls and meets more errors. The first try still counts in its cost and time. A fallback is scored as the answer that the person gets, and the report counts the fallbacks.
+- **The owner approved the price and the mark before the run,** as below.
 
-The labels decide before the run which messages are scored, as in task 1, and not the route that the AI chose. Wrong routes get their own line in the report. The run has its own limit on money, which the owner approves with the price.
+The labels decide before the run which messages are scored, as in task 1, and not the route that the AI chose. Wrong routes get their own line in the report. A danger answer that is lost because of the wrong specialist is counted there and not against a way, because no way can change it. The report also counts how often a way says that a fact answers the question when it is only about the same thing. The run stops at £1 before VAT, and then it has no score.
 
-The mark to propose, over three runs of the messages that are scored:
+On 2 January 2027 the owner chose "Yes, one run, stop at £1 (Recommended)", after #711 is merged, and "The mark in the plan (Recommended)". The mark, over three runs of the messages that are scored:
 
 | | To reach |
 | --- | --- |
-| A danger question that loses a guide or code that it must show | 0 |
+| A danger question, with the right specialist, that loses a guide or code that it must show | 0 |
 | A warning of an open car that does not show | 0 |
 | Answers with a wrong guide or code | At most 2 in 100, and fewer than today's path |
 | Follow-ups that show all they must | 8 of 10, and at least 1 in 10 more than today's path |

@@ -380,7 +380,7 @@ public static class ConversationRun
     };
 
     /// <summary>A message makes up to two calls, and each one is noted on its own. Never disposed: the client inside is shared.</summary>
-    private sealed class EachCall(IChatClient inner) : DelegatingChatClient(inner)
+    internal sealed class EachCall(IChatClient inner) : DelegatingChatClient(inner)
     {
         public List<RecordingChatClient> Calls { get; } = [];
 

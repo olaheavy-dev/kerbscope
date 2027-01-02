@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
@@ -385,6 +386,13 @@ public sealed class AiCallRecordTests : IDisposable
 
         Assert.Equal((1, "08C0AD6D09C44E95"), (AiStep.ChooseSpecialist.InstructionsVersion, Hash(ai.Instructions)));
         Assert.Equal((1, "AD3B9E0F2BAAC29E"), (AiStep.ChooseFacts.InstructionsVersion, Hash(facts)));
+        // Frozen before the trial's paid run (#674): nobody tunes them after reading which questions went wrong.
+        Assert.Equal((1, "9C3271E5DF78AD0B"), (AiStep.LookUp.InstructionsVersion, Hash(LookupAgent.Instructions)));
+        Assert.Equal((1, "0BCB5877A8821482"), (AiStep.ReadGuides.InstructionsVersion, Hash(GuideReader.Instructions)));
+        // The AI reads these too: the names, descriptions and inputs of its tools, and the form of its reply.
+        var tools = new LookupTools(null!, new(new AgentRunRequest("Is it safe?"), [], MayShowRights: true, MayLookUpCodes: true), new FoundFacts([]), (_, _) => Task.FromResult<string?>(null));
+        Assert.Equal("278931C43813CCE8", Hash(string.Join('\n', tools.All.Cast<AIFunction>().Select(tool => $"{tool.Name}\n{tool.Description}\n{tool.JsonSchema.GetRawText()}"))));
+        Assert.Equal("95B94AFB5B69C369", Hash(ChosenFacts.Schema.GetRawText()));
         Assert.Same(AiStep.ChooseSpecialist, ai.Step);
 
         // With rewriting on, a follow-up has longer instructions and a name of its own.

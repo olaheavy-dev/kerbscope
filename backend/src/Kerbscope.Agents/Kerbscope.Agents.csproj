@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.25.0" />
     <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
     <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.29.0" />
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.1.0" />
@@ -14,6 +15,7 @@
 
   <ItemGroup>
     <!-- The embedding trial checks its texts for number plates with PromptPrivacy. -->
+    <InternalsVisibleTo Include="Kerbscope.AcceptanceTests" />
     <InternalsVisibleTo Include="Kerbscope.Evals" />
     <InternalsVisibleTo Include="Kerbscope.UnitTests" />
   </ItemGroup>
