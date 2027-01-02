@@ -39,11 +39,11 @@ public sealed record DriverMessage(
 /// <param name="Place">Where the earlier fact stands (#590): first, or closed under an answer.</param>
 /// <param name="Missing">What the answer needed and did not show.</param>
 /// <param name="Written">The question as the AI wrote it out again (#673). Null when it was not asked to, or linked none.</param>
-/// <param name="IsWrittenUsed">Our code took it. Otherwise the question was searched as typed.</param>
+/// <param name="IsWrittenUsable">It passed our check. A letter, or an answer that is only the earlier fact, searches for no text all the same.</param>
 /// <param name="TimedOut">Both tries took too long. The message counts as failed.</param>
 public sealed record DriverReply(
     string Conversation, int Number, string Topic, int Linked, int Used, IReadOnlyList<string> Missing, bool TimedOut = false,
-    EarlierPlace Place = EarlierPlace.None, string? Written = null, bool IsWrittenUsed = false);
+    EarlierPlace Place = EarlierPlace.None, string? Written = null, bool IsWrittenUsable = false);
 
 public enum EarlierPlace
 {
@@ -166,7 +166,7 @@ public static class ConversationRun
                         [.. message.Needs.Where(need => !IsShown(need, result))],
                         Place: result.Earlier is null ? EarlierPlace.None : result.Earlier.ComesFirst ? EarlierPlace.First : EarlierPlace.Under,
                         Written: written,
-                        IsWrittenUsed: SpecialistChooser.UsableSearchText(written, request) is not null));
+                        IsWrittenUsable: SpecialistChooser.UsableSearchText(written, request) is not null));
                     if (result.Status == AgentRunStatuses.Greeting
                         || (message.Car is null && result.Status == AgentRunStatuses.EvidenceUnavailable && result.Handoff.ToAgentId == KerbscopeAgentCatalog.MotHistoryAnalystId))
                     {
@@ -231,7 +231,7 @@ public static class ConversationRun
                 reply.Missing.Count == 0 ? null : $"does not show {string.Join(", ", reply.Missing)}"
             ];
             return $"{reply.Conversation}, {reply.Number}: \"{label.Says}\" {(wrong.All(w => w is null) ? "right" : string.Join("; ", wrong.OfType<string>()))}."
-                + (reply.Written is null ? "" : $" The AI wrote \"{reply.Written}\"{(reply.IsWrittenUsed ? "" : ", NOT USED")}.");
+                + (reply.Written is null ? "" : $" The AI wrote \"{reply.Written}\"{(reply.IsWrittenUsable ? "" : ", REFUSED by our check")}.");
         }));
         if (!run.IsValid)
         {
@@ -241,7 +241,7 @@ public static class ConversationRun
         var score = Score(conversations, run.Replies);
         if (run.Replies.Count(reply => reply.Written is not null) is > 0 and var texts)
         {
-            report.Add($"Written out again: {texts}. Not used, so searched as typed: {run.Replies.Count(reply => reply.Written is not null && !reply.IsWrittenUsed)}.");
+            report.Add($"Written out again: {texts}. Refused by our check: {run.Replies.Count(reply => reply.Written is not null && !reply.IsWrittenUsable)}.");
         }
 
         report.Add($"Right topics: {score.RightTopics} of {score.Messages}.");

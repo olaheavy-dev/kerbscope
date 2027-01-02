@@ -186,7 +186,7 @@ public sealed class RewriteFollowUpTests
     public void ADenialIsSeen_HoweverItIsWritten()
     {
         string[] verbs = ["is", "are", "was", "were", "do", "does", "did", "has", "have", "had", "ca", "could", "wo", "would", "should", "must", "might", "need", "ai"];
-        string[] signs = ["'", "\u2018", "\u2019", "\u02BC", "\u2032", "\uFF07", "\u00B4", "`", ""];
+        string[] signs = ["'", "\u2018", "\u2019", "\u02BC", "\u2032", "\uFF07", "\u00B4", "`", " ", ""];
         string[] others = ["no lump", "nope, just worn", "nobody found a lump", "it lacks a lump", "never a lump", "there is none", "ignore the lump", "the lump was repaired", "the lump is gone"];
         var said = verbs.SelectMany(_ => signs, (verb, sign) => $"it {verb}n{sign}t a lump").Concat(others);
 
@@ -198,6 +198,8 @@ public sealed class RewriteFollowUpTests
     [InlineData("is that a fail or not?", true)]
     [InlineData("that's a fail, isn't it?", true)]
     [InlineData("that’s a fail, isn’t it", true)]
+    [InlineData("thats a fail, isnt it", true)]
+    [InlineData("the lump isn't there", false)]
     [InlineData("why isn't it a fail", false)]
     [InlineData("is it a lump or not a lump", false)]
     // A good text that is refused all the same. The plan names this limit.

@@ -54,7 +54,8 @@ Three stay lost. Two need the fault code of the earlier question, and a code is 
 ## Limits
 
 - The check for "no" looks at words. An AI that keeps a "no" but moves it to another thing passes it.
-- The same check also refuses good texts, for example after "no, a dealer sold it". The question is then searched as typed, as today. The paid run prints each text and counts those that were not used.
+- The same check also refuses good texts: after "no, a dealer sold it", after "is that expensive to get fixed", after an earlier "I had the brakes replaced", after "that's a fail isn't it" without a comma, and "with no MOT" for "my MOT ran out". The question is then searched as typed, as today. The paid run prints each text and counts those that the check refused. Read them before the owner decides.
+- Every part of a passage that was found shows, but a danger of another passage can be missing. After "2 mm of tread and a cracked brake disc", an AI that asks only about the tread finds the rule on tyres alone. Look for this in the texts of the paid run.
 - When the AI fails or cannot choose, the person is asked what the question is about, as today (#123). #673 says "searched as typed" there, but without a specialist nothing is searched.
 - With the search by meaning on (#671), the text goes to OpenAI in place of the typed words, without plates. So it can carry words of an earlier question there. The Privacy words for OpenAI have to say that.
 - A longer reply takes more time, and the choice has a limit of 4 seconds. The paid run measures that too.

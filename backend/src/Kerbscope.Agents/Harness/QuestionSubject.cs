@@ -167,12 +167,12 @@ internal static partial class QuestionSubject
     [GeneratedRegex(@"^(?:is|are|was|were|do|does|did|has|have|had|ca|could|wo|would|should|must|might|need|ai)nt$", RegexOptions.IgnoreCase)]
     private static partial Regex NotEnding();
 
-    /// <summary>Every sign that a keyboard or another app writes in "isn't".</summary>
-    [GeneratedRegex("[\u2018\u2019\u02BC\u2032\uFF07\u00B4`]")]
+    /// <summary>Every sign that a keyboard or another app writes in "isn't", and the space of "isn t".</summary>
+    [GeneratedRegex("[\u2018\u2019\u02BC\u2032\uFF07\u00B4`]|(?<=n) (?=t\\b)", RegexOptions.IgnoreCase)]
     private static partial Regex Apostrophe();
 
-    /// <summary>"Is that a fail or not?" and "that's a fail, isn't it?" deny nothing.</summary>
-    [GeneratedRegex(@"\bor not\s*(?=[?.!,]|$)|,\s*[a-z]+n't (?:it|that|they|this|there|he|she|you|i)\s*(?=[?.!]|$)", RegexOptions.IgnoreCase)]
+    /// <summary>"Is that a fail or not?" and "that's a fail, isn't it?" deny nothing. The comma has to be there: "the lump isn't there" does deny.</summary>
+    [GeneratedRegex(@"\bor not\s*(?=[?.!,]|$)|,\s*[a-z]+n'?t (?:it|that|they|this|there|he|she|you|i)\s*(?=[?.!]|$)", RegexOptions.IgnoreCase)]
     private static partial Regex NoDenial();
 
     /// <summary>"Is it a fail?" names no other part.</summary>
