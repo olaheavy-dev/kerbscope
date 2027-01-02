@@ -1,73 +1,98 @@
 # The recall card reads what the job loaded (issue #698)
 
-**Status:** first version, before its review.
+**Status:** reviewed by a fresh agent on 2 January 2027, before any code. Its findings are worked in. Two points wait for the owner: see "For the owner".
 
 **What a visitor gets:** the same recall card, with the same recalls. Behind it, one job loads DVSA's file, and nothing else does. The owner's rule of 1 January 2027: "Make sure we set up a proper job for anything we are loading".
 
 ## Today
 
-- The web server downloads DVSA's file (about 8 MB) when it starts and then once a day, and keeps it in memory. The log is the only record of a load, and a restart needs the download again.
+- The web server downloads DVSA's file (about 8 MB) when it starts and then once a day, and keeps it in memory. After a failure it tries again after 30 minutes. The log is the only record of a load, and a restart needs the download again.
 - The ingestion job (#670) downloads the same file for the search.
 - So there are two downloads that DVSA can refuse (#693), and the two can be of different days.
 
 ## The design
 
-1. **The job stores the file.** A new table, `recall_files`, has one row: the file as DVSA sent it, its hash, and the day on which the job last had it from DVSA. A file with the same hash changes only the day.
-2. **The job does this before the work for the search, as a source of its own** (`dvsa-recalls-card` in `rag_ingestion_runs`). The card needs no vectors, so a failure at OpenAI must not stop it. Both steps use the one download.
-3. **The file is checked before it replaces the last one,** with today's rules of the card and the job: the columns we know, at least 10,000 lines that the card uses, not a tenth fewer than the last file, and not older than it.
-4. **The server reads it from the database:** when it starts, and then every 6 hours. It asks for the hash and the day first, and reads the file only when the hash is new. After a failure it looks again after 5 minutes.
-5. **The server keeps the file in memory,** as today, so `RecallCatalogue` and the card's rules do not change.
-6. **The server has no address of DVSA's file any more.** `RecallFileUpdates` and the download in `DvsaRecallFile` go.
-7. **`ingest --only recall-card`** loads only this, and needs no OpenAI key. It costs nothing.
+### The job
+
+1. **It stores the file.** A new table, `recall_files`, has one row: the bytes as DVSA sent them (`bytea`), their hash, the number of lines that the card uses, and the day on which we had the file from DVSA. Bytes, because PostgreSQL's text refuses some characters, and one of those would stop the load.
+2. **The day is the UK day.** A file with the same hash changes only the day. The day never moves back.
+3. **It is a source of its own,** `dvsa-recalls-card` in `rag_ingestion_runs`, before the work for the search and under the same lock. The card needs no vectors, so a failure at OpenAI does not stop it. Both steps use one download, and the search works on a copy, because it changes some bytes. A new file counts as one change, so the run says `Published`. When the download is refused, both sources say so.
+4. **The file is checked before it replaces the last one,** with the card's own rules of today: the columns we know, at least 10,000 lines that the card uses, and not a tenth fewer than the last file.
+5. **A file that a person downloaded needs its day:** `--recalls-file <path> --downloaded-on <yyyy-MM-dd>`. Without it, the card would say that an old copy is from today. A day to come, or one before the day in the table, is refused.
+6. **`ingest --only recall-card`** loads only this. It needs no OpenAI key and costs nothing.
+
+### The server
+
+7. **It reads the file from the database** when it starts, and then every 6 hours. It asks for the hash and the day first, and reads the file only when the hash is new.
+8. **It tries again after 5 minutes only when the database gave no answer.** An empty table, or a file that cannot be read, is an answer: it waits the 6 hours, and does not read the same bytes again. A look every 5 minutes would keep a hosted database awake all month.
+9. **It keeps the file in memory,** as today, so the rules of `RecallCatalogue` do not change. The day is kept beside it, because it can change when the file does not.
+10. **It never calls DVSA's recall site.** `RecallFileUpdates` and its HTTP client go. The address and the size limit stay with the job.
+11. **It uses the same connection text as `LivePassages`,** so there is no second pool.
 
 ## Why the file, and why in memory
 
-Measured on DVSA's file of 1 January 2027, for the 15,006 lines that are about cars and vans:
+Measured on DVSA's file of 1 January 2027, for the 14,962 lines that the card uses. The text is the model, the concern, the defect and the remedy:
 
 | Make | Lines | Text |
 | --- | --- | --- |
-| Mercedes | 1,835 | 639 KB |
-| Ford | 1,211 | 466 KB |
-| BMW | 1,031 | 435 KB |
+| Mercedes | 1,835 | 549 KB |
+| Ford | 1,211 | 407 KB |
+| BMW | 987 | 373 KB |
+| Volvo | 1,080 | 341 KB |
 
 | Choice | For | Against |
 | --- | --- | --- |
-| **The file in one row, read into memory (chosen)** | The matching stays as it is. A car check asks the database nothing. A short fault of the database changes nothing for visitors | The API keeps the 7 MB that it uses today |
-| A row for each line, and a query for each car | The API gets 7 MB back | The names are matched by code, so each check reads every line of the make: up to 639 KB. Each fault of the database empties the card |
-| The makes and models worked out by the job | Small queries | A change in our matching needs a new load, and the two can differ |
+| **The file in one row, read into memory (chosen)** | The matching stays as it is. A car check asks the database nothing, so it does not wait for one that sleeps | The API keeps the 7 MB that it uses today. After a restart it needs the database once, where today it needs DVSA |
+| A row for each line, and a query for each car | The API gets 7 MB back | The names are matched by code, so each check reads every line of the make. Each fault of the database empties the card |
 
 ## What the card says
 
 | The server has | The card |
 | --- | --- |
-| A copy | The recalls, and the day on which the job had them from DVSA |
-| No copy: the job never ran, or the database does not answer since the start | "Unavailable", as today: it cannot check. Never that there is no recall |
+| A copy | The recalls, and the day on which we had them from DVSA |
+| No copy: the job never ran, or the database has not answered since the start | "Unavailable", as today: it cannot check. Never that there is no recall |
 | A copy, and the database stops | The copy with its day |
-| A file in the table that cannot be read | The copy that it has, and a warning in the log |
+| A file in the table that it cannot read | The copy that it has, and a warning in the log |
+| Live keys and no database | "Unavailable", and one line in the log at the start |
 
-The issue says "With the database stopped, the card says that it cannot check". With a copy in memory that is true only until the first read. A card with the right recalls and their day is better for the visitor, so the criterion becomes: with no copy, it cannot check.
+## For the owner
+
+1. **The card when the database stops.** #698 says that it then cannot check. This plan shows the last copy with its day, and says "cannot check" only when there is no copy.
+2. **A live site without a database** shows no recalls any more. Today the database is optional there.
 
 ## Order of the release
 
-The card is empty until the job has run once on the server. `ingest --only recall-card` can run as soon as the table is there, because it costs nothing. The setup of the server (#685) needs the rights for the new table.
+1. `release.sh tables`, which makes the table.
+2. The rights for both logins, from `docs/DATABASE.md`. A server without a right stops at its start and names it.
+3. `ingest --only recall-card`, with the job's login and no OpenAI key. `compose.production.yaml` refuses that today and must allow it.
+4. `release.sh`. So the new server never starts with an empty card.
+
+The daily timer (#685) runs `ingest --only recall-card` until the owner approves the first paid run, and the whole `ingest` after that.
 
 ## Tests
 
 | Rule | Test |
 | --- | --- |
-| The server never asks DVSA's recall site | Acceptance test: a server with live keys and a stand-in for every connection |
-| The same recalls as today | The existing tests of `RecallCatalogue`, the card and its journey |
-| The day is the one on which the job had the file | Unit test on a real database |
-| No copy means "Unavailable" | Integration test with the database stopped, and with an empty table |
+| The server never asks DVSA's recall site | `RecallFileTests`: a server with live keys and a stand-in for every connection |
+| The same recalls as today | The tests of `RecallCatalogue`, the card and its journey, unchanged |
+| The same file on a later day: the card has the later day, and the file is not read again | Integration test |
+| The UK day, also at 23:30 UTC in July | `RagIngestionTests` |
+| No copy means "Unavailable": an empty table, a database that does not answer, no database | `RecallFileTests` |
 | A copy stays when the database stops, or the new file cannot be read | Integration test |
-| A new file is read, and one with the same hash is not read again | Integration test that counts the statements |
-| A wrong, short or older file does not replace the last one | `RagIngestionTests` |
-| OpenAI fails, and the card still gets its file | `RagIngestionTests` |
-| `--only recall-card` needs no key and calls nobody at OpenAI | Acceptance test |
-| Each login has only its rights | `DatabaseStepTests` |
-| No fault stops the server | `RecallFileTests` |
+| The waiting times: 6 hours after an answer, 5 minutes without one | Unit test with a clock |
+| A wrong or short file does not replace the last one, nor one with a day before it or to come | `RagIngestionTests` |
+| OpenAI fails, and the card still gets its file. Bytes that the search changes are stored as they came | `RagIngestionTests` |
+| `--only recall-card` needs no key and calls nobody at OpenAI | `DatabaseStepTests`, and `check_production.py` for the container |
+| Each login has only its rights, and a server without one stops and names it | `DatabaseStepTests` |
+
+## Also to change
+
+- **Tests that know the download:** `MadeUpCarsTests.AsLive` and `NoPlateInLogsTests` (both by the name `RecallFileUpdates`), `ProviderErrorTests`, `VisitorCarCheckTests`, `RecallCatalogueTests`, the sizes of the files in `DatabaseStepTests` and `RagIngestionTests`, and `frontend/journeys/reference.spec.ts`.
+- **Tools:** `tools/measure-memory` reads the file from DVSA's stand-in and has no database. It gets a database with a loaded row, and the API and the job are measured again. The API may use 512 MB and the job 256 MB. `tools/check_production.py` gets the new command.
+- **Docs:** `DATABASE.md` (the rights inside the two blocks that make a login, and one line for a database that already runs), `PRODUCTION.md`, `RAG_CORPUS.md`, `backend/.env.example`, the register's line of 26 December 2026, `status.md`, and the issues #685 and #693.
+- **A developer with live keys** runs the job once on their own computer.
 
 ## Not in this step
 
-- An alert when the copy is old (#269, #693).
+- An alert when the copy is old (#269, #693). Until then the copy has no age limit, as today, and the card shows its day.
 - The search of recalls by meaning (#675).
