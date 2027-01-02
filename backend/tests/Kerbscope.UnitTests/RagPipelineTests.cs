@@ -772,18 +772,41 @@ public sealed class RagPipelineTests
         Assert.Contains(hits, h => h.Chunk.SectionRef == expectedSectionRef);
     }
 
-    /// <summary>We hold no section with this number in the law that the question names, so another law must not take its place (#597).</summary>
+    /// <summary>
+    /// We hold no section with this number in the law that the question names, so another law's section must not take its
+    /// place (#597). "CCA 22" has no other words, so it finds nothing.
+    /// </summary>
     [Theory]
     [InlineData("What does section 9 of the Consumer Credit Act say?", "CCA")]
+    [InlineData("What does section 9 of the Consumer Credit Act say, and is it like the Consumer Rights Act?", "CCA|CRA 2015 s.22")]
     [InlineData("What does section 75 of the Consumer Rights Act say?", "CRA")]
-    [InlineData("CCA 22", "CCA")]
+    [InlineData("CCA 22", null)]
     [InlineData("s.99 CRA 2015", "CRA")]
-    public async Task ASectionOfAnotherLaw_DoesNotComeFirst(string query, string law)
+    public async Task ASectionOfAnotherLaw_DoesNotComeFirst(string query, string? first)
     {
-        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(query, TopK: 3));
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(query, TopK: 2));
 
-        // Another section of the same law, or nothing.
-        Assert.All(hits.Take(1), hit => Assert.StartsWith(law, hit.Chunk.SectionRef, StringComparison.Ordinal));
+        if (first is null)
+        {
+            Assert.Empty(hits);
+        }
+        else
+        {
+            Assert.Contains(first.Split('|'), law => hits[0].Chunk.SectionRef.StartsWith(law, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>The chat shows two results. Naming a law beside another law's section must not push the section out.</summary>
+    [Theory]
+    [InlineData("What is the difference between section 75 and the Consumer Rights Act?", "CCA 1974 s.75")]
+    [InlineData("Dealer went bust, can I use section 75 instead of the Consumer Rights Act 2015?", "CCA 1974 s.75")]
+    [InlineData("The Consumer Rights Act says 30 days but the finance company says section 99 applies", "CCA 1974 s.99")]
+    [InlineData("Is it section 22 or the consumer credit act for a faulty car on finance?", "CRA 2015 s.22")]
+    public async Task ASectionBesideAnotherLaw_ComesFirst(string query, string expected)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(query, TopK: 2));
+
+        Assert.Equal(expected, hits[0].Chunk.SectionRef);
     }
 
     /// <summary>Many people give the wrong law for section 75. Their other words still find it.</summary>

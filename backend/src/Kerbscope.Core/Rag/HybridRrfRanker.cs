@@ -20,7 +20,7 @@ public static partial class HybridRrfRanker
     private static partial Regex TokenRegex();
 
     // The numbers after "section", "s." or "reg", such as both in "sections 22 and 24". "Model S 75" is a car.
-    private const string NumberList = @"(?:(?:no\.?|numbers?)\s*)?(?:(\d+(?:\.\d+)*)(?![a-z0-9])(?:\s*(?:,|&|/|-|–|and|or|to)\s*)*)+";
+    private const string NumberList = @"(?:(?:no\.?|numbers?)\s*)?(?:(?<number>\d+(?:\.\d+)*)(?![a-z0-9])(?:\s*(?:,|&|/|-|–|and|or|to)\s*)*)+";
 
     [GeneratedRegex(@"(?:§|(?<![\w'’]|\b(?:model|galaxy|class)\s+)(?:sections?|sect?|ss?)(?![a-z0-9]))[\s.:(-]*" + NumberList, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SectionNumbersRegex();
@@ -35,20 +35,41 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"\bs75\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Section75ShortRegex();
 
-    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer['’]?s?['’]?[\s-]+(?:rights?|credits?)\s+act|consumer contracts?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ActNameRegex();
 
-    // A law that we have nothing from. "Act 1979" alone is enough, and "how does a dealer act" is no law.
-    [GeneratedRegex(@"(?<!\b(?:consumer rights|consumer credit)\s+)\bact\s+(?:of\s+)?(?:19|20)\d\d\b|\b(?:sale of goods|goods and services|road traffic|misrepresentation|consumer protection|contract terms|limitation)\s+act\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // The name of a law, where it stands right beside a number. People leave out an "s", and write "Act 1974" alone.
+    private const string Year = @"(?:\s+(?:of\s+)?(?:19|20)\d\d\b)";
+    private const string OtherActs = @"(?:sales? of goods|(?:supply of )?goods and services|supply of goods|road traffic|misrepresentation|consumer protection|(?:unfair )?contract terms|limitation)\s+act\b|(?:soga|sgsa|ucta|rta)\b";
+    // A word of a law's name, so not one that joins two things, such as "instead of the Consumer Rights Act 2015".
+    private const string NameWord = @"(?:(?!(?:the|a|or|nor|instead|rather|than|vs|versus|not|but|is|was|does|do|did|under|in|with|by|to|if|when|what|section)\b)[a-z'’&-]{1,20}\s+)";
+    private const string Law = @"(?<law>(?:(?:uk\s+)?(?:cra\b|cca\b|ccr\b|consumer['’]?s?['’]?[\s-]+(?:rights?|credits?)\s+act\b|consumer\s+contracts?\b(?:\s+(?:regulations?|regs?)\b)?|" + OtherActs + ")" + Year + @"?|(?!and\b)" + NameWord + "{0,5}act" + Year + "))";
+    private const string SectionWord = @"(?<![\w'’])(?:regulations?|regs?|sections?|sect?|ss?|§)(?![a-z])";
+    private const string TiedNumbers = @"[\s.:(-]*(?<number>\d{1,3})(?![\w]|\.\d)(?:\s*(?:,|&|/|-|–|and|or|to)\s*(?:(?:sections?|regulations?|regs?|ss?)[\s.]*)?(?<number>\d{1,3})(?![\w]|\.\d))*";
+
+    // "Section 9 of the Consumer Credit Act" and "s.99 CRA 2015". After "of the", any name that ends in "Act" is a law.
+    // "Section 75 or the Consumer Rights Act" are two things, so "or", "and" or a word between them ties nothing.
+    [GeneratedRegex(SectionWord + TiedNumbers + @"\)?(?:\s+(?:(?:of|in|under|from)\s+)?(?:the\s+)?" + Law + @"|\s*,\s*" + Law + "(?<=\\d)|\\s+of\\s+(?:the\\s+)?(?<law>" + NameWord + "{1,5}act)\\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SectionOfLawRegex();
+
+    // "CRA s.22", "Consumer Credit Act 1974, section 9" and "In the Consumer Credit Act, what is section 22?".
+    [GeneratedRegex(@"\b" + Law + @"(?:\s+|(?<=\d),\s*|,?\s+what(?:['’]s|\s+(?:is|are|does|do))\s+)" + SectionWord + TiedNumbers, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LawThenSectionRegex();
+
+    // "The new Act" and "the same Act" name no law.
+    [GeneratedRegex(@"^(?:(?:the|this|that|same|new|old|uk|relevant|whole|said|above|actual)\s+)*act$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NoLawRegex();
+
+    [GeneratedRegex(OtherActs, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtherActRegex();
 
     // The numbers straight after an Act, such as "CRA 23", "CCA 1974 s99" or "CRA 22 and 24". "CRA 2015" is a year, and
     // "under the CRA 24 days" a time. So the question must end there, or go on with a word that a number cannot count.
-    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:(?:s\.?\s*)?(\d{1,3})(?!\w|\.\d)(?:\s*(?:,|&|and|or)\s*(?=(?:s\.?\s*)?\d))?)+(?=\s*(?:$|[?!.,;)](?!\d)|(?:says?|said|means?|appl(?:y|ies)|covers?|helps?|protects?|works?|gives?|claims?|rights?|if|when|for|about|please|is|are|does|do)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?<law>cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:(?:s\.?\s*)?(?<number>\d{1,3})(?!\w|\.\d)(?:\s*(?:,|&|and|or)\s*(?=(?:s\.?\s*)?\d))?)+(?=\s*(?:$|[?!.,;)](?!\d)|(?:says?|said|means?|appl(?:y|ies)|covers?|helps?|protects?|works?|gives?|claims?|rights?|if|when|for|about|please|is|are|does|do)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NumberAfterActRegex();
 
     // "s23", read as a section only in a question that names an Act. "Galaxy S24" stays a phone.
-    [GeneratedRegex(@"(?<!\b(?:model|galaxy|class)\s+)\bs(\d{1,3})(?![\w.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!\b(?:model|galaxy|class)\s+)\bs(?<number>\d{1,3})(?![\w.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ShortSectionRegex();
 
     [GeneratedRegex(@"\b(?:mot|advisor(?:y|ies)|fail(?:s|ed|ure)?|certificate|defects?|brakes?|discs?|drums?|wheels?|tyres?|tread|chassis|sills?|subframe|corrosion|corroded|rust(?:y|ed)?|dpf|exhaust|emissions?|smoke)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -112,7 +133,7 @@ public static partial class HybridRrfRanker
         var lexicalScored = corpus
             .Select((chunk, idx) =>
             {
-                var match = ScoreLexical(query, matchableTokens, chunk, named.CanBe(chunk));
+                var match = ScoreLexical(query, matchableTokens, chunk, named);
                 return (Index: idx, match.Score, match.MatchedTokens, match.MatchedSectionRef, match.MatchedSpecificToken);
             })
             .OrderByDescending(x => x.Score)
@@ -232,18 +253,18 @@ public static partial class HybridRrfRanker
     public static bool NamesSection(string query, RagDocumentChunk chunk) => NamesSection(chunk, NamedReferences(query));
 
     private static bool NamesSection(RagDocumentChunk chunk, NamedSections named) =>
-        named.CanBe(chunk) && Tokenize(chunk.SectionRef).Any(named.Numbers.Contains);
+        Tokenize(chunk.SectionRef).Any(number => named.Numbers.Contains(number) && named.CanBe(number, chunk));
 
     /// <param name="Numbers">Written as the corpus writes them, such as "s.23" or "reg.29".</param>
-    /// <param name="Laws">The laws that the question names, by their short names. "other" is one that we have nothing from.</param>
-    private sealed record NamedSections(HashSet<string> Numbers, HashSet<string> Laws)
+    /// <param name="Laws">The laws that the question ties to a number, by their short names. "other" is one that we have nothing from.</param>
+    private sealed record NamedSections(HashSet<string> Numbers, ILookup<string, string> Laws)
     {
         /// <summary>
-        /// Section 9 of the Consumer Credit Act is not section 9 of the Consumer Rights Act (#597). With no law in the
-        /// question, a number can be of any.
+        /// Section 9 of the Consumer Credit Act is not section 9 of the Consumer Rights Act (#597). A number that the
+        /// question ties to no law can be of any, as in "section 75 or the Consumer Rights Act".
         /// </summary>
-        public bool CanBe(RagDocumentChunk chunk) =>
-            Laws.Count == 0 || LawOf(chunk) is not { } law || Laws.Contains(law);
+        public bool CanBe(string number, RagDocumentChunk chunk) =>
+            !Laws.Contains(number) || LawOf(chunk) is not { } law || Laws[number].Contains(law);
     }
 
     private static string? LawOf(RagDocumentChunk chunk) =>
@@ -265,7 +286,7 @@ public static partial class HybridRrfRanker
         string rawQuery,
         List<string> queryTokens,
         RagDocumentChunk chunk,
-        bool canBeNamed)
+        NamedSections named)
     {
         if (queryTokens.Count == 0)
         {
@@ -292,7 +313,7 @@ public static partial class HybridRrfRanker
         {
             var tokenMatched = false;
 
-            if (sectionTokens.Contains(token) && (canBeNamed || !token.Any(char.IsDigit)))
+            if (sectionTokens.Contains(token) && named.CanBe(token, chunk))
             {
                 score += token.Any(char.IsDigit) ? 4.0 : 1.0;
                 tokenMatched = true;
@@ -359,19 +380,39 @@ public static partial class HybridRrfRanker
             named = named.Concat(ReferenceNumbers(ShortSectionRegex(), query).Select(n => "s." + n));
         }
 
-        var laws = ActNameRegex().Matches(query).Select(m => m.Value.ToUpperInvariant() switch
+        return new(named.ToHashSet(StringComparer.Ordinal), TiedLaws(query).ToLookup(tie => tie.Number, tie => tie.Law, StringComparer.Ordinal));
+    }
+
+    private static readonly string[] Kinds = ["s.", "reg."];
+
+    private static IEnumerable<(string Number, string Law)> TiedLaws(string query) =>
+        from match in SectionOfLawRegex().Matches(query).Concat(LawThenSectionRegex().Matches(query)).Concat(NumberAfterActRegex().Matches(query))
+        let law = ShortNameOf(match.Groups["law"].Value)
+        where law is not null
+        from number in match.Groups["number"].Captures
+        from kind in Kinds
+        select (kind + number.Value, law);
+
+    /// <summary>The short name that starts our sections, "other" for a law that we have nothing from, or nothing for "the Act" alone.</summary>
+    private static string? ShortNameOf(string law)
+    {
+        bool Has(string words) => $" {law}".Contains($" {words}", StringComparison.OrdinalIgnoreCase);
+
+        bool IsConsumerAct(string about) => Has("consumer") && law.Contains(about, StringComparison.OrdinalIgnoreCase);
+
+        return law switch
         {
-            "CRA" or "CONSUMER RIGHTS ACT" => "CRA",
-            "CCA" or "CONSUMER CREDIT ACT" => "CCA",
-            _ => "CCR"
-        });
-        return new(
-            named.ToHashSet(StringComparer.Ordinal),
-            (OtherActRegex().IsMatch(query) ? laws.Append("other") : laws).ToHashSet(StringComparer.Ordinal));
+            _ when NoLawRegex().IsMatch(law) => null,
+            _ when OtherActRegex().IsMatch(law) || Has("health and safety") => "other",
+            _ when Has("cra") || (IsConsumerAct("right")) || Has("act 2015") || Has("act of 2015") => "CRA",
+            _ when Has("cca") || (IsConsumerAct("credit")) || Has("act 1974") || Has("act of 1974") => "CCA",
+            _ when Has("ccr") || Has("consumer contract") => "CCR",
+            _ => "other"
+        };
     }
 
     private static IEnumerable<string> ReferenceNumbers(Regex regex, string query) =>
-        regex.Matches(query).SelectMany(m => m.Groups[1].Captures.Select(c => c.Value));
+        regex.Matches(query).SelectMany(m => m.Groups["number"].Captures.Select(c => c.Value));
 
     private static List<string> Tokenize(string text)
     {
