@@ -1,4 +1,8 @@
-# Two ways for the AI to choose our facts (#674)
+# Ways for the AI to choose our facts (#674)
+
+**Result so far: no way reaches the whole mark, so all stay off.** In the second run GPT-6 Luna and GPT-6.1 Terra, with one call that reads every guide, missed only the mark for a danger. The third run puts the search by meaning in front.
+
+## The first run
 
 **Result of the first run: neither way reaches the whole mark, so both stay off.** One call that reads every guide is far better than today's path. The result of the agent is not a fair picture: it fell back to today's path for 88 of 171 answers, probably because of a fault in our own check.
 
@@ -35,9 +39,9 @@ The repair. The instructions to the AI are unchanged, and the description of the
 
 The same questions again: **it fell back for 0 of 41.** The two small runs cost £0.0361 and £0.0299 before VAT.
 
-## The next run
+## The second run
 
-The same 63 messages and the same mark, with today's path, the repaired agent, and the one call with Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra. The owner asked to try OpenAI's models and approved "Luna and Terra, stop at £1.50 (Recommended)". The repaired agent joins under the same limit.
+It had the same 63 messages and the same mark, with today's path, the repaired agent, and the one call with Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra. The owner asked to try OpenAI's models and approved "Luna and Terra, stop at £1.50 (Recommended)". The repaired agent joined under the same limit.
 
 - **First a look at real replies,** on two of the older conversations (`make evals-look-paid`). It cost £0.0478 before VAT, and our code could use every reply. Then one run, £1.40 at most. Each way and model starts from the same first step and the same earlier questions, and has its own limit, so that the dearest model cannot spoil the others.
 - **Cost is "at most".** Every token that we send to OpenAI is counted at its price for keeping it, and a token that it had kept costs less.
@@ -45,3 +49,34 @@ The same 63 messages and the same mark, with today's path, the repaired agent, a
 - **How the recommendation is made,** written before the run: of those that reach every mark, the fewest wrong answers. Within 2 in 100 of each other, Claude Haiku 5.5, because the app already uses it and the Privacy page needs no new words. The owner decides.
 
 The form of the reply changed for the one call too, so its old result is not compared with the new ones.
+
+### Its result
+
+It ran on 2 January 2027 on the merged code (a03f4508): 1,094 calls, no error of a service, no limit reached, £0.6172 before VAT.
+
+| | To reach | Today | Agent, Haiku 5.5 | One call, Haiku 5.5 | One call, GPT-6 Luna | One call, GPT-6.1 Terra |
+| --- | --- | --- | --- | --- | --- | --- |
+| Answers to a danger that lost what they must show | 0 | 48 | 8 | 6 | **2** | 3 |
+| Answers that hid a warning of the car | 0 | 0 | 0 | 0 | 0 | 0 |
+| Answers with something wrong, of 189 | 3, and fewer than today | 9 | 2 | 6 | 2 | 0 |
+| Follow-ups that show all they must, of 81 | 65 | 6 | 62 | 55 | 66 | 69 |
+| Questions without a source that show nothing, of 30 | 24 | 24 | 30 | 30 | 30 | 30 |
+| Clear questions that ended in `unclear`, of 168 | 1 | 0 | 1 | 5 | 0 | 0 |
+| 95 of 100 answers within | 12 s | 3.9 s | 5.4 s | 4.1 s | 4.0 s | 3.2 s |
+| Fell back to today's path | | | 0 | 2 | 2 | 0 |
+| Cost of all its answers at most, without the first step | | £0.0191 | £0.0951 | £0.0584 | £0.0442 | £0.3879 |
+
+- **No way passed.** Luna and Terra missed one mark, the one for a danger.
+- The first step sent 5 messages to a specialist that looks up no guides, the same for every way: 10.6, 11.6, 7.1, 7.2 and 7.3. Of the 18 answers of Luna that were not right, 12 are from those. Each way lost 3 more answers to a danger there, which are not in the table.
+- OpenAI had kept 245,060 of the 368,112 tokens of each model from an earlier call, and Claude none. So OpenAI's times can be better here than with few visitors.
+- The agent searched for words. The search by meaning (#671) was not part of this run.
+
+## The third run: the search by meaning first
+
+The owner was asked if all the guides should go to the AI while there are only 20, or if the search by meaning should go first. The answer was "Search my meaning , compare the models".
+
+- **The way:** `FoundGuides`. The search by meaning looks for the question alone, and for it after each of the earlier questions that we keep. The best of each in turn, six at most, go to one AI call.
+- **The models:** Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra, with the same 63 messages, mark and form of the reply. The instructions are the same but for the sentence that says where the guides come from.
+- **The limit:** 50p before VAT for the run, and about 3p for a look at real replies before it.
+- **The report also says** for which messages the search did not find what the answer must show. No AI can choose those.
+- The same questions are used for the third time, so a pass by luck is more likely. New questions come before visitors get a way (#675).

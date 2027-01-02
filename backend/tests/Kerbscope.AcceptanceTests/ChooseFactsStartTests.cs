@@ -34,6 +34,7 @@ public sealed class ChooseFactsStartTests
     [InlineData("Steps", null)]
     [InlineData("Agent", "LookupAgent")]
     [InlineData("AllGuides", "GuideReader")]
+    [InlineData("FoundGuides", "FoundGuideReader")]
     public async Task TheServer_StartsWithEachWay(string? way, string? finder)
     {
         await using var factory = With(way);
@@ -47,6 +48,7 @@ public sealed class ChooseFactsStartTests
     [Theory]
     [InlineData("Agent")]
     [InlineData("AllGuides")]
+    [InlineData("FoundGuides")]
     public async Task ABusyService_GetsOneRequestForEachCountedCall(string way)
     {
         using var busy = new BusyService();

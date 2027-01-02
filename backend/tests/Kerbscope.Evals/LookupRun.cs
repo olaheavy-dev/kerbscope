@@ -7,6 +7,7 @@ using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
+using Kerbscope.Core.Rag;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
@@ -49,8 +50,9 @@ public sealed record LookupMessage(
 /// <param name="Name">For the report.</param>
 /// <param name="Ai">Chooses the facts. Today's path ignores it and uses the client of the first step.</param>
 /// <param name="Llm">Names the model of <paramref name="Ai"/>.</param>
+/// <param name="Search">By meaning. Null for the search for words.</param>
 /// <param name="LimitPounds">Its own, so that a dear or a broken one stops alone. Today's path is under the limit of the first step.</param>
-public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient Ai, LlmOptions Llm, decimal LimitPounds);
+public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient Ai, LlmOptions Llm, decimal LimitPounds, IGuideSearch? Search = null);
 
 /// <param name="At">The conversation and the message, such as "3.2". The report never has the words.</param>
 /// <param name="Shown">As in <see cref="LookupMessage.Must"/>, without a code that the message itself has.</param>
@@ -177,7 +179,7 @@ public static class LookupRun
         {
             var (today, onTrial) = (new ConversationRun.EachCall(plain), new ConversationRun.EachCall(meters[entrant.Name].Meter));
             using var why = new WhyItFellBack();
-            var harness = FactRun.Harness(today, llm, data => FactFinder.For(entrant.Way, onTrial, data, entrant.Llm, why));
+            var harness = FactRun.Harness(today, llm, data => FactFinder.For(entrant.Way, onTrial, data, entrant.Llm, why), entrant.Search);
             var time = Stopwatch.StartNew();
             var result = decision is null ? null : await harness.RunAsync(
                 decision.SelectedAgent, decision.Handoff, request with { Follows = decision.Follows, SearchText = decision.SearchText }, cancellationToken: ct);
@@ -212,6 +214,29 @@ public static class LookupRun
 
             return made.Any(call => IsOfTheService(call.Error));
         }
+    }
+
+    /// <summary>
+    /// The scored messages for which the search did not find a guide that the answer must show. No AI can choose those. Ids only.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> MissedBySearchAsync(IGuideSearch search, IReadOnlyList<LookupConversation> conversations)
+    {
+        var missed = new ConcurrentQueue<string>();
+        await Parallel.ForEachAsync(conversations.Index(), new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (numbered, ct) =>
+        {
+            foreach (var (index, message) in numbered.Item.Messages.Index().Where(message => numbered.Item.IsScored(message.Index)))
+            {
+                var history = numbered.Item.Messages.Select(earlier => new EarlierQuestion(earlier.Says, RegistrationNumber: earlier.Car)).ToList();
+                var request = RequestFor(message, numbered.Item.SentWith(index), history);
+                var (guides, _) = await FoundGuideReader.SearchAsync(FactRun.Data(search), new(request, [], MayShowRights: false, MayLookUpCodes: true), ct);
+                var found = guides.Select(guide => $"guide:{guide.SectionRef}").ToHashSet(StringComparer.Ordinal);
+                if (message.Must.Any(must => must.StartsWith("guide:", StringComparison.Ordinal) && !found.Contains(must)))
+                {
+                    missed.Enqueue(FormattableString.Invariant($"{numbered.Index + 1}.{index + 1}"));
+                }
+            }
+        });
+        return [.. missed.Order(StringComparer.Ordinal)];
     }
 
     public static LookupScore Score(IReadOnlyList<LookupConversation> conversations, IReadOnlyList<LookupReply> replies, LookupEntrant entrant)

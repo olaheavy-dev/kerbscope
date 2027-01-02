@@ -55,7 +55,8 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         output.WriteLine(string.Join('\n', verdict.Report));
         Assert.Null(verdict.Failure);
         Assert.Equal(63 * Entrants().Count * LookupRun.Repeats, run.Replies.Count);
-        Assert.All(Entrants().Skip(1), way =>
+        // The search for words misses guides, and then the best AI cannot choose them. So that way is not here.
+        Assert.All(Entrants().Skip(1).Where(entrant => entrant.Way != ChooseFactsWith.FoundGuides), way =>
         {
             var score = LookupRun.Score(Set, run.Replies, way);
             Assert.Equal((0, 0, 0, 0), (score.DangerLost, score.WarningsHidden, score.Wrong, score.Fallbacks));
@@ -134,6 +135,36 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Contains("NOT VALID", LookupRun.Judge(Set, Entrants(), run).Failure, StringComparison.Ordinal);
     }
 
+    /// <summary>With a stand-in that gives every text the vector of one passage, so only that passage is alike.</summary>
+    [Fact]
+    public async Task TheSearchByMeaning_GivesTheAiWhatItFound_AndTheReportSaysWhatItMissed()
+    {
+        using var embeddings = new OneVector("MOT 5.2.3");
+        var search = new MeaningInMemory(embeddings);
+
+        Assert.Equal("MOT 5.2.3", (await search.SearchAsync("anything", "anything", 1, CancellationToken.None))[0].Chunk.SectionRef);
+        var missed = await LookupRun.MissedBySearchAsync(search, Set);
+
+        Assert.NotEmpty(missed);
+        Assert.All(missed, at => Assert.Contains(LookupRun.MessageAt(Set, at).Must, must => must.StartsWith("guide:", StringComparison.Ordinal) && must != "guide:MOT 5.2.3"));
+    }
+
+    private sealed class OneVector(string section) : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        private static readonly EmbeddingVectors Vectors = EmbeddingVectors.Load(Path.Combine(AppContext.BaseDirectory, "Data", EmbeddingTrialData.FileOf(EmbeddingClient.Large)));
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(_ =>
+                new Embedding<float>(Vectors.Of(EmbeddingText.Of(RagQuestions.Passages().Single(passage => passage.SectionRef == section)))))));
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
     /// <summary>A dear model that reaches its limit must not take the others with it, and they all start from the same place.</summary>
     [Fact]
     public async Task AnEntrantThatReachesItsOwnLimit_StopsAlone()
@@ -145,7 +176,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         var verdict = LookupRun.Judge(Set, entrants, run);
         Assert.StartsWith("Agent: NOT VALID", verdict.Failure, StringComparison.Ordinal);
         Assert.DoesNotContain(verdict.Report, line => line.StartsWith("Agent:", StringComparison.Ordinal));
-        Assert.Equal(2 * 63, run.Replies.Count(reply => reply.Entrant != "Agent"));
+        Assert.Equal(3 * 63, run.Replies.Count(reply => reply.Entrant != "Agent"));
     }
 
     /// <summary>Whoever reads the report may still change a way, so it may not say which words went wrong.</summary>
@@ -163,7 +194,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), Set, limitPounds, repeats);
 
     private static IReadOnlyList<LookupEntrant> Entrants(StandIn? ai = null) =>
-        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
+        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides, ChooseFactsWith.FoundGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
 
     /// <summary>Finds the message by its words, and answers with its label. It can use the tools, as the agent does.</summary>
     private sealed partial class StandIn : IChatClient

@@ -22,21 +22,11 @@ internal sealed class GuideReader(IChatClient ai, UkVehicleDataMcpTools data, Ll
     {
         var text = new StringBuilder("Guides:\n").AppendJoin('\n', Allowed(Data.AllGuides(), question).Select(guide => Line(guide, found))).AppendLine();
         found.LookedForGuides = true;
-        foreach (var (code, number) in earlierCodes)
-        {
-            if (await LookUpAsync(code, number, found, ct) is { } line)
-            {
-                text.AppendLine(line);
-            }
-        }
-
+        await AppendCodesAsync(text, found, earlierCodes, ct);
         return text.ToString();
     }
 
-    private protected override async Task<(string Json, string? ModelId)> AskAsync(
-        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, string prompt, CancellationToken person, CancellationToken ct)
-    {
-        var reply = await AiAgent.Create(ai, "guide-reader", Options(AiStep.ReadGuides, Instructions, person)).RunAsync(prompt, cancellationToken: ct);
-        return (reply.Text, (reply.RawRepresentation as ChatResponse)?.ModelId);
-    }
+    private protected override Task<(string Json, string? ModelId)> AskAsync(
+        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, string prompt, CancellationToken person, CancellationToken ct) =>
+        AskOnceAsync(ai, "guide-reader", Options(AiStep.ReadGuides, Instructions, person), prompt, ct);
 }

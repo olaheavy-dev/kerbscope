@@ -26,6 +26,7 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
         ChooseFactsWith.Steps => null,
         ChooseFactsWith.Agent => new LookupAgent(ai, data, llm, loggers?.CreateLogger<LookupAgent>()),
         ChooseFactsWith.AllGuides => new GuideReader(ai, data, llm, loggers?.CreateLogger<GuideReader>()),
+        ChooseFactsWith.FoundGuides => new FoundGuideReader(ai, data, llm, loggers?.CreateLogger<FoundGuideReader>()),
         _ => throw new ArgumentOutOfRangeException(nameof(way), way, null)
     };
 
@@ -123,6 +124,24 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
     /// <summary>One line for the AI, or null when our list does not have the code.</summary>
     private protected async Task<string?> LookUpAsync(string code, int number, FoundFacts found, CancellationToken ct) =>
         (await data.LookupObdCodeAsync(code, ct)).Entry is { } entry ? $"{found.Add(entry, number)}: Fault code {entry.Code}: {entry.Description}." : null;
+
+    private protected async Task AppendCodesAsync(StringBuilder text, FoundFacts found, IReadOnlyDictionary<string, int> codes, CancellationToken ct)
+    {
+        foreach (var (code, number) in codes)
+        {
+            if (await LookUpAsync(code, number, found, ct) is { } line)
+            {
+                text.AppendLine(line);
+            }
+        }
+    }
+
+    private protected static async Task<(string Json, string? ModelId)> AskOnceAsync(
+        IChatClient ai, string name, ChatOptions options, string prompt, CancellationToken ct)
+    {
+        var reply = await AiAgent.Create(ai, name, options).RunAsync(prompt, cancellationToken: ct);
+        return (reply.Text, (reply.RawRepresentation as ChatResponse)?.ModelId);
+    }
 
     /// <summary>The AI reads what the search reads. The person reads the short words of every part.</summary>
     internal static string Line(KnowledgeHitDto guide, FoundFacts found) =>

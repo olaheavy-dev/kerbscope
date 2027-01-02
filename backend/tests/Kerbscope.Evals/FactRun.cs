@@ -7,6 +7,7 @@ using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Core.Models;
+using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.GovUk;
 using Kerbscope.Infrastructure.Providers;
 using Kerbscope.Infrastructure.Rag;
@@ -119,7 +120,23 @@ public static class FactRun
     }
 
     /// <param name="finder">One of the two ways on trial (#674). Today's path when there is none.</param>
-    public static KerbscopeAgentHarness Harness(IChatClient? ai, LlmOptions llm, Func<UkVehicleDataMcpTools, FactFinder?>? finder = null)
+    public static KerbscopeAgentHarness Harness(IChatClient? ai, LlmOptions llm, Func<UkVehicleDataMcpTools, FactFinder?>? finder = null, IGuideSearch? search = null)
+    {
+        var (data, verifier) = Tools(search);
+        return new KerbscopeAgentHarness(
+            new AgentHarnessOptions(),
+            new McpOptions(),
+            data,
+            verifier,
+            [],
+            ai,
+            llm,
+            finder: finder?.Invoke(data));
+    }
+
+    public static UkVehicleDataMcpTools Data(IGuideSearch? search) => Tools(search).Data;
+
+    private static (UkVehicleDataMcpTools Data, CarVerifierMcpTools Verifier) Tools(IGuideSearch? search)
     {
         // The sample cars move with the date. A clock that stands still gives every run the same facts.
         var clock = new PaidRun.StoppedClock(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
@@ -127,16 +144,8 @@ public static class FactRun
         var dvla = new DvlaVesOptions();
         var dvsa = new DvsaMotOptions();
         var knowledge = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
-        var data = new UkVehicleDataMcpTools(cars, cars, dvla, dvsa, knowledge);
-        return new KerbscopeAgentHarness(
-            new AgentHarnessOptions(),
-            new McpOptions(),
-            data,
-            new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
-            [],
-            ai,
-            llm,
-            finder: finder?.Invoke(data));
+        var data = new UkVehicleDataMcpTools(cars, cars, dvla, dvsa, knowledge, guideSearch: search);
+        return (data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock));
     }
 
     /// <summary>

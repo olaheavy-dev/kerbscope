@@ -1,23 +1,23 @@
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
+using Kerbscope.Core.Rag;
 using Microsoft.Extensions.AI;
 using Xunit.Abstractions;
 
 namespace Kerbscope.Evals;
 
 /// <summary>
-/// One call that reads every guide, with three models, and the agent with tools, beside today's path (#674). The first run is in
-/// docs/evals/2027-01-02-choosing-facts.md. Needs the owner's approval of its price.
+/// The search by meaning finds a few guides, and one call chooses among them, with three models, beside today's path (#674).
+/// The earlier runs are in docs/evals/2027-01-02-choosing-facts.md. Needs the owner's approval of its price.
 /// </summary>
 public sealed class PaidLookupEvals(ITestOutputHelper output)
 {
     /// <summary>
-    /// The limits together are what the owner approved, before VAT: £1.50, with 10p for the look that came first.
-    /// That look cost £0.0478. Another one has 5p for each, because one call of Terra sets 1.5p aside, and needs a new yes.
-    /// Each limit is above what the first run suggests, with room for the calls that are under way: Terra needs 61p to 76p, and 9p for those.
+    /// The limits together: 50p before VAT, which is what the owner was told. Each one is above what the last run suggests, with
+    /// room for the calls that are under way. A look has 5p for each, because one call of Terra sets more than 1p aside.
     /// </summary>
     private const decimal LookPounds = 0.05m;
-    private const decimal SharedPounds = 0.08m;
+    private const decimal SharedPounds = 0.05m;
 
     /// <summary>
     /// A few older questions (#283) for each way and model, with what the AI replied. Look at these before the run below: the
@@ -46,24 +46,24 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     }
 
     [PaidFact("evals-lookup-paid")]
-    public async Task TheAgent_AndOneCallWithThreeModels()
+    public async Task TheSearchFirst_ThenOneCallWithThreeModels()
     {
         using var clients = new Clients();
         var conversations = LookupRun.Load();
 
-        var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, clients.Entrants, conversations, SharedPounds);
+        var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, clients.Entrants, conversations, SharedPounds, parallel: 3);
 
         var verdict = LookupRun.Judge(conversations, clients.Entrants, run);
         output.WriteLine(string.Join('\n', verdict.Report));
+        output.WriteLine($"The search did not find what the answer must show: {string.Join(", ", await LookupRun.MissedBySearchAsync(clients.Search, conversations))}");
         Assert.True(verdict.Failure is null, verdict.Failure);
     }
 
     private sealed class Clients : IDisposable
     {
         private readonly HttpClient _forClaude;
-        private readonly HttpClient _forTools = new() { Timeout = Timeout.InfiniteTimeSpan };
         private readonly HttpClient _forOpenAi = new();
-        private readonly AnthropicToolClient _withTools;
+        private readonly IEmbeddingGenerator<string, Embedding<float>> _embeddings;
         private readonly string _openAiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY")?.Trim() ?? string.Empty;
 
         public Clients()
@@ -71,31 +71,33 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
             Assert.True(Llm.IsAnthropicConfigured && _openAiKey.Length > 0, "Set Llm__ApiKey and OPENAI_API_KEY in the shell first.");
             _forClaude = new() { BaseAddress = new Uri(Llm.BaseUrl) };
             Claude = new(_forClaude, Llm);
-            _withTools = new(_forTools, Llm);
+            _embeddings = new EmbeddingOptions { ApiKey = _openAiKey }.Connect(_forOpenAi);
+            Search = new(_embeddings);
         }
 
         public LlmOptions Llm { get; } = new() { ApiKey = Environment.GetEnvironmentVariable("Llm__ApiKey") ?? string.Empty };
 
         public AnthropicChatClient Claude { get; }
 
+        /// <summary>A question costs less than £0.00001, so the limits do not count it.</summary>
+        public MeaningInMemory Search { get; }
+
         public IReadOnlyList<LookupEntrant> Entrants =>
         [
             new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m),
-            new("Agent, Claude Haiku 5.5", ChooseFactsWith.Agent, _withTools, Llm, 0.16m),
-            new("All guides, Claude Haiku 5.5", ChooseFactsWith.AllGuides, Claude, Llm, 0.10m),
-            OpenAi("gpt-6-luna", 0.12m),
-            OpenAi("gpt-6.1-terra", 0.94m)
+            new("Claude Haiku 5.5", ChooseFactsWith.FoundGuides, Claude, Llm, 0.06m, Search),
+            OpenAi("gpt-6-luna", 0.05m),
+            OpenAi("gpt-6.1-terra", 0.34m)
         ];
 
         private LookupEntrant OpenAi(string model, decimal limitPounds) =>
-            new($"All guides, {model}", ChooseFactsWith.AllGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi), new LlmOptions { Model = model }, limitPounds);
+            new(model, ChooseFactsWith.FoundGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi), new LlmOptions { Model = model }, limitPounds, Search);
 
         public void Dispose()
         {
-            _withTools.Dispose();
+            _embeddings.Dispose();
             Claude.Dispose();
             _forClaude.Dispose();
-            _forTools.Dispose();
             _forOpenAi.Dispose();
         }
     }
