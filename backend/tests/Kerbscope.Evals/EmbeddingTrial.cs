@@ -12,7 +12,7 @@ public sealed record EmbeddingVariant(bool ShortParts, bool WithWords, double Cu
 public sealed class EmbeddingTrial(IReadOnlyList<RagDocumentChunk> passages, IRagKnowledgeStore today)
 {
     /// <summary>Today's search takes the rest of its order from the same number of passages.</summary>
-    private const int Joined = 5;
+    public const int Joined = 5;
 
     private readonly Dictionary<string, IReadOnlyList<string>> _byWords = new(StringComparer.Ordinal);
 
@@ -91,13 +91,16 @@ public sealed class EmbeddingTrial(IReadOnlyList<RagDocumentChunk> passages, IRa
             byWords = _byWords[question.Question] = await TodayAsync(question, Joined);
         }
 
-        return
-        [
-            .. byMeaning.Union(byWords)
-                .OrderByDescending(passage => Share(byMeaning, passage) + Share(byWords, passage))
-                .ThenBy(passage => passage, StringComparer.Ordinal)
-        ];
+        return Join(byMeaning, byWords);
     }
+
+    /// <summary>Reciprocal rank fusion of two orders.</summary>
+    public static IReadOnlyList<string> Join(IReadOnlyList<string> byMeaning, IReadOnlyList<string> byWords) =>
+    [
+        .. byMeaning.Union(byWords)
+            .OrderByDescending(passage => Share(byMeaning, passage) + Share(byWords, passage))
+            .ThenBy(passage => passage, StringComparer.Ordinal)
+    ];
 
     private static double Share(IReadOnlyList<string> order, string passage)
     {

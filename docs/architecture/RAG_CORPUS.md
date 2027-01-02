@@ -131,13 +131,13 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 
 Measured on 1 January 2027 with DVSA's file of that day and a stand-in for OpenAI, in a container with 2 processors and 256 MB: the first run took 61 seconds and at most 217 MB, and a run with nothing new took 1 second and 126 MB. The first run also fitted in 192 MB. `rag_recall_chunks` then has 77 MB, 36 of them for its indexes. OpenAI itself takes longer to answer than the stand-in.
 
-## 5. Hybrid Retrieval and Citation Contract
+## 5. Retrieval and Citation Contract
 
-1. **Hybrid search with Reciprocal Rank Fusion (RRF):**
-   - Run PostgreSQL full-text search (`tsvector` / `ts_rank_cd`) to catch exact legal and technical tokens (`Section 99`, `Cat S`, `1.1.14`, `Euro 6`).
-   - Run `pgvector` cosine similarity search to catch natural-language user questions (`the dealer says I cannot return a faulty car after two weeks`).
-   - Fuse both ranked lists via RRF (`k = 60`) and filter by `collection` when the orchestrator routes to a specialist agent.
-   - Validate retrieval recall and RRF weighting against a reproducible golden query set (covering exact statutory references, MOT item codes, and plain-English buyer questions) when the ingestion pipeline is implemented.
+1. **Two searches, and only the first is live:**
+   - **Today's search** runs in memory. It joins a word score with the likeness of groups of three characters by Reciprocal Rank Fusion (`k = 60`).
+   - **The new search (#671)** is being built, switched off. It finds passages by meaning with `pgvector`, and has no word search in the database ([0013](../decisions/0013-search-by-meaning.md)). When OpenAI or the database does not answer, today's search does.
+   - **Both** put a section that the question names first, such as `Section 99`, and leave out a passage for another situation (`HybridRrfRanker.ForTheSituation`).
+   - The free question sets in `backend/tests/Kerbscope.Evals/` score them.
 2. **Mandatory citation payload:**
    - Every grounded agent response returns structured citations: `{ sectionRef, title, canonicalUrl, licence }`.
    - The frontend renders these as verifiable source pills inside the chat widgets, alongside Open Government Licence v3.0 attribution where applicable.

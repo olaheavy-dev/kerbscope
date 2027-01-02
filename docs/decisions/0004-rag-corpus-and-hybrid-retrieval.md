@@ -1,7 +1,7 @@
 # 0004. Restrict RAG Corpus to OGL 3.0 Primary Sources and Hybrid Retrieval
 
 Date: 2026-12-14
-Status: Accepted
+Status: Accepted. Point 3 is superseded by [0013](0013-search-by-meaning.md)
 
 ## Context
 

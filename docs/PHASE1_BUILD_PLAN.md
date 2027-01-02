@@ -39,7 +39,7 @@ erDiagram
 * **`mot_tests`**: `id`, `case_id`, `test_number`, `completed_date`, `result` (`PASSED` | `FAILED`), `odometer_value`, `odometer_unit`, `defects_json` (jsonb with severity: `DANGEROUS`, `MAJOR`, `MINOR`, `ADVISORY`).
 * **`uploaded_documents`**: `id`, `case_id`, `doc_type` (`mechanic_quote` | `dealer_invoice` | `pcp_agreement` | `warranty`), `storage_path`, `extracted_json`, `uploaded_at`.
 * **`quote_audit_items`**: `id`, `document_id`, `line_description`, `quoted_amount_gbp`, `vat_included`, `fair_range_low_gbp`, `fair_range_high_gbp`, `matched_mot_defect`, `status` (`fair` | `check` | `overpriced`), `jev_verified`.
-* **`rag_chunks`**: `id`, `source_doc`, `section_ref`, `content`, `embedding` (`vector(1536)`), `metadata` (jsonb) with HNSW + full-text hybrid search index.
+* **`rag_chunks`**: `id`, `source_doc`, `section_ref`, `content`, `embedding` (`vector(1536)`), `metadata` (jsonb) with HNSW and full-text indexes. Later decisions: [0013](decisions/0013-search-by-meaning.md).
 * **`agent_runs`**: `id`, `case_id`, `workflow_type` (`pre_buy_audit` | `quote_audit` | `cra_dispute`), `status`, `trace_json`, `jev_report_json`, `created_at`.
 * **`hitl_approvals`**: `id`, `run_id`, `action_type` (`dealer_negotiation` | `garage_pushback` | `cra_letter`), `draft_payload_json`, `citations_json`, `decision` (`pending` | `approved` | `edited` | `rejected`), `decided_at`.
 

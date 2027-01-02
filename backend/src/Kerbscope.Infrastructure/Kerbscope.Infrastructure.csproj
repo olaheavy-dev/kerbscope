@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <!-- The tests of the RAG tables write rows before the ingestion job exists (#669). -->
+    <InternalsVisibleTo Include="Kerbscope.Evals" />
     <InternalsVisibleTo Include="Kerbscope.UnitTests" />
   </ItemGroup>
 

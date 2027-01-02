@@ -3,10 +3,9 @@ using System.Text.RegularExpressions;
 namespace Kerbscope.Core.Rag;
 
 /// <summary>
-/// Deterministic hybrid ranker combining lexical token scoring (analogous to
-/// PostgreSQL tsvector) with character-trigram cosine similarity via Reciprocal
-/// Rank Fusion (RRF, k = 60). Used directly for local and CI execution without
-/// external embedding keys, while preserving the exact RRF contract used with pgvector.
+/// Today's search, in memory and with no key: a word score and the likeness of groups of three characters, joined by
+/// Reciprocal Rank Fusion (RRF, k = 60). The search by meaning falls back on it, and shares its rules for the situation and
+/// for a section that the question names (decision 0013).
 /// </summary>
 public static partial class HybridRrfRanker
 {
@@ -106,10 +105,6 @@ public static partial class HybridRrfRanker
         var matchableTokens = MatchableTokens(query, queryTokens, named).Concat(Tokenize(also)).Distinct(StringComparer.Ordinal).ToList();
         var queryTrigrams = BuildTrigramVector(OneSpelling.OfQuestion(query));
 
-        var notDenied = DenialRegex().Replace(query, " ");
-        var asked = $"{notDenied} {OneSpelling.AlsoAsks(notDenied)}";
-        var onlySecond = new HashSet<RagDocumentChunk>();
-
         var lexicalScored = corpus
             .Select((chunk, idx) =>
             {
@@ -155,15 +150,7 @@ public static partial class HybridRrfRanker
                     (lex.MatchedTokens == 1 &&
                      lex.MatchedSpecificToken &&
                      ((tokenCoverage >= 0.5 && lex.Score >= MinimumLexicalScore) || tokenCoverage >= 1.0));
-                // A right for one situation only, such as a car bought online, must not answer a question about a fault (#626).
-                var isAbout = chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(asked, chunk.OnlyFor) || IsNamed(query, chunk, named);
-                var mayAnswer = isAbout || ShortPart.HasOneOf(asked, chunk.SecondFor);
-                var hasSignal = mayAnswer && (hasLexicalSignal || semScore >= MinimumSemanticOnlyScore);
-                if (hasSignal && !isAbout)
-                {
-                    onlySecond.Add(chunk);
-                }
-
+                var hasSignal = hasLexicalSignal || semScore >= MinimumSemanticOnlyScore;
                 var rrf = hasSignal ? ComputeRrfScore(lexRank, semRank, rrfK) : 0.0;
 
                 return new RagSearchHit(
@@ -184,12 +171,28 @@ public static partial class HybridRrfRanker
             .ThenBy(h => h.LexicalRank)
             .ToList();
 
+        return ForTheSituation(query, hits).Take(topK).ToList();
+    }
+
+    /// <summary>
+    /// Some passages are a right for one situation only, such as a car bought online, and must not answer a question about a
+    /// fault (#626). Takes out those of another situation, and puts the rest in the order for this one. Every search uses it.
+    /// </summary>
+    /// <param name="bestFirst">What a search found for <paramref name="query"/>.</param>
+    public static IReadOnlyList<RagSearchHit> ForTheSituation(string query, IReadOnlyList<RagSearchHit> bestFirst)
+    {
+        var named = NamedReferences(query);
+        var notDenied = DenialRegex().Replace(query, " ");
+        var asked = $"{notDenied} {OneSpelling.AlsoAsks(notDenied)}";
+        bool IsAbout(RagDocumentChunk chunk) =>
+            chunk.OnlyFor.Count == 0 || ShortPart.HasOneOf(asked, chunk.OnlyFor) || IsNamed(query, chunk, named);
+        var hits = bestFirst.Where(h => IsAbout(h.Chunk)).ToList();
+        var seconds = bestFirst.Where(h => !IsAbout(h.Chunk) && ShortPart.HasOneOf(asked, h.Chunk.SecondFor)).ToList();
+
         // "Delivery" and "no fault" do not say how the person bought the car, so such a rule comes after another rule of law.
         // With home delivery, or a wish to return the car, it also comes when no other rule of law fits.
         var isHomeDelivery = ShortPart.HasOneOf(asked, ["distance delivery"]);
         var isAtADistance = isHomeDelivery || ShortPart.HasOneOf(asked, ["at a distance"]);
-        var seconds = hits.Where(h => onlySecond.Contains(h.Chunk)).ToList();
-        hits.RemoveAll(h => onlySecond.Contains(h.Chunk));
         if (isHomeDelivery || ShortPart.HasOneOf(asked, ["return"]) || (hits.Count > 0 && hits[0].Chunk.Collection == RagCollection.Statutes))
         {
             hits.InsertRange(Math.Min(1, hits.Count), seconds);
@@ -215,8 +218,14 @@ public static partial class HybridRrfRanker
             }
         }
 
-        return hits.Take(topK).ToList();
+        return hits;
     }
+
+    /// <summary>
+    /// The question names this section, such as "Section 99". It comes first in every search, because sections next to each
+    /// other mean nearly the same.
+    /// </summary>
+    public static bool NamesSection(string query, RagDocumentChunk chunk) => NamesSection(chunk, NamedReferences(query));
 
     private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);
 

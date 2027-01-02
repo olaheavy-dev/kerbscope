@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\TestDatabase.cs" Link="TestDatabase.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Data\**\*.bin" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\data\rag-seed\**\*.md" Link="data\rag-seed\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
