@@ -385,27 +385,34 @@ public static partial class HybridRrfRanker
     {
         // One space between words. The patterns below try every space of a long run again and again.
         query = string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var named = ReferenceNumbers(SectionNumbersRegex(), query).Select(n => n.Contains('.') ? n : "s." + n)
-            .Concat(ReferenceNumbers(RegulationNumbersRegex(), query).Select(n => "reg." + n))
-            .Concat(ReferenceNumbers(NumberAfterActRegex(), query).SelectMany(n => new[] { "s." + n, "reg." + n }));
+        var named = Numbers(SectionNumbersRegex(), query).Select(n => (Reference: n.Value.Contains('.') ? n.Value : "s." + n.Value, n.Index))
+            .Concat(Numbers(RegulationNumbersRegex(), query).Select(n => (Reference: "reg." + n.Value, n.Index)))
+            .Concat(Numbers(NumberAfterActRegex(), query).SelectMany(n => Kinds, (n, kind) => (Reference: kind + n.Value, n.Index)));
         if (ActNameRegex().IsMatch(query))
         {
-            named = named.Concat(ReferenceNumbers(ShortSectionRegex(), query).Select(n => "s." + n));
+            named = named.Concat(Numbers(ShortSectionRegex(), query).Select(n => (Reference: "s." + n.Value, n.Index)));
         }
 
-        return new(named.ToHashSet(StringComparer.Ordinal), TiedLaws(query).ToLookup(tie => tie.Number, tie => tie.Law, StringComparer.Ordinal));
+        // The same number can stand twice, once with a law and once alone. Alone, it can be of any law.
+        var all = named.ToList();
+        var ties = TiedLaws(query).ToList();
+        var tiedPlaces = ties.Select(tie => tie.Index).ToHashSet();
+        var alone = all.Where(n => !tiedPlaces.Contains(n.Index)).Select(n => n.Reference).ToHashSet(StringComparer.Ordinal);
+        return new(
+            all.Select(n => n.Reference).ToHashSet(StringComparer.Ordinal),
+            ties.Where(tie => !alone.Contains(tie.Reference)).ToLookup(tie => tie.Reference, tie => tie.Law, StringComparer.Ordinal));
     }
 
     private static readonly string[] Kinds = ["s.", "reg."];
 
-    private static IEnumerable<(string Number, string Law)> TiedLaws(string query) =>
+    private static IEnumerable<(string Reference, int Index, string Law)> TiedLaws(string query) =>
         from match in SectionOfLawRegex().Matches(query).Concat(LawThenSectionRegex().Matches(query))
             .Concat(InLawWhatIsSectionRegex().Matches(query)).Concat(NumberAfterActRegex().Matches(query))
         let law = ShortNameOf(match.Groups["law"].Value)
         where law is not null
         from number in match.Groups["number"].Captures
         from kind in Kinds
-        select (kind + number.Value, law);
+        select (kind + number.Value, number.Index, law);
 
     /// <summary>
     /// The short name that starts our sections, "other" for a law that we have nothing from, or nothing for "the Act" alone.
@@ -430,8 +437,8 @@ public static partial class HybridRrfRanker
         };
     }
 
-    private static IEnumerable<string> ReferenceNumbers(Regex regex, string query) =>
-        regex.Matches(query).SelectMany(m => m.Groups["number"].Captures.Concat(m.Groups["own"].Captures).Select(c => c.Value));
+    private static IEnumerable<Capture> Numbers(Regex regex, string query) =>
+        regex.Matches(query).SelectMany(m => m.Groups["number"].Captures.Concat(m.Groups["own"].Captures));
 
     private static List<string> Tokenize(string text)
     {

@@ -73,6 +73,11 @@ public sealed class ForTheSituationTests
     [InlineData("CRA s.22 and s.99", "CRA 2015 s.22, CCA 1974 s.99")]
     [InlineData("CRA 22 or s99", "CRA 2015 s.22, CCA 1974 s.99")]
     [InlineData("CRA 22 and 99", "CRA 2015 s.22")]
+    // The same number twice, once with a law and once alone: alone it can be of any.
+    [InlineData("Does section 22 apply here, and how is it different from section 22 of the Consumer Credit Act?", "CRA 2015 s.22")]
+    [InlineData("How is section 22 of the Consumer Credit Act different from section 22?", "CRA 2015 s.22")]
+    [InlineData("Is section 22 of the Consumer Credit Act like section 22 CCA?", "")]
+    [InlineData("Is section 22 of the Consumer Credit Act like section 22 of the Consumer Rights Act?", "CRA 2015 s.22")]
     // A law near the number that is not said to be its law.
     [InlineData("If I use section 99 the Consumer Rights Act does not matter, right?", "CCA 1974 s.99")]
     [InlineData("If I can't use the Consumer Rights Act, what is section 99?", "CCA 1974 s.99")]
@@ -112,7 +117,8 @@ public sealed class ForTheSituationTests
         string[] apart = ["should i use {0} or the {1}", "{1} or {0}", "{0} and the {1}", "the {1} and {0}", "{0} instead of the {1}",
             "is {0} better than the {1}", "difference between {0} and the {1}", "the {1} does not apply, is {0} any use",
             "the {1} says 30 days but they say {0} applies", "{0} versus the {1}", "{0} or section 9 of the {1}", "section 9 of the {1} or {0}",
-            "{1} section 9 and {0}", "difference between {0} and section 9 of the {1}", "{0} alongside {1}", "{0} plus {1}", "using {0} the {1} does not matter"];
+            "{1} section 9 and {0}", "difference between {0} and section 9 of the {1}", "{0} alongside {1}", "{0} plus {1}", "using {0} the {1} does not matter",
+            "does {0} apply, and is it {0} of the {1}", "is {0} of the {1} like {0}", "{1} {0}, and then {0}"];
         var wrong = (from passage in new[] { FourteenDays, ThirtyDays, Ending }
                      let number = passage.SectionRef.Split(' ')[2].Replace("s.", "section ").Replace("reg.", "regulation ")
                      from law in laws
