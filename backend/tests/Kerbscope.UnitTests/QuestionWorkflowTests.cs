@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Orchestrators;
-using Kerbscope.Agents.SpecialistAgents;
 using Microsoft.Extensions.AI;
 
 namespace Kerbscope.UnitTests;

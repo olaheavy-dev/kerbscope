@@ -46,8 +46,7 @@ public static class QuestionWorkflow
             .WithOutputFrom(specialist, ownWords)
             .Build();
 
-        // Lockstep runs our steps in this call. The default runs them in the background, where a step could go on after
-        // the person has left and the services of the request are gone.
+        // Lockstep runs our steps in this call. The default starts a background task for each question, which we do not need.
         await using var run = await InProcessExecution.Lockstep.RunAsync(workflow, request, cancellationToken: cancellationToken);
 
         // The framework puts an error of ours inside one of its own, and ends quietly when the person has left.

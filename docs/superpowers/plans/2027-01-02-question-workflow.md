@@ -15,7 +15,7 @@ question -> Understand -> Specialist   when somebody should answer
 
 ## What the framework changes, and what we undo
 
-Read in the [source of version 1.29.0](https://github.com/microsoft/agent-framework/tree/dotnet-1.29.0/dotnet/src/Microsoft.Agents.AI.Workflows). Each line has a test in `QuestionWorkflowTests` that fails without our code.
+Read in the [source of version 1.29.0](https://github.com/microsoft/agent-framework/tree/dotnet-1.29.0/dotnet/src/Microsoft.Agents.AI.Workflows). Each line has a test that fails without our code, in `QuestionWorkflowTests` or `FactAnswerHarnessTests`.
 
 | The framework | What would go wrong | What we do |
 | --- | --- | --- |
@@ -23,7 +23,8 @@ Read in the [source of version 1.29.0](https://github.com/microsoft/agent-framew
 | Ends quietly when the person leaves | We would see "no answer" and call it a fault | Throw as before |
 | Gives each step its own copy of the signal that the person has left | The record of costs could not tell a person who left from our own time limit | Give each step the caller's own signal |
 | Sets no current trace inside a step | Calls to the database and to DVSA would lose the request that they belong to. The recordings leave the trace header out, so they could not show this | Set the trace again in each step |
-| Runs steps in the background by default | A step could go on after the request has ended | Use the `Lockstep` way, which runs them in the call itself |
+
+We run it the `Lockstep` way: the steps run in the call itself. The default starts a background task for each question, which we do not need. Both wait for a step that is still working when the person leaves, and `NoStepIsStillWorking_WhenThePersonHasLeft` checks that.
 
 Its own traces stay off. `TheFrameworkWritesNoTraceAndNoLog` fails when anybody adds `WithOpenTelemetry`.
 
