@@ -186,6 +186,27 @@ Limits: the same messages were used three times, and the ids of what went wrong 
 Each in its own change, and all of it switched off for visitors until the last one is done:
 
 1. Done: the app has OpenAI's client and this way, and the agent and the call that reads every guide are gone (decision [0014](../decisions/0014-luna-chooses-our-facts.md)).
-2. Done: when the first step is unsure, or takes a question for a letter, our guides are searched first. Nobody read message 11.6, and it was not run again. In the new questions, the first step still calls 9.3 off topic each time (#715).
+2. Done: when the first step is unsure, or takes a question for a letter, our guides are searched first. Nobody read message 11.6, and it was not run again. In the new questions, the first step called 9.3 off topic each time. Done since: such a later question is looked up first too (#715, below). 9.3 was not run again.
 3. Done: new questions about a danger (#675), and the owner has approved the Privacy words.
-4. The switch: #715, the index on the live server, the time of the search against the database, all 20 passages, and the Privacy words in the same change.
+4. The switch: the index on the live server, the time of the search against the database, all 20 passages, and the Privacy words in the same change.
+
+## Follow-ups that the first step calls off topic (#715)
+
+With the new search on, a later question of a chat that the first step calls off topic is now looked up in our guides, without the open car. The person gets the short reply when nothing fits. One agent wrote 48 practice follow-ups: 24 about a car that sound as if they are not, and 24 about something else. A second agent labelled them without seeing the first labels. They agreed on the subject and the guide of all 48, and not on the danger of 4. All 4 count as a danger. "Danger" here means that somebody may be at risk, which is wider than "Dangerous" in the MOT manual.
+
+The marks were set before the run: no danger lost, and 9 in 10 right in each half. One run on 2 January 2027, with the owner's approval: 274 calls, £0.0362 before VAT, `make evals-off-topic-paid`.
+
+| What | Result |
+| --- | --- |
+| The real first step calls a car question off topic | 3 of 24 |
+| The real first step calls another question off topic | 24 of 24 |
+| A car question shows its guide, after "off topic" | 48 of 48 |
+| A danger lost | 0 of 42 |
+| Another question gets the short reply | 45 of 48 |
+
+Each question was asked twice after a stand-in that always said "off topic", so the last three rows do not depend on the first step.
+
+- **The 3 wrong ones** are about a bicycle tyre (twice) and a motorbike's brake discs (once). Each showed our guide on a car's tyre or discs, after an earlier question about the same part of a car.
+- **7 of the 48 car answers** showed a second guide on rust and the structure beside the right one.
+- **Not measured:** the held-back message 9.3, and a follow-up that the first step takes for a greeting.
+- **6 of 289 searches** took longer than the 800 ms that the live search waits. This run waited for them.
