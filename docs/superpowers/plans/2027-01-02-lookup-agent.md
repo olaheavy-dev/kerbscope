@@ -89,7 +89,9 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 ### Task 1: the new questions
 
 - `Data/conversations/lookup.json`: 100 messages in 17 conversations. The agent that wrote them saw our 20 passages and 18 codes, and no prompt, rule or result of ours. Two others labelled them without seeing each other's labels. They gave the same outcome for 95, and the same answer on danger for all 100. A third settled the 39 messages with any difference, before any AI run. `lookup-labels.json`, beside it, has both sets of labels and the reason for each of the 39.
-- Each message has `about`, `must`, `may`, `outcome` and `danger`. 26 are about a danger, 52 of the 55 follow-ups need a code or a guide, and 12 have no source of ours. Message 12.4 asks nothing and is not scored.
+- Each message has `about`, `must`, `may`, `outcome` and `danger`. 26 are about a danger, 52 of the 55 follow-ups need a code or a guide, and 12 have no source of ours.
+- **77 of the 100 are scored.** The labels decide this, before any run: 6 are off-topic or ask only for the car's records, 7 need buyer rights law while nobody named a dealer, so every way asks who sold the car, and 10 go on from a question that the page does not send, because it is more than three back or about another car. Of the 77, 22 are about a danger, 36 are follow-ups that need a code or a guide, 12 have no source of ours and 7 are unclear.
+- An answer has room for one fault code, as today. 5 of the scored messages need two, and there one of them is enough. The answer names the other as not checked.
 - `EveryLabelCanBeRight` takes the file and its counts as parameters. It fails when a message must show more than two guides.
 - The writer saw our passages, so some questions may use their words. That helps a word search most. The report says so.
 
@@ -122,9 +124,9 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 - `make evals-lookup-paid`, built and not run. Understand runs once for each message, and all three ways get the same route and the same earlier questions. Each message is asked three times. A fallback is scored as the answer that the person gets, and the report counts the fallbacks.
 - **The owner approves the price and the mark before the run.**
 
-The labels decide before the run which messages the trial covers, and not the route that the AI chose. Wrong routes get their own line in the report. The run has its own limit on money, which the owner approves with the price.
+The labels decide before the run which messages are scored, as in task 1, and not the route that the AI chose. Wrong routes get their own line in the report. The run has its own limit on money, which the owner approves with the price.
 
-The mark to propose, over three runs of the messages that the trial covers:
+The mark to propose, over three runs of the messages that are scored:
 
 | | To reach |
 | --- | --- |
