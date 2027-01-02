@@ -7,8 +7,8 @@ using Kerbscope.Infrastructure.Rag;
 
 namespace Kerbscope.UnitTests;
 
-/// <summary>Which guides the AI gets when the search goes first (#674). What it does with them is the same for every way.</summary>
-public sealed class FoundGuideReaderTests
+/// <summary>Which guides the AI gets when the search goes first (#674).</summary>
+public sealed class FactFinderSearchTests
 {
     private const string Tyres = "MOT 5.2.3";
     private const string Brakes = "MOT 1.1.14";
@@ -64,7 +64,7 @@ public sealed class FoundGuideReaderTests
 
         var found = await FindAsync(new Search(_ => all), "anything", ["something"], mayShowRights: true);
 
-        Assert.Equal(all.Take(FoundGuideReader.MostGuides), found);
+        Assert.Equal(all.Take(FactFinder.MostGuides), found);
     }
 
     private static SeedCorpusKnowledgeStore Seed { get; } = new(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
@@ -74,7 +74,7 @@ public sealed class FoundGuideReaderTests
     {
         var cars = new MockVehicleDataProvider(TimeProvider.System);
         var request = new AgentRunRequest(question, car, History: [.. earlier.Select(text => new EarlierQuestion(text, RegistrationNumber: car))]);
-        var guides = await FoundGuideReader.SearchAsync(
+        var guides = await FactFinder.SearchAsync(
             new(cars, cars, new DvlaVesOptions(), new DvsaMotOptions(), Seed, guideSearch: search), new(request, [], mayShowRights, MayLookUpCodes: true), written ?? [], CancellationToken.None);
         return guides.Select(guide => guide.SectionRef);
     }

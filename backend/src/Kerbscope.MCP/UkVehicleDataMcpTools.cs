@@ -215,9 +215,16 @@ public sealed class UkVehicleDataMcpTools(
         return everyPart ? found with { Hits = [.. found.Hits.Select(WithEveryPart)] } : found;
     }
 
-    /// <summary>Every guide with every part, for an AI of ours that reads them all (#674). It is not a tool for other programs.</summary>
-    public IReadOnlyList<KnowledgeHitDto> AllGuides() =>
-        [.. knowledgeStore.Passages.Select(chunk => WithEveryPart(HitOf(chunk, 0, new(chunk.SectionRef, chunk.Title, chunk.CanonicalUrl, chunk.Licence), null)))];
+    /// <summary>The searches that an AI of ours wrote for one question (#674), each with its own hits and with every part of a guide.</summary>
+    /// <param name="withoutPlates">Texts with every number plate hidden.</param>
+    public async Task<IReadOnlyList<KnowledgeSearchToolResult>> SearchAllForAPersonAsync(IReadOnlyList<string> withoutPlates, int topK, CancellationToken ct)
+    {
+        string[] texts = [.. withoutPlates.Select(text => text.Trim()).Where(text => text.Length > 0)];
+        var found = guideSearch is null
+            ? await Task.WhenAll(texts.Select(text => SearchUkKnowledgeAsync(text, topK, ct)))
+            : [.. (await guideSearch.SearchAllAsync(texts, topK, ct)).Zip(texts, (hits, text) => Result(text, hits))];
+        return [.. found.Select(result => result with { Hits = [.. result.Hits.Select(WithEveryPart)] })];
+    }
 
     /// <summary>"Is it legal?" after "2 mm of tread and a lump": words about the tread alone would sound like an all clear.</summary>
     private KnowledgeHitDto WithEveryPart(KnowledgeHitDto hit) => hit with

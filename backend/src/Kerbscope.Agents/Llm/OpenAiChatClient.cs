@@ -1,21 +1,22 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Runtime.CompilerServices;
-using Kerbscope.Agents.Llm;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using OpenAI.Chat;
 
-namespace Kerbscope.Evals;
+namespace Kerbscope.Agents.Llm;
 
 /// <summary>
-/// One of OpenAI's models in the trial (#674). The app does not use it. It gets what Claude gets: the same words and the same
-/// form of reply, and low effort unless the run says more. It fails in the way that <see cref="MeteredChatClient"/> knows, and never sends a call twice by itself.
+/// One of OpenAI's chat models (#674). It gets what Claude gets: the same words and the same form of reply, with low effort unless
+/// the caller says more. It fails in the way that <see cref="MeteredChatClient"/> knows, and never sends a call twice by itself.
 /// </summary>
-public sealed class OpenAiForTheTrial(string apiKey, string model, HttpClient http, ReasoningEffort effort = ReasoningEffort.Low) : DelegatingChatClient(ClientFor(apiKey, model, http))
+public sealed class OpenAiChatClient(string apiKey, string model, HttpClient http, ReasoningEffort effort = ReasoningEffort.Low, Uri? address = null)
+    : DelegatingChatClient(ClientFor(apiKey, model, http, address))
 {
-    private static IChatClient ClientFor(string apiKey, string model, HttpClient http) => new ChatClient(model, new ApiKeyCredential(apiKey), new OpenAIClientOptions
+    private static IChatClient ClientFor(string apiKey, string model, HttpClient http, Uri? address) => new ChatClient(model, new ApiKeyCredential(apiKey), new OpenAIClientOptions
     {
+        Endpoint = address,
         Transport = new HttpClientPipelineTransport(http),
         RetryPolicy = new ClientRetryPolicy(maxRetries: 0)
     }).AsIChatClient();
@@ -46,6 +47,11 @@ public sealed class OpenAiForTheTrial(string apiKey, string model, HttpClient ht
                 {
                     break;
                 }
+            }
+            catch (ClientResultException error) when (error is { Status: 0, InnerException: HttpRequestException lost })
+            {
+                // Nobody was reached, so nothing is to pay. The counter reads this kind, or an outage would use up the day's limit.
+                throw new HttpRequestException(lost.HttpRequestError, "OpenAI could not be reached.");
             }
             catch (ClientResultException error)
             {

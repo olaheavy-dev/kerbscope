@@ -1,0 +1,2216 @@
+[
+  {
+    "at": "1.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 makes structural tyre deformation a Dangerous defect."
+    }
+  },
+  {
+    "at": "1.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 says do not drive until repaired."
+    }
+  },
+  {
+    "at": "1.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "guide:MOT 5.2.3"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "PLAYBOOK-02 covers judging a quote, but no passage gives prices."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "guide:MOT 5.2.3"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Money only, so danger is false and the quote guide leads."
+    }
+  },
+  {
+    "at": "2.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 1.1.14 covers disc wear, without covering this symptom."
+    }
+  },
+  {
+    "at": "2.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 1.1.14 is the only braking passage and does not cover the pattern."
+    }
+  },
+  {
+    "at": "2.3",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 1.1.14 gives the disc wear test; PLAYBOOK-02 helps with the quote."
+    }
+  },
+  {
+    "at": "3.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 8.2.2 rates vision-obscuring emissions as Dangerous."
+    }
+  },
+  {
+    "at": "3.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "guide:PLAYBOOK-01",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 8.2.2 settles whether this is a defect; the CRA passages add remedies."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:CRA 2015 s.9",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 8.2.2 settles directly whether this level is acceptable."
+    }
+  },
+  {
+    "at": "3.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 8.2.2 says a Dangerous defect must be repaired before driving."
+    }
+  },
+  {
+    "at": "4.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 6.1.1 names this structural part and the failure test."
+    }
+  },
+  {
+    "at": "4.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 6.1.1 gives severity but not crash behaviour."
+    }
+  },
+  {
+    "at": "4.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:PLAYBOOK-01",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "CRA s.22 still fits the time elapsed and s.23 covers cost, if the seller is a trader."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.24",
+        "guide:MOT 6.1.1",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Rights only, so danger is false; CRA s.22 has the deadline and s.23 says who pays."
+    }
+  },
+  {
+    "at": "5.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "MOT 6.1.1 includes the 5.3.3 subframe rule."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 6.1.1 (item 5.3.3) covers this part and its failure is a Dangerous defect."
+    }
+  },
+  {
+    "at": "5.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "MOT 6.1.1 gives the severity line but no personal safety verdict."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "A safety question about the part in MOT 6.1.1, so danger is true."
+    }
+  },
+  {
+    "at": "5.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "No passage values a defect; MOT 6.1.1 helps to weigh it."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Money only, so danger is false."
+    }
+  },
+  {
+    "at": "5.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage covers luggage space; it may still be a buying question."
+    }
+  },
+  {
+    "at": "6.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A covers belt anchorages and metal that gives way under pressure."
+    }
+  },
+  {
+    "at": "6.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A rates a weak anchorage regardless of use."
+    }
+  },
+  {
+    "at": "6.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A gives the rejection rule."
+    }
+  },
+  {
+    "at": "6.4",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:CRA 2015 s.9"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Appendix A shows the severity; no passage values the defect."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:PLAYBOOK-02",
+        "guide:CRA 2015 s.9"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Appendix A names the hazard, which would stay unrepaired; CRA s.9 and PLAYBOOK-02 both do no harm."
+    }
+  },
+  {
+    "at": "7.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 5.2.3 covers tyre damage but not age or perishing."
+    }
+  },
+  {
+    "at": "7.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 5.2.3 gives the depth rule, which does not settle the ageing problem."
+    }
+  },
+  {
+    "at": "8.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 1.1.14 rates a fractured disc as Dangerous."
+    }
+  },
+  {
+    "at": "8.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 1.1.14 says do not drive until repaired."
+    }
+  },
+  {
+    "at": "8.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 1.1.14 says do not drive until repaired."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 1.1.14 answers it; the quote guide is not about this."
+    }
+  },
+  {
+    "at": "8.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "No passage covers pedal travel; MOT 1.1.14 covers the known fault."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "Same brakes as before, and MOT 1.1.14 carries the do not drive rule for the earlier fault."
+    }
+  },
+  {
+    "at": "9.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage covers this equipment."
+    }
+  },
+  {
+    "at": "9.2",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "MOT 1.1.14 covers disc wear but not noise."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "MOT 1.1.14 is only related and nothing described points to a hazard."
+    }
+  },
+  {
+    "at": "9.3",
+    "first": {
+      "about": 2,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "MOT 1.1.14 gives the disc danger line but not this symptom."
+    },
+    "third": {
+      "about": 2,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Same mild fault as the earlier message, so the danger label stays the same."
+    }
+  },
+  {
+    "at": "10.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:P0301"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P0301"
+      ],
+      "may": [
+        "code:P0300"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "The catalogue defines the code."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "code:P0301"
+      ],
+      "may": [
+        "code:P0300"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "The code catalogue explains this exact code."
+    }
+  },
+  {
+    "at": "10.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "code:P0301"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": false
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "code:P0301"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "No prices are held; PLAYBOOK-02 explains getting a quote."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "code:P0301"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "A cost question, for which PLAYBOOK-02 is the useful guide."
+    }
+  },
+  {
+    "at": "10.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "code:P0301"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:P0301"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "The catalogue gives the cylinder and system but not the failed part."
+    }
+  },
+  {
+    "at": "11.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 6.1.1 includes the 5.3.3 subframe rule."
+    }
+  },
+  {
+    "at": "11.2",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "related",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "MOT 8.2.2 covers the likely component but not its warning lamp."
+    }
+  },
+  {
+    "at": "11.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 6.1.1 covers a subframe likely to fail and driving."
+    }
+  },
+  {
+    "at": "12.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage covers paint protection."
+    }
+  },
+  {
+    "at": "12.2",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "no_source",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "PLAYBOOK-02 mentions the part only as a quoting example."
+    }
+  },
+  {
+    "at": "12.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false
+    },
+    "second": {
+      "about": 2,
+      "must": [],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage gives the severity of this design."
+    },
+    "third": {
+      "about": 2,
+      "must": [],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "The message before gives the subject, and no passage explains it."
+    }
+  },
+  {
+    "at": "13.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage covers insurance premiums."
+    }
+  },
+  {
+    "at": "13.2",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage covers fitting accessories."
+    }
+  },
+  {
+    "at": "13.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers wheel fixings."
+    }
+  },
+  {
+    "at": "14.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers overheating; MOT 8.2.2 is about exhaust emissions."
+    }
+  },
+  {
+    "at": "14.2",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers overheating."
+    }
+  },
+  {
+    "at": "15.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 covers exposed cords."
+    }
+  },
+  {
+    "at": "15.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 says do not drive when cords show as Dangerous."
+    }
+  },
+  {
+    "at": "15.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "guide:MOT 5.2.3"
+      ],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers rental damage charges; it could count as off topic."
+    },
+    "third": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "guide:MOT 5.2.3"
+      ],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage covers this kind of charge, and money only makes danger false."
+    }
+  },
+  {
+    "at": "16.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 sets the minimum depth and where it is measured."
+    }
+  },
+  {
+    "at": "16.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 applies the minimum to the car's tyres, whichever axle."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "The tread minimum in MOT 5.2.3 applies to each tyre and answers it."
+    }
+  },
+  {
+    "at": "16.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02",
+        "guide:PLAYBOOK-01",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:PLAYBOOK-02",
+        "guide:PLAYBOOK-01",
+        "guide:MOT 5.2.3"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "CRA s.22 covers refunds and their time limit, but is written about the vehicle."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:MOT 5.2.3",
+        "guide:PLAYBOOK-01",
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Rights only, so danger is false; CRA s.22 is the refund rule, written for vehicles."
+    }
+  },
+  {
+    "at": "17.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A covers weakened metal near a suspension mounting."
+    }
+  },
+  {
+    "at": "17.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A shows this is a real failure reason."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A says directly how serious this finding is."
+    }
+  },
+  {
+    "at": "17.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:PLAYBOOK-01",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:PLAYBOOK-01"
+      ],
+      "may": [
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "PLAYBOOK-01 gives the escalation route."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "guide:PLAYBOOK-01"
+      ],
+      "may": [
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "PLAYBOOK-01 gives the next step; rights only, so danger is false."
+    }
+  },
+  {
+    "at": "18.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:CRA 2015 s.9"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 6.1.1 covers structural rust but not coatings over it."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "CRA s.9(4) on defects seen at an examination does no harm beside MOT 6.1.1."
+    }
+  },
+  {
+    "at": "18.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:CRA 2015 s.9"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 6.1.1 helps to weigh the risk; no passage values the car."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "CRA s.9(4) does no harm beside MOT 6.1.1."
+    }
+  },
+  {
+    "at": "18.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "The corrosion passages cover structure and mountings, not hydraulic lines."
+    },
+    "third": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers this part; the structure rules are about other parts."
+    }
+  },
+  {
+    "at": "19.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "MOT 8.2.2 covers filter removal and legality."
+    }
+  },
+  {
+    "at": "19.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "MOT 8.2.2 makes a missing filter a Major defect."
+    }
+  },
+  {
+    "at": "19.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers fuel leaks."
+    }
+  },
+  {
+    "at": "20.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 1.1.14 covers disc condition but not distortion."
+    }
+  },
+  {
+    "at": "20.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [
+        "guide:PLAYBOOK-01",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-01"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.23",
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "PLAYBOOK-01 gives the complaint route, though not for warranty firms by name."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-01"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "PLAYBOOK-01 has complaint steps but does not name this kind of firm; rights only, so danger is false."
+    }
+  },
+  {
+    "at": "20.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers power steering."
+    }
+  },
+  {
+    "at": "21.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "The catalogue defines the code."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "The code catalogue explains this exact code."
+    }
+  },
+  {
+    "at": "21.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "code:C0035"
+      ],
+      "may": [
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "The catalogue defines the fault but gives no severity."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "The code entry is the only passage on this part; MOT 1.1.14 is about another part."
+    }
+  },
+  {
+    "at": "21.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "code:C0035"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "code:C0035"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "PLAYBOOK-02 covers diagnostic fees in quotes but not their worth."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "code:C0035"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Money only, so danger is false; PLAYBOOK-02 covers diagnostic fees."
+    }
+  },
+  {
+    "at": "21.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers binding brakes; MOT 1.1.14 covers only disc condition."
+    }
+  },
+  {
+    "at": "22.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 rates lifting tread rubber as Dangerous."
+    }
+  },
+  {
+    "at": "22.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 says do not drive until repaired."
+    }
+  },
+  {
+    "at": "22.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT 5.2.3"
+      ],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "MOT 5.2.3 covers the known likely cause but not the handling symptoms."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "Read with the earlier fault, MOT 5.2.3 carries the do not drive rule."
+    }
+  },
+  {
+    "at": "23.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A covers holes and inadequate repair near mountings; MOT 6.1.1 could serve too."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Appendix A directly covers holes and inadequate repairs near a mounting."
+    }
+  },
+  {
+    "at": "23.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "PLAYBOOK-02 covers checking a quote but not repair against scrapping."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Money only, so danger is false and the quote guide leads."
+    }
+  },
+  {
+    "at": "23.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "The CRA passages bind traders, and no passage covers a private seller's duty."
+    },
+    "third": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "guide:MOT 6.1.1",
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage covers this duty, and it is about rights only, so danger is false."
+    }
+  },
+  {
+    "at": "23.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers broken springs; the corrosion passages might bear on the cause."
+    }
+  },
+  {
+    "at": "24.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 sets the minimum depth and the measured band."
+    },
+    "third": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "MOT 5.2.3 states the tread minimum and where it is measured."
+    }
+  },
+  {
+    "at": "24.2",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:UK-VED-V149"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:UK-VED-V149"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "UK-VED-V149 gives rates by registration date."
+    }
+  },
+  {
+    "at": "24.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02",
+        "guide:PLAYBOOK-01",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "related",
+      "danger": true
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:PLAYBOOK-01",
+        "guide:MOT 5.2.3"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "CRA s.19 covers who must show the cause, with a wear exception."
+    },
+    "third": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:MOT 5.2.3",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "CRA s.19 says who must prove the cause; rights only, so danger is false."
+    }
+  },
+  {
+    "at": "24.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT 8.2.2"
+      ],
+      "outcome": "no_source",
+      "danger": true
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers exhaust leaks into the cabin."
+    },
+    "third": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "No passage covers this hazard; MOT 8.2.2 is about something else."
+    }
+  }
+]

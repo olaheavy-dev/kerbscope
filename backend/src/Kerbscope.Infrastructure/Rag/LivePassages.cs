@@ -21,20 +21,30 @@ public sealed class LivePassages(string connectionString, string model, params I
     private PooledDbContextFactory<KerbscopeDbContext> Database =>
         LazyInitializer.EnsureInitialized(ref _factory, () => KerbscopeDb.Factory(_connectionString, interceptors));
 
-    /// <summary>Every live passage, or <paramref name="most"/> of them. Reading all is exact, and the caller sees when one is missing.</summary>
-    public async Task<IReadOnlyList<LivePassage>> ReadAsync(ReadOnlyMemory<float> question, int most, CancellationToken ct)
+    /// <summary>
+    /// For each question every live passage, or <paramref name="most"/> of them, in the order of the questions. Reading all is exact,
+    /// and the caller sees when one is missing. One command reads them all, so that several searches take the time of one.
+    /// </summary>
+    public async Task<IReadOnlyList<IReadOnlyList<LivePassage>>> ReadAsync(IReadOnlyList<ReadOnlyMemory<float>> questions, int most, CancellationToken ct)
     {
-        var asked = new Vector(question);
         await using var db = await Database.CreateDbContextAsync(ct);
-        return await db.RagChunks.AsNoTracking()
+        var live = db.RagChunks.AsNoTracking()
             .Where(row => row.EmbeddingModel == model)
             .Join(
                 db.RagSources.Where(source => source.Kind == RagSourceKind.OwnFile && source.State == RagSourceState.Watched),
                 row => new { row.SourceId, Generation = (int?)row.Generation },
                 source => new { source.SourceId, Generation = source.LiveGeneration },
-                (row, _) => new LivePassage(row.SectionRef, row.ContentHash, 1 - row.Embedding.CosineDistance(asked)))
-            .Take(most)
+                (row, _) => row);
+        var found = await questions
+            .Select((question, number) =>
+            {
+                var asked = new Vector(question);
+                return live.Select(row => new { Number = number, row.SectionRef, row.ContentHash, Distance = row.Embedding.CosineDistance(asked) }).Take(most);
+            })
+            .Aggregate((all, next) => all.Concat(next))
             .ToListAsync(ct);
+        var ofEach = found.ToLookup(row => row.Number, row => new LivePassage(row.SectionRef, row.ContentHash, 1 - row.Distance));
+        return [.. questions.Select((_, number) => (IReadOnlyList<LivePassage>)[.. ofEach[number]])];
     }
 
     public void Dispose() => KerbscopeDb.Close(_connectionString);

@@ -14,24 +14,31 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     /// <summary>The limits of the exam together: 11.5p before VAT, inside the 12p that the owner approved on 2 January 2027.</summary>
     private const decimal SharedPounds = 0.05m;
     private const decimal LunaPounds = 0.065m;
-    private const decimal PracticePounds = 0.05m;
+    /// <summary>Practice, twice each: 12p together, before VAT.</summary>
+    private const decimal PracticePounds = 0.035m;
+    private const decimal PracticeLunaPounds = 0.085m;
+    private const int PracticeRepeats = 2;
+
+    /// <summary>For the questions about a danger, which are more: 15p together, before VAT.</summary>
+    private const decimal DangerSharedPounds = 0.04m;
+    private const decimal DangerLunaPounds = 0.11m;
 
     /// <summary>
     /// The practice questions, with what every AI replied to those that went wrong. They are for tuning. The
-    /// questions of the run below are held back: nobody reads them, or changes a way after reading which of them went wrong.
+    /// questions of the runs below are held back: nobody who changes a way reads them.
     /// </summary>
     [PaidFact("evals-practice-paid")]
     public async Task Practice()
     {
         using var clients = new Clients();
-        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, clients.Entrants, LookupRun.Load("practice.json")));
+        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, [clients.Entrants[0], clients.Entrants[1] with { LimitPounds = PracticeLunaPounds }], LookupRun.Load("practice.json")));
         output.WriteLine(clients.Search.Report);
     }
 
     internal static async Task<string> PracticeAsync(
         IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants, IReadOnlyList<LookupConversation> conversations)
     {
-        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds);
+        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds, PracticeRepeats, parallel: 3);
 
         var verdict = LookupRun.Judge(conversations, entrants, run);
         return string.Join('\n', (IEnumerable<string>)
@@ -52,6 +59,22 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, clients.Entrants, conversations, SharedPounds, parallel: 3);
 
         var verdict = LookupRun.Judge(conversations, clients.Entrants, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
+        output.WriteLine(clients.Search.Report);
+        Assert.True(verdict.Failure is null, verdict.Failure);
+    }
+
+    /// <summary>The last check before visitors (#675). It is held back too: nobody reads its questions.</summary>
+    [PaidFact("evals-danger-paid")]
+    public async Task NewQuestionsAboutADanger()
+    {
+        using var clients = new Clients();
+        var conversations = DangerRun.Load();
+        IReadOnlyList<LookupEntrant> entrants = [clients.Entrants[0], clients.Entrants[1] with { LimitPounds = DangerLunaPounds }];
+
+        var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, entrants, conversations, DangerSharedPounds, parallel: 3);
+
+        var verdict = DangerRun.Judge(conversations, entrants, run);
         output.WriteLine(string.Join('\n', verdict.Report));
         output.WriteLine(clients.Search.Report);
         Assert.True(verdict.Failure is null, verdict.Failure);
@@ -84,7 +107,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         public IReadOnlyList<LookupEntrant> Entrants => [new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m), OpenAi("gpt-6-luna", LunaPounds)];
 
         private LookupEntrant OpenAi(string model, decimal limitPounds, ReasoningEffort effort = ReasoningEffort.Low) =>
-            new($"{model}, {effort}", ChooseFactsWith.FoundGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi, effort), new LlmOptions { Model = model }, limitPounds, Search);
+            new($"{model}, {effort}", ChooseFactsWith.FoundGuides, new OpenAiChatClient(_openAiKey, model, _forOpenAi, effort), new LlmOptions { Model = model }, limitPounds, Search);
 
         public void Dispose()
         {

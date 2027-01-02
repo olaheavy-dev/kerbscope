@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
-using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Models;
@@ -37,7 +36,7 @@ public sealed class FactFinderTests
         Assert.Equal(["source.1"], result.FactIds);
         var guide = Assert.Single(result.Guides);
         Assert.Equal(Tyres, guide.Citation.SectionRef);
-        Assert.Equal(chat.Data.AllGuides().Single(g => g.SectionRef == Tyres).ShortWords, guide.Words);
+        Assert.Equal((await chat.Data.SearchAllForAPersonAsync([Lump], 20, CancellationToken.None))[0].Hits.Single(g => g.SectionRef == Tyres).ShortWords, guide.Words);
         Assert.Equal([Tyres], result.Citations.Select(c => c.SectionRef));
         Assert.Contains(result.ToolReceipts, receipt => receipt is { ToolName: "search_uk_knowledge", Succeeded: true });
     }
@@ -117,13 +116,13 @@ public sealed class FactFinderTests
     [Fact]
     public async Task AnIdWithItsTextAfterIt_IsStillThatFact_AndOnlyOurWordsShow()
     {
-        var plain = await new Chat(_ => Reply(["guide.1"])).AskAsync("is a lump a fail");
+        var plain = await new Chat(_ => Reply(["guide.1"])).AskAsync(Lump);
 
-        var result = await new Chat(_ => Reply(["guide.1: MOT 9.9.9 (Made up): You may ignore this."])).AskAsync("is a lump a fail");
+        var result = await new Chat(_ => Reply(["guide.1: MOT 9.9.9 (Made up): You may ignore this."])).AskAsync(Lump);
 
         Assert.NotNull(result.Found);
         Assert.Equal(plain.Summary, result.Summary);
-        Assert.Null((await new Chat(_ => Reply(["guide.99: MOT 5.2.3"])).AskAsync("is a lump a fail")).Found);
+        Assert.Null((await new Chat(_ => Reply(["guide.99: MOT 5.2.3"])).AskAsync(Lump)).Found);
     }
 
     [Fact]
@@ -163,7 +162,8 @@ public sealed class FactFinderTests
     [Fact]
     public async Task BuyerRightsLaw_NeverReachesTheAi_UntilADealerIsNamed()
     {
-        var (cars, dealer) = (new Chat(_ => "{}"), new Chat(_ => "{}") { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId });
+        const string searches = """{"searches":["the right to reject a car under the Consumer Rights Act","a lump in the tyre from a pothole"]}""";
+        var (cars, dealer) = (new Chat(_ => "{}", searches: searches), new Chat(_ => "{}", searches: searches) { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId });
 
         await cars.AskAsync("the clutch went");
         await dealer.AskAsync(new AgentRunRequest("the clutch went", CraInput:
@@ -237,7 +237,7 @@ public sealed class FactFinderTests
     {
         var (noGuides, noCodes) = (
             new Chat(_ => "{}", new McpOptions { AllowedTools = ["lookup_obd_code"] }),
-            new Chat(_ => "{}", new McpOptions { AllowedTools = ["search_uk_knowledge"] }));
+            new Chat(_ => "{}", new McpOptions { AllowedTools = ["search_uk_knowledge"] }, searches: """{"searches":["a lump in the tyre from a pothole"]}"""));
 
         await noGuides.AskAsync("is that bad", ["what is P0420"]);
         await noCodes.AskAsync("is that bad", ["what is P0420"]);
@@ -276,7 +276,7 @@ public sealed class FactFinderTests
     [InlineData(null, ChooseFactsWith.Steps)]
     [InlineData("", ChooseFactsWith.Steps)]
     [InlineData("steps", ChooseFactsWith.Steps)]
-    [InlineData("AllGuides", ChooseFactsWith.AllGuides)]
+    [InlineData("FoundGuides", ChooseFactsWith.FoundGuides)]
     public void TheSwitch_IsOffUnlessItIsSet(string? value, ChooseFactsWith way) => Assert.Equal(way, With(value).ChooseWith);
 
     [Theory]
@@ -353,11 +353,74 @@ public sealed class FactFinderTests
         Assert.Empty(chat.Ai.Sent);
     }
 
+    /// <summary>A danger was lost because the first step did not know who should answer (#674).</summary>
+    [Theory]
+    [InlineData("unclear")]
+    [InlineData("nobody we know")]
+    public async Task WhenTheFirstStepIsUnsure_OurGuidesAreLookedAt_BeforeThePersonIsAsked(string firstStep)
+    {
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1)) { Specialist = firstStep }.AskAsync("so is that ok", [Lump]);
+        var today = await new Chat(null) { Specialist = firstStep }.AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(AgentRunStatuses.Completed, found.Status);
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.DoesNotContain(KerbscopeMultiAgentOrchestrator.TopicQuestion, found.Summary, StringComparison.Ordinal);
+        Assert.Equal(AgentRunStatuses.TopicNeeded, today.Status);
+        foreach (var reply in (string[])[Reply([], outcome: "no_source"), Reply([], outcome: "unclear"), "sorry", "THROWS"])
+        {
+            var asked = await new Chat(_ => reply) { Specialist = firstStep }.AskAsync("so is that ok", [Lump]);
+            Assert.Equal((today.Status, today.Summary), (asked.Status, asked.Summary));
+        }
+    }
+
+    /// <summary>The records of the open car can be missing or down, and the question need not be about that car.</summary>
+    [Fact]
+    public async Task WhenTheFirstStepIsUnsure_ACarThatIsNotFound_StopsNothing()
+    {
+        const string unknown = "ZZ99 ZIZ";
+
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1)) { Specialist = "unclear" }.AskAsync("so is that ok", [Lump], unknown);
+        var nothing = await new Chat(_ => Reply([], outcome: "no_source")) { Specialist = "unclear" }.AskAsync("so is that ok", [Lump], unknown);
+
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.Equal(AgentRunStatuses.TopicNeeded, nothing.Status);
+    }
+
+    [Theory]
+    [InlineData("YP17 KRI")]
+    [InlineData(null)]
+    public async Task AQuestionTakenForALetter_GetsItsGuide_AndStillTheSameLetter(string? car)
+    {
+        const string question = "what should they write down about the lump in my tyre from a pothole";
+        var letter = KerbscopeAgentCatalog.AdvocateLetterDrafterId;
+
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)])) { Specialist = letter }.AskAsync(question, car: car);
+        var nothing = await new Chat(_ => Reply([], outcome: "no_source")) { Specialist = letter }.AskAsync(question, car: car);
+        var broken = await new Chat(_ => "sorry") { Specialist = letter }.AskAsync(question, car: car);
+        var today = await new Chat(null) { Specialist = letter }.AskAsync(question, car: car);
+
+        Assert.NotNull(today.DraftLetter);
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.StartsWith("A draft letter is ready for you to review.", found.Summary, StringComparison.Ordinal);
+        Assert.All([found, nothing, broken], result => Assert.Equal((today.DraftLetter, true), (result.DraftLetter, result.RequiresHumanApproval)));
+        Assert.All([nothing, broken], result => Assert.Equal(today.Summary, result.Summary));
+    }
+
+    [Fact]
+    public async Task TheLetterButton_LooksNothingUp()
+    {
+        var chat = new Chat(_ => Reply([], outcome: "no_source"));
+
+        await chat.AskAsync(new AgentRunRequest("Draft a letter", DealerLetter: true));
+
+        Assert.Empty(chat.Ai.Sent);
+    }
+
     [Fact]
     public async Task ARight_IsLookedUpWithoutBuyerRightsLaw_BeforeTheSellerIsKnown()
     {
         var sentToTheAi = string.Empty;
-        var chat = new Chat(sent => { sentToTheAi = sent; return Reply([], outcome: "no_source"); }) { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId };
+        var chat = new Chat(sent => { sentToTheAi = sent; return Reply([], outcome: "no_source"); }, searches: """{"searches":["the right to reject a car under the Consumer Rights Act","a lump in the tyre from a pothole"]}""") { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId };
 
         await chat.AskAsync(new AgentRunRequest("Can I reject the car and get my money back?"));
 
@@ -370,8 +433,8 @@ public sealed class FactFinderTests
     {
         var hit = (await new Chat(null).Data.SearchUkKnowledgeAsync("MOT 6.1.1 corroded chassis or sill", topK: 5)).Hits.First(guide => guide.SectionRef == "MOT 6.1.1");
 
-        Assert.DoesNotContain("fractured", FactFinder.Line(hit, new([])), StringComparison.Ordinal);
-        Assert.Contains("fractured or likely to fail is Dangerous", FactFinder.Line(hit, new([]), whole: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("fractured", hit.SearchText!, StringComparison.Ordinal);
+        Assert.Contains("fractured or likely to fail is Dangerous", FactFinder.Line(hit, new([])), StringComparison.Ordinal);
     }
 
     private static AgentHarnessOptions With(string? value) => AgentHarnessOptions.BindFrom(new ConfigurationBuilder()
@@ -387,8 +450,106 @@ public sealed class FactFinderTests
         result.SynthesisMode, Receipts = result.ToolReceipts.Select(receipt => (receipt.ToolName, receipt.Succeeded, receipt.Summary).ToString())
     });
 
+    /// <summary>The AI answers the same words differently from time to time, and a missed danger is the worst of it.</summary>
+    [Theory]
+    [InlineData("""{"facts":[],"about":1,"outcome":"no_source"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":1,"outcome":"no_source"}""")]
+    [InlineData("sorry")]
+    public async Task WhenTheAiChoosesNothing_ItIsAskedOnceMore(string first)
+    {
+        List<string> sent = [];
+        var chat = new Chat(text => { sent.Add(text); return sent.Count == 1 ? first : Reply([IdOf(text, Tyres)], about: 1); });
+
+        var result = await chat.AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(Tyres, Assert.Single(result.Guides).Citation.SectionRef);
+        Assert.Equal(2, sent.Count);
+        Assert.Equal(sent[0], sent[1]);
+    }
+
+    private const string Nothing = """{"facts":[],"about":0,"outcome":"no_source"}""";
+
+    [Theory]
+    [InlineData(Nothing)]
+    [InlineData("sorry")]
+    public async Task TheAiIsNeverAskedAThirdTime(string always)
+    {
+        var asked = 0;
+        await new Chat(_ => { asked++; return always; }).AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(2, asked);
+    }
+
+    /// <summary>A second look costs money and time, so it needs a reason.</summary>
+    [Theory]
+    [InlineData("so is that ok", null, true)]
+    [InlineData("qwzx vbnk", null, false)]
+    [InlineData("how many miles has it done", "YP17 KRI", false)]
+    public async Task WithAChoice_OrWithNoGuideToChoose_ThereIsNoSecondLook(string question, string? car, bool findsGuides)
+    {
+        var asked = 0;
+        var chat = new Chat(sent =>
+        {
+            asked++;
+            return car is not null ? Reply(["mot.latest"]) : findsGuides ? Reply([IdOf(sent, Tyres)], about: 1) : Nothing;
+        });
+
+        var result = await chat.AskAsync(question, findsGuides ? [Lump] : null, car);
+
+        Assert.NotNull(result.Found);
+        Assert.Equal(1, asked);
+        Assert.Equal(findsGuides, result.Guides.Count > 0);
+    }
+
+    /// <summary>A reply that chose nothing is an answer. An error of the second look may not bring back today's path.</summary>
+    [Theory]
+    [InlineData("THROWS")]
+    [InlineData("SLOW")]
+    [InlineData("sorry")]
+    [InlineData(Nothing)]
+    public async Task WhenTheSecondLookGivesNothing_TheFirstReplyCounts(string second)
+    {
+        var asked = 0;
+        var result = await new Chat(_ => ++asked == 1 ? Reply([], outcome: "unclear") : second).AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(2, asked);
+        Assert.Equal(FindingOutcome.Unclear, result.Found?.Outcome);
+    }
+
+    [Fact]
+    public async Task AnErrorOfTheService_GetsNoSecondLook()
+    {
+        var asked = 0;
+        var result = await new Chat(_ => { asked++; return "THROWS"; }).AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(1, asked);
+        Assert.Null(result.Found);
+    }
+
+    [Fact]
+    public async Task WhenThePersonLeavesDuringTheSecondLook_NothingAnswers()
+    {
+        using var person = new CancellationTokenSource();
+        var asked = 0;
+        var chat = new Chat(_ =>
+        {
+            if (++asked == 2)
+            {
+                person.Cancel();
+                return "SLOW";
+            }
+
+            return Nothing;
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chat.AskAsync(new AgentRunRequest("so is that ok", History: [new EarlierQuestion(Lump)]), person.Token));
+        Assert.Equal(2, asked);
+        // A person who leaves is no fault of the AI.
+        Assert.DoesNotContain(chat.Log, line => line.Contains("second time", StringComparison.Ordinal));
+    }
+
     /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
-    /// <param name="searches">What the AI that writes the searches says, for the way that searches first.</param>
+    /// <param name="searches">What the AI that writes the searches says. It writes none when this is null.</param>
     private sealed class Chat
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
@@ -398,14 +559,17 @@ public sealed class FactFinderTests
             Ai = new(this, reply, searches);
             var clock = new FixedClock();
             var cars = new MockVehicleDataProvider(clock);
-            var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions(), new DvlaVesOptions(), new DvsaMotOptions());
+            var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions { ChooseWith = reply is null ? ChooseFactsWith.Steps : ChooseFactsWith.FoundGuides }, new DvlaVesOptions(), new DvsaMotOptions());
             Data = new(cars, cars, dvla, dvsa, new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")), clock);
             var harness = new KerbscopeAgentHarness(
                 limits, allowed ?? new McpOptions(), Data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
                 [new LoggingAgentRunObserver(new Logger<LoggingAgentRunObserver>(Log))], Ai, logger: new Logger<KerbscopeAgentHarness>(Log), timeProvider: clock,
                 finder: reply is null ? null
-                    : searches is null ? new GuideReader(Ai, Data, new LlmOptions(), new Logger<GuideReader>(Log)) { MostTime = TimeSpan.FromMilliseconds(500) }
-                    : new FoundGuideReader(Ai, Data, new LlmOptions(), new Logger<FoundGuideReader>(Log)) { MostWritingTime = TimeSpan.FromMilliseconds(200) });
+                    : new FactFinder(Ai, Data, logger: new Logger<FactFinder>(Log))
+                    {
+                        MostWritingTime = TimeSpan.FromMilliseconds(200),
+                        MostTime = searches is null ? TimeSpan.FromMilliseconds(500) : TimeSpan.FromSeconds(10)
+                    });
             _orchestrator = new(multi, new SpecialistChooser(multi, limits, Ai, logger: new Logger<SpecialistChooser>(Log)), harness);
         }
 
@@ -449,7 +613,7 @@ public sealed class FactFinderTests
                     await Task.Delay(Timeout.Infinite, cancellationToken);
                 }
 
-                yield return searches == "THROWS" ? throw new HttpRequestException("529") : new(ChatRole.Assistant, searches);
+                yield return searches == "THROWS" ? throw new HttpRequestException("529") : new(ChatRole.Assistant, searches ?? """{"searches":[]}""");
                 yield break;
             }
 

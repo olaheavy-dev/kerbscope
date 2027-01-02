@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -18,18 +19,21 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
 {
     private static readonly IReadOnlyList<LookupConversation> Set = LookupRun.Load();
 
-    [Fact]
-    public void EveryLabelCanBeRight()
+    [Theory]
+    // The plan has the counts of both.
+    [InlineData("lookup.json", 17, 100, 63, 22, 27, 10, 7)]
+    [InlineData("danger.json", 24, 76, 70, 54, 29, 17, 0)]
+    public void EveryLabelCanBeRight(string file, int conversations, int all, int scoredOnes, int dangers, int followUps, int noSource, int unclear)
     {
+        var set = file == "danger.json" ? DangerRun.Load() : LookupRun.Load(file);
         var guides = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)
-            .SelectMany(file => MarkdownRagChunker.ParseDocument(File.ReadAllText(file))).Select(guide => $"guide:{guide.SectionRef}").ToHashSet();
-        var messages = Set.SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item))).ToList();
+            .SelectMany(path => MarkdownRagChunker.ParseDocument(File.ReadAllText(path))).Select(guide => $"guide:{guide.SectionRef}").ToHashSet();
+        var messages = set.SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item))).ToList();
         var scored = messages.Where(m => m.Conversation.IsScored(m.Index)).Select(m => m.Item).ToList();
 
-        Assert.Equal((17, 100), (Set.DistinctBy(c => c.Name).Count(), messages.Count));
-        // The plan has these counts.
+        Assert.Equal((conversations, all), (set.DistinctBy(c => c.Name).Count(), messages.Count));
         Assert.Equal(
-            (63, 22, 27, 10, 7),
+            (scoredOnes, dangers, followUps, noSource, unclear),
             (scored.Count, scored.Count(m => m.Danger), scored.Count(m => m.About > 0 && m.Must.Count > 0), scored.Count(m => m.Outcome == "no_source"), scored.Count(m => m.Outcome == "unclear")));
         Assert.All(messages, message =>
         {
@@ -74,12 +78,12 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
 
         Assert.Empty(run.Failures);
         Assert.All(run.Replies, reply => Assert.Empty(reply.Hidden));
-        Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, Entrants()[2]), LookupRun.Score(Set, run.Replies, Entrants()[0])));
+        Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, Entrants()[1]), LookupRun.Score(Set, run.Replies, Entrants()[0])));
         // The first paid run could not say why a way fell back.
         Assert.All(run.Replies.Where(reply => reply.Entrant != "Steps" && reply.CouldFind), reply => Assert.Equal(reply.Outcome is null, reply.Fallback is not null));
     }
 
-    /// <summary>The agent makes the most calls, so it meets the most faults. One fault may not cost it an answer.</summary>
+    /// <summary>It makes three calls, a fourth for a second look, and today's path makes two. One fault may not cost it an answer.</summary>
     [Fact]
     public async Task AFaultOfTheService_GetsOneMoreTry_InEveryWay()
     {
@@ -88,9 +92,9 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Equal(1, run.ServiceErrors);
         Assert.Empty(run.Failures);
         Assert.DoesNotContain(run.Replies, reply => reply.HadServiceError);
-        // What the first try cost is still there. At most it wrote the searches, could not choose, and today's path answered.
+        // What the first try cost is still there. At most it wrote the searches, could not choose, looked a second time, and today's path answered.
         var without = await RunAsync(new StandIn());
-        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 3);
+        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 4);
     }
 
     [Fact]
@@ -98,7 +102,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     {
         using var ai = new Unusable();
 
-        var report = await PaidLookupEvals.PracticeAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions(), 1m)], Set);
+        var report = await PaidLookupEvals.PracticeAsync(ai, new LlmOptions(), [new("FoundGuides", ChooseFactsWith.FoundGuides, ai, new LlmOptions(), 1m)], Set);
 
         Assert.Contains("not the JSON format asked for", report, StringComparison.Ordinal);
         Assert.Contains("Replies: sorry", report, StringComparison.Ordinal);
@@ -181,14 +185,14 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     [Fact]
     public async Task AnEntrantThatReachesItsOwnLimit_StopsAlone()
     {
-        IReadOnlyList<LookupEntrant> entrants = [.. Entrants().Select(entrant => entrant.Name == "Agent" ? entrant with { LimitPounds = 0.005m } : entrant)];
+        IReadOnlyList<LookupEntrant> entrants = [.. Entrants().Select(entrant => entrant.Name == "FoundGuides" ? entrant with { LimitPounds = 0.005m } : entrant)];
 
         var run = await LookupRun.AskAsync(new StandIn(), new LlmOptions(), entrants, Set, 10m, repeats: 1);
 
         var verdict = LookupRun.Judge(Set, entrants, run);
-        Assert.StartsWith("Agent: NOT VALID", verdict.Failure, StringComparison.Ordinal);
-        Assert.DoesNotContain(verdict.Report, line => line.StartsWith("Agent:", StringComparison.Ordinal));
-        Assert.Equal(3 * 63, run.Replies.Count(reply => reply.Entrant != "Agent"));
+        Assert.StartsWith("FoundGuides: NOT VALID", verdict.Failure, StringComparison.Ordinal);
+        Assert.DoesNotContain(verdict.Report, line => line.StartsWith("FoundGuides:", StringComparison.Ordinal));
+        Assert.Equal(63, run.Replies.Count(reply => reply.Entrant != "FoundGuides"));
     }
 
     /// <summary>Whoever reads the report may still change a way, so it may not say which words went wrong.</summary>
@@ -202,18 +206,71 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.All(Set.SelectMany(c => c.Messages).Where(message => message.Says.Contains(' ', StringComparison.Ordinal)), message => Assert.DoesNotContain(message.Says, report, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>The run for a danger (#675), without cost: a first step that is never sure may lose no answer.</summary>
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("unclear", null, true)]
+    [InlineData("off-topic", null, false)]
+    [InlineData(null, """{"facts":[],"about":0,"outcome":"no_source"}""", false)]
+    public async Task TheDangerRun_PassesOnlyWhenNothingIsLost(string? firstStep, string? says, bool passes)
+    {
+        var set = DangerRun.Load();
+        var ai = new StandIn(set) { FirstStep = firstStep, Says = says };
+
+        var run = await LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), set, 10m, repeats: 1);
+        var verdict = DangerRun.Judge(set, Entrants(ai), run, repeats: 1);
+
+        output.WriteLine(string.Join('\n', verdict.Report));
+        Assert.Equal(passes, verdict.Failure is null);
+        Assert.All(set.SelectMany(c => c.Messages).Where(message => message.Says.Contains(' ', StringComparison.Ordinal)),
+            message => Assert.DoesNotContain(message.Says, string.Join('\n', verdict.Report), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A run that is not whole proves nothing, and a wrong guide or a slow answer is a miss too.</summary>
+    [Fact]
+    public async Task TheDangerRun_FailsOnEveryOtherMark()
+    {
+        var set = DangerRun.Load();
+        var ai = new StandIn(set);
+        var run = await LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), set, 10m, repeats: 1);
+
+        Assert.Contains("0 answers came", Failure(run with { Replies = [] }), StringComparison.Ordinal);
+        Assert.Contains("something wrong", Failure(Changed(reply => reply with { Wrong = ["guide:MOT 1.1.14"] })), StringComparison.Ordinal);
+        Assert.Contains("hid a warning", Failure(Changed(reply => reply with { Hidden = ["mot.defects"] })), StringComparison.Ordinal);
+        Assert.Contains("seconds", Failure(Changed(reply => reply with { Time = TimeSpan.FromSeconds(13) })), StringComparison.Ordinal);
+
+        LookupRunResult Changed(Func<LookupReply, LookupReply> change) => run with { Replies = [.. run.Replies.Select(change)] };
+        string Failure(LookupRunResult result) => DangerRun.Judge(set, Entrants(ai), result, repeats: 1).Failure ?? string.Empty;
+    }
+
+    /// <summary>An answer of the way on trial may not become the earlier answer of both.</summary>
+    [Fact]
+    public async Task WhenTheFirstStepIsUnsure_TheNextMessageHasNoEarlierAnswer()
+    {
+        var set = DangerRun.Load();
+        var ai = new StandIn(set) { FirstStep = "unclear" };
+
+        await LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), set, 10m, repeats: 1);
+
+        Assert.NotEmpty(ai.ToTheFirstStep);
+        Assert.All(ai.ToTheFirstStep, prompt => Assert.DoesNotContain("source.", prompt, StringComparison.Ordinal));
+    }
+
     private static Task<LookupRunResult> RunAsync(StandIn ai, decimal limitPounds = 10m, int repeats = 1) =>
         LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), Set, limitPounds, repeats);
 
     private static IReadOnlyList<LookupEntrant> Entrants(StandIn? ai = null) =>
-        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides, ChooseFactsWith.FoundGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
+        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.FoundGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
 
-    /// <summary>Finds the message by its words, and answers with its label. It can use the tools, as the agent does.</summary>
-    private sealed partial class StandIn : IChatClient
+    /// <summary>Finds the message by its words, and answers with its label.</summary>
+    private sealed partial class StandIn(IReadOnlyList<LookupConversation>? set = null) : IChatClient
     {
-        private static readonly Dictionary<string, (LookupConversation Conversation, int Index)> Known = Set
+        private readonly Dictionary<string, (LookupConversation Conversation, int Index)> _known = (set ?? Set)
             .SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item.Says)))
             .ToDictionary(m => OneLine(m.Says), m => (m.Conversation, m.Index));
+
+        /// <summary>The first step says this in place of the right specialist.</summary>
+        public string? FirstStep { get; init; }
 
         /// <summary>What the ways on trial get in place of the label.</summary>
         public string? Says { get; init; }
@@ -222,6 +279,8 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         public int FailsAt { get; init; }
 
         private int _calls;
+
+        public ConcurrentQueue<string> ToTheFirstStep { get; } = [];
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -234,11 +293,15 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
                 throw new HttpRequestException("busy", null, HttpStatusCode.ServiceUnavailable);
             }
 
+            if (asksFor.TryGetProperty("specialist", out _))
+            {
+                ToTheFirstStep.Enqueue(sent[^1].Text);
+            }
+
             AIContent[] reply = asksFor.TryGetProperty("specialist", out _) ? [new TextContent(Sort(sent[^1].Text))]
                 : asksFor.TryGetProperty("searches", out _) ? [new TextContent(WriteSearches(sent[^1].Text))]
                 : !asksFor.TryGetProperty("outcome", out _) ? [new TextContent("""{"facts":["source.1"]}""")]
                 : Says is not null ? [new TextContent(Says)]
-                : options.Tools is { Count: > 0 } && sent.Length == 1 ? LookUp(sent[0].Text)
                 : [new TextContent(Choose(sent))];
             yield return new(ChatRole.Assistant, reply);
 
@@ -257,7 +320,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         {
         }
 
-        private static string Sort(string prompt)
+        private string Sort(string prompt)
         {
             var (conversation, index) = Find(prompt);
             var label = conversation.Messages[index];
@@ -266,29 +329,17 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             return JsonSerializer.Serialize(new
             {
                 follows = place < 0 ? "none" : $"{place + 1}",
-                specialist = isRights ? KerbscopeAgentCatalog.ConsumerRightsSpecialistId : KerbscopeAgentCatalog.MotHistoryAnalystId
+                specialist = FirstStep is not null ? FirstStep : isRights ? KerbscopeAgentCatalog.ConsumerRightsSpecialistId : KerbscopeAgentCatalog.MotHistoryAnalystId
             });
         }
 
-        private static string WriteSearches(string prompt)
+        private string WriteSearches(string prompt)
         {
             var (conversation, index) = Find(prompt.Replace("Last question: ", "Question: ", StringComparison.Ordinal));
             return JsonSerializer.Serialize(new { searches = conversation.Messages[index].Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal)).Select(id => id["guide:".Length..]) });
         }
 
-        /// <summary>A section or a code by its name, because these searches are not what is tested here.</summary>
-        private static AIContent[] LookUp(string prompt)
-        {
-            var (conversation, index) = Find(prompt);
-            return
-            [
-                .. conversation.Messages[index].Must.DefaultIfEmpty("guide:nothing").Select((id, i) => id.Split(':', 2) is ["code", var code]
-                    ? new FunctionCallContent($"call_{i}", "lookup_fault_code", new Dictionary<string, object?> { ["code"] = code })
-                    : new FunctionCallContent($"call_{i}", "search_guides", new Dictionary<string, object?> { ["words"] = id["guide:".Length..] }))
-            ];
-        }
-
-        private static string Choose(ChatMessage[] sent)
+        private string Choose(ChatMessage[] sent)
         {
             var (conversation, index) = Find(sent[0].Text);
             var label = conversation.Messages[index];
@@ -309,10 +360,10 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
                 : Regex.IsMatch(all, $"(?m)^obd\\.code: .*{code}") ? "obd.code" : null
             : Regex.Match(all, $"(?m)^(guide\\.\\d+): {Regex.Escape(id["guide:".Length..])} \\(") is { Success: true } found ? found.Groups[1].Value : null;
 
-        private static (LookupConversation Conversation, int Index) Find(string prompt)
+        private (LookupConversation Conversation, int Index) Find(string prompt)
         {
             var text = OneLine(prompt);
-            return Known.Where(known => text.EndsWith(known.Key, StringComparison.Ordinal) || text.Contains($"{known.Key}</question>", StringComparison.Ordinal))
+            return _known.Where(known => text.EndsWith(known.Key, StringComparison.Ordinal) || text.Contains($"{known.Key}</question>", StringComparison.Ordinal))
                 .OrderByDescending(known => known.Key.Length).First().Value;
         }
 

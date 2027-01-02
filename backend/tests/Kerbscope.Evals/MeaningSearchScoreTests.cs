@@ -34,7 +34,7 @@ public sealed class MeaningSearchScoreTests
             var log = new NoFallback();
             var search = new MeaningSearch(today, openAi, live, TimeProvider.System, log);
             // The first connection of a pool is slow, and a fallback here would hide a difference.
-            await live.ReadAsync(openAi.Warm, 1, CancellationToken.None);
+            await live.ReadAsync([openAi.Warm], 1, CancellationToken.None);
 
             var score = await RagQuestions.ScoreAsync(EmbeddingTrialData.ToChooseWith(), async question =>
             {

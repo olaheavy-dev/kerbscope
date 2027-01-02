@@ -17,9 +17,10 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0008](0008-tables-in-a-separate-step.md) | Make the tables with EF Core migrations, in a separate step | Accepted |
 | [0009](0009-royal-blue-main-colour.md)          | Royal blue is the main colour, and green means only "good"          | Accepted |
 | [0010](0010-microsoft-agent-framework.md)     | Use Microsoft Agent Framework for the calls to the AI               | Superseded by [0011](0011-full-rag-on-agent-framework.md) |
-| [0011](0011-full-rag-on-agent-framework.md)   | Build the full RAG system on Microsoft Agent Framework workflows, with OpenAI embeddings | Accepted |
+| [0011](0011-full-rag-on-agent-framework.md)   | Build the full RAG system on Microsoft Agent Framework workflows, with OpenAI embeddings | Accepted. The Judge and the Rewrite in point 1 are superseded by [0014](0014-luna-chooses-our-facts.md) |
 | [0012](0012-ai-writes-code-checks.md)         | The AI writes the explaining prose, and code checks every sentence  | Proposed. Accepted only when the trial in step 9 of #653 has passed. Until then [0006](0006-warnings-first-answers.md) is in force |
 | [0013](0013-search-by-meaning.md) | Search by meaning, with named sections found by code | Accepted |
+| [0014](0014-luna-chooses-our-facts.md) | An AI writes the searches, and GPT-6 Luna chooses our facts | Accepted |
 
 ## Register
 

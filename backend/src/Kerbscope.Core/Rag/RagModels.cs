@@ -76,6 +76,11 @@ public interface IGuideSearch
     /// <param name="withoutPlate">The same question with every number plate hidden. This is what the AI provider gets.</param>
     /// <returns>Best first. Empty when nothing fits, and never because something failed.</returns>
     Task<IReadOnlyList<RagSearchHit>> SearchAsync(string question, string withoutPlate, int topK, CancellationToken ct);
+
+    /// <summary>Several searches for one question, each with its own hits, in the same order.</summary>
+    /// <param name="withoutPlates">Texts with every number plate hidden.</param>
+    async Task<IReadOnlyList<IReadOnlyList<RagSearchHit>>> SearchAllAsync(IReadOnlyList<string> withoutPlates, int topK, CancellationToken ct) =>
+        await Task.WhenAll(withoutPlates.Select(text => SearchAsync(text, text, topK, ct)));
 }
 
 public interface IRagKnowledgeStore

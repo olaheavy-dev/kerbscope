@@ -67,7 +67,7 @@ public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient
 /// <param name="HadServiceError">The service failed twice, so this is the answer that the person gets then.</param>
 public sealed record LookupReply(
     string At, string Entrant, IReadOnlyList<string> Shown, IReadOnlyList<string> Missing, IReadOnlyList<string> Wrong, IReadOnlyList<string> Hidden,
-    IReadOnlyList<string> NotFound, bool CouldFind, string? Outcome, string? Fallback, string Written, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
+    IReadOnlyList<string> NotFound, bool CouldFind, string? Outcome, string? Fallback, string Written, bool IsAboutRight, int CutGuides, bool HadServiceError, string FirstStep, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
 
 /// <param name="Failures">
 /// A call stopped by a spending limit, or too many errors from a service, by the name of the entrant, which then has no score.
@@ -131,13 +131,13 @@ public static class LookupRun
                 var request = RequestFor(message, sent, history);
                 var sorting = new ConversationRun.EachCall(plain);
                 var sorted = Stopwatch.StartNew();
-                var route = await new SpecialistChooser(new(), new(), sorting, llm).ChooseAsync(request, ct);
+                var route = await new SpecialistChooser(new(), new() { ChooseWith = ChooseFactsWith.FoundGuides }, sorting, llm).ChooseAsync(request, ct);
                 if (sorting.Calls.Any(call => call.Error is not null))
                 {
                     // Every way would pay for this one fault, so it gets a second try.
                     Count(sorting.Calls, at, Shared);
                     sorting = new(plain);
-                    route = await new SpecialistChooser(new(), new(), sorting, llm).ChooseAsync(request, ct);
+                    route = await new SpecialistChooser(new(), new() { ChooseWith = ChooseFactsWith.FoundGuides }, sorting, llm).ChooseAsync(request, ct);
                 }
 
                 var sortingTime = sorted.Elapsed;
@@ -147,18 +147,23 @@ public static class LookupRun
                 {
                     foreach (var entrant in (isScored ? entrants : entrants.Take(1)).Where(entrant => !failures.ContainsKey(entrant.Name)))
                     {
-                        var (result, made, failed, pounds, fallback, time) = await AnswerAsync(at, entrant, route.Decision, request, ct);
+                        var (result, made, failed, pounds, fallback, time) = await AnswerAsync(at, entrant, DecisionFor(entrant, route), request, ct);
                         var stillFails = false;
                         if (failed)
                         {
                             // As the first step gets: one more try, or a way with more calls would lose more.
                             // The first try was paid for and took its time, so both stay in the score.
-                            var again = await AnswerAsync(at, entrant, route.Decision, request, ct);
+                            var again = await AnswerAsync(at, entrant, DecisionFor(entrant, route), request, ct);
                             stillFails = again.Failed;
                             (result, made, pounds, fallback, time) = (again.Result, [.. made, .. again.Made], pounds + again.Pounds, again.Fallback, time + again.Time);
                         }
 
-                        today ??= result;
+                        // The first entrant is today's path. When it asks the person, the next message has no earlier answer.
+                        if (entrant == entrants[0])
+                        {
+                            today ??= result;
+                        }
+
                         if (isScored)
                         {
                             var about = Enumerable.Range(0, sent.Count).FirstOrDefault(number => sent[number] == message.About - 1, -1) + 1;
@@ -181,7 +186,7 @@ public static class LookupRun
         {
             var (today, onTrial) = (new ConversationRun.EachCall(plain), new ConversationRun.EachCall(meters[entrant.Name].Meter));
             using var why = new WhyItFellBack();
-            var harness = FactRun.Harness(today, llm, data => FactFinder.For(entrant.Way, onTrial, data, entrant.Llm, why), entrant.Search);
+            var harness = FactRun.Harness(today, llm, data => entrant.Way == ChooseFactsWith.Steps ? null : new FactFinder(onTrial, data, entrant.Llm.Model, why.CreateLogger<FactFinder>()), entrant.Search);
             var time = Stopwatch.StartNew();
             var result = decision is null ? null : await harness.RunAsync(
                 decision.SelectedAgent, decision.Handoff, request with { Follows = decision.Follows, SearchText = decision.SearchText }, cancellationToken: ct);
@@ -189,6 +194,10 @@ public static class LookupRun
             var failed = Count(today.Calls, at, Shared) | Count(onTrial.Calls, at, entrant.Name);
             return (result, [.. today.Calls, .. onTrial.Calls], failed, PoundsOf(today, llm) + PoundsOf(onTrial, entrant.Llm), WhyOf(why.Reason, onTrial), time.Elapsed);
         }
+
+        // Today's path asks the person at once when the first step is unsure.
+        static AgentRoutingDecision? DecisionFor(LookupEntrant entrant, RoutingChoice route) =>
+            route.Kind == RoutingChoiceKind.AskPerson && entrant.Way == ChooseFactsWith.Steps ? null : route.Decision;
 
         // "InvalidOperationException" alone does not say that the AI service stopped the reply, and why.
         static string? WhyOf(string? reason, ConversationRun.EachCall made) => reason is null ? null
@@ -274,7 +283,8 @@ public static class LookupRun
     }
 
     /// <summary>Ids and totals only, so that nobody can tune a way on the questions that it got wrong.</summary>
-    public static PaidVerdict Judge(IReadOnlyList<LookupConversation> conversations, IReadOnlyList<LookupEntrant> entrants, LookupRunResult run)
+    public static PaidVerdict Judge(IReadOnlyList<LookupConversation> conversations, IReadOnlyList<LookupEntrant> entrants, LookupRunResult run,
+        string writtenBy = "The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.")
     {
         List<string> report = [FormattableString.Invariant($"{run.Calls} calls, {run.ServiceErrors} errors from the service, £{run.SpentPounds:0.0000} before VAT.")];
         var failure = run.Failures.Count == 0 ? null : string.Join('\n', run.Failures.Select(failed => $"{failed.Key}: NOT VALID, so it has no score. {failed.Value}"));
@@ -283,9 +293,10 @@ public static class LookupRun
             return new(report, failure);
         }
 
-        report.Add("The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.");
+        report.Add(writtenBy);
         report.Add("Every way starts from today's earlier answers. Who sold the car is never sent, as in the chat today.");
         report.Add($"Never looked up in our guides: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind).Select(reply => reply.At).Distinct())}"))}");
+        report.Add($"What the first step said of those, for a danger: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind && MessageAt(conversations, reply.At).Danger).CountBy(reply => reply.FirstStep).Select(count => $"{count.Key} {count.Value}"))}"))}");
         var today = Score(conversations, run.Replies, entrants[0]);
         foreach (var entrant in entrants.Where(entrant => !run.Failures.ContainsKey(entrant.Name)))
         {
@@ -361,13 +372,14 @@ public static class LookupRun
             [.. shown.Except(typed).Except(message.Must).Except(message.May).Distinct()],
             [.. (result?.MustShow ?? []).Except(result?.FactIds ?? [])],
             [.. message.Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal) && !made.Any(call => call.Sent.Any(sent => sent.Text.Contains($": {id["guide:".Length..]} (", StringComparison.Ordinal))))],
-            route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId || result?.Found is not null || fallback is not null,
+            (route.Kind == RoutingChoiceKind.Specialist && route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId) || result?.Found is not null || fallback is not null,
             result?.Found?.Outcome.ToString(),
             fallback,
             string.Join(" | ", made.Select(call => call.Reply)),
             result?.Found?.About == about,
             result?.Found?.CutGuides ?? 0,
             stillFails,
+            route.Kind == RoutingChoiceKind.Specialist ? route.Decision!.SelectedAgent.Id : $"{route.Kind}",
             made.Count,
             pounds,
             made.Sum(call => call.Usage?.InputTokenCount ?? 0),

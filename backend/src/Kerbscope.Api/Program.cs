@@ -2,7 +2,6 @@ using Kerbscope.Api;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
@@ -286,31 +285,18 @@ if (llmOptions.IsAnthropicConfigured)
         sp.GetRequiredService<IPaidQuestionCount>(),
         sp.GetService<AiCallRecords>());
     builder.Services.AddScoped<IChatClient>(sp => Metered(sp, sp.GetRequiredService<AnthropicChatClient>()));
+    if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
+    {
 #pragma warning disable EXTEXP0001 // For evaluation only. Without it, the shared retries send a call that the daily limit does not see (#709).
-    if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
-    {
         anthropic.RemoveAllResilienceHandlers();
-    }
-
-    if (harnessOptions.ChooseWith == ChooseFactsWith.Agent)
-    {
-        builder.Services.AddHttpClient<AnthropicToolClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
-            .RemoveAllResilienceHandlers()
-            .RemoveAllLoggers();
-    }
 #pragma warning restore EXTEXP0001
-
-    if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
-    {
-        builder.Services.AddScoped(sp => FactFinder.For(
-            harnessOptions.ChooseWith,
-            harnessOptions.ChooseWith == ChooseFactsWith.Agent
-                ? Metered(sp, sp.GetRequiredService<AnthropicToolClient>())
-                : sp.GetRequiredService<IChatClient>(),
-            sp.GetRequiredService<UkVehicleDataMcpTools>(),
-            llmOptions,
-            sp.GetRequiredService<ILoggerFactory>())!);
     }
+
+    builder.AddFactFinder(harnessOptions, searchesByMeaning, Metered);
+}
+else if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
+{
+    throw new InvalidOperationException("AgentHarness__ChooseWith is FoundGuides. Set Llm__ApiKey, because the first step needs it, or go back to Steps.");
 }
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbscopeAgentHarness>();

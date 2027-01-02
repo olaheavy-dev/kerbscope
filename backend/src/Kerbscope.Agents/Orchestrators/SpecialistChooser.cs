@@ -26,7 +26,10 @@ public enum RoutingChoiceKind
     Greeting
 }
 
-/// <param name="Decision">Set only for <see cref="RoutingChoiceKind.Specialist"/>.</param>
+/// <param name="Decision">
+/// Set for <see cref="RoutingChoiceKind.Specialist"/>. With <see cref="RoutingChoiceKind.AskPerson"/> it says who looks in our guides
+/// first (#674), and the person is asked only when nothing is found.
+/// </param>
 public sealed record RoutingChoice(RoutingChoiceKind Kind, AgentRoutingDecision? Decision = null);
 
 /// <summary>
@@ -147,6 +150,9 @@ public sealed class SpecialistChooser(
 
     public const string AiReasonCode = "ai-chosen";
 
+    /// <summary>The AI did not know who should answer, so our guides are looked at before the person is asked (#674).</summary>
+    public const string UnsureReasonCode = "ai-unsure";
+
     public async Task<RoutingChoice> ChooseAsync(AgentRunRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -187,7 +193,9 @@ public sealed class SpecialistChooser(
         var (chosen, follows, searchText) = await AskAsync(chatClient, request, ct);
         return chosen switch
         {
-            null or UnclearId => new(RoutingChoiceKind.AskPerson),
+            null or UnclearId => harnessOptions.ChooseWith == ChooseFactsWith.FoundGuides
+                ? HandOffTo(KerbscopeAgentCatalog.MotHistoryAnalystId, UnsureReasonCode) with { Kind = RoutingChoiceKind.AskPerson }
+                : new(RoutingChoiceKind.AskPerson),
             OffTopicId => new(RoutingChoiceKind.OffTopic),
             GreetingId => new(RoutingChoiceKind.Greeting),
             _ => HandOffTo(chosen, AiReasonCode, follows, searchText)

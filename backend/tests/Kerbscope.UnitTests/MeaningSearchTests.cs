@@ -98,6 +98,38 @@ public sealed class MeaningSearchTests
         Assert.Empty(site.Log.Lines);
     }
 
+    /// <summary>One question can have eight searches, and they share the time of one (#674).</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task ManySearches_TakeOneCallAndOneCommand_AndEachKeepsItsOwnHits()
+    {
+        await using var site = await Site.MakeAsync();
+        string[] sections = ["UK-VED-V149", "MOT 5.2.3", "UK-WRITEOFF-CAT"];
+        string[] texts = [.. sections.Select(section => EmbeddingText.Of(Passages.Passages.Single(passage => passage.SectionRef == section)))];
+
+        var found = await site.Search().SearchAllAsync(texts, 1, CancellationToken.None);
+
+        Assert.Equal(sections, found.Select(hits => Assert.Single(hits).Chunk.SectionRef));
+        Assert.Equal((1, 1), (site.Calls, site.Commands.Count));
+        Assert.Empty(site.Log.Lines);
+    }
+
+    [Fact]
+    public async Task ManySearches_WithoutOpenAi_EachGetTodaysHits()
+    {
+        await using var site = new Site("Host=127.0.0.1;Port=1") { OpenAi = "fails" };
+        string[] texts = [Question, "a lump in my tyre from a pothole"];
+
+        var found = await site.Search().SearchAllAsync(texts, 2, CancellationToken.None);
+
+        foreach (var (text, hits) in texts.Zip(found))
+        {
+            Assert.Equal(Sections(await Passages.SearchAsync(new RagSearchRequest(text, TopK: 2))), Sections(hits));
+        }
+
+        Assert.Single(site.Log.Lines);
+        Assert.Empty(await site.Search().SearchAllAsync([], 2, CancellationToken.None));
+    }
+
     [Fact]
     public async Task ABlankQuestion_AsksNobody()
     {
@@ -248,6 +280,7 @@ public sealed class MeaningSearchTests
         public string OpenAi { get; init; } = "answers";
         public float[] Asked { get; set; } = Near("UK-VED-V149");
         public List<string> Texts { get; } = [];
+        public int Calls { get; private set; }
         public LogBook Log { get; } = new();
         public Counter Commands { get; } = new();
 
@@ -260,6 +293,7 @@ public sealed class MeaningSearchTests
             var files = Directory.GetFiles(folder, "*.md", SearchOption.AllDirectories).ToDictionary(path => path, File.ReadAllText, StringComparer.Ordinal);
             Assert.True(await new RagIngestion(tables.Connection, site, Model, TimeProvider.System, _ => { }).RunAsync(files, null));
             site.Texts.Clear();
+            site.Calls = 0;
             return site;
         }
 
@@ -286,6 +320,7 @@ public sealed class MeaningSearchTests
         {
             var texts = values.ToList();
             Texts.AddRange(texts);
+            Calls++;
             switch (OpenAi)
             {
                 case "fails": throw new HttpRequestException($"no: {texts[0]}");
