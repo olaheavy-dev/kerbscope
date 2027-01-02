@@ -26,7 +26,10 @@ public sealed class MeaningSearchScoreTests
         {
             await DatabaseSchema.MigrateAsync(connection);
             var files = Directory.GetFiles(folder, "*.md", SearchOption.AllDirectories).ToDictionary(path => path, File.ReadAllText, StringComparer.Ordinal);
-            Assert.True(await new RagIngestion(connection, openAi, EmbeddingClient.Large, TimeProvider.System, _ => { }).RunAsync(files, null));
+            var said = new List<string>();
+            // With the real vectors, so this also holds that each fixed question finds its passage.
+            Assert.True(await new RagIngestion(connection, openAi, EmbeddingClient.Large, TimeProvider.System, said.Add)
+                .RunAsync(files, null, FixedQuestion.Read(folder)), string.Join("\n", said));
             using var live = new LivePassages(connection, EmbeddingClient.Large);
             var log = new NoFallback();
             var search = new MeaningSearch(today, openAi, live, TimeProvider.System, log);

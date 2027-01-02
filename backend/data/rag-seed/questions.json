@@ -1,0 +1,22 @@
+[
+  {"question": "Can I hand my PCP car back early?", "section": "CCA 1974 s.99"},
+  {"question": "picked it up 9 days ago from a dealer and the engine lights on and its juddering like mad. i want ALL my money back not a repair", "section": "CRA 2015 s.22"},
+  {"question": "I paid the deposit on my credit card and the dealer has gone bust", "section": "CCA 1974 s.75"},
+  {"question": "My brake discs are worn, is that a fail?", "section": "MOT 1.1.14"},
+  {"question": "What is a Cat S write-off?", "section": "UK-WRITEOFF-CAT"},
+  {"question": "I bought a car over the phone and changed my mind", "section": "CCR 2013 reg.29"},
+  {"question": "What should a garage quote include?", "section": "PLAYBOOK-02"},
+  {"question": "The dealer ignores my complaint, who do I go to next?", "section": "PLAYBOOK-01"},
+  {"question": "Do I have to pay ULEZ?", "section": "UK-CAZ-EURO"},
+  {"question": "There is a bulge in my tyre", "section": "MOT 5.2.3"},
+  {"question": "How much of my finance must I pay before I can end it?", "section": "CCA 1974 s.100"},
+  {"question": "The dealer who arranged my finance lied about the mileage", "section": "CCA 1974 s.56"},
+  {"question": "What does 'satisfactory quality' mean for a used car sold by a trader?", "section": "CRA 2015 s.9"},
+  {"question": "Can I make the dealer repair it for free?", "section": "CRA 2015 s.23"},
+  {"question": "i actually like the car and want to keep it but they still havent cured the rattle after trying. can i ask for some of the price back instead", "section": "CRA 2015 s.24"},
+  {"question": "There is rust under the car near the suspension mounts", "section": "MOT Appendix A"},
+  {"question": "Someone removed the DPF", "section": "MOT 8.2.2"},
+  {"question": "How much is road tax for a car over 40 thousand pounds?", "section": "UK-VED-V149"},
+  {"question": "My chassis is corroded, is that a fail?", "section": "MOT 6.1.1"},
+  {"question": "The engine broke within six months. Does the dealer have to repair it?", "section": "CRA 2015 s.19"}
+]

@@ -65,7 +65,7 @@ public sealed class GuideSearchStartTests
     {
         await using var schema = await DatabaseStepTests.Schema.MakeAsync();
         await DatabaseSchema.MigrateAsync(schema.Owner);
-        using var openAi = new OpenAi();
+        using var openAi = new StandInForOpenAi();
         using var http = new HttpClient(openAi);
         using var connected = new EmbeddingOptions { ApiKey = "made-up" }.Connect(http);
         var passages = Path.Combine(AppContext.BaseDirectory, "data", "rag-seed");
@@ -120,35 +120,6 @@ public sealed class GuideSearchStartTests
 
     /// <summary>The name that the server gives its connection to OpenAI.</summary>
     private const string GuideSearchSetupSwitch = "GuideSearch:IsOn";
-
-    /// <summary>Each passage has a direction of its own, and every question has that of the passage on road tax.</summary>
-    private sealed class OpenAi : HttpMessageHandler
-    {
-        private static readonly IReadOnlyList<RagDocumentChunk> Passages =
-            new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")).Passages;
-
-        public List<string> Texts { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = JsonElement.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
-            var texts = body.GetProperty("input").EnumerateArray().Select(text => text.GetString()!).ToList();
-            Texts.AddRange(texts);
-            var data = texts.Select((text, index) => new { @object = "embedding", index, embedding = Numbers(text) });
-            return new()
-            {
-                Content = JsonContent.Create(new { @object = "list", data, model = "m", usage = new { prompt_tokens = 7, total_tokens = 7 } })
-            };
-        }
-
-        private static string Numbers(string text)
-        {
-            var passage = Passages.FirstOrDefault(one => EmbeddingText.Of(one) == text) ?? Passages.Single(one => one.SectionRef == "UK-VED-V149");
-            var numbers = new float[EmbeddingOptions.Numbers];
-            numbers[Passages.ToList().IndexOf(passage)] = 1f;
-            return Convert.ToBase64String(numbers.SelectMany(BitConverter.GetBytes).ToArray());
-        }
-    }
 
     private static WebApplicationFactory<Program> Server(string? isOn, string key, string database) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>

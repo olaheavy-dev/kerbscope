@@ -42,9 +42,11 @@ public sealed class RagIngestion(
 
     /// <param name="passages">The text of each of our files, by its name. Null leaves our passages as they are.</param>
     /// <param name="recalls">Gets DVSA's file. Null leaves the recalls as they are.</param>
+    /// <param name="questions">When one of them loses its passage, none of our passages changes (#671).</param>
     /// <returns>True when every source is as it should be.</returns>
     public async Task<bool> RunAsync(
-        IReadOnlyDictionary<string, string>? passages, Func<CancellationToken, Task<byte[]>>? recalls, CancellationToken ct = default)
+        IReadOnlyDictionary<string, string>? passages, Func<CancellationToken, Task<byte[]>>? recalls,
+        IReadOnlyList<FixedQuestion>? questions = null, CancellationToken ct = default)
     {
         // A lock for a transaction also works behind a connection pooler, and it ends by itself if the program dies.
         await using var holder = await _databases.CreateDbContextAsync(ct);
@@ -76,7 +78,7 @@ public sealed class RagIngestion(
         }
 
         var isDone = true;
-        if (passages is not null) isDone &= await PassagesAsync(passages, StillAloneAsync, ct);
+        if (passages is not null) isDone &= await PassagesAsync(passages, questions ?? [], StillAloneAsync, ct);
         if (recalls is not null)
         {
             isDone &= await WatchedAsync(
@@ -97,7 +99,8 @@ public sealed class RagIngestion(
         return isDone;
     }
 
-    private async Task<bool> PassagesAsync(IReadOnlyDictionary<string, string> files, Func<Task> stillAloneAsync, CancellationToken ct)
+    private async Task<bool> PassagesAsync(
+        IReadOnlyDictionary<string, string> files, IReadOnlyList<FixedQuestion> questions, Func<Task> stillAloneAsync, CancellationToken ct)
     {
         // An image without our files must not empty the search.
         if (files.Count == 0)
@@ -132,7 +135,9 @@ public sealed class RagIngestion(
 
         var isReadable = read.Count == files.Count && bySource.Count == files.Count;
         var isDone = isReadable;
-        foreach (var (_, markdown, chunks) in bySource.Where(same => same.Count() == 1).Select(same => same.Single()))
+        var readable = bySource.Where(same => same.Count() == 1).Select(same => same.Single()).ToList();
+        var problem = await ProblemAsync([.. readable.SelectMany(file => file.Chunks)], questions, stillAloneAsync, ct);
+        foreach (var (_, markdown, chunks) in readable)
         {
             var first = chunks[0];
             isDone &= await WatchedAsync(
@@ -146,12 +151,12 @@ public sealed class RagIngestion(
                     State = RagSourceState.Watched,
                     CheckEveryDays = 1
                 },
-                run => PublishAsync(run, markdown, chunks, stillAloneAsync, ct),
+                run => problem is null ? PublishAsync(run, markdown, chunks, stillAloneAsync, ct) : throw new IngestionException(problem),
                 ct);
         }
 
-        // A file that could not be read is not a file that is gone.
-        if (isReadable)
+        // A file that could not be read is not a file that is gone. And when nothing new shows, nothing old goes.
+        if (isReadable && problem is null)
         {
             await stillAloneAsync();
             string[] known = [.. bySource.Select(same => same.Key)];
@@ -165,6 +170,48 @@ public sealed class RagIngestion(
         }
 
         return isDone;
+    }
+
+    /// <summary>
+    /// Asks the fixed questions of all passages of this release together, before one of them shows, because the search uses
+    /// only a whole release. Gives what is wrong, or null.
+    /// </summary>
+    private async Task<string?> ProblemAsync(
+        IReadOnlyList<RagDocumentChunk> passages, IReadOnlyList<FixedQuestion> questions, Func<Task> stillAloneAsync, CancellationToken ct)
+    {
+        // A passage of a file that was refused is not here, and the run fails for that already.
+        var asked = questions.Where(question => passages.Any(passage => passage.SectionRef == question.Section)).ToList();
+        if (asked.Count == 0) return null;
+        try
+        {
+            var vectors = await VectorsAsync([.. passages.Select(EmbeddingText.Of), .. asked.Select(question => question.Question)], stillAloneAsync, ct);
+            var ofPassage = passages.Zip(vectors).ToDictionary(item => item.First, item => item.Second);
+            var lost = asked.Zip(vectors.Skip(passages.Count))
+                .Where(item => MeaningSearch.Best(item.First.Question, passages, passage => Likeness(ofPassage[passage], item.Second), FixedQuestion.Shown)
+                    .All(hit => hit.Chunk.SectionRef != item.First.Section))
+                .Select(item => $"\"{item.First.Question}\" no longer finds {item.First.Section}.")
+                .ToList();
+            return lost.Count == 0 ? null : string.Join(" ", lost);
+        }
+        catch (Exception error) when (!ct.IsCancellationRequested)
+        {
+            return Reason(error);
+        }
+    }
+
+    /// <summary>What the database calls 1 less the cosine distance.</summary>
+    private static double Likeness(Vector one, Vector other)
+    {
+        ReadOnlySpan<float> a = one.Memory.Span, b = other.Memory.Span;
+        double product = 0, squareA = 0, squareB = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            product += (double)a[i] * b[i];
+            squareA += (double)a[i] * a[i];
+            squareB += (double)b[i] * b[i];
+        }
+
+        return product / Math.Sqrt(squareA * squareB);
     }
 
     /// <summary>Does the work for one source and writes down how it went. Only a stopped program or a lost database gets out.</summary>

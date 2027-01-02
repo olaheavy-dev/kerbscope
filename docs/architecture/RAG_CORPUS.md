@@ -109,6 +109,8 @@ Every passage in `rag_chunks` keeps where it came from, so that an answer can sh
 
 `dotnet Kerbscope.Api.dll ingest` reads our passages and DVSA's recalls, asks OpenAI for a vector for each new or changed text, writes the tables and ends. It gives 0 when every source is as it should be, and 1 when not. `RagIngestion.cs` has the rules.
 
+Before new passages show, the job asks one fixed question for each passage, from `backend/data/rag-seed/questions.json`. When one no longer finds its passage, none of our passages changes, and the run fails and names the question (#671). A new passage needs a question there too, or a test fails.
+
 | Command | What it does |
 | :--- | :--- |
 | `ingest` | Our passages, and DVSA's file from its website |

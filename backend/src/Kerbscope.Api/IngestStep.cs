@@ -47,7 +47,8 @@ public static class IngestStep
                 var passages = Directory.EnumerateFiles(passagesDirectory, "*.md", SearchOption.AllDirectories)
                     .ToDictionary(path => Path.GetRelativePath(passagesDirectory, path), File.ReadAllText, StringComparer.Ordinal);
                 var isDone = await new RagIngestion(connectionString, embeddings, EmbeddingOptions.Model, TimeProvider.System, Console.WriteLine)
-                    .RunAsync(passages, command.WithRecalls ? ct => RecallsAsync(command.RecallsFile, ct) : null);
+                    .RunAsync(passages, command.WithRecalls ? ct => RecallsAsync(command.RecallsFile, ct) : null,
+                        FixedQuestion.Read(passagesDirectory));
                 Console.WriteLine($"The embeddings of this run cost at most £{embeddings.SpentPounds:0.0000}, before any VAT.");
                 return isDone ? 0 : 1;
             }

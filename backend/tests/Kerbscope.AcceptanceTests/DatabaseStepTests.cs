@@ -433,7 +433,7 @@ public sealed partial class DatabaseStepTests
             ["Embeddings:ApiKey"] = "made-up"
         }).Build();
         var file = Path.Combine(Path.GetTempPath(), $"recalls-{Guid.NewGuid():N}.csv");
-        using var service = new Embeddings();
+        using var service = new StandInForOpenAi();
         using var toOpenAi = new HttpClient(service);
         try
         {
@@ -465,25 +465,6 @@ public sealed partial class DatabaseStepTests
             "Launch Date,Recalls Number,Make,Concern,Defect,Remedy,Vehicle Numbers,Model,Build Start,Build End",
             .. Enumerable.Range(1, count).Select(i => $"05/05/2020,R/2020/{i},FORD,RISK OF FIRE,THE PUMP MAY {fault},REPLACE IT,1,FIESTA,,")
         ]);
-    }
-
-    private sealed class Embeddings : HttpMessageHandler
-    {
-        private static readonly string Numbers = Convert.ToBase64String(
-            Enumerable.Repeat(0.5f, EmbeddingOptions.Numbers).SelectMany(BitConverter.GetBytes).ToArray());
-
-        public int Calls { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Calls++;
-            var body = JsonElement.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
-            var data = body.GetProperty("input").EnumerateArray().Select((_, index) => new { @object = "embedding", index, embedding = Numbers });
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new { @object = "list", data, model = "m", usage = new { prompt_tokens = 1, total_tokens = 1 } })
-            };
-        }
     }
 
     /// <summary>The login of the ingestion job (#670) fills the tables of the new search, and reaches nothing of a person.</summary>

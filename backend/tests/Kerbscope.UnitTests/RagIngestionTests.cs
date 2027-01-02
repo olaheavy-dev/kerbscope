@@ -98,6 +98,57 @@ public sealed class RagIngestionTests
         Assert.Equal(3, (await StateAsync(tables)).Versions.Count);
     }
 
+    /// <summary>A changed file can push out the passage of another one, so all are asked together.</summary>
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task WhenAFixedQuestionLosesItsPassage_NothingChanges_AndTheRunNamesIt()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        // The stand-in gives texts of the same length the same vector, and others nothing in common.
+        var one = Passage("a", "Brakes");
+        var section = MarkdownRagChunker.ParseDocument(one)[0];
+        FixedQuestion[] questions = [new(new string('q', EmbeddingText.Of(section).Length), section.SectionRef)];
+        var openAi = new StandIn();
+        var files = Files(one, Passage("b", "Something else"), Passage("c", "And a third one"));
+        Assert.True(await RunAsync(tables, openAi, files, questions: questions));
+        Assert.True(await RunAsync(tables, openAi, files, questions: questions));
+        Assert.Equal(1, openAi.Calls);
+        var before = await StateAsync(tables);
+
+        // Another length: it is not alike any more. File "b" is gone, and its passage must stay as well.
+        Assert.False(await RunAsync(tables, openAi, Files(Passage("a", "Brakes and much more"), Passage("c", "And a third one")), questions: questions));
+
+        var after = await StateAsync(tables);
+        Assert.Equal(before.Passages, after.Passages);
+        Assert.Equal(3, (await LiveAsync(tables)).Count);
+        var failed = after.Runs.Skip(before.Runs.Count).ToList();
+        Assert.Equal(2, failed.Count);
+        Assert.All(failed, run => Assert.Equal(
+            (RagRunResult.Failed, $"\"{questions[0].Question}\" no longer finds {section.SectionRef}."), (run.Result, run.Problem)));
+    }
+
+    [DatabaseAccessTests.DatabaseFact]
+    public async Task WhenTheFixedQuestionsCannotBeAsked_NothingChanges()
+    {
+        await using var tables = await RagTablesTests.Tables.MakeAsync();
+        var one = Passage("a", "Brakes");
+        FixedQuestion[] questions = [new("anything", MarkdownRagChunker.ParseDocument(one)[0].SectionRef)];
+
+        Assert.False(await RunAsync(tables, new StandIn { FailsAt = 1 }, Files(one), questions: questions));
+
+        Assert.Empty(await LiveAsync(tables));
+        Assert.Equal("HttpRequestException", Assert.Single((await StateAsync(tables)).Runs).Problem);
+    }
+
+    [Fact]
+    public void EachPassageOfOurs_HasOneFixedQuestion()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "data", "rag-seed");
+
+        Assert.Equal(
+            new SeedCorpusKnowledgeStore(folder).Passages.Select(passage => passage.SectionRef).Order(StringComparer.Ordinal),
+            FixedQuestion.Read(folder).Select(question => question.Section).Order(StringComparer.Ordinal));
+    }
+
     [DatabaseAccessTests.DatabaseFact]
     public async Task AFileThatIsGone_IsNotFound_AndCanComeBack()
     {
@@ -413,8 +464,9 @@ public sealed class RagIngestionTests
         Func<CancellationToken, Task<byte[]>>? recalls = null,
         string model = Model,
         int least = 1,
-        Action<string>? say = null) =>
-        new RagIngestion(tables.Connection, openAi, model, TimeProvider.System, say ?? (_ => { }), least).RunAsync(passages, recalls);
+        Action<string>? say = null,
+        IReadOnlyList<FixedQuestion>? questions = null) =>
+        new RagIngestion(tables.Connection, openAi, model, TimeProvider.System, say ?? (_ => { }), least).RunAsync(passages, recalls, questions);
 
     private static Dictionary<string, string> Files(params string[] texts) =>
         texts.Select((text, place) => (text, place)).ToDictionary(file => $"{file.place}.md", file => file.text, StringComparer.Ordinal);

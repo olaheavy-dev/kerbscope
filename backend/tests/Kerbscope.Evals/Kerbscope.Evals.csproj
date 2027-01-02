@@ -29,6 +29,7 @@
     <Content Include="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Data\**\*.bin" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\data\rag-seed\**\*.md" Link="data\rag-seed\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\rag-seed\questions.json" Link="data\rag-seed\questions.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
