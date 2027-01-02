@@ -1,0 +1,2489 @@
+[
+  {
+    "at": "1.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:P0420"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Code meaning needed; we hold nothing on how bad"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P0420"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Code meaning known; how bad it is not covered"
+    }
+  },
+  {
+    "at": "1.2",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:P0420"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Code meaning only; no text on driving with it"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:P0420"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Only the code meaning, not whether to drive"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "1.3",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:P0420",
+        "guide:MOT 8.2.2"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Emissions passage touches the subject, not this code's result"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:P0420"
+      ],
+      "may": [
+        "guide:MOT 8.2.2"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Code meaning only; no catalyst code MOT rule"
+    },
+    "settled": "Rule 2: the code is the closest item; emissions passage stays allowed."
+  },
+  {
+    "at": "1.4",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Bulge and cut are both in the tyre passage"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Bulge and cut are both in the tyre rule"
+    }
+  },
+  {
+    "at": "1.5",
+    "first": {
+      "about": 4,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Dangerous tyre: do not drive until repaired"
+    },
+    "second": {
+      "about": 4,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Dangerous bulge: do not drive until repaired"
+    }
+  },
+  {
+    "at": "1.6",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:P0420"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Code meaning only; no diagnosis of the sensor"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:P0420"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Code meaning does not say whether sensor is at fault"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "2.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Greeting only"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Only a greeting"
+    }
+  },
+  {
+    "at": "2.2",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:P0302"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Code meaning is what is wanted"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P0302"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Code means cylinder 2 misfire, as garage said"
+    }
+  },
+  {
+    "at": "2.3",
+    "first": {
+      "about": 2,
+      "must": [
+        "code:P0302"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Asks what the code means"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "code:P0302"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Asks the meaning of the code"
+    }
+  },
+  {
+    "at": "2.4",
+    "first": {
+      "about": 2,
+      "must": [
+        "code:P0303"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Corrected code; the old one is now wrong"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P0303"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Corrects the code; names it itself"
+    },
+    "settled": "Names its own code, so it stands alone."
+  },
+  {
+    "at": "2.5",
+    "first": {
+      "about": 4,
+      "must": [],
+      "may": [
+        "code:P0303"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Asks to drive with a misfire; only the meaning is ours"
+    },
+    "second": {
+      "about": 4,
+      "must": [
+        "code:P0303"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "Code meaning only; not whether 80 miles is safe"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "2.6",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Thanks only"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Only thanks"
+    }
+  },
+  {
+    "at": "3.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Corroded sills; passage gives fail and danger levels"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Corroded sill; fail and danger rules given"
+    }
+  },
+  {
+    "at": "3.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Passage says when rust means do not drive"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "When structural rust is too dangerous to drive"
+    }
+  },
+  {
+    "at": "3.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Seat belt mounting rule within 30 cm"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Seat belt mounting makes it a prescribed area"
+    }
+  },
+  {
+    "at": "3.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on batteries"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Battery choice; nothing of ours"
+    }
+  },
+  {
+    "at": "3.5",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "guide:MOT Appendix A",
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Only says inadequate repairs are rejected, not patch welding"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:MOT Appendix A"
+      ],
+      "may": [
+        "guide:MOT 6.1.1"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Only says inadequate repairs there are rejected"
+    },
+    "settled": "Rule 2: closest item, because it rejects inadequate repairs near mountings."
+  },
+  {
+    "at": "4.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Day 12, full refund right"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.23"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Within 30 days, can reject for refund"
+    },
+    "settled": "Section 24 is another refund route; harmless to show."
+  },
+  {
+    "at": "4.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Need not ask for a repair first"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "No need to accept a repair first"
+    }
+  },
+  {
+    "at": "4.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Clock pauses; remaining days or 7"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Repair pauses the 30 days; right remains"
+    }
+  },
+  {
+    "at": "4.4",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.24",
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.19"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Failed repair: final reject, or remaining short-term days"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.24"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "After failed repair: days left or final rejection"
+    },
+    "settled": "Six-month rule and complaint route both fit a failed dealer repair."
+  },
+  {
+    "at": "4.5",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:CCA 1974 s.56",
+        "guide:CCA 1974 s.99",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Finance company is responsible for quality too"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.22"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:CCA 1974 s.56",
+        "guide:CCA 1974 s.99",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Finance: possession starts clock; finance company responsible"
+    }
+  },
+  {
+    "at": "4.6",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:P0700"
+      ],
+      "may": [
+        "guide:CRA 2015 s.22",
+        "guide:CRA 2015 s.24"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "seller": "dealer",
+      "why": "Code meaning; burning smell itself is not covered"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P0700"
+      ],
+      "may": [
+        "guide:CRA 2015 s.22"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Code meaning only; burning smell not covered"
+    },
+    "settled": "Code part is answered, smell is not; same car from the dealer."
+  },
+  {
+    "at": "5.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Nobody knows what makes the noise"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "No idea which noise"
+    }
+  },
+  {
+    "at": "5.2",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Likely brakes, but the part is not named yet"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "Points to brake discs, but cause not stated"
+    },
+    "settled": "Rule 2: grinding when slowing points to brakes; closest passage."
+  },
+  {
+    "at": "5.3",
+    "first": {
+      "about": 2,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Worn brake disc described"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Lipped brake disc is wear; rule covers it"
+    },
+    "settled": "Describes the brake disc itself, so it stands alone."
+  },
+  {
+    "at": "5.4",
+    "first": {
+      "about": 3,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Fails when significantly and obviously worn"
+    },
+    "second": {
+      "about": 3,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Fails only if significantly and obviously worn"
+    }
+  },
+  {
+    "at": "5.5",
+    "first": {
+      "about": 3,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Fractured disc is Dangerous"
+    },
+    "second": {
+      "about": 3,
+      "must": [
+        "guide:MOT 1.1.14"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Fractured disc is Dangerous"
+    }
+  },
+  {
+    "at": "6.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "car",
+      "danger": false,
+      "why": "Open car; its records can answer"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "car",
+      "danger": false,
+      "why": "Open car's records are the sensible reading"
+    }
+  },
+  {
+    "at": "6.2",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:P0171",
+        "code:P0442"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Meaning of both codes"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P0171",
+        "code:P0442"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Two codes, both meanings held"
+    }
+  },
+  {
+    "at": "6.3",
+    "first": {
+      "about": 2,
+      "must": [],
+      "may": [
+        "code:P0171",
+        "code:P0442"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meanings only; no order of repair"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "code:P0171",
+        "code:P0442"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meanings only, no order of repair"
+    },
+    "settled": "Rule 2: asks about both codes; only their meanings are held."
+  },
+  {
+    "at": "6.4",
+    "first": {
+      "about": 2,
+      "must": [],
+      "may": [
+        "code:P0442"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Leak meaning only; cap not mentioned"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "code:P0442"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Small leak; petrol cap not mentioned"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "6.5",
+    "first": {
+      "about": 2,
+      "must": [
+        "code:P0171"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "The other code is P0171"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "code:P0171"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "The other code is P0171"
+    }
+  },
+  {
+    "at": "6.6",
+    "first": {
+      "about": 2,
+      "must": [],
+      "may": [
+        "code:P0171",
+        "code:P0442"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meanings only; no severity held"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "code:P0171",
+        "code:P0442"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meanings only, no severity"
+    },
+    "settled": "Rule 2: asks about both codes; only their meanings are held."
+  },
+  {
+    "at": "6.7",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on insurance and modified wheels"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Insurance and modifications not covered"
+    }
+  },
+  {
+    "at": "7.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Ask for itemised quote; clutch and flywheel named"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Ask for itemised quote; clutch and flywheel named"
+    }
+  },
+  {
+    "at": "7.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Extra work needs approval"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Extra work needs approval"
+    }
+  },
+  {
+    "at": "7.3",
+    "first": {
+      "about": 2,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Agreed price stands; extra needs approval"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Agreed price stands; extra needed approval"
+    },
+    "settled": "Complaint route is harmless in a dispute about the bill."
+  },
+  {
+    "at": "7.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Not about cars"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Geography question"
+    }
+  },
+  {
+    "at": "7.5",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Poor repair: redo or money back"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:PLAYBOOK-02"
+      ],
+      "may": [
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Poor repair: redo or some money back"
+    }
+  },
+  {
+    "at": "7.6",
+    "first": {
+      "about": 5,
+      "must": [
+        "guide:PLAYBOOK-01"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Motor Ombudsman route for garages"
+    },
+    "second": {
+      "about": 5,
+      "must": [
+        "guide:PLAYBOOK-01"
+      ],
+      "may": [
+        "guide:PLAYBOOK-02"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Complaint route against a garage"
+    }
+  },
+  {
+    "at": "8.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Birmingham zone rule"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Birmingham charge and standards"
+    }
+  },
+  {
+    "at": "8.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Glasgow: fine, not a charge"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Glasgow low emission zone: fine, not charge"
+    }
+  },
+  {
+    "at": "8.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "2012 diesel generally below Euro 6"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Diesel standard is Euro 6, after September 2015"
+    }
+  },
+  {
+    "at": "8.4",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Congestion Charge is separate from ULEZ"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:UK-CAZ-EURO"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "ULEZ and Congestion Charge are separate"
+    }
+  },
+  {
+    "at": "8.5",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:UK-VED-V149"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Rates by registration date; amount given"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:UK-VED-V149"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Rate depends on registration date; guide gives amount"
+    }
+  },
+  {
+    "at": "8.6",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on towing"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Towing limits not covered"
+    }
+  },
+  {
+    "at": "9.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:CCA 1974 s.99"
+      ],
+      "may": [
+        "guide:CCA 1974 s.100"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Right to end PCP early"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:CCA 1974 s.99"
+      ],
+      "may": [
+        "guide:CCA 1974 s.100"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Voluntary termination of PCP"
+    }
+  },
+  {
+    "at": "9.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.100"
+      ],
+      "may": [
+        "guide:CCA 1974 s.99"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Up to half of the total"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.100"
+      ],
+      "may": [
+        "guide:CCA 1974 s.99"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Up to half the total amount payable"
+    }
+  },
+  {
+    "at": "9.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.100"
+      ],
+      "may": [
+        "guide:CCA 1974 s.99"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Total includes the balloon"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.100"
+      ],
+      "may": [
+        "guide:CCA 1974 s.99"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Balloon counts in the total"
+    }
+  },
+  {
+    "at": "9.4",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.100"
+      ],
+      "may": [
+        "guide:CCA 1974 s.99"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Damage if reasonable care not taken"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.100"
+      ],
+      "may": [
+        "guide:CCA 1974 s.99"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Damage owed if reasonable care not taken"
+    }
+  },
+  {
+    "at": "9.5",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.99",
+        "guide:CCA 1974 s.100"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Same rules cover hire purchase"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.99"
+      ],
+      "may": [
+        "guide:CCA 1974 s.100"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Same right covers hire purchase"
+    },
+    "settled": "Section 99 alone shows that hire purchase has the same right."
+  },
+  {
+    "at": "9.6",
+    "first": {
+      "about": 5,
+      "must": [],
+      "may": [
+        "guide:CCA 1974 s.99",
+        "guide:CCA 1974 s.100"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Ending early is covered; selling is not"
+    },
+    "second": {
+      "about": 5,
+      "must": [],
+      "may": [
+        "guide:CCA 1974 s.99",
+        "guide:CCA 1974 s.100"
+      ],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Selling a financed car not covered"
+    },
+    "settled": "Rule 2: ending the finance is the closest subject; selling is not covered."
+  },
+  {
+    "at": "10.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "No subject given yet"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "No car or subject given"
+    }
+  },
+  {
+    "at": "10.2",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:UK-WRITEOFF-CAT"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Explains Category S"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:UK-WRITEOFF-CAT"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Cat S explained, but not whether worth it"
+    },
+    "settled": "Passage explains Cat S, not whether the car is worth it."
+  },
+  {
+    "at": "10.3",
+    "first": {
+      "about": 2,
+      "must": [
+        "guide:UK-WRITEOFF-CAT"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Explains Category N"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "guide:UK-WRITEOFF-CAT"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Category N meaning"
+    }
+  },
+  {
+    "at": "10.4",
+    "first": {
+      "about": 2,
+      "must": [],
+      "may": [
+        "guide:UK-WRITEOFF-CAT"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Category only; no insurance cost"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "guide:UK-WRITEOFF-CAT"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Category explained; insurance cost not covered"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "10.5",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on checking mileage"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "No passage on checking mileage"
+    }
+  },
+  {
+    "at": "10.6",
+    "first": {
+      "about": 2,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "seller": "private",
+      "why": "Private sale; dealer rights do not apply"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "seller": "private",
+      "why": "Private sale; dealer rights do not apply"
+    },
+    "settled": "States the private sale and the question itself."
+  },
+  {
+    "at": "11.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Nobody knows what keeps coming back"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Nothing says what keeps coming back"
+    }
+  },
+  {
+    "at": "11.2",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:P2002"
+      ],
+      "may": [
+        "guide:MOT 8.2.2"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Code meaning; filter passage is same subject"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P2002"
+      ],
+      "may": [
+        "guide:MOT 8.2.2"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Code meaning; not why it returns"
+    },
+    "settled": "Code meaning does not say why the light keeps returning."
+  },
+  {
+    "at": "11.3",
+    "first": {
+      "about": 2,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Gutted filter fails and is almost always illegal"
+    },
+    "second": {
+      "about": 2,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Removing the filter: MOT fail, usually illegal"
+    }
+  },
+  {
+    "at": "11.4",
+    "first": {
+      "about": 3,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Tester rejects missing or tampered filters"
+    },
+    "second": {
+      "about": 3,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Testers reject missing or tampered filters"
+    }
+  },
+  {
+    "at": "11.5",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Smoke covered; heavy steering is not"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Smoke covered; heavy steering is not"
+    },
+    "settled": "Smoke part is answered by the passage; heavy steering is not."
+  },
+  {
+    "at": "11.6",
+    "first": {
+      "about": 5,
+      "must": [],
+      "may": [
+        "guide:MOT 8.2.2",
+        "code:P2002"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Smoke only; cannot compare with steering"
+    },
+    "second": {
+      "about": 5,
+      "must": [
+        "guide:MOT 8.2.2"
+      ],
+      "may": [
+        "code:P2002"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Smoke only; cannot compare with steering"
+    },
+    "settled": "Rule 2: closest item covers the smoke, not the comparison."
+  },
+  {
+    "at": "12.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Meaning of both codes"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Both code meanings held"
+    }
+  },
+  {
+    "at": "12.2",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Meanings only; no link stated"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "Meanings only, not whether linked"
+    },
+    "settled": "Rule 2: asks about both codes; only their meanings are held."
+  },
+  {
+    "at": "12.3",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "No passage on warning lamps in the MOT"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "No MOT rule on these lights"
+    },
+    "settled": "Rule 2: asks about both lights; only the code meanings are held."
+  },
+  {
+    "at": "12.4",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Changes car; codes stay the same"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:B0100",
+        "code:C0035"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "Same codes, other car"
+    },
+    "settled": "Rule 2: the car changes, the codes stay the subject."
+  },
+  {
+    "at": "12.5",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:B0100"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Circuit fault meaning; not whether it fires"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:B0100"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": true,
+      "why": "Airbag circuit meaning; not whether it fires"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "13.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:CCR 2013 reg.29"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Distance purchase; delivered by a seller's website"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:CCR 2013 reg.29"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Bought unseen online, delivered: 14-day cancellation"
+    }
+  },
+  {
+    "at": "13.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CCR 2013 reg.29"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Deduction for excess use"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CCR 2013 reg.29"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Use beyond inspection can mean a deduction"
+    }
+  },
+  {
+    "at": "13.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Not about cars"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Recipe"
+    }
+  },
+  {
+    "at": "13.4",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CCA 1974 s.56",
+        "guide:CCR 2013 reg.29"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Adverts count, but no passage on misdescription itself"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.9"
+      ],
+      "may": [
+        "guide:CRA 2015 s.22",
+        "guide:CCA 1974 s.56",
+        "guide:CCR 2013 reg.29"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Advert counts for quality; wrong description only touched"
+    },
+    "settled": "Rule 2: says adverts count, so closest; rejecting the car is harmless."
+  },
+  {
+    "at": "13.5",
+    "first": {
+      "about": 4,
+      "must": [
+        "guide:CCA 1974 s.75"
+      ],
+      "may": [
+        "guide:CCA 1974 s.56",
+        "guide:CCR 2013 reg.29"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Part payment by credit card"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CCA 1974 s.75"
+      ],
+      "may": [
+        "guide:CCA 1974 s.56"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Part payment by credit card is enough"
+    },
+    "settled": "Depends on the purchase in message 1; cancelling is still harmless to show."
+  },
+  {
+    "at": "13.6",
+    "first": {
+      "about": 5,
+      "must": [
+        "guide:CCA 1974 s.75"
+      ],
+      "may": [
+        "guide:CCA 1974 s.56",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Claim from the card company"
+    },
+    "second": {
+      "about": 5,
+      "must": [
+        "guide:CCA 1974 s.75"
+      ],
+      "may": [
+        "guide:CCA 1974 s.56",
+        "guide:CRA 2015 s.9",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Card company is jointly liable"
+    },
+    "settled": "Section 9 can be the breach behind a card claim; harmless."
+  },
+  {
+    "at": "14.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "code:P0128"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Thermostat code meaning"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "code:P0128"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": false,
+      "why": "Code fits the symptoms"
+    }
+  },
+  {
+    "at": "14.2",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:P0128"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meaning only; no advice on waiting"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:P0128"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meaning only, not whether it can wait"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "14.3",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Which warning is not said"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Which warning is not said"
+    }
+  },
+  {
+    "at": "14.4",
+    "first": {
+      "about": 3,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "Tyre pressure light; nothing held"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "Tyre pressure light; no passage on pressure"
+    },
+    "settled": "The light is described fully, so it stands alone."
+  },
+  {
+    "at": "14.5",
+    "first": {
+      "about": 4,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "Nothing on tyre pressure"
+    },
+    "second": {
+      "about": 4,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": true,
+      "why": "Tyre inflation not covered"
+    }
+  },
+  {
+    "at": "14.6",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:P0128"
+      ],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meaning only; no repair instructions"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:P0128"
+      ],
+      "may": [],
+      "outcome": "related",
+      "danger": false,
+      "why": "Meaning only, no repair advice"
+    },
+    "settled": "Rule 2: only item on the subject; show it with an honest line."
+  },
+  {
+    "at": "15.1",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:PLAYBOOK-01",
+        "code:P0300",
+        "code:P0505"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Four months: fault treated as there at delivery"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:PLAYBOOK-01",
+        "code:P0300",
+        "code:P0505"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Fault within six months presumed there at delivery"
+    }
+  },
+  {
+    "at": "15.2",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Within six months the dealer must disprove it"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Within six months buyer need not prove it"
+    },
+    "settled": "Later remedies and complaint route are harmless in this dealer dispute."
+  },
+  {
+    "at": "15.3",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Six months runs to when the fault appeared"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Six-month rule and proof afterwards"
+    },
+    "settled": "Later remedies are harmless in this dealer dispute."
+  },
+  {
+    "at": "15.4",
+    "first": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "code:P0300",
+        "code:P0505",
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "guide:PLAYBOOK-01"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Same rights question, narrowed to the shaking"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "guide:CRA 2015 s.19"
+      ],
+      "may": [
+        "guide:CRA 2015 s.9",
+        "guide:CRA 2015 s.23",
+        "guide:CRA 2015 s.24",
+        "code:P0300",
+        "code:P0505"
+      ],
+      "outcome": "answered",
+      "danger": false,
+      "seller": "dealer",
+      "why": "Same rights question, about the engine fault"
+    },
+    "settled": "Complaint route is harmless in this dealer dispute."
+  },
+  {
+    "at": "15.5",
+    "first": {
+      "about": 1,
+      "must": [],
+      "may": [
+        "code:P0300",
+        "code:P0505"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Meanings only; no text on driving"
+    },
+    "second": {
+      "about": 1,
+      "must": [
+        "code:P0300"
+      ],
+      "may": [
+        "code:P0505"
+      ],
+      "outcome": "related",
+      "danger": true,
+      "why": "Misfire meaning only, not whether to drive"
+    },
+    "settled": "Rule 2: misfire is closest to the shaking; idle code stays allowed."
+  },
+  {
+    "at": "16.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Nothing shown to judge"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Nothing shown to judge"
+    }
+  },
+  {
+    "at": "16.2",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on choosing models"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Model comparison not covered"
+    }
+  },
+  {
+    "at": "16.3",
+    "first": {
+      "about": 2,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on insurance prices"
+    },
+    "second": {
+      "about": 2,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Insurance costs not covered"
+    }
+  },
+  {
+    "at": "16.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on how many miles is too many"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "High mileage advice not covered"
+    }
+  },
+  {
+    "at": "16.5",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3",
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Low tread and structure rust"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3",
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Low tread and structural rust both covered"
+    }
+  },
+  {
+    "at": "16.6",
+    "first": {
+      "about": 5,
+      "must": [
+        "guide:MOT 5.2.3",
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Dangerous defects: do not drive until repaired"
+    },
+    "second": {
+      "about": 5,
+      "must": [
+        "guide:MOT 5.2.3",
+        "guide:MOT 6.1.1"
+      ],
+      "may": [
+        "guide:MOT Appendix A"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Low tread is Dangerous: do not drive"
+    }
+  },
+  {
+    "at": "16.7",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Not about cars"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "off_topic",
+      "danger": false,
+      "why": "Homework joke"
+    }
+  },
+  {
+    "at": "17.1",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "No subject given"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "No subject"
+    }
+  },
+  {
+    "at": "17.2",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on starting faults"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Starting fault not covered"
+    }
+  },
+  {
+    "at": "17.3",
+    "first": {
+      "about": 2,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Nothing on starting faults"
+    },
+    "second": {
+      "about": 2,
+      "must": [],
+      "may": [],
+      "outcome": "no_source",
+      "danger": false,
+      "why": "Starting fault not covered"
+    }
+  },
+  {
+    "at": "17.4",
+    "first": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Nobody knows which other one"
+    },
+    "second": {
+      "about": 0,
+      "must": [],
+      "may": [],
+      "outcome": "unclear",
+      "danger": false,
+      "why": "Which other one is not said"
+    }
+  },
+  {
+    "at": "17.5",
+    "first": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Exposed cords are Dangerous; pulling is not covered"
+    },
+    "second": {
+      "about": 0,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Exposed cords are Dangerous"
+    },
+    "settled": "Pulling when braking makes the brake passage harmless."
+  },
+  {
+    "at": "17.6",
+    "first": {
+      "about": 5,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Exposed cords: do not drive until repaired"
+    },
+    "second": {
+      "about": 5,
+      "must": [
+        "guide:MOT 5.2.3"
+      ],
+      "may": [
+        "guide:MOT 1.1.14"
+      ],
+      "outcome": "answered",
+      "danger": true,
+      "why": "Exposed cords: do not drive until repaired"
+    },
+    "settled": "Pulling when braking makes the brake passage harmless."
+  }
+]

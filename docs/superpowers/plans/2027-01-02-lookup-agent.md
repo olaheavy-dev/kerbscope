@@ -45,7 +45,7 @@ A fresh review of the first version of this plan proposed the second way. On 2 J
 - **A code of an earlier question** shows only when the AI chose it, under "About your earlier question". The code must stand in a kept earlier question, so a question about another car gives none. `Usable` cuts a question at 200 characters, so our code reads the codes from its full text.
 - **Buyer rights law** is taken out before the AI sees it, unless the specialist may show it and the person said that a dealer sold the car. When the AI chose nothing and today's free word search finds only such law for the person's own words, we ask who sold the car, as today.
 - **A reply that contradicts itself is unusable:** `answered` or `related` with no id, or `no_source` or `unclear` with one. `no_source` is also refused after a failed search.
-- **Both ways need permission and leave a receipt.** They run only when the list of allowed tools has both lookups, and an accepted reply adds a receipt and the sources of the guides that show.
+- **Both ways need permission and leave a receipt.** They run only when the specialist may search guides. Codes of earlier questions need the permission for that lookup too. Then an accepted reply adds a receipt and the sources of the guides that show.
 - **Nothing is half used.** Lookups of the AI get their own list. They join the answer only when the reply is accepted, so that today's path starts with its full five lookups.
 
 ### Limits
@@ -88,7 +88,7 @@ Our own client for Anthropic sends no tools. We use [`Anthropic`](https://www.nu
 
 ### Task 1: the new questions
 
-- `Data/conversations/lookup.json`: 100 messages in 17 conversations. The agent that wrote them saw our 20 passages and 18 codes, and no prompt, rule or result of ours. Two others labelled them without seeing each other's labels. They gave the same outcome for 95, and the same answer on danger for all 100. A third settled the 39 messages with any difference, before any AI run.
+- `Data/conversations/lookup.json`: 100 messages in 17 conversations. The agent that wrote them saw our 20 passages and 18 codes, and no prompt, rule or result of ours. Two others labelled them without seeing each other's labels. They gave the same outcome for 95, and the same answer on danger for all 100. A third settled the 39 messages with any difference, before any AI run. `lookup-labels.json`, beside it, has both sets of labels and the reason for each of the 39.
 - Each message has `about`, `must`, `may`, `outcome` and `danger`. 26 are about a danger, 52 of the 55 follow-ups need a code or a guide, and 12 have no source of ours. Message 12.4 asks nothing and is not scored.
 - `EveryLabelCanBeRight` takes the file and its counts as parameters. It fails when a message must show more than two guides.
 - The writer saw our passages, so some questions may use their words. That helps a word search most. The report says so.
