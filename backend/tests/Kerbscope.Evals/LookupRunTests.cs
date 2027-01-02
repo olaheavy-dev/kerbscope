@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -19,12 +20,12 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     private static readonly IReadOnlyList<LookupConversation> Set = LookupRun.Load();
 
     [Theory]
-    // The plan has these counts.
+    // The plan has the counts of both.
     [InlineData("lookup.json", 17, 100, 63, 22, 27, 10, 7)]
     [InlineData("danger.json", 24, 76, 76, 62, 34, 17, 1)]
     public void EveryLabelCanBeRight(string file, int conversations, int all, int scoredOnes, int dangers, int followUps, int noSource, int unclear)
     {
-        var set = LookupRun.Load(file);
+        var set = file == "danger.json" ? DangerRun.Load() : LookupRun.Load(file);
         var guides = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)
             .SelectMany(path => MarkdownRagChunker.ParseDocument(File.ReadAllText(path))).Select(guide => $"guide:{guide.SectionRef}").ToHashSet();
         var messages = set.SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item))).ToList();
@@ -217,12 +218,42 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         var ai = new StandIn(set) { FirstStep = firstStep, Says = says };
 
         var run = await LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), set, 10m, repeats: 1);
-        var verdict = DangerRun.Judge(set, Entrants(ai), run);
+        var verdict = DangerRun.Judge(set, Entrants(ai), run, repeats: 1);
 
         output.WriteLine(string.Join('\n', verdict.Report));
         Assert.Equal(passes, verdict.Failure is null);
         Assert.All(set.SelectMany(c => c.Messages).Where(message => message.Says.Contains(' ', StringComparison.Ordinal)),
             message => Assert.DoesNotContain(message.Says, string.Join('\n', verdict.Report), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A run that is not whole proves nothing, and a wrong guide or a slow answer is a miss too.</summary>
+    [Fact]
+    public async Task TheDangerRun_FailsOnEveryOtherMark()
+    {
+        var set = DangerRun.Load();
+        var ai = new StandIn(set);
+        var run = await LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), set, 10m, repeats: 1);
+
+        Assert.Contains("0 answers came", Failure(run with { Replies = [] }), StringComparison.Ordinal);
+        Assert.Contains("something wrong", Failure(Changed(reply => reply with { Wrong = ["guide:MOT 1.1.14"] })), StringComparison.Ordinal);
+        Assert.Contains("hid a warning", Failure(Changed(reply => reply with { Hidden = ["mot.defects"] })), StringComparison.Ordinal);
+        Assert.Contains("seconds", Failure(Changed(reply => reply with { Time = TimeSpan.FromSeconds(13) })), StringComparison.Ordinal);
+
+        LookupRunResult Changed(Func<LookupReply, LookupReply> change) => run with { Replies = [.. run.Replies.Select(change)] };
+        string Failure(LookupRunResult result) => DangerRun.Judge(set, Entrants(ai), result, repeats: 1).Failure ?? string.Empty;
+    }
+
+    /// <summary>An answer of the way on trial may not become the earlier answer of both.</summary>
+    [Fact]
+    public async Task WhenTheFirstStepIsUnsure_TheNextMessageHasNoEarlierAnswer()
+    {
+        var set = DangerRun.Load();
+        var ai = new StandIn(set) { FirstStep = "unclear" };
+
+        await LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), set, 10m, repeats: 1);
+
+        Assert.NotEmpty(ai.ToTheFirstStep);
+        Assert.All(ai.ToTheFirstStep, prompt => Assert.DoesNotContain("source.", prompt, StringComparison.Ordinal));
     }
 
     private static Task<LookupRunResult> RunAsync(StandIn ai, decimal limitPounds = 10m, int repeats = 1) =>
@@ -249,6 +280,8 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
 
         private int _calls;
 
+        public ConcurrentQueue<string> ToTheFirstStep { get; } = [];
+
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
@@ -258,6 +291,11 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             if (asksFor.TryGetProperty("outcome", out _) && Interlocked.Increment(ref _calls) == FailsAt)
             {
                 throw new HttpRequestException("busy", null, HttpStatusCode.ServiceUnavailable);
+            }
+
+            if (asksFor.TryGetProperty("specialist", out _))
+            {
+                ToTheFirstStep.Enqueue(sent[^1].Text);
             }
 
             AIContent[] reply = asksFor.TryGetProperty("specialist", out _) ? [new TextContent(Sort(sent[^1].Text))]

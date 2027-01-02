@@ -33,7 +33,7 @@ The owner chose this on 2 January 2027: "Please use embeddings and improve the q
 ## Consequences
 
 - **OpenAI gets the question itself, and not only a text to search for.** It also gets the earlier questions, the facts of the open car and the guides, all without the number plate. The Privacy page must say so, in words that the owner approves, before this is on for visitors.
-- A question makes three AI calls, where today there are two. In the test, 95 of 100 answers took 6.1 seconds or less.
+- A question makes three AI calls, where today there are two. A typed request for a letter, and a question that the first step is unsure about, go from one call to three, and OpenAI gets their words too. In the test, 95 of 100 answers took 6.1 seconds or less.
 - OpenAI's package for the chat is the one that we already use for the embeddings.
 - **What the test does not show** is in the report: one message about a danger never reached the search, the search had at most 9 guides to choose from, and the database was not part of it. New questions about a danger are the last check before the switch (#675).
 

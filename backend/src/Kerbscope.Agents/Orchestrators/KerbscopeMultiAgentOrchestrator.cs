@@ -103,7 +103,8 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         var result = await harness.RunAsync(agent, handoff, request, onEvent, ct);
         if (handoff.ReasonCode == SpecialistChooser.UnsureReasonCode && result.VerificationReasonCode == KerbscopeAgentHarness.NothingFoundReason)
         {
-            return AskForTopic() with { Found = result.Found };
+            // The events of the stream have this id.
+            return AskForTopic() with { RunId = result.RunId, Found = result.Found };
         }
 
         // A refusal stays, because the person must see it.

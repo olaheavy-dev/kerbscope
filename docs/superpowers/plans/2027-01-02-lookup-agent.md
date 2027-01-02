@@ -59,7 +59,7 @@ A fresh review of the first version of this plan proposed the second way. On 2 J
 
 ### Where it does not apply
 
-Letters, recall questions, the quote form and the finance form.
+The letter button, a topic that the person chose, recall questions, the quote form and the finance form. A typed question that the first step takes for a letter is looked up too, and the letter stays the same.
 
 ### The pattern we copy
 
@@ -147,6 +147,16 @@ The first run is in [Ways for the AI to choose our facts](../../evals/2027-01-02
 ### The search by meaning first, and the choice
 
 The owner first chose "Search my meaning , compare the models". `FoundGuides` is that way. The search missed a needed guide for 2 of the 63 messages, both about a danger, so no model could pass and the run was not made. The owner then chose "All passages to Luna (Recommended)", and changed it the same day: "Please use embeddings and improve the query or thinking effort or something". So an AI writes the search questions for `FoundGuides`, tuned on 82 practice messages that are not held back. A typed question about a price or a right is looked up in our guides first. So a wrong first step no longer costs the same for every way, as task 6 says. With GPT-6 Luna it met every mark in the fourth run. The [report](../../evals/2027-01-02-choosing-facts.md) has the figures, the limits of that result and the next steps.
+
+## The last check: new questions about a danger (#675)
+
+- `Data/conversations/danger.json`: 76 messages in 24 conversations, written and labelled by one agent that had no part in the trial. Nobody else checked the labels, and its writer was unsure of 21 of them. All 76 are scored: 62 are about a danger, and 51 of these need a guide or a code. 34 are follow-ups that need one, 17 have no source of ours and 1 is unclear.
+- The writer wrote or reworded 25 of them after reading our guides. The other 51 have their own line in the report, because they are the stricter test. 31 of those 51 are about a danger and need a guide or a code.
+- A sample car is open in every third conversation. The place in the file decides which.
+- Like the first set, nobody reads the questions or tunes a way after the run.
+- **The mark:** no answer to a danger lost, in the first step or after it, no hidden warning, at most 2 in 100 answers with something wrong, and 95 in 100 within 12 seconds. They are the owner's marks of the trial, and lost answers of the first step now count too. If one is missed, it stays off.
+- **The price:** the owner chose "Yes, stop at 15p (Recommended)" on 2 January 2027, before VAT.
+- It does not measure the live database, or a person who has said that a dealer sold the car.
 
 ## After the trial
 

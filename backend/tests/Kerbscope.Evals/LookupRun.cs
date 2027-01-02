@@ -158,7 +158,12 @@ public static class LookupRun
                             (result, made, pounds, fallback, time) = (again.Result, [.. made, .. again.Made], pounds + again.Pounds, again.Fallback, time + again.Time);
                         }
 
-                        today ??= result;
+                        // The first entrant is today's path. When it asks the person, the next message has no earlier answer.
+                        if (entrant == entrants[0])
+                        {
+                            today ??= result;
+                        }
+
                         if (isScored)
                         {
                             var about = Enumerable.Range(0, sent.Count).FirstOrDefault(number => sent[number] == message.About - 1, -1) + 1;
@@ -278,7 +283,8 @@ public static class LookupRun
     }
 
     /// <summary>Ids and totals only, so that nobody can tune a way on the questions that it got wrong.</summary>
-    public static PaidVerdict Judge(IReadOnlyList<LookupConversation> conversations, IReadOnlyList<LookupEntrant> entrants, LookupRunResult run)
+    public static PaidVerdict Judge(IReadOnlyList<LookupConversation> conversations, IReadOnlyList<LookupEntrant> entrants, LookupRunResult run,
+        string writtenBy = "The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.")
     {
         List<string> report = [FormattableString.Invariant($"{run.Calls} calls, {run.ServiceErrors} errors from the service, £{run.SpentPounds:0.0000} before VAT.")];
         var failure = run.Failures.Count == 0 ? null : string.Join('\n', run.Failures.Select(failed => $"{failed.Key}: NOT VALID, so it has no score. {failed.Value}"));
@@ -287,7 +293,7 @@ public static class LookupRun
             return new(report, failure);
         }
 
-        report.Add("The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.");
+        report.Add(writtenBy);
         report.Add("Every way starts from today's earlier answers. Who sold the car is never sent, as in the chat today.");
         report.Add($"Never looked up in our guides: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind).Select(reply => reply.At).Distinct())}"))}");
         report.Add($"What the first step said of those, for a danger: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind && MessageAt(conversations, reply.At).Danger).CountBy(reply => reply.FirstStep).Select(count => $"{count.Key} {count.Value}"))}"))}");

@@ -1,6 +1,6 @@
 # Ways for the AI to choose our facts (#674)
 
-**Result: the search by meaning in front of GPT-6 Luna meets every mark in the fourth run, and it stays off for visitors.** One AI call writes the search questions, the search finds up to six guides, and one call chooses among them. One message about a danger still never reaches the search, because of the first step. New questions about a danger come before the switch (#675).
+**Result: the search by meaning in front of GPT-6 Luna meets every mark in the fourth run, and it stays off for visitors.** One AI call writes the search questions, the search finds up to six guides, and one call chooses among them. One message about a danger did not reach the search in that run, because of the first step. That step was changed since, and this is not measured yet. New questions about a danger come before the switch (#675).
 
 ## The first run
 

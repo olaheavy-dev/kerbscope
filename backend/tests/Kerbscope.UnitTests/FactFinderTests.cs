@@ -373,6 +373,19 @@ public sealed class FactFinderTests
         }
     }
 
+    /// <summary>The records of the open car can be missing or down, and the question need not be about that car.</summary>
+    [Fact]
+    public async Task WhenTheFirstStepIsUnsure_ACarThatIsNotFound_StopsNothing()
+    {
+        const string unknown = "ZZ99 ZIZ";
+
+        var found = await new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1)) { Specialist = "unclear" }.AskAsync("so is that ok", [Lump], unknown);
+        var nothing = await new Chat(_ => Reply([], outcome: "no_source")) { Specialist = "unclear" }.AskAsync("so is that ok", [Lump], unknown);
+
+        Assert.Equal(Tyres, Assert.Single(found.Guides).Citation.SectionRef);
+        Assert.Equal(AgentRunStatuses.TopicNeeded, nothing.Status);
+    }
+
     [Theory]
     [InlineData("YP17 KRI")]
     [InlineData(null)]
