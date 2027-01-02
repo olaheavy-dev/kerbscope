@@ -21,9 +21,11 @@ internal sealed record FindingQuestion(AgentRunRequest Request, IReadOnlyList<An
 public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILogger? logger)
 {
     /// <summary>Null for today's path.</summary>
+    /// <param name="ai">For <see cref="ChooseFactsWith.Agent"/>, one that sends tools.</param>
     public static FactFinder? For(ChooseFactsWith way, IChatClient ai, UkVehicleDataMcpTools data, LlmOptions llm, ILoggerFactory? loggers = null) => way switch
     {
         ChooseFactsWith.Steps => null,
+        ChooseFactsWith.Agent => new LookupAgent(ai, data, llm, loggers?.CreateLogger<LookupAgent>()),
         ChooseFactsWith.AllGuides => new GuideReader(ai, data, llm, loggers?.CreateLogger<GuideReader>()),
         _ => throw new ArgumentOutOfRangeException(nameof(way), way, null)
     };
@@ -124,10 +126,10 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
         (await data.LookupObdCodeAsync(code, ct)).Entry is { } entry ? $"{found.Add(entry, number)}: Fault code {entry.Code}: {entry.Description}." : null;
 
     /// <summary>The AI reads what the search reads. The person reads the short words of every part.</summary>
-    private protected static string Line(KnowledgeHitDto guide, FoundFacts found) =>
+    internal static string Line(KnowledgeHitDto guide, FoundFacts found) =>
         $"{found.Add(guide)}: {guide.SectionRef} ({guide.Title}): {guide.SearchText ?? guide.Content}".ReplaceLineEndings(" ");
 
-    private protected static IEnumerable<KnowledgeHitDto> Allowed(IEnumerable<KnowledgeHitDto> guides, FindingQuestion question) =>
+    internal static IEnumerable<KnowledgeHitDto> Allowed(IEnumerable<KnowledgeHitDto> guides, FindingQuestion question) =>
         guides.Where(guide => question.MayShowRights || !SellerCheck.IsBuyerRightsSource(guide.SectionRef));
 
     /// <summary>

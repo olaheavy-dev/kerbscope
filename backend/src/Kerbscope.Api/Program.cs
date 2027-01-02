@@ -277,19 +277,31 @@ if (llmOptions.IsAnthropicConfigured)
         client.Timeout = TimeSpan.FromSeconds(Math.Max(10, harnessOptions.MaximumRunDurationSeconds));
     })
     .RemoveAllLoggers();
-    builder.Services.AddScoped<IChatClient>(sp => new MeteredChatClient(
-        sp.GetRequiredService<AnthropicChatClient>(),
+    MeteredChatClient Metered(IServiceProvider sp, IChatClient client) => new(
+        client,
         sp.GetRequiredService<AiDailyLimit>(),
         llmOptions,
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<MeteredChatClient>>(),
         sp.GetRequiredService<IPaidQuestionCount>(),
-        sp.GetService<AiCallRecords>()));
+        sp.GetService<AiCallRecords>());
+    builder.Services.AddScoped<IChatClient>(sp => Metered(sp, sp.GetRequiredService<AnthropicChatClient>()));
+    if (harnessOptions.ChooseWith == ChooseFactsWith.Agent)
+    {
+#pragma warning disable EXTEXP0001 // For evaluation only. Without it, the shared retries send a call that the daily limit does not see (#709).
+        builder.Services.AddHttpClient<AnthropicToolClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .RemoveAllResilienceHandlers()
+            .RemoveAllLoggers();
+#pragma warning restore EXTEXP0001
+    }
+
     if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
     {
         builder.Services.AddScoped(sp => FactFinder.For(
             harnessOptions.ChooseWith,
-            sp.GetRequiredService<IChatClient>(),
+            harnessOptions.ChooseWith == ChooseFactsWith.Agent
+                ? Metered(sp, sp.GetRequiredService<AnthropicToolClient>())
+                : sp.GetRequiredService<IChatClient>(),
             sp.GetRequiredService<UkVehicleDataMcpTools>(),
             llmOptions,
             sp.GetRequiredService<ILoggerFactory>())!);

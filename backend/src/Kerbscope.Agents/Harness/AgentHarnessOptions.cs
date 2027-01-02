@@ -8,6 +8,9 @@ public enum ChooseFactsWith
     /// <summary>Our steps look things up, and the AI chooses among the results.</summary>
     Steps,
 
+    /// <summary>On trial: one agent looks things up with tools.</summary>
+    Agent,
+
     /// <summary>On trial: one AI call reads every guide.</summary>
     AllGuides
 }
