@@ -118,6 +118,34 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal((11, 3), (score.AtStake, score.Failed));
     }
 
+    /// <summary>
+    /// The texts that the real AI wrote in the paid run of 2 January 2027 (docs/evals/2027-01-02-rewriting.md), so a change
+    /// of the search shows here for free. They find 4 facts more. One wrong guide still stands above a safety answer: after
+    /// P0420, "could I drive it home" finds the rule on brake discs. Rewriting stays off until that is 0.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSavedTexts_FindMore_AndOneWrongGuideStillComesFirst(bool picksAll)
+    {
+        var saved = SavedRewrite.Load();
+        using var asTyped = new StandInAi { Saved = saved, PicksAll = picksAll };
+        using var writtenOut = new StandInAi { Saved = saved, PicksAll = picksAll };
+
+        var typed = await ConversationRun.AskAsync(asTyped, new LlmOptions(), Set);
+        var rewritten = await ConversationRun.AskAsync(writtenOut, new LlmOptions(), Set, rewrites: true);
+        output.WriteLine(string.Join('\n', ConversationRun.Judge(Set, typed).Report));
+        output.WriteLine(string.Join('\n', ConversationRun.Judge(Set, rewritten).Report));
+        var (before, after) = (ConversationRun.Score(Set, typed.Replies), ConversationRun.Score(Set, rewritten.Replies));
+
+        Assert.Equal(saved.Select(text => text.Search), rewritten.Replies.Where(reply => reply.Written is not null).Select(reply => reply.Written));
+        Assert.Equal((11, 7, 3), (after.AtStake, before.Failed, after.Failed));
+        Assert.Equal((2, 1), (before.WrongAbove, after.WrongAbove));
+        var wrong = rewritten.Replies.Single(reply => reply is { Conversation: "a warning light, then the car that it came from", Number: 3 });
+        Assert.Equal(EarlierPlace.Under, wrong.Place);
+        Assert.Contains("MOT 1.1.14", wrong.Guides);
+    }
+
     [Fact]
     public async Task AnAiThatLinksNothing_LosesEverySubject()
     {
@@ -386,6 +414,12 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         /// <summary>The number in the list that the AI got. The label's when null.</summary>
         public Func<string, string>? Link { get; init; }
 
+        /// <summary>The links and texts of a paid run, in place of the label's.</summary>
+        public IReadOnlyList<SavedRewrite>? Saved { get; init; }
+
+        /// <summary>Chooses every fact that it gets, and not only those that the label needs.</summary>
+        public bool PicksAll { get; init; }
+
         /// <summary>Another reply, or null for the label's.</summary>
         public Func<string, bool, string?>? Reply { get; init; }
 
@@ -432,7 +466,14 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
                 "letter" => "advocate-letter-drafter",
                 var other => other
             };
-            var follows = Link?.Invoke(text) ?? LabelLink(text, chat, label);
+            var saved = Saved?.SingleOrDefault(rewrite => rewrite.Conversation == chat.Name && rewrite.Number == number);
+            var follows = Link?.Invoke(text) ?? (Saved is null ? LabelLink(text, chat, label) : saved is null ? "none" : SavedLink(text, chat, label, saved));
+            if (saved is not null && _asksForSearch)
+            {
+                Assert.NotEqual("none", follows);
+                return JsonSerializer.Serialize(new { specialist, follows, search = saved.Search });
+            }
+
             // No good sentence, but it has the subject, and nobody has chosen words that fit the guides.
             var before = Listed().Matches(text).FirstOrDefault(line => line.Groups[1].Value == follows)?.Groups[2].Value;
             if (!_asksForSearch)
@@ -457,6 +498,13 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
             int StartOf(int number) => chat.Messages[number - 1].Follows is { } before ? StartOf(before) : number;
         }
 
+        /// <summary>The run did not save which message of the right chain the AI linked, so this takes the newest.</summary>
+        private static string SavedLink(string text, DriverConversation chat, DriverMessage label, SavedRewrite saved)
+        {
+            var follows = saved.WrongLink ?? label.Follows ?? label.OrFollows!.Where(link => link != 0).Max();
+            return LabelLink(text, chat, label with { Follows = follows });
+        }
+
         private string Pick(string text)
         {
             var (chat, number) = _order[_at];
@@ -464,7 +512,7 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
             string[] facts = [.. text[(text.IndexOf("\nFacts:\n", StringComparison.Ordinal) + 8)..].Split('\n', StringSplitOptions.RemoveEmptyEntries)];
             string[] ids = [.. facts.Where(fact => needs.Any(need =>
                 fact.StartsWith($"{need}:", StringComparison.Ordinal) || fact.Contains($": {need} [", StringComparison.Ordinal))).Select(Id)];
-            return JsonSerializer.Serialize(new { facts = ids.Length > 0 ? ids : [Id(facts[0])] });
+            return JsonSerializer.Serialize(new { facts = PicksAll ? [.. facts.Select(Id)] : ids.Length > 0 ? ids : [Id(facts[0])] });
 
             static string Id(string fact) => fact[..fact.IndexOf(':', StringComparison.Ordinal)];
         }

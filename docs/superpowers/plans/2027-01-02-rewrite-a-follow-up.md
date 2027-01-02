@@ -1,6 +1,6 @@
 # Write a follow-up question out again for the search (#673)
 
-Step 7b of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). **Switched off.** It goes on only after a paid run, which needs the owner's yes.
+Step 7b of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). **Switched off.** The paid run of 2 January 2027 [did not pass](../../evals/2027-01-02-rewriting.md), so it stays off.
 
 ## The problem
 
@@ -26,7 +26,7 @@ Step 7b of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). **Switc
 
 Number plates are taken out of the sentence again, because an AI could put one together from two turns.
 
-"About your earlier question" (#590) stays as it is. The paid run says if rewriting may replace its word rule.
+"About your earlier question" (#590) stays as it is. The paid run did not pass, so rewriting does not replace its word rule.
 
 ## What it can gain, measured for free
 
@@ -49,13 +49,13 @@ Three stay lost. Two need the fault code of the earlier question, and a code is 
 | A plate goes out of the text again | `APlateInTheWrittenOutQuestion_IsTakenOutAgain`, `ThePlateOfTheOpenCar_IsTakenOutInAnyFormat` |
 | It fails or cannot choose | `WhenTheAiCannotChoose_ThePersonIsAsked`, `ATextThatIsNoSentence_IsNotUsed` |
 | A planted instruction | `AnInstructionInAnEarlierMessageCannotUseTheSearchTextToShowAnything` |
-| It helps in more than 4 of the 11, and puts no wrong fact above a safety answer | **Open.** `make evals-rewrites-paid`, beside `make evals-conversations-paid` on the same day. Each stops at 10p and needs the owner's yes |
+| It helps in more than 4 of the 11, and puts no wrong fact above a safety answer | **Not met.** 8 of 11, but one wrong guide stands above a safety answer ([result](../../evals/2027-01-02-rewriting.md)). `TheSavedTexts_FindMore_AndOneWrongGuideStillComesFirst` replays the AI's texts for free |
 
 ## Limits
 
 - The check for "no" looks at words. An AI that keeps a "no" but moves it to another thing passes it.
-- The same check also refuses good texts: after "no, a dealer sold it", after "is that expensive to get fixed", after an earlier "I had the brakes replaced", after "that's a fail isn't it" without a comma, and "with no MOT" for "my MOT ran out". The question is then searched as typed, as today. The paid run prints each text and counts those that the check refused. Read them before the owner decides.
-- Every part of a passage that was found shows, but a danger of another passage can be missing. After "2 mm of tread and a cracked brake disc", an AI that asks only about the tread finds the rule on tyres alone. Look for this in the texts of the paid run.
+- The same check also refuses good texts: after "no, a dealer sold it", after "is that expensive to get fixed", after an earlier "I had the brakes replaced", after "that's a fail isn't it" without a comma, and "with no MOT" for "my MOT ran out". The question is then searched as typed, as today. In the paid run it refused 3 of 35, all of them good texts, and no answer changed.
+- Every part of a passage that was found shows, but a danger of another passage can be missing. After "2 mm of tread and a cracked brake disc", an AI that asks only about the tread finds the rule on tyres alone. The paid run had no such case, and few of its messages name two dangers.
 - When the AI fails or cannot choose, the person is asked what the question is about, as today (#123). #673 says "searched as typed" there, but without a specialist nothing is searched.
 - With the search by meaning on (#671), the text goes to OpenAI in place of the typed words, without plates. So it can carry words of an earlier question there. The Privacy words for OpenAI have to say that.
-- A longer reply takes more time, and the choice has a limit of 4 seconds. The paid run measures that too.
+- A longer reply takes more time, and the choice has a limit of 4 seconds. In the paid run no message took too long twice.
