@@ -25,7 +25,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
 
     /// <summary>
     /// The practice questions, with what every AI replied to those that went wrong. They are for tuning. The
-    /// questions of the run below are held back: nobody reads them, or changes a way after reading which of them went wrong.
+    /// questions of the runs below are held back: nobody who changes a way reads them.
     /// </summary>
     [PaidFact("evals-practice-paid")]
     public async Task Practice()

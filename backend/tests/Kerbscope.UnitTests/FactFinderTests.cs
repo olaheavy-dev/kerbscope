@@ -450,8 +450,6 @@ public sealed class FactFinderTests
         result.SynthesisMode, Receipts = result.ToolReceipts.Select(receipt => (receipt.ToolName, receipt.Succeeded, receipt.Summary).ToString())
     });
 
-    /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
-    /// <param name="searches">What the AI that writes the searches says. It writes none when this is null.</param>
     /// <summary>The AI answers the same words differently from time to time, and a missed danger is the worst of it.</summary>
     [Theory]
     [InlineData("""{"facts":[],"about":1,"outcome":"no_source"}""")]
@@ -469,30 +467,89 @@ public sealed class FactFinderTests
         Assert.Equal(sent[0], sent[1]);
     }
 
-    [Theory]
-    [InlineData(true, 1)]
-    [InlineData(false, 2)]
-    public async Task TheAiIsNeverAskedAThirdTime(bool chooses, int calls)
-    {
-        var asked = 0;
-        await new Chat(text => { asked++; return chooses ? Reply([IdOf(text, Tyres)], about: 1) : Reply([], outcome: "no_source"); }).AskAsync("so is that ok", [Lump]);
+    private const string Nothing = """{"facts":[],"about":0,"outcome":"no_source"}""";
 
-        Assert.Equal(calls, asked);
-    }
-
-    /// <summary>"Nothing found" from the first reply is an answer. An error of the second look may not bring back today's path.</summary>
     [Theory]
-    [InlineData("THROWS")]
+    [InlineData(Nothing)]
     [InlineData("sorry")]
-    public async Task WhenTheSecondLookFails_TheFirstReplyCounts(string second)
+    public async Task TheAiIsNeverAskedAThirdTime(string always)
     {
         var asked = 0;
-        var result = await new Chat(_ => ++asked == 1 ? Reply([], outcome: "no_source") : second).AskAsync("so is that ok", [Lump]);
+        await new Chat(_ => { asked++; return always; }).AskAsync("so is that ok", [Lump]);
 
         Assert.Equal(2, asked);
-        Assert.Empty(result.Guides);
     }
 
+    /// <summary>A second look costs money and time, so it needs a reason.</summary>
+    [Theory]
+    [InlineData("so is that ok", null, true)]
+    [InlineData("qwzx vbnk", null, false)]
+    [InlineData("how many miles has it done", "YP17 KRI", false)]
+    public async Task WithAChoice_OrWithNoGuideToChoose_ThereIsNoSecondLook(string question, string? car, bool findsGuides)
+    {
+        var asked = 0;
+        var chat = new Chat(sent =>
+        {
+            asked++;
+            return car is not null ? Reply(["mot.latest"]) : findsGuides ? Reply([IdOf(sent, Tyres)], about: 1) : Nothing;
+        });
+
+        var result = await chat.AskAsync(question, findsGuides ? [Lump] : null, car);
+
+        Assert.NotNull(result.Found);
+        Assert.Equal(1, asked);
+        Assert.Equal(findsGuides, result.Guides.Count > 0);
+    }
+
+    /// <summary>A reply that chose nothing is an answer. An error of the second look may not bring back today's path.</summary>
+    [Theory]
+    [InlineData("THROWS")]
+    [InlineData("SLOW")]
+    [InlineData("sorry")]
+    [InlineData(Nothing)]
+    public async Task WhenTheSecondLookGivesNothing_TheFirstReplyCounts(string second)
+    {
+        var asked = 0;
+        var result = await new Chat(_ => ++asked == 1 ? Reply([], outcome: "unclear") : second).AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(2, asked);
+        Assert.Equal(FindingOutcome.Unclear, result.Found?.Outcome);
+    }
+
+    [Fact]
+    public async Task AnErrorOfTheService_GetsNoSecondLook()
+    {
+        var asked = 0;
+        var result = await new Chat(_ => { asked++; return "THROWS"; }).AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(1, asked);
+        Assert.Null(result.Found);
+    }
+
+    [Fact]
+    public async Task WhenThePersonLeavesDuringTheSecondLook_NothingAnswers()
+    {
+        using var person = new CancellationTokenSource();
+        var asked = 0;
+        var chat = new Chat(_ =>
+        {
+            if (++asked == 2)
+            {
+                person.Cancel();
+                return "SLOW";
+            }
+
+            return Nothing;
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chat.AskAsync(new AgentRunRequest("so is that ok", null, History: [new EarlierQuestion(Lump)]), person.Token));
+        Assert.Equal(2, asked);
+        // A person who leaves is no fault of the AI.
+        Assert.DoesNotContain(chat.Log, line => line.Contains("second time", StringComparison.Ordinal));
+    }
+
+    /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
+    /// <param name="searches">What the AI that writes the searches says. It writes none when this is null.</param>
     private sealed class Chat
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;

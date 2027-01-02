@@ -36,7 +36,7 @@ The owner chose this on 2 January 2027: "Please use embeddings and improve the q
 - A question makes three AI calls, where today there are two. A typed request for a letter, and a question that the first step is unsure about, go from one call to three, and OpenAI gets their words too. A second look adds one. In the last run, 95 of 100 answers took 7.0 seconds or less.
 - OpenAI's package for the chat is the one that we already use for the embeddings.
 - **What the test does not show** is in the report: the search had at most 9 guides to choose from, and the database was not part of it.
-- **New questions about a danger missed the mark of 0 (#675):** 2 of 129 answers were lost, where today's path lost 111. Both showed the two MOT guides about the fault and not our advice on a garage's quote. The owner accepted this on 2 January 2027, after seeing the result: "Accept it and merge #714 (Recommended)".
+- **New questions about a danger missed the mark of 0 (#675):** 2 of 129 answers were lost, where today's path lost 111. Both showed the two MOT guides about the fault and not our advice on a garage's quote. With the danger labels of the first labeller it is 7 of 138: 5 more answers showed no guide, 3 of them because the first step calls the question off topic (#715). The owner accepted this on 2 January 2027, after seeing both figures: "Merge it, switched off (Recommended)". #715 is fixed, or accepted by the owner, before the switch.
 
 ## Alternatives considered
 

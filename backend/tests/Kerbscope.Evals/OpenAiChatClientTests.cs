@@ -21,7 +21,6 @@ public sealed class OpenAiChatClientTests
         var (result, service) = await AskAsync(model, HttpStatusCode.OK, Good);
 
         Assert.NotNull(result.Found);
-        // The first call writes the searches, and the second one chooses.
         // The searches, the choice, and a second look because it chose nothing.
         Assert.Equal(3, service.Sent.Count);
         using var sent = JsonDocument.Parse(service.Sent[1]);

@@ -83,7 +83,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.All(run.Replies.Where(reply => reply.Entrant != "Steps" && reply.CouldFind), reply => Assert.Equal(reply.Outcome is null, reply.Fallback is not null));
     }
 
-    /// <summary>It makes three calls, and today's path makes two. One fault may not cost it an answer.</summary>
+    /// <summary>It makes three calls, a fourth for a second look, and today's path makes two. One fault may not cost it an answer.</summary>
     [Fact]
     public async Task AFaultOfTheService_GetsOneMoreTry_InEveryWay()
     {
@@ -92,7 +92,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Equal(1, run.ServiceErrors);
         Assert.Empty(run.Failures);
         Assert.DoesNotContain(run.Replies, reply => reply.HadServiceError);
-        // What the first try cost is still there. At most it wrote the searches, could not choose, and today's path answered.
+        // What the first try cost is still there. At most it wrote the searches, could not choose, looked a second time, and today's path answered.
         var without = await RunAsync(new StandIn());
         Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 4);
     }

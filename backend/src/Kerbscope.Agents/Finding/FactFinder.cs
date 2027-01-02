@@ -16,9 +16,9 @@ internal sealed record FindingQuestion(AgentRunRequest Request, IReadOnlyList<An
 
 /// <summary>
 /// Finds which of our checked facts answer a question, earlier questions included (#674). One AI call writes search questions, the
-/// search by meaning finds a few guides, and one more call chooses among them and the other facts. When it chooses nothing, it is
-/// asked once more. It returns ids only, and our
-/// code writes every word. Null from <see cref="FindAsync"/> means that today's path answers.
+/// search by meaning finds a few guides, and one more call chooses among them and the other facts. It is
+/// asked once more when it chooses nothing although guides were found, or its reply cannot be used. It returns ids only, and our code
+/// writes every word. Null from <see cref="FindAsync"/> means that today's path answers.
 /// </summary>
 /// <param name="model">The model that <paramref name="ai"/> calls. <see cref="Model"/> is the one that was tested.</param>
 public sealed class FactFinder(IChatClient ai, UkVehicleDataMcpTools data, string model = FactFinder.Model, ILogger<FactFinder>? logger = null)
@@ -150,6 +150,7 @@ public sealed class FactFinder(IChatClient ai, UkVehicleDataMcpTools data, strin
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(MostTime);
+        var inTime = limit.Token;
         var found = new FoundFacts(question.Facts);
         var earlier = EarlierQuestions.Usable(question.Request);
         try
@@ -195,7 +196,7 @@ public sealed class FactFinder(IChatClient ai, UkVehicleDataMcpTools data, strin
 
             async Task<(ChosenFacts? Chosen, string? ModelId, string? Unusable)> ChooseAsync()
             {
-                var (json, from) = await AskOnceAsync(ai, "fact-finder", Options(AiStep.ReadFoundGuides, Instructions, person), prompt.ToString(), limit.Token);
+                var (json, from) = await AskOnceAsync(ai, "fact-finder", Options(AiStep.ReadFoundGuides, Instructions, person), prompt.ToString(), inTime);
                 return (ChosenFacts.Parse(json, found.Has, earlier.Count, out var why), from, why);
             }
         }
