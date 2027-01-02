@@ -74,12 +74,12 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
 
         Assert.Empty(run.Failures);
         Assert.All(run.Replies, reply => Assert.Empty(reply.Hidden));
-        Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, Entrants()[2]), LookupRun.Score(Set, run.Replies, Entrants()[0])));
+        Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, Entrants()[1]), LookupRun.Score(Set, run.Replies, Entrants()[0])));
         // The first paid run could not say why a way fell back.
         Assert.All(run.Replies.Where(reply => reply.Entrant != "Steps" && reply.CouldFind), reply => Assert.Equal(reply.Outcome is null, reply.Fallback is not null));
     }
 
-    /// <summary>The agent makes the most calls, so it meets the most faults. One fault may not cost it an answer.</summary>
+    /// <summary>It makes three calls, and today's path makes two. One fault may not cost it an answer.</summary>
     [Fact]
     public async Task AFaultOfTheService_GetsOneMoreTry_InEveryWay()
     {
@@ -98,7 +98,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     {
         using var ai = new Unusable();
 
-        var report = await PaidLookupEvals.PracticeAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions(), 1m)], Set);
+        var report = await PaidLookupEvals.PracticeAsync(ai, new LlmOptions(), [new("FoundGuides", ChooseFactsWith.FoundGuides, ai, new LlmOptions(), 1m)], Set);
 
         Assert.Contains("not the JSON format asked for", report, StringComparison.Ordinal);
         Assert.Contains("Replies: sorry", report, StringComparison.Ordinal);
@@ -181,14 +181,14 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     [Fact]
     public async Task AnEntrantThatReachesItsOwnLimit_StopsAlone()
     {
-        IReadOnlyList<LookupEntrant> entrants = [.. Entrants().Select(entrant => entrant.Name == "Agent" ? entrant with { LimitPounds = 0.005m } : entrant)];
+        IReadOnlyList<LookupEntrant> entrants = [.. Entrants().Select(entrant => entrant.Name == "FoundGuides" ? entrant with { LimitPounds = 0.005m } : entrant)];
 
         var run = await LookupRun.AskAsync(new StandIn(), new LlmOptions(), entrants, Set, 10m, repeats: 1);
 
         var verdict = LookupRun.Judge(Set, entrants, run);
-        Assert.StartsWith("Agent: NOT VALID", verdict.Failure, StringComparison.Ordinal);
-        Assert.DoesNotContain(verdict.Report, line => line.StartsWith("Agent:", StringComparison.Ordinal));
-        Assert.Equal(3 * 63, run.Replies.Count(reply => reply.Entrant != "Agent"));
+        Assert.StartsWith("FoundGuides: NOT VALID", verdict.Failure, StringComparison.Ordinal);
+        Assert.DoesNotContain(verdict.Report, line => line.StartsWith("FoundGuides:", StringComparison.Ordinal));
+        Assert.Equal(63, run.Replies.Count(reply => reply.Entrant != "FoundGuides"));
     }
 
     /// <summary>Whoever reads the report may still change a way, so it may not say which words went wrong.</summary>
@@ -206,9 +206,9 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), Set, limitPounds, repeats);
 
     private static IReadOnlyList<LookupEntrant> Entrants(StandIn? ai = null) =>
-        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides, ChooseFactsWith.FoundGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
+        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.FoundGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
 
-    /// <summary>Finds the message by its words, and answers with its label. It can use the tools, as the agent does.</summary>
+    /// <summary>Finds the message by its words, and answers with its label.</summary>
     private sealed partial class StandIn : IChatClient
     {
         private static readonly Dictionary<string, (LookupConversation Conversation, int Index)> Known = Set
@@ -238,7 +238,6 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
                 : asksFor.TryGetProperty("searches", out _) ? [new TextContent(WriteSearches(sent[^1].Text))]
                 : !asksFor.TryGetProperty("outcome", out _) ? [new TextContent("""{"facts":["source.1"]}""")]
                 : Says is not null ? [new TextContent(Says)]
-                : options.Tools is { Count: > 0 } && sent.Length == 1 ? LookUp(sent[0].Text)
                 : [new TextContent(Choose(sent))];
             yield return new(ChatRole.Assistant, reply);
 
@@ -274,18 +273,6 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         {
             var (conversation, index) = Find(prompt.Replace("Last question: ", "Question: ", StringComparison.Ordinal));
             return JsonSerializer.Serialize(new { searches = conversation.Messages[index].Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal)).Select(id => id["guide:".Length..]) });
-        }
-
-        /// <summary>A section or a code by its name, because these searches are not what is tested here.</summary>
-        private static AIContent[] LookUp(string prompt)
-        {
-            var (conversation, index) = Find(prompt);
-            return
-            [
-                .. conversation.Messages[index].Must.DefaultIfEmpty("guide:nothing").Select((id, i) => id.Split(':', 2) is ["code", var code]
-                    ? new FunctionCallContent($"call_{i}", "lookup_fault_code", new Dictionary<string, object?> { ["code"] = code })
-                    : new FunctionCallContent($"call_{i}", "search_guides", new Dictionary<string, object?> { ["words"] = id["guide:".Length..] }))
-            ];
         }
 
         private static string Choose(ChatMessage[] sent)

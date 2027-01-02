@@ -81,7 +81,7 @@ public sealed class GuideSearchStartTests
         // The first connection can take longer than the limit of a search on a busy computer.
         using (var scope = server.Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<LivePassages>().ReadAsync(new float[EmbeddingOptions.Numbers], 1, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<LivePassages>().ReadAsync([new float[EmbeddingOptions.Numbers]], 1, CancellationToken.None);
         }
 
         var first = await AskAsync(server, new { message = "My MOT says brake disc fractured on YP17 KRI", topic = "History" });

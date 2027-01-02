@@ -28,9 +28,7 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
 
     public IReadOnlyList<AnswerFact> Ours => ours;
 
-    public bool ASearchFailed { get; set; }
-
-    /// <summary>The guides were searched or read, so the answer may say so.</summary>
+    /// <summary>The guides were searched, so the answer may say so.</summary>
     public bool LookedForGuides { get; set; }
 
     /// <summary>A second search can find the same passage, and then it keeps its id.</summary>

@@ -20,6 +20,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0011](0011-full-rag-on-agent-framework.md)   | Build the full RAG system on Microsoft Agent Framework workflows, with OpenAI embeddings | Accepted |
 | [0012](0012-ai-writes-code-checks.md)         | The AI writes the explaining prose, and code checks every sentence  | Proposed. Accepted only when the trial in step 9 of #653 has passed. Until then [0006](0006-warnings-first-answers.md) is in force |
 | [0013](0013-search-by-meaning.md) | Search by meaning, with named sections found by code | Accepted |
+| [0014](0014-luna-chooses-our-facts.md) | An AI writes the searches, and GPT-6 Luna chooses our facts | Accepted |
 
 ## Register
 

@@ -84,7 +84,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         public IReadOnlyList<LookupEntrant> Entrants => [new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m), OpenAi("gpt-6-luna", LunaPounds)];
 
         private LookupEntrant OpenAi(string model, decimal limitPounds, ReasoningEffort effort = ReasoningEffort.Low) =>
-            new($"{model}, {effort}", ChooseFactsWith.FoundGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi, effort), new LlmOptions { Model = model }, limitPounds, Search);
+            new($"{model}, {effort}", ChooseFactsWith.FoundGuides, new OpenAiChatClient(_openAiKey, model, _forOpenAi, effort), new LlmOptions { Model = model }, limitPounds, Search);
 
         public void Dispose()
         {

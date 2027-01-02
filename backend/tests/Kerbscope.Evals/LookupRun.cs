@@ -181,7 +181,7 @@ public static class LookupRun
         {
             var (today, onTrial) = (new ConversationRun.EachCall(plain), new ConversationRun.EachCall(meters[entrant.Name].Meter));
             using var why = new WhyItFellBack();
-            var harness = FactRun.Harness(today, llm, data => FactFinder.For(entrant.Way, onTrial, data, entrant.Llm, why), entrant.Search);
+            var harness = FactRun.Harness(today, llm, data => entrant.Way == ChooseFactsWith.Steps ? null : new FactFinder(onTrial, data, entrant.Llm.Model, why.CreateLogger<FactFinder>()), entrant.Search);
             var time = Stopwatch.StartNew();
             var result = decision is null ? null : await harness.RunAsync(
                 decision.SelectedAgent, decision.Handoff, request with { Follows = decision.Follows, SearchText = decision.SearchText }, cancellationToken: ct);

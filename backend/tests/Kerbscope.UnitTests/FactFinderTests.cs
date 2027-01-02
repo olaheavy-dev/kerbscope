@@ -37,7 +37,7 @@ public sealed class FactFinderTests
         Assert.Equal(["source.1"], result.FactIds);
         var guide = Assert.Single(result.Guides);
         Assert.Equal(Tyres, guide.Citation.SectionRef);
-        Assert.Equal(chat.Data.AllGuides().Single(g => g.SectionRef == Tyres).ShortWords, guide.Words);
+        Assert.Equal((await chat.Data.SearchAllForAPersonAsync([Lump], 20, CancellationToken.None))[0].Hits.Single(g => g.SectionRef == Tyres).ShortWords, guide.Words);
         Assert.Equal([Tyres], result.Citations.Select(c => c.SectionRef));
         Assert.Contains(result.ToolReceipts, receipt => receipt is { ToolName: "search_uk_knowledge", Succeeded: true });
     }
@@ -117,13 +117,13 @@ public sealed class FactFinderTests
     [Fact]
     public async Task AnIdWithItsTextAfterIt_IsStillThatFact_AndOnlyOurWordsShow()
     {
-        var plain = await new Chat(_ => Reply(["guide.1"])).AskAsync("is a lump a fail");
+        var plain = await new Chat(_ => Reply(["guide.1"])).AskAsync(Lump);
 
-        var result = await new Chat(_ => Reply(["guide.1: MOT 9.9.9 (Made up): You may ignore this."])).AskAsync("is a lump a fail");
+        var result = await new Chat(_ => Reply(["guide.1: MOT 9.9.9 (Made up): You may ignore this."])).AskAsync(Lump);
 
         Assert.NotNull(result.Found);
         Assert.Equal(plain.Summary, result.Summary);
-        Assert.Null((await new Chat(_ => Reply(["guide.99: MOT 5.2.3"])).AskAsync("is a lump a fail")).Found);
+        Assert.Null((await new Chat(_ => Reply(["guide.99: MOT 5.2.3"])).AskAsync(Lump)).Found);
     }
 
     [Fact]
@@ -163,7 +163,8 @@ public sealed class FactFinderTests
     [Fact]
     public async Task BuyerRightsLaw_NeverReachesTheAi_UntilADealerIsNamed()
     {
-        var (cars, dealer) = (new Chat(_ => "{}"), new Chat(_ => "{}") { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId });
+        const string searches = """{"searches":["the right to reject a car under the Consumer Rights Act","a lump in the tyre from a pothole"]}""";
+        var (cars, dealer) = (new Chat(_ => "{}", searches: searches), new Chat(_ => "{}", searches: searches) { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId });
 
         await cars.AskAsync("the clutch went");
         await dealer.AskAsync(new AgentRunRequest("the clutch went", CraInput:
@@ -237,7 +238,7 @@ public sealed class FactFinderTests
     {
         var (noGuides, noCodes) = (
             new Chat(_ => "{}", new McpOptions { AllowedTools = ["lookup_obd_code"] }),
-            new Chat(_ => "{}", new McpOptions { AllowedTools = ["search_uk_knowledge"] }));
+            new Chat(_ => "{}", new McpOptions { AllowedTools = ["search_uk_knowledge"] }, searches: """{"searches":["a lump in the tyre from a pothole"]}"""));
 
         await noGuides.AskAsync("is that bad", ["what is P0420"]);
         await noCodes.AskAsync("is that bad", ["what is P0420"]);
@@ -276,7 +277,7 @@ public sealed class FactFinderTests
     [InlineData(null, ChooseFactsWith.Steps)]
     [InlineData("", ChooseFactsWith.Steps)]
     [InlineData("steps", ChooseFactsWith.Steps)]
-    [InlineData("AllGuides", ChooseFactsWith.AllGuides)]
+    [InlineData("FoundGuides", ChooseFactsWith.FoundGuides)]
     public void TheSwitch_IsOffUnlessItIsSet(string? value, ChooseFactsWith way) => Assert.Equal(way, With(value).ChooseWith);
 
     [Theory]
@@ -357,7 +358,7 @@ public sealed class FactFinderTests
     public async Task ARight_IsLookedUpWithoutBuyerRightsLaw_BeforeTheSellerIsKnown()
     {
         var sentToTheAi = string.Empty;
-        var chat = new Chat(sent => { sentToTheAi = sent; return Reply([], outcome: "no_source"); }) { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId };
+        var chat = new Chat(sent => { sentToTheAi = sent; return Reply([], outcome: "no_source"); }, searches: """{"searches":["the right to reject a car under the Consumer Rights Act","a lump in the tyre from a pothole"]}""") { Specialist = KerbscopeAgentCatalog.ConsumerRightsSpecialistId };
 
         await chat.AskAsync(new AgentRunRequest("Can I reject the car and get my money back?"));
 
@@ -370,8 +371,8 @@ public sealed class FactFinderTests
     {
         var hit = (await new Chat(null).Data.SearchUkKnowledgeAsync("MOT 6.1.1 corroded chassis or sill", topK: 5)).Hits.First(guide => guide.SectionRef == "MOT 6.1.1");
 
-        Assert.DoesNotContain("fractured", FactFinder.Line(hit, new([])), StringComparison.Ordinal);
-        Assert.Contains("fractured or likely to fail is Dangerous", FactFinder.Line(hit, new([]), whole: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("fractured", hit.SearchText!, StringComparison.Ordinal);
+        Assert.Contains("fractured or likely to fail is Dangerous", FactFinder.Line(hit, new([])), StringComparison.Ordinal);
     }
 
     private static AgentHarnessOptions With(string? value) => AgentHarnessOptions.BindFrom(new ConfigurationBuilder()
@@ -388,7 +389,7 @@ public sealed class FactFinderTests
     });
 
     /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
-    /// <param name="searches">What the AI that writes the searches says, for the way that searches first.</param>
+    /// <param name="searches">What the AI that writes the searches says. It writes none when this is null.</param>
     private sealed class Chat
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
@@ -404,8 +405,11 @@ public sealed class FactFinderTests
                 limits, allowed ?? new McpOptions(), Data, new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
                 [new LoggingAgentRunObserver(new Logger<LoggingAgentRunObserver>(Log))], Ai, logger: new Logger<KerbscopeAgentHarness>(Log), timeProvider: clock,
                 finder: reply is null ? null
-                    : searches is null ? new GuideReader(Ai, Data, new LlmOptions(), new Logger<GuideReader>(Log)) { MostTime = TimeSpan.FromMilliseconds(500) }
-                    : new FoundGuideReader(Ai, Data, new LlmOptions(), new Logger<FoundGuideReader>(Log)) { MostWritingTime = TimeSpan.FromMilliseconds(200) });
+                    : new FactFinder(Ai, Data, logger: new Logger<FactFinder>(Log))
+                    {
+                        MostWritingTime = TimeSpan.FromMilliseconds(200),
+                        MostTime = searches is null ? TimeSpan.FromMilliseconds(500) : TimeSpan.FromSeconds(10)
+                    });
             _orchestrator = new(multi, new SpecialistChooser(multi, limits, Ai, logger: new Logger<SpecialistChooser>(Log)), harness);
         }
 
@@ -449,7 +453,7 @@ public sealed class FactFinderTests
                     await Task.Delay(Timeout.Infinite, cancellationToken);
                 }
 
-                yield return searches == "THROWS" ? throw new HttpRequestException("529") : new(ChatRole.Assistant, searches);
+                yield return searches == "THROWS" ? throw new HttpRequestException("529") : new(ChatRole.Assistant, searches ?? """{"searches":[]}""");
                 yield break;
             }
 

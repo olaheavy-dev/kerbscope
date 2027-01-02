@@ -147,13 +147,13 @@ Only GPT-6 Luna, beside today's path, on 2 January 2027: 539 calls, no error of 
 
 - One message about a danger, 11.6, still never reaches the search. The mark leaves such messages out, and a visitor would not. It is to be solved before visitors get this. 10.4 and 14.3, which are not about a danger, did not reach it either, and 10.4 was wrong each time.
 - **The search had an easy job.** With the seller not known, 9 of our 20 passages may show, and up to 6 of them go to the AI. So that it found every guide says little about more passages. It is to be measured with all 20, and again before more are loaded.
-- **The live search was not part of it.** The run has no database, and tries again when OpenAI gives no vector. One question can start 8 searches at the same time, each with its own call to OpenAI and its own read of the database, inside 800 ms. 1 of 667 searches took longer than that here. They are to share one call and one read, and be measured against the database, before the switch.
+- **The live search was not part of it.** The run has no database, and tries again when OpenAI gives no vector. One question can start 8 searches at the same time, each with its own call to OpenAI and its own read of the database, inside 800 ms. 1 of 667 searches took longer than that here. They now share one call and one read. They are still to be measured against the database before the switch.
 - The same held-back messages were used four times, and the ids of what went wrong were known. Nobody read the messages themselves. So the last check of danger needs new questions (#675).
 
 ## What follows
 
 Each in its own change, and all of it switched off for visitors until the last one is done:
 
-1. The app gets OpenAI's client and this way, and the agent and the call that reads every guide go.
+1. Done: the app has OpenAI's client and this way, and the agent and the call that reads every guide are gone (decision [0014](../decisions/0014-luna-chooses-our-facts.md)).
 2. The first step lets the last kind of message reach the search.
 3. New questions check the mark for a danger (#675), and the owner approves the Privacy words.

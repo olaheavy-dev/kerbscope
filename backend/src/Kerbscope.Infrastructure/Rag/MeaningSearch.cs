@@ -21,9 +21,17 @@ public sealed class MeaningSearch(
     /// <summary>For the vector and the query together, from the time budget of #667.</summary>
     public static readonly TimeSpan LongestTime = TimeSpan.FromMilliseconds(800);
 
-    public async Task<IReadOnlyList<RagSearchHit>> SearchAsync(string question, string withoutPlate, int topK, CancellationToken ct)
+    public async Task<IReadOnlyList<RagSearchHit>> SearchAsync(string question, string withoutPlate, int topK, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(question) ? [] : (await SearchAllAsync([question], [withoutPlate], topK, ct))[0];
+
+    /// <summary>One call to OpenAI and one command to the database for all of them, in the time of one search.</summary>
+    public Task<IReadOnlyList<IReadOnlyList<RagSearchHit>>> SearchAllAsync(IReadOnlyList<string> withoutPlates, int topK, CancellationToken ct) =>
+        SearchAllAsync(withoutPlates, withoutPlates, topK, ct);
+
+    private async Task<IReadOnlyList<IReadOnlyList<RagSearchHit>>> SearchAllAsync(
+        IReadOnlyList<string> questions, IReadOnlyList<string> withoutPlates, int topK, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(question) || topK <= 0) return [];
+        if (questions.Count == 0 || topK <= 0) return [.. questions.Select(_ => (IReadOnlyList<RagSearchHit>)[])];
 
         var step = "the vector";
         using var limit = new CancellationTokenSource(LongestTime, clock);
@@ -32,7 +40,12 @@ public sealed class MeaningSearch(
         {
             // A frozen database can ignore the token for a while, so the wait ends by itself.
             var found = await FindAsync(stop.Token).WaitAsync(stop.Token);
-            if (Likenesses(found) is { } likeness) return Best(question, today.Passages, passage => likeness[passage.SectionRef], topK);
+            var likenesses = found.Select(Likenesses).OfType<Dictionary<string, double>>().ToList();
+            if (likenesses.Count == questions.Count)
+            {
+                return [.. likenesses.Zip(questions, (likeness, question) => Best(question, today.Passages, passage => likeness[passage.SectionRef], topK))];
+            }
+
             logger.LogWarning("The database does not hold the passages of this release, so today's search answered.");
         }
         catch (Exception error) when (!ct.IsCancellationRequested)
@@ -41,18 +54,24 @@ public sealed class MeaningSearch(
             logger.LogWarning("The search by meaning stopped at {Step} ({ExceptionType}), so today's search answered.", step, error.GetType().Name);
         }
 
-        return await today.SearchAsync(new RagSearchRequest(question, TopK: topK), ct);
+        return await Task.WhenAll(questions.Select(question => today.SearchAsync(new RagSearchRequest(question, TopK: topK), ct)));
 
-        async Task<IReadOnlyList<LivePassage>> FindAsync(CancellationToken token)
+        async Task<IReadOnlyList<IReadOnlyList<LivePassage>>> FindAsync(CancellationToken token)
         {
-            var vector = (await embeddings.GenerateAsync([withoutPlate], cancellationToken: token)).Single().Vector;
+            var vectors = (await embeddings.GenerateAsync(withoutPlates, cancellationToken: token)).Select(made => made.Vector).ToList();
+            if (vectors.Count != withoutPlates.Count) throw new InvalidDataException("There is not one vector for each text.");
             // OpenAI's vectors have length 1. One of almost no length has no direction, and the database can then call every
             // passage a perfect match, or none.
+            if (!vectors.TrueForAll(HasADirection)) throw new InvalidDataException("The vector has no direction.");
+            step = "the database";
+            return await live.ReadAsync(vectors, today.ChunkCount + 1, token);
+        }
+
+        static bool HasADirection(ReadOnlyMemory<float> vector)
+        {
             var squares = 0d;
             foreach (var number in vector.Span) squares += (double)number * number;
-            if (!(squares > 0.01)) throw new InvalidDataException("The vector has no direction.");
-            step = "the database";
-            return await live.ReadAsync(vector, today.ChunkCount + 1, token);
+            return squares > 0.01;
         }
     }
 

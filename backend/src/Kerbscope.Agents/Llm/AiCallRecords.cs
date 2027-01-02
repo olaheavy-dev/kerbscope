@@ -26,12 +26,6 @@ public sealed record AiStep
     /// <summary>Raise the version when you change the text: <c>AiCallRecordTests</c> fails until you do.</summary>
     public static AiStep ChooseFacts { get; } = new("choose-facts", 1);
 
-    /// <summary>Each call of the agent with tools (#674).</summary>
-    public static AiStep LookUp { get; } = new("look-up", 2);
-
-    /// <summary>One call that reads every guide (#674).</summary>
-    public static AiStep ReadGuides { get; } = new("read-guides", 2);
-
     /// <summary>Writes search questions for the guides (#674).</summary>
     public static AiStep WriteSearches { get; } = new("write-searches", 1);
 

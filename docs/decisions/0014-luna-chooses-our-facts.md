@@ -1,0 +1,51 @@
+# 0014. An AI writes the searches, and GPT-6 Luna chooses our facts
+
+Date: 2027-01-02
+Status: Accepted
+
+Takes the place of the Judge, and of the Rewrite with a second search, in point 1 of [0011](0011-full-rag-on-agent-framework.md). The other points of 0011 stand.
+
+## Context
+
+Today's path searches with the person's words. In our test it answers 6 of 81 follow-ups, such as "is that safe?", with the fact that they need, and it loses a guide or a code that a question about a danger needs in 48 answers after a search.
+
+Four ways were tested on the same held-back messages, with a mark that the owner approved before the first run ([report](../evals/2027-01-02-choosing-facts.md)):
+
+- an agent of Microsoft Agent Framework that looks things up with two tools
+- one call that reads every guide
+- the search by meaning, and then one call that chooses among up to six guides
+- the same, with an AI that writes the search questions first
+
+Only the last one met every mark, in a run with OpenAI's GPT-6 Luna alone: 75 of 81 follow-ups, one wrong answer in 189, and no answer to a danger lost after a search.
+
+## Decision
+
+1. **One AI call writes 1 to 4 search questions.** The person's own words are searched for too, so a poor question from the AI does not hide what the words alone find.
+2. **The search by meaning ([0013](0013-search-by-meaning.md)) finds up to six guides.** All the searches of a question share one call to OpenAI and one command to the database.
+3. **One AI call chooses among them, the facts of the open car and the fault codes.** It returns ids only. Our code checks each id and writes every word.
+4. **Both calls go to GPT-6 Luna at low effort,** through the daily limit, with no hidden retry and with `store` off. Another model needs a run of the same test first.
+5. **Today's path answers when any of this fails.** It is also what people get while `AgentHarness__ChooseWith` is `Steps`, which is the default.
+6. The agent with tools and the call that reads every guide are removed.
+
+The owner chose this on 2 January 2027: "Please use embeddings and improve the query or thinking effort or something", and "Send all packages does not make any sense".
+
+## Consequences
+
+- **OpenAI gets the question itself, and not only a text to search for.** It also gets the earlier questions, the facts of the open car and the guides, all without the number plate. The Privacy page must say so, in words that the owner approves, before this is on for visitors.
+- A question makes three AI calls, where today there are two. In the test, 95 of 100 answers took 6.1 seconds or less.
+- OpenAI's package for the chat is the one that we already use for the embeddings.
+- **What the test does not show** is in the report: one message about a danger never reached the search, the search had at most 9 guides to choose from, and the database was not part of it. New questions about a danger are the last check before the switch (#675).
+
+## Alternatives considered
+
+- **The agent with tools:** more calls and more parts, and it missed the mark.
+- **Every guide to the AI:** it answered 66 to 69 of 81 follow-ups with OpenAI's models, and missed the mark for a danger. It also grows with each guide that we add.
+- **Claude Haiku 5.5 for the choice:** in the third run it lost 12 answers to a danger and gave 5 wrong ones, where Luna had 3 and 1.
+- **GPT-6.1 Terra for the choice:** ten times the price of Luna, and in the third run it lost as many answers to a danger. Neither model was run again after the last repair, when the AI got the whole guide.
+
+## Sources
+
+- The runs, their marks and their limits: [Ways for the AI to choose our facts](../evals/2027-01-02-choosing-facts.md)
+- OpenAI prices: https://developers.openai.com/api/docs/pricing
+- OpenAI, what is kept and for how long: https://developers.openai.com/api/docs/guides/your-data
+- Issue [#674](https://github.com/olaheavy-dev/kerbscope/issues/674)

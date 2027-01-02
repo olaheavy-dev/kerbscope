@@ -53,8 +53,7 @@ internal sealed record ChosenFacts(IReadOnlyList<string> Ids, int About, Finding
     /// <summary>Null when the reply cannot be used. Then <paramref name="unusable"/> says why, with no text of the reply.</summary>
     /// <param name="isKnown">Whether our code gave this id to the AI for this question.</param>
     /// <param name="earlier">How many earlier questions the AI got.</param>
-    /// <param name="aSearchFailed">Then "no source" may only mean that the search was down.</param>
-    public static ChosenFacts? Parse(string json, Func<string, bool> isKnown, int earlier, bool aSearchFailed, out string? unusable)
+    public static ChosenFacts? Parse(string json, Func<string, bool> isKnown, int earlier, out string? unusable)
     {
         List<string> ids = [];
         int about;
@@ -95,7 +94,6 @@ internal sealed record ChosenFacts(IReadOnlyList<string> Ids, int About, Finding
         unusable = !ids.All(isKnown) ? "an id that we did not give"
             : about < 0 || about > earlier ? "an earlier question that is not there"
             : needsFacts != ids.Count > 0 ? "an outcome that does not fit its facts"
-            : outcome == FindingOutcome.NoSource && aSearchFailed ? "no source after a failed search"
             : null;
         return unusable is null ? new(ids, about, outcome) : null;
     }

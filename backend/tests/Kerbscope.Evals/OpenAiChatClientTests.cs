@@ -9,7 +9,7 @@ using Kerbscope.Agents.SpecialistAgents;
 namespace Kerbscope.Evals;
 
 /// <summary>What OpenAI gets and what we make of its replies, with a stand-in for the service.</summary>
-public sealed class OpenAiForTheTrialTests
+public sealed class OpenAiChatClientTests
 {
     private const string Good = """{"facts":[],"about":0,"outcome":"no_source"}""";
 
@@ -21,7 +21,9 @@ public sealed class OpenAiForTheTrialTests
         var (result, service) = await AskAsync(model, HttpStatusCode.OK, Good);
 
         Assert.NotNull(result.Found);
-        using var sent = JsonDocument.Parse(Assert.Single(service.Sent));
+        // The first call writes the searches, and the second one chooses.
+        Assert.Equal(2, service.Sent.Count);
+        using var sent = JsonDocument.Parse(service.Sent[1]);
         var root = sent.RootElement;
         Assert.Equal(model, root.GetProperty("model").GetString());
         Assert.Equal("low", root.GetProperty("reasoning_effort").GetString());
@@ -37,12 +39,13 @@ public sealed class OpenAiForTheTrialTests
     [Theory]
     [InlineData(HttpStatusCode.OK, "length")]
     [InlineData(HttpStatusCode.TooManyRequests, "stop")]
-    public async Task ABadReply_IsAskedOnce_AndTodaysPathAnswers(HttpStatusCode status, string finish)
+    public async Task ABadReply_IsNeverSentTwice_AndTodaysPathAnswers(HttpStatusCode status, string finish)
     {
         var (result, service) = await AskAsync("gpt-6-luna", status, Good, finish);
 
         Assert.Null(result.Found);
-        Assert.Single(service.Sent);
+        // One call to write the searches, and one to choose.
+        Assert.Equal(2, service.Sent.Count);
     }
 
     /// <summary>Without a stop reason the run counts a fault of the service and asks again. With one, it is the model's own result.</summary>
@@ -53,7 +56,7 @@ public sealed class OpenAiForTheTrialTests
     public async Task OnlyTheModelsOwnStop_HasAStopReason(string? finish, string part, string? expected)
     {
         using var http = new HttpClient(new Service(HttpStatusCode.OK, Good, finish, part));
-        using var ai = new OpenAiForTheTrial("made-up", "gpt-6-luna", http);
+        using var ai = new OpenAiChatClient("made-up", "gpt-6-luna", http);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => ai.GetResponseAsync([new(Microsoft.Extensions.AI.ChatRole.User, "hello")]));
 
@@ -64,10 +67,10 @@ public sealed class OpenAiForTheTrialTests
     {
         var service = new Service(status, says, finish);
         using var http = new HttpClient(service);
-        using var ai = new OpenAiForTheTrial("made-up", model, http);
+        using var ai = new OpenAiChatClient("made-up", model, http);
         var llm = new LlmOptions { Model = model };
         var (meter, _) = PaidRun.Metered(ai, llm, 1m);
-        var harness = FactRun.Harness(null, llm, data => FactFinder.For(ChooseFactsWith.AllGuides, meter, data, llm));
+        var harness = FactRun.Harness(null, llm, data => new FactFinder(meter, data, model));
         var agent = KerbscopeAgentCatalog.MotHistoryAnalyst;
         var handoff = new AgentHandoff("test", agent.Name, agent.Id, "history", "test");
         return (await harness.RunAsync(agent, handoff, new AgentRunRequest("Does a tyre with a lump fail the MOT?")), service);
