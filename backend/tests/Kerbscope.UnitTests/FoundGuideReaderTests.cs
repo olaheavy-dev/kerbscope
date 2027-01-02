@@ -2,7 +2,6 @@ using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.GovUk;
-using Kerbscope.Infrastructure.Persistence;
 using Kerbscope.Infrastructure.Providers;
 using Kerbscope.Infrastructure.Rag;
 

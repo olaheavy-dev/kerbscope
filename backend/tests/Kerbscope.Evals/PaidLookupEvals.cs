@@ -1,6 +1,5 @@
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
-using Kerbscope.Core.Rag;
 using Microsoft.Extensions.AI;
 using Xunit.Abstractions;
 

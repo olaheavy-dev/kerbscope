@@ -54,10 +54,10 @@ evals-conversations-paid: ## PAID: score whole conversations (#283), 59 messages
 evals-rewrites-paid: ## PAID: the same conversations with follow-ups written out again (#673), stopping at 10p. Needs Llm__ApiKey and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
 
-evals-lookup-paid: ## PAID: the agent with tools, and one call with three models (#674), on 100 messages, stopping at £1.40. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+evals-lookup-paid: ## PAID: the search by meaning, then one call with three models (#674), on 100 messages, stopping at 50p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
-evals-look-paid: ## PAID: a few real replies of each way and model (#674), stopping at 25p. Look at them before evals-lookup-paid. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+evals-look-paid: ## PAID: a few real replies of each way and model (#674), stopping at 20p. Look at them before evals-lookup-paid. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
 evals-embeddings-paid: ## PAID: save the vectors of the search questions (#668), stopping at £1. Needs OPENAI_API_KEY and the owner's approval
