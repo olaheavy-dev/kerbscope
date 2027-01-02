@@ -39,7 +39,7 @@ The same questions again: **it fell back for 0 of 41.** The two small runs cost 
 
 The same 63 messages and the same mark, with today's path, the repaired agent, and the one call with Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra. The owner asked to try OpenAI's models and approved "Luna and Terra, stop at £1.50 (Recommended)". The repaired agent joins under the same limit.
 
-- **First a look at real replies,** on two of the older conversations (`make evals-look-paid`, 10p at most). Then one run, £1.40 at most. Each way and model starts from the same first step and the same earlier questions, and has its own limit, so that the dearest model cannot spoil the others.
+- **First a look at real replies,** on two of the older conversations (`make evals-look-paid`). It cost £0.0478 before VAT, and our code could use every reply. Then one run, £1.40 at most. Each way and model starts from the same first step and the same earlier questions, and has its own limit, so that the dearest model cannot spoil the others.
 - **Cost is "at most".** Every token that we send to OpenAI is counted at its price for keeping it, and a token that it had kept costs less.
 - **Time can favour OpenAI.** It keeps the start of a prompt by itself, and we do not ask Claude to. The report prints how many tokens were kept.
 - **How the recommendation is made,** written before the run: of those that reach every mark, the fewest wrong answers. Within 2 in 100 of each other, Claude Haiku 5.5, because the app already uses it and the Privacy page needs no new words. The owner decides.

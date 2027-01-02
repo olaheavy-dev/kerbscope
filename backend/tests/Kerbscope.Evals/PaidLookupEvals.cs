@@ -12,10 +12,11 @@ namespace Kerbscope.Evals;
 public sealed class PaidLookupEvals(ITestOutputHelper output)
 {
     /// <summary>
-    /// The limits together are what the owner approved, before VAT: £1.50, with 10p for the look first. The look has 2p for each.
+    /// The limits together are what the owner approved, before VAT: £1.50, with 10p for the look that came first.
+    /// That look cost £0.0478. Another one has 5p for each, because one call of Terra sets 1.5p aside, and needs a new yes.
     /// Each limit is above what the first run suggests, with room for the calls that are under way: Terra needs 61p to 76p, and 9p for those.
     /// </summary>
-    private const decimal LookPounds = 0.02m;
+    private const decimal LookPounds = 0.05m;
     private const decimal SharedPounds = 0.08m;
 
     /// <summary>
