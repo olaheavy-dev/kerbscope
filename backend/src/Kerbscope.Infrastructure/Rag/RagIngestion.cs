@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Kerbscope.Core.Rag;
 using Kerbscope.Core.Recalls;
+using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.GovUk;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -19,13 +20,16 @@ namespace Kerbscope.Infrastructure.Rag;
 /// </summary>
 public sealed class RagIngestion(
     string connectionString,
-    IEmbeddingGenerator<string, Embedding<float>> embeddings,
+    IEmbeddingGenerator<string, Embedding<float>>? embeddings,
     string model,
     TimeProvider clock,
     Action<string> say,
     int leastRecalls = RagIngestion.LeastRecalls)
 {
     public const string RecallsSource = "dvsa-recalls";
+
+    /// <summary>The same file for the recall card, on its own, because the card needs no vectors (#698).</summary>
+    public const string RecallCardSource = "dvsa-recalls-card";
 
     /// <summary>The file of 1 January 2027 has 9,095, and it grows.</summary>
     public const int LeastRecalls = 8_000;
@@ -43,10 +47,11 @@ public sealed class RagIngestion(
     /// <param name="passages">The text of each of our files, by its name. Null leaves our passages as they are.</param>
     /// <param name="recalls">Gets DVSA's file. Null leaves the recalls as they are.</param>
     /// <param name="questions">When one of them loses its passage, none of our passages changes (#671).</param>
+    /// <param name="card">Gets the file for the recall card. Null leaves the card as it is.</param>
     /// <returns>True when every source is as it should be.</returns>
     public async Task<bool> RunAsync(
         IReadOnlyDictionary<string, string>? passages, Func<CancellationToken, Task<byte[]>>? recalls,
-        IReadOnlyList<FixedQuestion>? questions = null, CancellationToken ct = default)
+        IReadOnlyList<FixedQuestion>? questions = null, RecallCardFile? card = null, CancellationToken ct = default)
     {
         // A lock for a transaction also works behind a connection pooler, and it ends by itself if the program dies.
         await using var holder = await _databases.CreateDbContextAsync(ct);
@@ -78,20 +83,13 @@ public sealed class RagIngestion(
         }
 
         var isDone = true;
+        // First, so that nothing at OpenAI can keep the card waiting. It also stores the bytes before the search changes some.
+        if (card is not null) isDone &= await WatchedAsync(RecallFile(RecallCardSource), run => CardAsync(run, card, StillAloneAsync, ct), ct);
         if (passages is not null) isDone &= await PassagesAsync(passages, questions ?? [], StillAloneAsync, ct);
         if (recalls is not null)
         {
             isDone &= await WatchedAsync(
-                new RagSourceRow
-                {
-                    SourceId = RecallsSource,
-                    Collection = RagCollection.Recalls,
-                    Kind = RagSourceKind.RecallsFile,
-                    Address = DvsaRecallFile.Address.ToString(),
-                    Licence = OpenLicence,
-                    State = RagSourceState.Watched,
-                    CheckEveryDays = 1
-                },
+                RecallFile(RecallsSource),
                 async run => await RecallsAsync(run, await recalls(ct), StillAloneAsync, ct),
                 ct);
         }
@@ -375,12 +373,69 @@ public sealed class RagIngestion(
     private async Task<ReadOnlyMemory<float>[]> GenerateAsync(IReadOnlyList<string> texts, Func<Task> stillAloneAsync, CancellationToken ct)
     {
         await stillAloneAsync();
+        if (embeddings is null) throw new IngestionException("This run has no connection to OpenAI.");
         var made = await embeddings.GenerateAsync(texts, cancellationToken: ct);
         // The call can take minutes, and what comes next is written.
         await stillAloneAsync();
         return made.Count == texts.Count && made.All(vector => vector.Vector.Length == RagTables.Numbers && vector.Vector.Span.ContainsAnyExcept(0f))
             ? [.. made.Select(vector => vector.Vector)]
             : throw new IngestionException("The embeddings that came back do not fit the texts.");
+    }
+
+    private static RagSourceRow RecallFile(string sourceId) => new()
+    {
+        SourceId = sourceId,
+        Collection = RagCollection.Recalls,
+        Kind = RagSourceKind.RecallsFile,
+        Address = DvsaRecallFile.Address.ToString(),
+        Licence = OpenLicence,
+        State = RagSourceState.Watched,
+        CheckEveryDays = 1
+    };
+
+    private async Task CardAsync(RagIngestionRunRow run, RecallCardFile card, Func<Task> stillAloneAsync, CancellationToken ct)
+    {
+        var content = await card.ReadAsync(ct);
+        var today = JevVerifiers.GetUkToday(clock);
+        var day = card.DownloadedOn ?? today;
+        if (day > today) throw new IngestionException("The day of the download is still to come.");
+
+        await using var db = await _databases.CreateDbContextAsync(ct);
+        var rows = db.RecallFiles.Where(row => row.SourceId == RecallCardSource);
+        var before = await rows.Select(row => new { row.ContentHash, row.LineCount, row.DownloadedOn }).SingleOrDefaultAsync(ct);
+        if (day < before?.DownloadedOn) throw new IngestionException("The recall file was downloaded before the one in the table.");
+
+        var hash = Convert.ToHexStringLower(SHA256.HashData(content));
+        if (hash == before?.ContentHash)
+        {
+            await stillAloneAsync();
+            await rows.ExecuteUpdateAsync(set => set.SetProperty(row => row.DownloadedOn, day), ct);
+            return;
+        }
+
+        using var text = new StreamReader(new MemoryStream(content));
+        var count = RecallCatalogue.Read(text, day).Count;
+        // The file only grows, so a much shorter one was cut off on its way here.
+        if (count < card.LeastLines || count < before?.LineCount * 0.9)
+        {
+            throw new IngestionException($"The recall file has only {count} lines for the card, and the last one had {before?.LineCount ?? 0}.");
+        }
+
+        await stillAloneAsync();
+        var isReplaced = await rows.ExecuteUpdateAsync(set => set
+            .SetProperty(row => row.Content, content)
+            .SetProperty(row => row.ContentHash, hash)
+            .SetProperty(row => row.LineCount, count)
+            .SetProperty(row => row.DownloadedOn, day), ct) > 0;
+        if (isReplaced)
+        {
+            run.Changed = 1;
+            return;
+        }
+
+        db.Add(new RecallFileRow { SourceId = RecallCardSource, Content = content, ContentHash = hash, LineCount = count, DownloadedOn = day });
+        await db.SaveChangesAsync(ct);
+        run.Added = 1;
     }
 
     private async Task RecallsAsync(RagIngestionRunRow run, byte[] file, Func<Task> stillAloneAsync, CancellationToken ct)

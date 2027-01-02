@@ -14,9 +14,9 @@
 # and, only to record AI calls (docs/architecture/PRODUCTION.md):
 #   KERBSCOPE_LANGFUSE_KEY_FILE                the file with Langfuse's secret key
 #   KERBSCOPE_LANGFUSE_PROJECT_ID              the id of the Langfuse project
-# and, only to fill the tables of the new search (docs/architecture/PRODUCTION.md):
+# and, only for the job that loads DVSA's recalls and the tables of the new search (docs/architecture/PRODUCTION.md):
 #   KERBSCOPE_INGEST_LOGIN_FILE                the file with the database login of that job
-#   KERBSCOPE_INGEST_KEY_FILE                  the file with the job's key of OpenAI
+#   KERBSCOPE_INGEST_KEY_FILE                  the file with the job's key of OpenAI, which the recall card does not need
 #
 # Put a release online with tools/release.sh, not with `docker compose up`: `up` takes the old servers away before
 # the database step runs, so a failure there would stop the site.
@@ -60,9 +60,10 @@ services:
     logging: *logging
     restart: "no"
 
-  # Fills the tables of the new search, and ends (#670). Its profile keeps it out of `up`: tools/release.sh starts it for our
-  # own passages, and a timer on the server for the recalls. Without its two files it does nothing. EACH RUN WITH NEW
-  # TEXTS COSTS MONEY, up to the job's own limit. It can read the database login and the key that no other service gets.
+  # Loads DVSA's recalls for the recall card (#698) and the tables of the new search (#670), and ends. Its profile keeps it
+  # out of `up`: tools/release.sh starts it for our own passages, and a timer on the server for the recalls. Without its
+  # two files it does nothing. `--only recall-card` needs the database login alone, and is free. EACH OTHER RUN WITH NEW TEXTS
+  # COSTS MONEY, up to the job's own limit. It can read the database login and the key that no other service gets.
   kerbscope-ingest:
     image: ${KERBSCOPE_API_IMAGE:?Set it to the API image of the release, with its digest}
     profiles: [ingest]
@@ -74,7 +75,9 @@ services:
         if [ ! -s ConnectionStrings__kerbscope ] && [ ! -s Embeddings__ApiKey ]; then
           echo "This job has no login and no key, so it is off and did nothing."; exit 0
         fi
-        for name in ConnectionStrings__kerbscope Embeddings__ApiKey; do
+        needs=(ConnectionStrings__kerbscope Embeddings__ApiKey)
+        [ "$$*" != "--only recall-card" ] || needs=(ConnectionStrings__kerbscope)
+        for name in "$${needs[@]}"; do
           [ -s "$$name" ] || { echo "No $$name for this job, so it did nothing." >&2; exit 1; }
         done
         cd /app

@@ -336,8 +336,14 @@ def ingest_problems(live: Live, sql: Callable[[str], subprocess.CompletedProcess
         if code != 1 or "so it did nothing" not in said:
             problems.append(f"with only {name}, the search's job does not fail: {code} {said}")
 
+    # The recall card needs the login alone (#698). No network here reaches DVSA, so the download fails, and only that.
+    code, said = ingest("--only", "recall-card", KERBSCOPE_INGEST_LOGIN_FILE=files["KERBSCOPE_INGEST_LOGIN_FILE"])
+    failed = sql("SELECT string_agg(source_id, ',') FROM rag_ingestion_runs WHERE result = 'Failed'").stdout
+    if code != 1 or "so it did nothing" in said or "dvsa-recalls-card" not in failed or "dvsa-recalls," in failed:
+        problems.append(f"the recall card's part of the job needs more than the database login: {code} {failed} {said}")
+
     # A file of recalls that a person downloaded comes in as input, so the server needs no folder for it.
-    code, said = ingest("--recalls-file", "/dev/stdin", **files)
+    code, said = ingest("--recalls-file", "/dev/stdin", "--downloaded-on", "2027-01-01", **files)
     runs = sql("SELECT count(*) FROM rag_ingestion_runs WHERE result = 'Failed' AND problem = 'OpenAI gave no answer.'").stdout.strip()
     if code != 1 or runs in ("", "0"):
         problems.append(f"the search's job does not reach its tables, or hides that OpenAI gave no answer: {code} {runs} {said}")

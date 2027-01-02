@@ -1,8 +1,6 @@
-using System.Net;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Recalls;
 using Kerbscope.Infrastructure.GovUk;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kerbscope.UnitTests;
 
@@ -333,44 +331,6 @@ public sealed class RecallCatalogueTests
     public void Refuses_a_text_that_is_not_the_file(string text) =>
         Assert.Throws<InvalidDataException>(() => RecallCatalogue.Read(new StringReader(text), ReadOn));
 
-    [Fact]
-    public async Task Keeps_the_last_copy_when_a_fetch_fails()
-    {
-        var whole = string.Join('\n', [Header, .. Enumerable.Range(1, 20).Select(i => Line(number: $"R/{i}"))]);
-        var answers = new Queue<Func<HttpResponseMessage>>(
-        [
-            () => throw new HttpRequestException("No connection"),
-            () => Answer(whole),
-            () => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
-            () => Answer("<html>Sorry</html>"),
-            // Cut off on its way here.
-            () => Answer($"{Header}\n{Line()}"),
-            () => throw new TaskCanceledException("Too slow"),
-            // The time limit of the server's own HTTP clients is a kind of error that .NET does not know.
-            () => throw new NotSupportedException("Something new"),
-        ]);
-        var file = new DvsaRecallFile(() => new HttpClient(new Answers(answers)), TimeProvider.System, NullLogger<DvsaRecallFile>.Instance, leastLines: 1);
-
-        Assert.False(await file.RefreshAsync(CancellationToken.None));
-        Assert.Equal(ModelRecallsStatus.Unavailable, file.Find(Car()).Status);
-        Assert.True(await file.RefreshAsync(CancellationToken.None));
-        while (answers.Count > 0)
-        {
-            Assert.False(await file.RefreshAsync(CancellationToken.None));
-            Assert.Equal(20, file.Find(Car()).Items!.Count);
-        }
-    }
-
-    [Fact]
-    public async Task Refuses_a_first_file_that_is_far_too_short()
-    {
-        var answers = new Queue<Func<HttpResponseMessage>>([() => Answer($"{Header}\n{Line()}")]);
-        var file = new DvsaRecallFile(() => new HttpClient(new Answers(answers)), TimeProvider.System, NullLogger<DvsaRecallFile>.Instance);
-
-        Assert.False(await file.RefreshAsync(CancellationToken.None));
-        Assert.Equal(ModelRecallsStatus.Unavailable, file.Find(Car()).Status);
-    }
-
     [Theory]
     [InlineData("FORD", "FIESTA ZETEC", 2017)]
     [InlineData("VOLKSWAGEN", "GOLF LIFE", 2021)]
@@ -404,12 +364,4 @@ public sealed class RecallCatalogueTests
         string vehicles = "100",
         string concern = "Concern") =>
         $"{launched},{number},{make},,{concern},Defect,\"{remedy.Replace("\"", "\"\"", StringComparison.Ordinal)}\",\"{vehicles}\",,{model},,,{from},{to}";
-
-    private static HttpResponseMessage Answer(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
-
-    private sealed class Answers(Queue<Func<HttpResponseMessage>> answers) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(answers.Dequeue()());
-    }
 }

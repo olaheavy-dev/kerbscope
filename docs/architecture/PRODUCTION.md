@@ -29,13 +29,13 @@ None of them opens a port on the server. All run as a normal user on a read-only
 | `ConnectionStrings__kerbscope_owner` | The same database, with the role that owns the tables. Only `kerbscope-migrate` can read it |
 | `Llm__ApiKey` | The AI's key. Empty turns the paid AI off |
 
-**The database is optional.** With both database files empty, `kerbscope-migrate` does nothing and the site works, but it keeps no ratings and `Llm__ApiKey` must be empty too: the API does not start with the AI and no database. Never fill only one of the two.
+**The database is optional.** With both database files empty, `kerbscope-migrate` does nothing and the site works, but it keeps no ratings, the recall card says that it cannot check (#698), and `Llm__ApiKey` must be empty too: the API does not start with the AI and no database. Never fill only one of the two.
 
 The API stops before serving requests if a required DVLA or DVSA setting is missing, empty or contains only spaces. The error names the setting without printing its value. The startup check cannot tell whether the services will accept a key.
 
 ## The job that fills the search
 
-`kerbscope-ingest` fills the tables of the new search ([what it does](RAG_CORPUS.md#the-job-that-fills-the-tables), #670). It is off until the server has its two files. Each holds one value, and user 1654 must be able to read it:
+`kerbscope-ingest` loads DVSA's recall file for the recall card (#698) and fills the tables of the new search ([what it does](RAG_CORPUS.md#the-job-that-fills-the-tables), #670). **Without it, no car gets recalls:** the API does not download the file itself. It is off until the server has its files. Each holds one value, and user 1654 must be able to read it:
 
 ```bash
 export KERBSCOPE_INGEST_LOGIN_FILE=/folder/with/the/key/files/ConnectionStrings__kerbscope_ingest
@@ -44,11 +44,17 @@ export KERBSCOPE_INGEST_KEY_FILE=/folder/with/the/key/files/Embeddings__ApiKey
 
 The first is the database with [the job's own role](../DATABASE.md#the-tables-of-the-new-search), and the second is its key of OpenAI. No other service gets them. **With both files, each run with new texts costs money,** up to the limit of the job.
 
+- **The recall card alone:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest --only recall-card`. It needs only the first file, and is free. A timer runs this each day until the owner approves the first run that costs money.
+- **The first time, before the release that has #698,** so that the new API never starts without recalls:
+  1. `tools/release.sh tables`, which makes the table
+  2. the rights for both logins ([the recall card's lines](../DATABASE.md#the-apps-role))
+  3. the recall card alone, as above
+  4. `tools/release.sh`
 - **Our own passages:** `tools/release.sh` brings them up to date in each release. This comes last, when the new site answers. When it fails, the release says so and is good all the same, because people still find the passages from before.
-- **All sources, with DVSA's recalls:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest`. A timer on the server runs it each day. **It must read the same settings as the release, with the two image lines.** With an older image it would put the older passages back.
-- **A recalls file that a person downloaded,** when DVSA refuses the server (#693): `docker compose -f compose.production.yaml run --rm -T kerbscope-ingest --recalls-file /dev/stdin < RecallsFile.csv`. Download it just before.
+- **All sources, with DVSA's recalls:** `docker compose -f compose.production.yaml run --rm kerbscope-ingest`. After that approval, the timer runs this each day in its place. **It must read the same settings as the release, with the two image lines.** With an older image it would put the older passages back.
+- **A recalls file that a person downloaded,** when DVSA refuses the server (#693): `docker compose -f compose.production.yaml run --rm -T kerbscope-ingest --recalls-file /dev/stdin --downloaded-on 2027-01-02 < RecallsFile.csv`, with the day of the download. The recall card shows that day.
 
-The job ends with 0 when every source is as it should be, and with 1 when not. With neither of its two files it is off and ends with 0. With only one of them it ends with 1. Its 256 MB come on top of the other services while it runs.
+The job ends with 0 when every source is as it should be, and with 1 when not. With neither of its two files it is off and ends with 0. With only one of them it ends with 1, other than for the recall card alone. Its 256 MB come on top of the other services while it runs.
 
 ## Records of AI calls
 
@@ -138,7 +144,7 @@ The code is in `frontend/src/lib/errors/`.
 
 1. fills the API's memory with 4,096 cars, the most that it keeps, each with 15 MOT tests and 90 faults
 2. counts 50,000 visitors, the most that it counts, through the web server, with the header that the proxy sets
-3. sends new visitors for 40 seconds, as fast as the servers answer, with 100 requests at once, while the API reads a recall file of about 8 MB again
+3. sends new visitors for 40 seconds, as fast as the servers answer, with 100 requests at once, while the job loads a new recall file of about 8 MB, and the API reads it from the database
 
 DVLA, DVSA, Langfuse, Neon and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
 

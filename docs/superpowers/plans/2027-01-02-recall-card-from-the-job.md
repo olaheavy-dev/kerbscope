@@ -1,6 +1,6 @@
 # The recall card reads what the job loaded (issue #698)
 
-**Status:** reviewed by a fresh agent on 2 January 2027, before any code. Its findings are worked in. Two points wait for the owner: see "For the owner".
+**Status:** reviewed by a fresh agent on 2 January 2027, before any code. Its findings are worked in. The owner answered the two open points the same day: see "The owner's choices".
 
 **What a visitor gets:** the same recall card, with the same recalls. Behind it, one job loads DVSA's file, and nothing else does. The owner's rule of 1 January 2027: "Make sure we set up a proper job for anything we are loading".
 
@@ -16,7 +16,7 @@
 
 1. **It stores the file.** A new table, `recall_files`, has one row: the bytes as DVSA sent them (`bytea`), their hash, the number of lines that the card uses, and the day on which we had the file from DVSA. Bytes, because PostgreSQL's text refuses some characters, and one of those would stop the load.
 2. **The day is the UK day.** A file with the same hash changes only the day. The day never moves back.
-3. **It is a source of its own,** `dvsa-recalls-card` in `rag_ingestion_runs`, before the work for the search and under the same lock. The card needs no vectors, so a failure at OpenAI does not stop it. Both steps use one download, and the search works on a copy, because it changes some bytes. A new file counts as one change, so the run says `Published`. When the download is refused, both sources say so.
+3. **It is a source of its own,** `dvsa-recalls-card` in `rag_ingestion_runs`, before the work for the search and under the same lock. The card needs no vectors, so a failure at OpenAI does not stop it. Both steps use one download, and the card's bytes are stored first, because the search changes some of them. A new file counts as one change, so the run says `Published`. When the download is refused, both sources say so.
 4. **The file is checked before it replaces the last one,** with the card's own rules of today: the columns we know, at least 10,000 lines that the card uses, and not a tenth fewer than the last file.
 5. **A file that a person downloaded needs its day:** `--recalls-file <path> --downloaded-on <yyyy-MM-dd>`. Without it, the card would say that an old copy is from today. A day to come, or one before the day in the table, is refused.
 6. **`ingest --only recall-card`** loads only this. It needs no OpenAI key and costs nothing.
@@ -55,10 +55,10 @@ Measured on DVSA's file of 1 January 2027, for the 14,962 lines that the card us
 | A file in the table that it cannot read | The copy that it has, and a warning in the log |
 | Live keys and no database | "Unavailable", and one line in the log at the start |
 
-## For the owner
+## The owner's choices, 2 January 2027
 
-1. **The card when the database stops.** #698 says that it then cannot check. This plan shows the last copy with its day, and says "cannot check" only when there is no copy.
-2. **A live site without a database** shows no recalls any more. Today the database is optional there.
+1. **The card when the database stops:** "Last list with its date (Recommended)". #698 first said that the card then cannot check. Now it says so only when there is no copy.
+2. **A live site without a database:** "Yes, recalls need a database (Recommended)", over keeping the download as a backup.
 
 ## Order of the release
 
