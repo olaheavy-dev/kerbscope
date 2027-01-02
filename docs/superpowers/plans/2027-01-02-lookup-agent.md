@@ -41,6 +41,17 @@ On 2 January 2027 the owner chose "Trial Microsoft's way first (Recommended)", o
 
 Letters, recall questions, the quote form and the finance form. The trial covers the MOT and history specialist, and a question on buyer rights when the seller is known.
 
+### The pattern we copy
+
+The owner pointed to their own project, [MAF Support Lab](https://github.com/olaheavy-dev/maf-support-lab), which has the same shape: a triage agent, and then a specialist with a search tool. We take these from it:
+
+- The framework's own tool loop (`FunctionInvokingChatClient`), with `MaximumIterationsPerRequest` as the limit. We write no loop.
+- `MaximumConsecutiveErrorsPerRequest = 0`, so that one failed tool ends the agent's turn, and a time limit for each tool through `FunctionInvoker`.
+- Each tool is a small class with a clear description and a named result, such as `found` or `no_match`.
+- The `Anthropic` package behind `IChatClient`, with a handler under it so that tests can play the part of the AI service.
+
+One thing differs. There the agent writes the reply. Here it returns ids, because decision 0005 lets only checked facts show.
+
 ## What it changes in our decisions
 
 - Point 4 of [0011](../../decisions/0011-full-rag-on-agent-framework.md) says that the search is a step and not a tool, because an agent that picks its own tools can loop without a hard limit. Here our code sets the limit. Point 2 says that an agent has no tools.
