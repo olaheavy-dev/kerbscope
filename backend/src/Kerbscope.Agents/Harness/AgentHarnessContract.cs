@@ -78,6 +78,12 @@ public sealed record AgentRunRequest(
     /// decides what it may do. Only <c>SpecialistChooser</c> finds it, so a caller cannot send it.
     /// </summary>
     internal EarlierQuestion? Follows { get; init; }
+
+    /// <summary>
+    /// This question written out again with the subject of <see cref="Follows"/>, by an AI (#673). Only our guides are searched
+    /// for it. Nobody sees it, and it never looks up a car or a fault code. Null means: search for the question as typed.
+    /// </summary>
+    internal string? SearchText { get; init; }
 }
 
 public sealed record AgentHandoff(

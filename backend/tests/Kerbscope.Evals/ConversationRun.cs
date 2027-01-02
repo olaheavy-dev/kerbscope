@@ -95,13 +95,15 @@ public static class ConversationRun
         ?? throw new InvalidOperationException("whole.json is empty.");
 
     /// <param name="timeout">For the choice of a specialist. The app's own limit when none is given.</param>
+    /// <param name="rewrites">As the setting AgentHarness:RewriteFollowUps (#673).</param>
     public static async Task<ConversationRunResult> AskAsync(
         IChatClient ai,
         LlmOptions llm,
         IReadOnlyList<DriverConversation> conversations,
         decimal limitPounds = LimitPounds,
         TimeSpan? timeout = null,
-        TimeSpan? retryWait = null)
+        TimeSpan? retryWait = null,
+        bool rewrites = false)
     {
         var (meter, spentSoFar) = PaidRun.Metered(ai, llm, limitPounds);
         var replies = new List<DriverReply>();
@@ -125,7 +127,7 @@ public static class ConversationRun
                 for (var isRetry = false; ; isRetry = true)
                 {
                     var both = new EachCall(meter);
-                    var result = await FactRun.App(both, llm, both, timeout).RunAsync(request);
+                    var result = await FactRun.App(both, llm, both, timeout, rewrites).RunAsync(request);
                     calls += both.Calls.Count;
                     // A reply that the model refused or did not finish is its own answer, and a wrong one.
                     if (both.Calls.Select(call => call.Error).FirstOrDefault(fault => fault is not null && !PaidRun.IsModelStop(fault)) is { } error)

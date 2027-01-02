@@ -1,0 +1,49 @@
+# Write a follow-up question out again for the search (#673)
+
+Step 7b of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). **Switched off.** It goes on only after a paid run, which needs the owner's yes.
+
+## The problem
+
+"Would it fail on that?" does not say what "that" is. Our search of the guides gets only those words, so it finds nothing, or a guide about something else.
+
+**Query rewriting** means that an AI first writes the question out again with its subject. After "there's a lump in my tyre", the search gets "Would a tyre with a lump fail the MOT?".
+
+## How it works
+
+1. The first AI call already sorts the question and links it to an earlier one. With `AgentHarness__RewriteFollowUps=true`, the same call also returns `search`, one short sentence. So there is no extra call, but the reply is longer.
+2. Our code checks that sentence, and then searches the guides for it in place of the typed words.
+3. Nothing else uses it. It is never shown, saved or logged, and it never looks up a car or a fault code. The AI that chooses the facts still gets the person's own words.
+
+## When the question is searched as typed
+
+- There is no earlier question, or the AI linked none.
+- A topic button was pressed. The button skips the AI call, and a new call only for this costs money. This issue had to decide that.
+- It is a letter. A letter prints its sources.
+- The AI's text is empty, no text, or longer than 300 characters.
+- The person, or the linked question, says "no" or "not", and the AI's text does not. "No lump, just worn" must never become a search for a lump.
+
+Number plates are taken out of the sentence again, because an AI could put one together from two turns.
+
+"About your earlier question" (#590) stays as it is. The paid run says if rewriting may replace its word rule.
+
+## What it can gain, measured for free
+
+`APerfectAiThatRewrites_ShowsWhatRewritingCanGain` runs our 9 conversations with a stand-in that links every question right and puts the earlier question before the new one. It measures our code and not a real AI.
+
+RESULTS
+
+## Tests
+
+| Criterion of #673 | Test |
+| --- | --- |
+| Off: the recordings are unchanged | `AiRecordingTests`, `SwitchedOff_TheAiIsNotAskedForIt_AndOneThatSendsItChangesNothing` |
+| A denial stays a denial | `ADenialStaysADenial` |
+| A plate goes out of the text again | `APlateInTheWrittenOutQuestion_IsTakenOutAgain` |
+| It fails or cannot choose | `WhenTheAiCannotChoose_ThePersonIsAsked`, `ATextThatIsNoSentence_IsNotUsed` |
+| A planted instruction | `AnInstructionInAnEarlierMessageCannotUseTheSearchTextToShowAnything` |
+| It helps in more than 4 of the 11, and puts no wrong fact above a safety answer | **Open.** `make evals-rewrites-paid`, beside `make evals-conversations-paid` on the same day. Each stops at 10p and needs the owner's yes |
+
+## Limits
+
+- The check for "no" looks at words. An AI that keeps a "no" but moves it to another thing passes it. The paid run has to show how often.
+- A longer reply takes more time, and the choice has a limit of 4 seconds. The paid run measures that too.

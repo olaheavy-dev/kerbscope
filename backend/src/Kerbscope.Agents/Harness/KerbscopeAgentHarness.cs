@@ -554,7 +554,8 @@ public sealed partial class KerbscopeAgentHarness(
 
         if (earlierFact is null && dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message))
         {
-            await SearchGuidesAsync(request.Message);
+            // A letter prints its sources, so it keeps to the person's own words.
+            await SearchGuidesAsync(isLetter ? request.Message : request.SearchText ?? request.Message);
             // Under an answer of its own, a closed row changes nothing. Buyer rights law needs to know the seller first.
             if (mayShowEarlier && !namesNothing && QuestionSubject.PointsBack(request.Message)
                 && !matchedBuyerRights && facts.Count + retrievedPassages.Count > 0)

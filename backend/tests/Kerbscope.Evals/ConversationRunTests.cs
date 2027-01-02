@@ -54,6 +54,9 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
     {
         using var ai = new StandInAi();
         await ConversationRun.AskAsync(ai, new LlmOptions(), Set);
+        using var rewriting = new StandInAi();
+        await ConversationRun.AskAsync(rewriting, new LlmOptions(), Set, rewrites: true);
+        ai.Instructions.UnionWith(rewriting.Instructions);
         var said = ai.Instructions.Select(text => $" {string.Join(' ', Words(text))} ").ToHashSet();
         Assert.Contains(said, text => text.Contains(" this question comes later in a chat ", StringComparison.Ordinal));
 
@@ -95,6 +98,24 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
         Assert.Equal((28, 25, 24), (score.FollowUps, score.RightFollowUpLinks, score.Lost));
         Assert.Equal((11, 7), (score.AtStake, score.Failed));
         Assert.Equal((42, 7), (score.Needed, score.MissingFacts));
+    }
+
+    /// <summary>
+    /// The same with rewriting on (#673), where the stand-in puts the linked question before the new one. It says what rewriting
+    /// can gain before anybody pays for a run, and not what a real AI would write.
+    /// </summary>
+    [Fact]
+    public async Task APerfectAiThatRewrites_ShowsWhatRewritingCanGain()
+    {
+        using var ai = new StandInAi();
+
+        var run = await ConversationRun.AskAsync(ai, new LlmOptions(), Set, rewrites: true);
+        var verdict = ConversationRun.Judge(Set, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
+        var score = ConversationRun.Score(Set, run.Replies);
+
+        Assert.Null(verdict.Failure);
+        Assert.Equal((11, 0), (score.AtStake, score.Failed));
     }
 
     [Fact]
@@ -409,7 +430,10 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
                 "letter" => "advocate-letter-drafter",
                 var other => other
             };
-            return JsonSerializer.Serialize(new { specialist, follows = Link?.Invoke(text) ?? LabelLink(text, chat, label) });
+            var follows = Link?.Invoke(text) ?? LabelLink(text, chat, label);
+            // No good sentence, but it has the subject, and nobody has chosen words that fit the guides.
+            var before = Listed().Matches(text).FirstOrDefault(line => line.Groups[1].Value == follows)?.Groups[2].Value;
+            return JsonSerializer.Serialize(new { specialist, follows, search = before is null ? label.Says : $"{before}. {label.Says}" });
         }
 
         /// <summary>The newest listed message of the chain that the label names.</summary>

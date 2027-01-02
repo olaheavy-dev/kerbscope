@@ -128,6 +128,15 @@ internal static partial class QuestionSubject
     private static readonly HashSet<string> Denials = new(
         ["ignore", "no", "not", "without", "isnt", "dont", "doesnt", "didnt", "cant", "wont", "never", "fixed", "repaired", "replaced"], StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>"No lump, just worn" and "I did not buy it online". A text that leaves the "no" out says the opposite.</summary>
+    public static bool Denies(string? question) => Words(question).Any(word => NotWords.Contains(word) || NotEnding().IsMatch(word));
+
+    private static readonly HashSet<string> NotWords = new(
+        ["no", "not", "without", "never", "none", "nothing", "neither", "nor", "cannot"], StringComparer.OrdinalIgnoreCase);
+
+    [GeneratedRegex(@"^(?:is|are|was|were|do|does|did|has|have|had|ca|could|wo|would|should|must|need|ai)nt$", RegexOptions.IgnoreCase)]
+    private static partial Regex NotEnding();
+
     /// <summary>"Is it a fail?" names no other part.</summary>
     private static readonly HashSet<string> KnownWords = [.. OpenWords.Except(Denials), "fail", "failed", "failing", "fails", "failure"];
 
