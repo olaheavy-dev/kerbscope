@@ -8,7 +8,7 @@ public enum ChooseFactsWith
     /// <summary>Our steps look things up, and the AI chooses among the results.</summary>
     Steps,
 
-    /// <summary>One AI call writes the searches, the search by meaning finds a few guides, and one more call chooses among them. Off for visitors until its last checks.</summary>
+    /// <summary>One AI call writes the searches, the search by meaning finds a few guides, and one more call chooses among them. Off for visitors until the switch (#675).</summary>
     FoundGuides
 }
 

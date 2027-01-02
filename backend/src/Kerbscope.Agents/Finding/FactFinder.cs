@@ -20,10 +20,10 @@ internal sealed record FindingQuestion(AgentRunRequest Request, IReadOnlyList<An
 /// asked once more. It returns ids only, and our
 /// code writes every word. Null from <see cref="FindAsync"/> means that today's path answers.
 /// </summary>
-/// <param name="model">The model that <paramref name="ai"/> calls. <see cref="Model"/> is the one that met the mark.</param>
+/// <param name="model">The model that <paramref name="ai"/> calls. <see cref="Model"/> is the one that was tested.</param>
 public sealed class FactFinder(IChatClient ai, UkVehicleDataMcpTools data, string model = FactFinder.Model, ILogger<FactFinder>? logger = null)
 {
-    /// <summary>It met every mark in the run of 2 January 2027 (docs/evals/2027-01-02-choosing-facts.md). Another one needs a run first.</summary>
+    /// <summary>The owner accepted its result on 2 January 2027 (docs/evals/2027-01-02-choosing-facts.md). Another one needs a run first.</summary>
     public const string Model = "gpt-6-luna";
 
     /// <summary>For a search and two calls, one after the other, and a third when the second chose nothing.</summary>

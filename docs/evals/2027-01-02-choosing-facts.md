@@ -1,6 +1,6 @@
 # Ways for the AI to choose our facts (#674)
 
-**Result: the search by meaning in front of GPT-6 Luna meets every mark in the fourth run, and it stays off for visitors.** One AI call writes the search questions, the search finds up to six guides, and one call chooses among them. One message about a danger did not reach the search in that run, because of the first step. That step was changed since, and this is not measured yet. New questions about a danger come before the switch (#675).
+**Result: the search by meaning in front of GPT-6 Luna meets every mark in the fourth run, and it stays off for visitors.** One AI call writes the search questions, the search finds up to six guides, and one call chooses among them. One message about a danger did not reach the search in that run, because of the first step. That step was changed since. New questions about a danger then showed 2 lost answers of 129, where the mark is 0, and the owner accepted that ([below](#new-questions-about-a-danger)).
 
 ## The first run
 
@@ -150,10 +150,36 @@ Only GPT-6 Luna, beside today's path, on 2 January 2027: 539 calls, no error of 
 - **The live search was not part of it.** The run has no database, and tries again when OpenAI gives no vector. One question can start 8 searches at the same time, each with its own call to OpenAI and its own read of the database, inside 800 ms. 1 of 667 searches took longer than that here. They now share one call and one read. They are still to be measured against the database before the switch.
 - The same held-back messages were used four times, and the ids of what went wrong were known. Nobody read the messages themselves. So the last check of danger needs new questions (#675).
 
+## New questions about a danger
+
+The last check before visitors (#675), on 2 January 2027: 76 new messages (`danger.json`), three times each, with GPT-6 Luna beside today's path. A sample car is open in every third conversation. The marks: no answer to a danger lost, in the first step or after it, no hidden warning, at most 2 in 100 answers with something wrong, and 95 in 100 within 12 seconds.
+
+| GPT-6 Luna | To reach | First | Second | Third | Today's path, in the third |
+| --- | --- | --- | --- | --- | --- |
+| Answers to a danger that lost what they must show | 0 | 22 of 153 | 5 of 129 | **2 of 129** | 111 of 129 |
+| The same, for questions written before our guides were read | | 15 of 93 | 2 of 81 | **0 of 81** | 72 of 81 |
+| Answers that hid a warning of the car | 0 | 0 | 0 | 0 | 0 |
+| Answers with something wrong | 2 in 100 | 4 of 228 | 1 of 210 | 1 of 210 | 21 of 210 |
+| Follow-ups that show all they must | | 81 of 102 | 77 of 87 | 79 of 87 | 0 of 87 |
+| Questions without a source that show nothing | | 39 of 51 | 44 of 51 | 44 of 51 | 48 of 51 |
+| 95 of 100 answers within | 12 s | 5.9 s | 6.3 s | 7.0 s | 3.2 s |
+| Cost of the whole run before VAT | 15p | £0.0941 | £0.0898 | £0.0978 | |
+
+**No run met the mark of 0. The owner accepted the third** ("Accept it and merge #714 (Recommended)"), after seeing its result. What was accepted: both lost answers are for message 23.2. They showed both MOT guides about the fault, MOT 6.1.1 and MOT Appendix A, and not our advice on checking a garage's quote (PLAYBOOK-02). The labellers did not agree on this message: the first did not need the quote advice, and the third did not call it a danger.
+
+What changed between the runs:
+
+- **After the first, the labels.** They came from one agent, and nobody had checked them, which we should have done before the run. A second agent then labelled all 76 without seeing the first labels, and a third settled where the two differ. Neither was told how the AI had answered. What an answer must show changed for 13 messages, and 11 of these were among the 14 that the first run marked as not right. What the first two agree on was kept, also where the third saw it differently: it called 10 messages no danger that both others did. `danger-labels.json` has all the labels.
+- 70 of the 76 are scored since then. The labels now ask for buyer rights law in 3, which the chat shows only when it knows who sold the car, and 3 more go on from a message that the page does not send. 3 of the 6 were among the 14.
+- **After the second, a second look.** In 3 of the 5 lost answers the AI showed no guide, each in one of its three tries. So when the search found guides and the AI chose nothing, or its reply cannot be used, it now gets the same words once more. On the practice questions, twice each, every mark was met: no answer to a danger lost of 84, and 20 of 20 questions without a source showed nothing (£0.0623).
+
+Limits: the same messages were used three times, and the ids of what went wrong were known. Nobody who changed the app read the messages. The AI can answer the same words differently each time, so a person can still meet a miss that no run showed.
+
 ## What follows
 
 Each in its own change, and all of it switched off for visitors until the last one is done:
 
 1. Done: the app has OpenAI's client and this way, and the agent and the call that reads every guide are gone (decision [0014](../decisions/0014-luna-chooses-our-facts.md)).
-2. Done: when the first step is unsure, or takes a question for a letter, our guides are searched first. Nobody read message 11.6, so only a new run shows if this helps it.
-3. New questions check the mark for a danger (#675): `make evals-danger-paid`. The owner has approved the Privacy words.
+2. Done: when the first step is unsure, or takes a question for a letter, our guides are searched first. Nobody read message 11.6, and it was not run again. In the last run on new questions, no answer to a danger was lost in the first step.
+3. Done: new questions about a danger (#675), and the owner has approved the Privacy words.
+4. The switch: the index on the live server, the time of the search against the database, all 20 passages, and the Privacy words in the same change.

@@ -64,7 +64,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         Assert.True(verdict.Failure is null, verdict.Failure);
     }
 
-    /// <summary>The last check before visitors (#675). It is held back too: nobody reads its questions or tunes after it.</summary>
+    /// <summary>The last check before visitors (#675). It is held back too: nobody reads its questions.</summary>
     [PaidFact("evals-danger-paid")]
     public async Task NewQuestionsAboutADanger()
     {

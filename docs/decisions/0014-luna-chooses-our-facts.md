@@ -22,7 +22,7 @@ Only the last one met every mark, in a run with OpenAI's GPT-6 Luna alone: 75 of
 
 1. **One AI call writes 1 to 4 search questions.** The person's own words are searched for too, so a poor question from the AI does not hide what the words alone find.
 2. **The search by meaning ([0013](0013-search-by-meaning.md)) finds up to six guides.** All the searches of a question share one call to OpenAI and one command to the database.
-3. **One AI call chooses among them, the facts of the open car and the fault codes.** It returns ids only. Our code checks each id and writes every word.
+3. **One AI call chooses among them, the facts of the open car and the fault codes.** It returns ids only. Our code checks each id and writes every word. When the search found guides and the AI chose nothing, or its reply cannot be used, it gets the same words once more, and never a third time.
 4. **Both calls go to GPT-6 Luna at low effort,** through the daily limit, with no hidden retry and with `store` off. Another model needs a run of the same test first.
 5. **A failure never leaves a person without an answer.** When the AI writes no searches, the person's own words are searched. When the search by meaning fails, today's search for words finds the guides, which was not measured. When the AI cannot choose, today's path answers. Today's path is also what people get while `AgentHarness__ChooseWith` is `Steps`, which is the default.
 6. **When the first step is unsure who should answer, our guides are searched before the person is asked for a topic.** A question that it takes for a letter gets its guide too, and the same letter as before.
@@ -33,9 +33,10 @@ The owner chose this on 2 January 2027: "Please use embeddings and improve the q
 ## Consequences
 
 - **OpenAI gets the question itself, and not only a text to search for.** It also gets the earlier questions, the facts of the open car and the guides, all without the number plate. The Privacy page must say so, in words that the owner approves, before this is on for visitors.
-- A question makes three AI calls, where today there are two. A typed request for a letter, and a question that the first step is unsure about, go from one call to three, and OpenAI gets their words too. In the test, 95 of 100 answers took 6.1 seconds or less.
+- A question makes three AI calls, where today there are two. A typed request for a letter, and a question that the first step is unsure about, go from one call to three, and OpenAI gets their words too. A second look adds one. In the last run, 95 of 100 answers took 7.0 seconds or less.
 - OpenAI's package for the chat is the one that we already use for the embeddings.
-- **What the test does not show** is in the report: one message about a danger never reached the search, the search had at most 9 guides to choose from, and the database was not part of it. New questions about a danger are the last check before the switch (#675).
+- **What the test does not show** is in the report: the search had at most 9 guides to choose from, and the database was not part of it.
+- **New questions about a danger missed the mark of 0 (#675):** 2 of 129 answers were lost, where today's path lost 111. Both showed the two MOT guides about the fault and not our advice on a garage's quote. The owner accepted this on 2 January 2027, after seeing the result: "Accept it and merge #714 (Recommended)".
 
 ## Alternatives considered
 

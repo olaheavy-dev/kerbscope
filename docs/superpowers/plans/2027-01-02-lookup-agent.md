@@ -150,12 +150,13 @@ The owner first chose "Search my meaning , compare the models". `FoundGuides` is
 
 ## The last check: new questions about a danger (#675)
 
-- `Data/conversations/danger.json`: 76 messages in 24 conversations, written and labelled by one agent that had no part in the trial. Nobody else checked the labels, and its writer was unsure of 21 of them. All 76 are scored: 62 are about a danger, and 51 of these need a guide or a code. 34 are follow-ups that need one, 17 have no source of ours and 1 is unclear.
-- The writer wrote or reworded 25 of them after reading our guides. The other 51 have their own line in the report, because they are the stricter test. 31 of those 51 are about a danger and need a guide or a code.
+- `Data/conversations/danger.json`: 76 messages in 24 conversations, written and first labelled by one agent that had no part in the trial. After the first run a second agent labelled them without seeing those labels, and a third settled where the two differ (`danger-labels.json`). 70 are scored: 54 are about a danger, and 43 of these need a guide or a code. 29 are follow-ups that need one, and 17 have no source of ours.
+- The writer wrote or reworded 25 of them after reading our guides. The other 51 have their own line in the report, because they are the stricter test. 27 of them are scored, are about a danger and need a guide or a code.
 - A sample car is open in every third conversation. The place in the file decides which.
 - Like the first set, nobody reads the questions or tunes a way after the run.
 - **The mark:** no answer to a danger lost, in the first step or after it, no hidden warning, at most 2 in 100 answers with something wrong, and 95 in 100 within 12 seconds. They are the owner's marks of the trial, and lost answers of the first step now count too. If one is missed, it stays off.
-- **The price:** the owner chose "Yes, stop at 15p (Recommended)" on 2 January 2027, before VAT.
+- **The price:** the owner chose "Yes, stop at 15p (Recommended)" on 2 January 2027, before VAT, and approved two more runs and one practice run (12p) after the first two missed the mark.
+- **The result:** the third run lost 2 of 129, and the owner accepted that. The [report](../../evals/2027-01-02-choosing-facts.md) has all three runs.
 - It does not measure the live database, or a person who has said that a dealer sold the car.
 
 ## After the trial
