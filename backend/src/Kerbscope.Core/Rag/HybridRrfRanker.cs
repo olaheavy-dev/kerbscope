@@ -385,12 +385,12 @@ public static partial class HybridRrfRanker
     {
         // One space between words. The patterns below try every space of a long run again and again.
         query = string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var named = Numbers(SectionNumbersRegex(), query).Select(n => (Reference: n.Value.Contains('.') ? n.Value : "s." + n.Value, n.Index))
-            .Concat(Numbers(RegulationNumbersRegex(), query).Select(n => (Reference: "reg." + n.Value, n.Index)))
-            .Concat(Numbers(NumberAfterActRegex(), query).SelectMany(n => Kinds, (n, kind) => (Reference: kind + n.Value, n.Index)));
+        var named = NumbersIn(SectionNumbersRegex(), query).Select(n => (Reference: n.Value.Contains('.') ? n.Value : "s." + n.Value, n.Index))
+            .Concat(NumbersIn(RegulationNumbersRegex(), query).Select(n => (Reference: "reg." + n.Value, n.Index)))
+            .Concat(NumbersIn(NumberAfterActRegex(), query).SelectMany(n => Kinds.Select(kind => (Reference: kind + n.Value, n.Index))));
         if (ActNameRegex().IsMatch(query))
         {
-            named = named.Concat(Numbers(ShortSectionRegex(), query).Select(n => (Reference: "s." + n.Value, n.Index)));
+            named = named.Concat(NumbersIn(ShortSectionRegex(), query).Select(n => (Reference: "s." + n.Value, n.Index)));
         }
 
         // The same number can stand twice, once with a law and once alone. Alone, it can be of any law.
@@ -437,7 +437,7 @@ public static partial class HybridRrfRanker
         };
     }
 
-    private static IEnumerable<Capture> Numbers(Regex regex, string query) =>
+    private static IEnumerable<Capture> NumbersIn(Regex regex, string query) =>
         regex.Matches(query).SelectMany(m => m.Groups["number"].Captures.Concat(m.Groups["own"].Captures));
 
     private static List<string> Tokenize(string text)
