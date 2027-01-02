@@ -59,10 +59,11 @@ public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient
 /// <param name="Fallback">Why today's path answered in place of this way: only the kind, never words of the reply.</param>
 /// <param name="LastReply">The AI's own words. Never in the report of the held-back questions.</param>
 /// <param name="IsAboutRight">The AI named the right earlier question, or none when there is none.</param>
+/// <param name="Pounds">At most: a cached token is counted at the full price. A call that ran out of time has no count, so it is missing.</param>
 /// <param name="HadServiceError">The service failed twice, so this is the answer that the person gets then.</param>
 public sealed record LookupReply(
     string At, string Entrant, IReadOnlyList<string> Shown, IReadOnlyList<string> Missing, IReadOnlyList<string> Wrong, IReadOnlyList<string> Hidden,
-    bool CouldFind, string? Outcome, string? Fallback, string LastReply, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, TimeSpan Time);
+    bool CouldFind, string? Outcome, string? Fallback, string LastReply, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
 
 /// <param name="Failures">A call stopped by the spending limit, or too many errors from the service. One is enough to make the run useless.</param>
 public sealed record LookupRunResult(IReadOnlyList<LookupReply> Replies, int Calls, int ServiceErrors, IReadOnlyList<string> Failures, decimal SpentPounds);
@@ -148,7 +149,7 @@ public static class LookupRun
                         if (isScored)
                         {
                             var about = Enumerable.Range(0, sent.Count).FirstOrDefault(number => sent[number] == message.About - 1, -1) + 1;
-                            replies.Enqueue(ReplyOf(at, entrant.Name, message, route, result, about, fallback, made.Count == 0 ? string.Empty : made[^1].Reply, stillFails, made.Count, pounds, sortingTime + time));
+                            replies.Enqueue(ReplyOf(at, entrant.Name, message, route, result, about, fallback, made, stillFails, pounds, sortingTime + time));
                         }
                     }
                 }
@@ -274,6 +275,7 @@ public static class LookupRun
             var replies = run.Replies.Where(reply => reply.Entrant == entrant.Name).ToList();
             var score = Score(conversations, replies, entrant);
             report.Add($"{entrant.Name}: {score}");
+            report.Add(FormattableString.Invariant($"  Tokens that the service had kept from an earlier call, which makes an answer faster: {replies.Sum(reply => reply.TokensCached)} of {replies.Sum(reply => reply.TokensIn)}"));
             var wrong = replies.Where(reply => (reply.Missing.Count + reply.Wrong.Count) > 0).CountBy(reply => reply.At);
             report.Add($"  Not right, with how often: {string.Join(", ", wrong.Select(at => $"{at.Key} x{at.Value}"))}");
             if (entrant.Way == ChooseFactsWith.Steps)
@@ -311,8 +313,8 @@ public static class LookupRun
     }
 
     private static LookupReply ReplyOf(
-        string at, string entrant, LookupMessage message, RoutingChoice route, AgentRunResult? result, int about, string? fallback, string lastReply, bool stillFails,
-        int calls, decimal pounds, TimeSpan time)
+        string at, string entrant, LookupMessage message, RoutingChoice route, AgentRunResult? result, int about, string? fallback, IReadOnlyList<RecordingChatClient> made, bool stillFails,
+        decimal pounds, TimeSpan time)
     {
         var typed = KerbscopeAgentHarness.CodesIn(message.Says).Take(1).Select(code => $"code:{code}").ToList();
         List<string> shown = [];
@@ -338,12 +340,14 @@ public static class LookupRun
             route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId,
             result?.Found?.Outcome.ToString(),
             fallback,
-            lastReply,
+            made.Count == 0 ? string.Empty : made[^1].Reply,
             result?.Found?.About == about,
             result?.Found?.CutGuides ?? 0,
             stillFails,
-            calls,
+            made.Count,
             pounds,
+            made.Sum(call => call.Usage?.InputTokenCount ?? 0),
+            made.Sum(call => call.Usage?.CachedInputTokenCount ?? 0),
             time);
 
         static bool IsCode(string id) => id.StartsWith("code:", StringComparison.Ordinal);

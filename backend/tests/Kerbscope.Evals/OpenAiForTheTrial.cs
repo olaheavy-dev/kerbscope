@@ -36,6 +36,7 @@ public sealed class OpenAiForTheTrial(string apiKey, string model, HttpClient ht
         sent.RawRepresentationFactory = _ => new ChatCompletionOptions { StoredOutputEnabled = false };
 
         Microsoft.Extensions.AI.ChatFinishReason? finish = null;
+        var refused = false;
         await using var updates = base.GetStreamingResponseAsync(messages, sent, cancellationToken).GetAsyncEnumerator(cancellationToken);
         while (true)
         {
@@ -52,13 +53,22 @@ public sealed class OpenAiForTheTrial(string apiKey, string model, HttpClient ht
             }
 
             finish = updates.Current.FinishReason ?? finish;
+            // The package leaves a refusal out of its contents, and the finish is still "stop".
+            refused |= updates.Current.RawRepresentation is StreamingChatCompletionUpdate { RefusalUpdate.Length: > 0 };
             yield return updates.Current;
         }
 
-        if (finish != Microsoft.Extensions.AI.ChatFinishReason.Stop)
+        if (finish is null)
         {
-            var error = new InvalidOperationException($"OpenAI's reply stopped early ({finish?.Value ?? "none"}).");
-            error.Data[AnthropicChatClient.StopReasonKey] = finish?.Value ?? "none";
+            // The connection broke. The model did not stop, so this has no stop reason.
+            throw new InvalidOperationException("OpenAI's stream ended before the reply did.");
+        }
+
+        var stop = refused ? "refusal" : finish.Value.Value;
+        if (refused || finish != Microsoft.Extensions.AI.ChatFinishReason.Stop)
+        {
+            var error = new InvalidOperationException($"OpenAI's reply stopped early ({stop}).");
+            error.Data[AnthropicChatClient.StopReasonKey] = stop;
             throw error;
         }
     }

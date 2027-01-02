@@ -94,11 +94,11 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task TheLookAtTheAgent_SaysWhyItFellBack_AndWhatItReplied()
+    public async Task TheLook_SaysWhyAWayFellBack_AndWhatTheAiReplied()
     {
         using var ai = new Unusable();
 
-        var report = await PaidLookupEvals.WhyAsync(ai, ai, new LlmOptions());
+        var report = await PaidLookupEvals.LookAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions())]);
 
         Assert.Contains("not the JSON format asked for", report, StringComparison.Ordinal);
         Assert.Contains("Last reply: sorry", report, StringComparison.Ordinal);

@@ -51,11 +51,17 @@ public sealed class AnthropicToolClient(HttpClient httpClient, LlmOptions llm) :
         }
 
         // After the count of tokens, because a reply that ended badly is still paid for.
+        if (finish is null)
+        {
+            // The connection broke. The model did not stop, so this has no stop reason.
+            throw new InvalidOperationException("Anthropic's stream ended before the reply did.");
+        }
+
         if (finish != ChatFinishReason.Stop && finish != ChatFinishReason.ToolCalls)
         {
             var reason = finish == ChatFinishReason.ContentFilter ? "refusal"
                 : finish == ChatFinishReason.Length ? "max_tokens"
-                : finish?.Value ?? "none";
+                : finish.Value.Value;
             var error = new InvalidOperationException($"Anthropic generation did not finish cleanly (stop_reason={reason}).");
             error.Data[AnthropicChatClient.StopReasonKey] = reason;
             throw error;

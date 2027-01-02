@@ -45,6 +45,21 @@ public sealed class OpenAiForTheTrialTests
         Assert.Single(service.Sent);
     }
 
+    /// <summary>Without a stop reason the run counts a fault of the service and asks again. With one, it is the model's own result.</summary>
+    [Theory]
+    [InlineData("length", "content", "length")]
+    [InlineData("stop", "refusal", "refusal")]
+    [InlineData(null, "content", null)]
+    public async Task OnlyTheModelsOwnStop_HasAStopReason(string? finish, string part, string? expected)
+    {
+        using var http = new HttpClient(new Service(HttpStatusCode.OK, Good, finish, part));
+        using var ai = new OpenAiForTheTrial("made-up", "gpt-6-luna", http);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => ai.GetResponseAsync([new(Microsoft.Extensions.AI.ChatRole.User, "hello")]));
+
+        Assert.Equal(expected, error.Data[AnthropicChatClient.StopReasonKey]);
+    }
+
     private static async Task<(AgentRunResult Result, Service Service)> AskAsync(string model, HttpStatusCode status, string says, string finish = "stop")
     {
         var service = new Service(status, says, finish);
@@ -58,7 +73,7 @@ public sealed class OpenAiForTheTrialTests
         return (await harness.RunAsync(agent, handoff, new AgentRunRequest("Does a tyre with a lump fail the MOT?")), service);
     }
 
-    private sealed class Service(HttpStatusCode status, string says, string finish) : HttpMessageHandler
+    private sealed class Service(HttpStatusCode status, string says, string? finish, string part = "content") : HttpMessageHandler
     {
         public List<string> Sent { get; } = [];
 
@@ -67,8 +82,8 @@ public sealed class OpenAiForTheTrialTests
             Sent.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
             string[] events =
             [
-                $$$"""{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"role":"assistant","content":{{{JsonSerializer.Serialize(says)}}}},"finish_reason":null}]}""",
-                $$$"""{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{},"finish_reason":"{{{finish}}}"}]}""",
+                $$$"""{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"role":"assistant","{{{part}}}":{{{JsonSerializer.Serialize(says)}}}},"finish_reason":null}]}""",
+                $$$"""{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{},"finish_reason":{{{JsonSerializer.Serialize(finish)}}}}]}""",
                 """{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[],"usage":{"prompt_tokens":100,"completion_tokens":20,"total_tokens":120}}""",
                 "[DONE]"
             ];

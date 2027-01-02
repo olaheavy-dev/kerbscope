@@ -1,6 +1,6 @@
 # Two ways for the AI to choose our facts (#674)
 
-**Result of the first run: neither way reaches the whole mark, so both stay off.** One call that reads every guide is far better than today's path. The result of the agent does not count, because our own code threw away most of its good replies.
+**Result of the first run: neither way reaches the whole mark, so both stay off.** One call that reads every guide is far better than today's path. The result of the agent is not a fair picture: it fell back to today's path for 88 of 171 answers, probably because of a fault in our own check.
 
 The owner approved one run that stops at £1, and the [mark](../superpowers/plans/2027-01-02-lookup-agent.md), before it. It ran on 2 January 2027 on the merged code (35fc9904) with Claude Haiku 5.5: 766 calls, no error of the service, £0.1980 before VAT. 63 messages were asked three times each way, so 189 answers for each.
 
@@ -17,16 +17,17 @@ The owner approved one run that stops at £1, and the [mark](../superpowers/plan
 | Cost of all its answers, without the first step | | £0.0198 | £0.1047 | £0.0607 |
 
 - The first step sent 6 of the 63 messages to a specialist that looks up no guides, the same for every way: 10.4, 10.6, 11.6, 7.1, 7.2 and 7.3. That explains 12 of the 17 follow-ups that the one call got wrong, and 3 more lost answers to a danger for each way, which are not in the table.
+- "Every guide" is 9 of our 20 passages when the chat does not know who sold the car, as here. Buyer rights law is then left out. More passages are a harder choice.
 - The questions were written by somebody who had read our guides, so real people can get worse results.
 - The report has ids and counts only. Nobody read the questions that went wrong.
 
 ## Why the agent fell back
 
-The run did not record the reason. A second, small run did (`make evals-agent-paid`), on the 59 older questions of #283, which are not held back. The agent fell back for 25 of 41 answers, always for the same reason: "an id that we did not give".
+The run did not record the reason. A second, small run did, on the 59 older questions of #283, which are not held back. The agent fell back for 25 of 41 answers, always for the same reason: "an id that we did not give".
 
-We ask for the id of a fact, such as `guide.1`. Our tools gave the id and the text as one line, and the AI copied the whole line: `guide.1: MOT 5.2.3 (Tyre tread depth...`. Our check refused it. In 3 of the 25 it gave the text with no id.
+We ask for the id of a fact, such as `guide.1`. Our tools gave the id and the text as one line, and the AI copied the whole line: `guide.1: MOT 5.2.3 (Tyre tread depth...`. Our check refused it. In 3 of the 25 it gave the text with no id. The same fault probably explains the 88, and nobody can check that now.
 
-The repair, with the instruction texts unchanged:
+The repair. The instructions to the AI are unchanged, and the description of the tool that searches says "with its id" in place of "that starts with its id":
 
 - The tools give the id and the text apart.
 - The form of the reply says "Ids only, such as guide.1 or mot.latest. Never the text of a fact."
@@ -37,5 +38,10 @@ The same questions again: **it fell back for 0 of 41.** The two small runs cost 
 ## The next run
 
 The same 63 messages and the same mark, with today's path, the repaired agent, and the one call with Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra. The owner asked to try OpenAI's models and approved "Luna and Terra, stop at £1.50 (Recommended)". The repaired agent joins under the same limit.
+
+- **First a look at real replies,** on two of the older conversations (`make evals-look-paid`, 10p at most). Then the run, in two parts, so that the dearest model cannot spoil the others: 45p and 95p at most.
+- **Cost is "at most".** Every token that we send to OpenAI is counted at its price for keeping it, and a token that it had kept costs less.
+- **Time can favour OpenAI.** It keeps the start of a prompt by itself, and we do not ask Claude to. The report prints how many tokens were kept.
+- **How the recommendation is made,** written before the run: of those that reach every mark, the fewest wrong answers. Within 2 in 100 of each other, Claude Haiku 5.5, because the app already uses it and the Privacy page needs no new words. The owner decides.
 
 The form of the reply changed for the one call too, so its old result is not compared with the new ones.
