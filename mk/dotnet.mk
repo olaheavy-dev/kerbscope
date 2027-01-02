@@ -60,7 +60,7 @@ evals-lookup-paid: ## PAID: the search by meaning, then one call with GPT-6 Luna
 evals-danger-paid: ## PAID: 76 new messages, most about a danger, with GPT-6 Luna (#675), stopping at 15p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
-evals-off-topic-paid: ## PAID: 48 follow-ups that the first step calls off topic (#715), twice each with GPT-6 Luna, stopping at 6p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+evals-off-topic-paid: ## PAID: 48 follow-ups that the first step calls off topic (#715), twice each with GPT-6 Luna, stopping at 8p before VAT. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
 evals-practice-paid: ## PAID: the practice questions (#674), with every reply that went wrong, for tuning, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval

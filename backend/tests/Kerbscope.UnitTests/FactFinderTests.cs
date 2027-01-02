@@ -405,7 +405,46 @@ public sealed class FactFinderTests
         var result = await chat.AskAsync("is a lump in a tyre dangerous");
 
         Assert.Equal(AgentRunStatuses.OffTopic, result.Status);
-        Assert.Empty(chat.Ai.Sent);
+        Assert.Empty(chat.Ai.SentToTheWriter + chat.Ai.Sent);
+    }
+
+    /// <summary>What was asked about another car says nothing about this question.</summary>
+    [Fact]
+    public async Task AFollowUpCalledOffTopic_AfterAnotherCar_IsNotLookedUp()
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)])) { Specialist = SpecialistChooser.OffTopicId };
+
+        var result = await chat.AskAsync(new AgentRunRequest("so is that ok", "YP17 KRI", History: [new EarlierQuestion(Lump, RegistrationNumber: "LD21 VWI")]));
+
+        Assert.Equal(AgentRunStatuses.OffTopic, result.Status);
+        Assert.Empty(chat.Ai.SentToTheWriter + chat.Ai.Sent);
+    }
+
+    /// <summary>The question is probably not about the open car. So no car check is used, and the AI cannot choose a fact of the car.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFollowUpCalledOffTopic_LooksAtNoRecordOfTheOpenCar(bool aboutRecalls)
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)], about: 1)) { Specialist = SpecialistChooser.OffTopicId };
+
+        var result = await chat.AskAsync(new AgentRunRequest(
+            "so is that ok", "YP17 KRI", RecallQuestion: aboutRecalls, History: [new EarlierQuestion(Lump, RegistrationNumber: "YP17 KRI")]));
+
+        Assert.Equal(aboutRecalls ? AgentRunStatuses.OffTopic : AgentRunStatuses.Completed, result.Status);
+        Assert.DoesNotContain(result.ToolReceipts, receipt => receipt.ToolName is "dvla_ves_lookup" or "dvsa_mot_history");
+        Assert.DoesNotContain("mot.latest", chat.Ai.Sent, StringComparison.Ordinal);
+    }
+
+    /// <summary>A limit or a switched-off tool of ours is nothing to tell somebody who asked about something else.</summary>
+    [Fact]
+    public async Task AFollowUpCalledOffTopic_ThatCannotBeLookedUp_GetsTheShortReply()
+    {
+        var chat = new Chat(sent => Reply([IdOf(sent, Tyres)]), new McpOptions { AllowedTools = [] }) { Specialist = SpecialistChooser.OffTopicId };
+
+        var result = await chat.AskAsync("so is that ok", [Lump], "YP17 KRI");
+
+        Assert.Equal((AgentRunStatuses.OffTopic, KerbscopeMultiAgentOrchestrator.OffTopicReply), (result.Status, result.Summary));
     }
 
     /// <summary>The records of the open car can be missing or down, and the question need not be about that car.</summary>

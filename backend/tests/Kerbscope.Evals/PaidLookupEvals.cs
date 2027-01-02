@@ -19,6 +19,8 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     private const decimal PracticeLunaPounds = 0.085m;
     private const int PracticeRepeats = 2;
 
+    /// <summary>For the questions called off topic: 8p together, before VAT.</summary>
+    private const decimal OffTopicFirstStepPounds = 0.02m;
     private const decimal OffTopicPounds = 0.06m;
 
     /// <summary>For the questions about a danger, which are more: 15p together, before VAT.</summary>
@@ -90,9 +92,9 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         var luna = clients.Entrants[1];
         var questions = OffTopicRun.Load();
 
-        var (replies, pounds) = await OffTopicRun.AskAsync(luna.Ai, luna.Llm, questions, OffTopicPounds, luna.Search);
+        var run = await OffTopicRun.AskAsync(questions, (clients.Claude, clients.Llm, OffTopicFirstStepPounds), (luna.Ai, luna.Llm, OffTopicPounds), luna.Search);
 
-        var verdict = OffTopicRun.Judge(questions, replies, pounds);
+        var verdict = OffTopicRun.Judge(questions, run);
         output.WriteLine(string.Join('\n', verdict.Report));
         output.WriteLine(clients.Search.Report);
         Assert.True(verdict.Failure is null, verdict.Failure);

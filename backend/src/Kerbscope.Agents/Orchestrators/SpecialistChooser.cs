@@ -159,7 +159,7 @@ public sealed class SpecialistChooser(
     /// </summary>
     public const string OffTopicFollowUpReasonCode = "ai-off-topic-follow-up";
 
-    /// <summary>Nobody knows that the question is about a used car, or about the open one.</summary>
+    /// <summary>The first step could not say that the question is about a used car.</summary>
     internal static bool IsUnsure(string reasonCode) => reasonCode is UnsureReasonCode or OffTopicFollowUpReasonCode;
 
     public async Task<RoutingChoice> ChooseAsync(AgentRunRequest request, CancellationToken ct = default)

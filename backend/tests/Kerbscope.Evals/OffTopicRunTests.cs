@@ -35,7 +35,8 @@ public sealed class OffTopicRunTests
         Assert.Null(Failure(Broken(right, 2, reply => reply.Question.Kind == "other")));
         Assert.NotNull(Failure(Broken(right, 3, reply => reply.Question.Kind == "other")));
 
-        static string? Failure(IReadOnlyList<OffTopicReply> replies) => OffTopicRun.Judge(Questions, replies, 0m, repeats: 1).Failure;
+        static string? Failure(IReadOnlyList<OffTopicReply> replies) =>
+            OffTopicRun.Judge(Questions, new(replies, new Dictionary<string, string>(), 0, [], 0m), repeats: 1).Failure;
 
         static IReadOnlyList<OffTopicReply> Broken(IReadOnlyList<OffTopicReply> replies, int count, Func<OffTopicReply, bool> which)
         {
@@ -44,18 +45,51 @@ public sealed class OffTopicRunTests
         }
     }
 
-    /// <summary>The whole path of the app, with an AI that finds nothing.</summary>
-    [Fact]
-    public async Task WhenNothingIsFound_EveryQuestionGetsTheShortReply()
+    /// <summary>The whole path of the app. Only a real "nothing fits" of the AI earns the short reply.</summary>
+    [Theory]
+    [InlineData(Nothing, AgentRunStatuses.OffTopic)]
+    [InlineData("sorry", OffTopicReply.NoAnswer)]
+    public async Task WhenNothingIsFound_EveryQuestionHasItsStatus(string chooses, string status)
     {
-        var (replies, _) = await OffTopicRun.AskAsync(new FindsNothing(), new LlmOptions(), Questions, 10m, repeats: 1);
+        var run = await AskAsync(new StandIn(chooses));
 
-        Assert.Equal(Questions.Count, replies.Count);
-        Assert.All(replies, reply => Assert.Equal((AgentRunStatuses.OffTopic, 0), (reply.Status, reply.Shown.Count)));
+        Assert.Empty(run.Failures);
+        Assert.Equal(Questions.Count, run.FirstStep.Count);
+        Assert.Equal(Questions.Count, run.Replies.Count);
+        Assert.All(run.Replies, reply => Assert.Equal((status, 0), (reply.Status, reply.Shown.Count)));
+        Assert.Equal(status == AgentRunStatuses.OffTopic ? 24 : 0, run.Replies.Count(reply => reply.IsRight));
     }
 
-    private sealed class FindsNothing : IChatClient
+    /// <summary>A service that is down, or a spent limit, shows a person the short reply too. It may not count as a good run.</summary>
+    [Theory]
+    [InlineData("THROWS", 10)]
+    [InlineData(Nothing, 0)]
+    public async Task AFaultOrTheLimit_MakesTheRunNotValid(string chooses, int limitPounds)
     {
+        var run = await AskAsync(new StandIn(chooses), limitPounds);
+
+        Assert.NotEmpty(run.Failures);
+        Assert.Contains("NOT VALID", OffTopicRun.Judge(Questions, run, repeats: 1).Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OneFaultOfTheService_GetsASecondTry()
+    {
+        var run = await AskAsync(new StandIn(Nothing, faults: 1));
+
+        Assert.Empty(run.Failures);
+        Assert.Equal(Questions.Count, run.Replies.Count(reply => reply.Status == AgentRunStatuses.OffTopic));
+    }
+
+    private const string Nothing = """{"facts":[],"about":0,"outcome":"no_source"}""";
+
+    private static Task<OffTopicRunResult> AskAsync(StandIn finder, decimal limitPounds = 10m) =>
+        OffTopicRun.AskAsync(Questions, (new StandIn(Nothing), new LlmOptions(), 10m), (finder, new LlmOptions(), limitPounds), repeats: 1);
+
+    private sealed class StandIn(string chooses, int faults = 0) : IChatClient
+    {
+        private int _faults = faults;
+
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
             GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
@@ -63,8 +97,14 @@ public sealed class OffTopicRunTests
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             await Task.Yield();
-            var writes = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties").TryGetProperty("searches", out _);
-            yield return new(ChatRole.Assistant, writes ? """{"searches":[]}""" : """{"facts":[],"about":0,"outcome":"no_source"}""");
+            if (chooses == "THROWS" || Interlocked.Decrement(ref _faults) >= 0)
+            {
+                throw new HttpRequestException("503");
+            }
+
+            var asksFor = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties");
+            yield return new(ChatRole.Assistant, asksFor.TryGetProperty("specialist", out _) ? """{"follows":"none","specialist":"off-topic"}"""
+                : asksFor.TryGetProperty("searches", out _) ? """{"searches":[]}""" : chooses);
         }
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;

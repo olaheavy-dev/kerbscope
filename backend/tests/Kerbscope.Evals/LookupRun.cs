@@ -327,7 +327,7 @@ public static class LookupRun
     }
 
     /// <summary>Our own limit on time, and a reply that the model stopped, are results of this way and no fault of the service.</summary>
-    private static bool IsOfTheService(Exception? error) =>
+    internal static bool IsOfTheService(Exception? error) =>
         error is not (null or OperationCanceledException or AiLimitReachedException) && !error.Data.Contains(AnthropicChatClient.StopReasonKey);
 
     public static LookupMessage MessageAt(IReadOnlyList<LookupConversation> conversations, string at)
