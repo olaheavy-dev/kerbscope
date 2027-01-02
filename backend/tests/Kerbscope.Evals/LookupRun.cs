@@ -195,9 +195,9 @@ public static class LookupRun
             return (result, [.. today.Calls, .. onTrial.Calls], failed, PoundsOf(today, llm) + PoundsOf(onTrial, entrant.Llm), WhyOf(why.Reason, onTrial), time.Elapsed);
         }
 
-        // Today's path asks the person at once when the first step is unsure.
+        // Today's path replies in our own words at once when the first step is unsure, or says "off topic".
         static AgentRoutingDecision? DecisionFor(LookupEntrant entrant, RoutingChoice route) =>
-            route.Kind == RoutingChoiceKind.AskPerson && entrant.Way == ChooseFactsWith.Steps ? null : route.Decision;
+            route.Kind != RoutingChoiceKind.Specialist && entrant.Way == ChooseFactsWith.Steps ? null : route.Decision;
 
         // "InvalidOperationException" alone does not say that the AI service stopped the reply, and why.
         static string? WhyOf(string? reason, ConversationRun.EachCall made) => reason is null ? null

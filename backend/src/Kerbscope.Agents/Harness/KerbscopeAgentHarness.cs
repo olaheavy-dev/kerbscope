@@ -273,12 +273,12 @@ public sealed partial class KerbscopeAgentHarness(
 
         // A typed question about a price or a right can still be one that our guides answer (#674). So with the finder on, it is
         // looked up first. What was found does not answer a right, so the person is still asked for the details then.
-        var isUnsure = handoff.ReasonCode == Orchestrators.SpecialistChooser.UnsureReasonCode;
+        var isUnsure = Orchestrators.SpecialistChooser.IsUnsure(handoff.ReasonCode);
         (string Message, string Reason)? asksForDetails = agent.Id switch
         {
             KerbscopeAgentCatalog.MechanicQuoteAuditorId when request.QuoteItems is null or { Count: 0 } => (Message: MissingQuoteItemsMessage, Reason: "missing-quote-items"),
             KerbscopeAgentCatalog.ConsumerRightsSpecialistId when request.CraInput is null => (Message: MissingRightsDetailsMessage, Reason: "missing-cra-input"),
-            // Nobody knows yet what the question is about. The page asks for a topic when our guides have nothing.
+            // Nobody knows yet what the question is about. When our guides have nothing, the page asks for a topic, or says that we cannot help.
             _ when isUnsure => (Message: Orchestrators.KerbscopeMultiAgentOrchestrator.TopicQuestion, Reason: NothingFoundReason),
             _ => null
         };

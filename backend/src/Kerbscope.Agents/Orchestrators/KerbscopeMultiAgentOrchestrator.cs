@@ -101,10 +101,11 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         CancellationToken ct)
     {
         var result = await harness.RunAsync(agent, handoff, request, onEvent, ct);
-        if (handoff.ReasonCode == SpecialistChooser.UnsureReasonCode && result.VerificationReasonCode == KerbscopeAgentHarness.NothingFoundReason)
+        if (SpecialistChooser.IsUnsure(handoff.ReasonCode) && result.VerificationReasonCode == KerbscopeAgentHarness.NothingFoundReason)
         {
+            var kind = handoff.ReasonCode == SpecialistChooser.OffTopicFollowUpReasonCode ? RoutingChoiceKind.OffTopic : RoutingChoiceKind.AskPerson;
             // The events of the stream have this id.
-            return AskForTopic() with { RunId = result.RunId, Found = result.Found };
+            return ReplyInOurOwnWords(kind) with { RunId = result.RunId, Found = result.Found };
         }
 
         // A refusal stays, because the person must see it.
