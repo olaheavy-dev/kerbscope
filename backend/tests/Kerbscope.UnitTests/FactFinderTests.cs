@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
-using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Models;

@@ -2,7 +2,6 @@ using Kerbscope.Api;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Kerbscope.Agents.Finding;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
