@@ -211,6 +211,47 @@ public sealed class AiDailyLimitTests
         }
     }
 
+    public static TheoryData<string> WordsOutsideTheText => ["tool", "call", "result", "thinking"];
+
+    /// <summary>An agent with tools sends more than text, and all of it is paid for (#674).</summary>
+    [Theory]
+    [MemberData(nameof(WordsOutsideTheText))]
+    public async Task WhatAnAgentSendsForItsTools_IsHeldToo(string where)
+    {
+        var words = new string('w', 5_000);
+        ChatOptions options = new() { ModelId = Haiku45, MaxOutputTokens = 10 };
+        List<ChatMessage> messages = [new(ChatRole.User, "Is that safe?")];
+        switch (where)
+        {
+            case "tool":
+                options.Tools = [AIFunctionFactory.Create((string code) => code, "lookup_fault_code", words)];
+                break;
+            case "call":
+                messages.Add(new(ChatRole.Assistant, [new FunctionCallContent("1", "search_guides", new Dictionary<string, object?> { ["words"] = words })]));
+                break;
+            case "result":
+                messages.Add(new(ChatRole.Tool, [new FunctionResultContent("1", new { text = words })]));
+                break;
+            default:
+                messages.Add(new(ChatRole.Assistant, [new TextReasoningContent("") { ProtectedData = words }]));
+                break;
+        }
+
+        var without = await HeldAsync([messages[0]], new() { ModelId = Haiku45, MaxOutputTokens = 10 });
+        var with = await HeldAsync(messages, options);
+
+        // A token is never less than one byte, so 5,000 letters hold the price of at least 5,000 tokens.
+        Assert.True(with - without >= AiPrice.For(Haiku45).Pounds(5_000, 0, new LlmOptions().DollarsPerPound), $"{without} and {with}");
+
+        // With no count from the service, the cost stays at what was held.
+        async Task<decimal> HeldAsync(IReadOnlyList<ChatMessage> sent, ChatOptions sentOptions)
+        {
+            var store = new InMemoryAiSpendStore();
+            await Client(new FakeAi(), store: store).GetResponseAsync(sent, sentOptions);
+            return (await store.ReadAsync(Today)).Spent;
+        }
+    }
+
     [Fact]
     public async Task ACallCostsWhatTheServiceCounted_InPounds()
     {
