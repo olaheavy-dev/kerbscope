@@ -70,8 +70,9 @@ public sealed class MeaningSearch(
     internal static IReadOnlyList<RagSearchHit> Best(
         string question, IReadOnlyList<RagDocumentChunk> passages, Func<RagDocumentChunk, double> likeness, int topK)
     {
+        var isNamed = HybridRrfRanker.SectionsNamedIn(question);
         var bestFirst = passages
-            .Select(passage => (Passage: passage, IsNamed: HybridRrfRanker.NamesSection(question, passage), Likeness: likeness(passage)))
+            .Select(passage => (Passage: passage, IsNamed: isNamed(passage), Likeness: likeness(passage)))
             .Where(hit => hit.IsNamed || hit.Likeness >= CutOff)
             .OrderByDescending(hit => hit.IsNamed)
             .ThenByDescending(hit => hit.Likeness)
