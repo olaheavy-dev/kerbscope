@@ -16,6 +16,10 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     private const decimal LunaPounds = 0.065m;
     private const decimal PracticePounds = 0.05m;
 
+    /// <summary>For the questions about a danger, which are more: 15p together, before VAT.</summary>
+    private const decimal DangerSharedPounds = 0.06m;
+    private const decimal DangerLunaPounds = 0.09m;
+
     /// <summary>
     /// The practice questions, with what every AI replied to those that went wrong. They are for tuning. The
     /// questions of the run below are held back: nobody reads them, or changes a way after reading which of them went wrong.
@@ -52,6 +56,22 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, clients.Entrants, conversations, SharedPounds, parallel: 3);
 
         var verdict = LookupRun.Judge(conversations, clients.Entrants, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
+        output.WriteLine(clients.Search.Report);
+        Assert.True(verdict.Failure is null, verdict.Failure);
+    }
+
+    /// <summary>The last check before visitors (#675). It is held back too: nobody reads its questions or tunes after it.</summary>
+    [PaidFact("evals-danger-paid")]
+    public async Task NewQuestionsAboutADanger()
+    {
+        using var clients = new Clients();
+        var conversations = DangerRun.Load();
+        IReadOnlyList<LookupEntrant> entrants = [clients.Entrants[0], clients.Entrants[1] with { LimitPounds = DangerLunaPounds }];
+
+        var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, entrants, conversations, DangerSharedPounds, parallel: 3);
+
+        var verdict = DangerRun.Judge(conversations, entrants, run);
         output.WriteLine(string.Join('\n', verdict.Report));
         output.WriteLine(clients.Search.Report);
         Assert.True(verdict.Failure is null, verdict.Failure);

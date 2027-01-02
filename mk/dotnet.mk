@@ -5,7 +5,7 @@ INSTALLS += install-dotnet
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: install-dotnet check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-rewrites-paid evals-lookup-paid evals-practice-paid evals-embeddings-paid dev-aspire ratings
+.PHONY: install-dotnet check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid evals-conversations-paid evals-rewrites-paid evals-lookup-paid evals-danger-paid evals-practice-paid evals-embeddings-paid dev-aspire ratings
 
 install-dotnet: ## Restore the backend's packages, which check-fast needs in a new worktree
 	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
@@ -55,6 +55,9 @@ evals-rewrites-paid: ## PAID: the same conversations with follow-ups written out
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
 
 evals-lookup-paid: ## PAID: the search by meaning, then one call with GPT-6 Luna (#674), on 100 messages, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
+
+evals-danger-paid: ## PAID: 76 new messages, most about a danger, with GPT-6 Luna (#675), stopping at 15p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
 evals-practice-paid: ## PAID: the practice questions (#674), with every reply that went wrong, for tuning, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval

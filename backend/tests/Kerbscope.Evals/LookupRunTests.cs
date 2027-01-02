@@ -18,18 +18,21 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
 {
     private static readonly IReadOnlyList<LookupConversation> Set = LookupRun.Load();
 
-    [Fact]
-    public void EveryLabelCanBeRight()
+    [Theory]
+    // The plan has these counts.
+    [InlineData("lookup.json", 17, 100, 63, 22, 27, 10, 7)]
+    [InlineData("danger.json", 24, 76, 76, 62, 34, 17, 1)]
+    public void EveryLabelCanBeRight(string file, int conversations, int all, int scoredOnes, int dangers, int followUps, int noSource, int unclear)
     {
+        var set = LookupRun.Load(file);
         var guides = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)
-            .SelectMany(file => MarkdownRagChunker.ParseDocument(File.ReadAllText(file))).Select(guide => $"guide:{guide.SectionRef}").ToHashSet();
-        var messages = Set.SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item))).ToList();
+            .SelectMany(path => MarkdownRagChunker.ParseDocument(File.ReadAllText(path))).Select(guide => $"guide:{guide.SectionRef}").ToHashSet();
+        var messages = set.SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item))).ToList();
         var scored = messages.Where(m => m.Conversation.IsScored(m.Index)).Select(m => m.Item).ToList();
 
-        Assert.Equal((17, 100), (Set.DistinctBy(c => c.Name).Count(), messages.Count));
-        // The plan has these counts.
+        Assert.Equal((conversations, all), (set.DistinctBy(c => c.Name).Count(), messages.Count));
         Assert.Equal(
-            (63, 22, 27, 10, 7),
+            (scoredOnes, dangers, followUps, noSource, unclear),
             (scored.Count, scored.Count(m => m.Danger), scored.Count(m => m.About > 0 && m.Must.Count > 0), scored.Count(m => m.Outcome == "no_source"), scored.Count(m => m.Outcome == "unclear")));
         Assert.All(messages, message =>
         {
@@ -202,6 +205,26 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.All(Set.SelectMany(c => c.Messages).Where(message => message.Says.Contains(' ', StringComparison.Ordinal)), message => Assert.DoesNotContain(message.Says, report, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>The run for a danger (#675), without cost: a first step that is never sure may lose no answer.</summary>
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("unclear", null, true)]
+    [InlineData("off-topic", null, false)]
+    [InlineData(null, """{"facts":[],"about":0,"outcome":"no_source"}""", false)]
+    public async Task TheDangerRun_PassesOnlyWhenNothingIsLost(string? firstStep, string? says, bool passes)
+    {
+        var set = DangerRun.Load();
+        var ai = new StandIn(set) { FirstStep = firstStep, Says = says };
+
+        var run = await LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), set, 10m, repeats: 1);
+        var verdict = DangerRun.Judge(set, Entrants(ai), run);
+
+        output.WriteLine(string.Join('\n', verdict.Report));
+        Assert.Equal(passes, verdict.Failure is null);
+        Assert.All(set.SelectMany(c => c.Messages).Where(message => message.Says.Contains(' ', StringComparison.Ordinal)),
+            message => Assert.DoesNotContain(message.Says, string.Join('\n', verdict.Report), StringComparison.OrdinalIgnoreCase));
+    }
+
     private static Task<LookupRunResult> RunAsync(StandIn ai, decimal limitPounds = 10m, int repeats = 1) =>
         LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), Set, limitPounds, repeats);
 
@@ -209,11 +232,14 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.FoundGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
 
     /// <summary>Finds the message by its words, and answers with its label.</summary>
-    private sealed partial class StandIn : IChatClient
+    private sealed partial class StandIn(IReadOnlyList<LookupConversation>? set = null) : IChatClient
     {
-        private static readonly Dictionary<string, (LookupConversation Conversation, int Index)> Known = Set
+        private readonly Dictionary<string, (LookupConversation Conversation, int Index)> _known = (set ?? Set)
             .SelectMany(c => c.Messages.Index().Select(m => (Conversation: c, m.Index, m.Item.Says)))
             .ToDictionary(m => OneLine(m.Says), m => (m.Conversation, m.Index));
+
+        /// <summary>The first step says this in place of the right specialist.</summary>
+        public string? FirstStep { get; init; }
 
         /// <summary>What the ways on trial get in place of the label.</summary>
         public string? Says { get; init; }
@@ -256,7 +282,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         {
         }
 
-        private static string Sort(string prompt)
+        private string Sort(string prompt)
         {
             var (conversation, index) = Find(prompt);
             var label = conversation.Messages[index];
@@ -265,17 +291,17 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             return JsonSerializer.Serialize(new
             {
                 follows = place < 0 ? "none" : $"{place + 1}",
-                specialist = isRights ? KerbscopeAgentCatalog.ConsumerRightsSpecialistId : KerbscopeAgentCatalog.MotHistoryAnalystId
+                specialist = FirstStep is not null ? FirstStep : isRights ? KerbscopeAgentCatalog.ConsumerRightsSpecialistId : KerbscopeAgentCatalog.MotHistoryAnalystId
             });
         }
 
-        private static string WriteSearches(string prompt)
+        private string WriteSearches(string prompt)
         {
             var (conversation, index) = Find(prompt.Replace("Last question: ", "Question: ", StringComparison.Ordinal));
             return JsonSerializer.Serialize(new { searches = conversation.Messages[index].Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal)).Select(id => id["guide:".Length..]) });
         }
 
-        private static string Choose(ChatMessage[] sent)
+        private string Choose(ChatMessage[] sent)
         {
             var (conversation, index) = Find(sent[0].Text);
             var label = conversation.Messages[index];
@@ -296,10 +322,10 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
                 : Regex.IsMatch(all, $"(?m)^obd\\.code: .*{code}") ? "obd.code" : null
             : Regex.Match(all, $"(?m)^(guide\\.\\d+): {Regex.Escape(id["guide:".Length..])} \\(") is { Success: true } found ? found.Groups[1].Value : null;
 
-        private static (LookupConversation Conversation, int Index) Find(string prompt)
+        private (LookupConversation Conversation, int Index) Find(string prompt)
         {
             var text = OneLine(prompt);
-            return Known.Where(known => text.EndsWith(known.Key, StringComparison.Ordinal) || text.Contains($"{known.Key}</question>", StringComparison.Ordinal))
+            return _known.Where(known => text.EndsWith(known.Key, StringComparison.Ordinal) || text.Contains($"{known.Key}</question>", StringComparison.Ordinal))
                 .OrderByDescending(known => known.Key.Length).First().Value;
         }
 

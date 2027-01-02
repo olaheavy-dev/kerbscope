@@ -67,7 +67,7 @@ public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient
 /// <param name="HadServiceError">The service failed twice, so this is the answer that the person gets then.</param>
 public sealed record LookupReply(
     string At, string Entrant, IReadOnlyList<string> Shown, IReadOnlyList<string> Missing, IReadOnlyList<string> Wrong, IReadOnlyList<string> Hidden,
-    IReadOnlyList<string> NotFound, bool CouldFind, string? Outcome, string? Fallback, string Written, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
+    IReadOnlyList<string> NotFound, bool CouldFind, string? Outcome, string? Fallback, string Written, bool IsAboutRight, int CutGuides, bool HadServiceError, string FirstStep, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
 
 /// <param name="Failures">
 /// A call stopped by a spending limit, or too many errors from a service, by the name of the entrant, which then has no score.
@@ -290,6 +290,7 @@ public static class LookupRun
         report.Add("The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.");
         report.Add("Every way starts from today's earlier answers. Who sold the car is never sent, as in the chat today.");
         report.Add($"Never looked up in our guides: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind).Select(reply => reply.At).Distinct())}"))}");
+        report.Add($"What the first step said of those, for a danger: {string.Join("; ", entrants.Select(entrant => $"{entrant.Name}: {string.Join(", ", run.Replies.Where(reply => reply.Entrant == entrant.Name && !reply.CouldFind && MessageAt(conversations, reply.At).Danger).CountBy(reply => reply.FirstStep).Select(count => $"{count.Key} {count.Value}"))}"))}");
         var today = Score(conversations, run.Replies, entrants[0]);
         foreach (var entrant in entrants.Where(entrant => !run.Failures.ContainsKey(entrant.Name)))
         {
@@ -372,6 +373,7 @@ public static class LookupRun
             result?.Found?.About == about,
             result?.Found?.CutGuides ?? 0,
             stillFails,
+            route.Kind == RoutingChoiceKind.Specialist ? route.Decision!.SelectedAgent.Id : $"{route.Kind}",
             made.Count,
             pounds,
             made.Sum(call => call.Usage?.InputTokenCount ?? 0),
