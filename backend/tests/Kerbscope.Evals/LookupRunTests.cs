@@ -51,11 +51,11 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     {
         var run = await RunAsync(new StandIn(), repeats: LookupRun.Repeats);
 
-        var verdict = LookupRun.Judge(Set, run);
+        var verdict = LookupRun.Judge(Set, Entrants(), run);
         output.WriteLine(string.Join('\n', verdict.Report));
         Assert.Null(verdict.Failure);
-        Assert.Equal(63 * LookupRun.Ways.Count * LookupRun.Repeats, run.Replies.Count);
-        Assert.All((ChooseFactsWith[])[ChooseFactsWith.Agent, ChooseFactsWith.AllGuides], way =>
+        Assert.Equal(63 * Entrants().Count * LookupRun.Repeats, run.Replies.Count);
+        Assert.All(Entrants().Skip(1), way =>
         {
             var score = LookupRun.Score(Set, run.Replies, way);
             Assert.Equal((0, 0, 0, 0), (score.DangerLost, score.WarningsHidden, score.Wrong, score.Fallbacks));
@@ -74,7 +74,9 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
 
         Assert.Empty(run.Failures);
         Assert.All(run.Replies, reply => Assert.Empty(reply.Hidden));
-        Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, ChooseFactsWith.AllGuides), LookupRun.Score(Set, run.Replies, ChooseFactsWith.Steps)));
+        Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, Entrants()[2]), LookupRun.Score(Set, run.Replies, Entrants()[0])));
+        // The first paid run could not say why a way fell back.
+        Assert.All(run.Replies.Where(reply => reply.Entrant != "Steps" && reply.CouldFind), reply => Assert.Equal(reply.Outcome is null, reply.Fallback is not null));
     }
 
     /// <summary>The agent makes the most calls, so it meets the most faults. One fault may not cost it an answer.</summary>
@@ -92,19 +94,52 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task TheLookAtTheAgent_SaysWhyItFellBack_AndWhatItReplied()
+    {
+        using var ai = new Unusable();
+
+        var report = await PaidLookupEvals.WhyAsync(ai, ai, new LlmOptions());
+
+        Assert.Contains("not the JSON format asked for", report, StringComparison.Ordinal);
+        Assert.Contains("Last reply: sorry", report, StringComparison.Ordinal);
+    }
+
+    private sealed class Unusable : IChatClient
+    {
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            var sorts = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties").TryGetProperty("specialist", out _);
+            yield return new(ChatRole.Assistant, sorts ? $$"""{"follows":"none","specialist":"{{KerbscopeAgentCatalog.MotHistoryAnalystId}}"}""" : "sorry");
+            yield return new(ChatRole.Assistant, [new UsageContent(new() { InputTokenCount = 100, OutputTokenCount = 10 })]);
+        }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact]
     public async Task ItStopsAtItsLimit_AndThenHasNoScore()
     {
         var run = await RunAsync(new StandIn(), limitPounds: 0.005m);
 
         Assert.True(run.SpentPounds <= 0.005m);
-        Assert.Contains("NOT VALID", LookupRun.Judge(Set, run).Failure, StringComparison.Ordinal);
+        Assert.Contains("NOT VALID", LookupRun.Judge(Set, Entrants(), run).Failure, StringComparison.Ordinal);
     }
 
     /// <summary>Whoever reads the report may still change a way, so it may not say which words went wrong.</summary>
     [Fact]
     public async Task TheReport_HasNoQuestionInIt()
     {
-        var verdict = LookupRun.Judge(Set, await RunAsync(new StandIn { Says = "not JSON" }));
+        var verdict = LookupRun.Judge(Set, Entrants(), await RunAsync(new StandIn { Says = "not JSON" }));
         var report = string.Join('\n', verdict.Report);
 
         // A short one, such as "hi", is part of other words.
@@ -112,7 +147,10 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     }
 
     private static Task<LookupRunResult> RunAsync(StandIn ai, decimal limitPounds = 10m, int repeats = 1) =>
-        LookupRun.AskAsync(ai, ai, new LlmOptions(), Set, limitPounds, repeats);
+        LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), Set, limitPounds, repeats);
+
+    private static IReadOnlyList<LookupEntrant> Entrants(StandIn? ai = null) =>
+        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions()))];
 
     /// <summary>Finds the message by its words, and answers with its label. It can use the tools, as the agent does.</summary>
     private sealed partial class StandIn : IChatClient
@@ -194,7 +232,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             var all = string.Join('\n', sent.SelectMany(m => m.Contents).Select(content => content switch
             {
                 TextContent text => text.Text,
-                FunctionResultContent { Result: JsonElement result } => string.Join('\n', result.GetProperty("facts").EnumerateArray().Select(fact => fact.GetString())),
+                FunctionResultContent { Result: JsonElement result } => string.Join('\n', result.GetProperty("facts").EnumerateArray().Select(fact => $"{fact.GetProperty("id").GetString()}: {fact.GetProperty("text").GetString()}")),
                 _ => string.Empty
             }));
             string[] ids = [.. label.Must.Select(id => IdIn(all, id)).OfType<string>()];

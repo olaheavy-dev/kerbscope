@@ -40,6 +40,7 @@ internal sealed record ChosenFacts(IReadOnlyList<string> Ids, int About, Finding
             ["facts"] = new Dictionary<string, object>
             {
                 ["type"] = "array",
+                ["description"] = "Ids only, such as guide.1 or mot.latest. Never the text of a fact.",
                 ["items"] = new Dictionary<string, object> { ["type"] = "string" }
             },
             ["about"] = new Dictionary<string, object> { ["type"] = "integer" },
@@ -65,6 +66,12 @@ internal sealed record ChosenFacts(IReadOnlyList<string> Ids, int About, Finding
             foreach (var id in root.GetProperty("facts").EnumerateArray())
             {
                 var name = id.GetString() ?? string.Empty;
+                // The AI can copy the text after an id. The id still says which fact it means, and our code writes the text.
+                if (!isKnown(name) && name.Split(':', 2)[0].Trim() is var start && isKnown(start))
+                {
+                    name = start;
+                }
+
                 if (!ids.Contains(name, StringComparer.Ordinal))
                 {
                     ids.Add(name);
