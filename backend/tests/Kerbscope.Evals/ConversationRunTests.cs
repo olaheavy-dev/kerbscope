@@ -101,11 +101,11 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The same with rewriting on (#673), where the stand-in puts the linked question before the new one. It says what rewriting
-    /// can gain before anybody pays for a run, and not what a real AI would write.
+    /// The same with rewriting on (#673), where the stand-in puts the linked question before the new one. That is no good
+    /// sentence, so a real AI can do better, and it can do worse. It says if rewriting can gain anything, before anybody pays.
     /// </summary>
     [Fact]
-    public async Task APerfectAiThatRewrites_ShowsWhatRewritingCanGain()
+    public async Task AStandInThatRewrites_ShowsWhatRewritingCanGain()
     {
         using var ai = new StandInAi();
 
@@ -375,6 +375,7 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
 
         private int _at = -1;
         private string? _last;
+        private bool _asksForSearch;
 
         public int Calls { get; private set; }
 
@@ -402,6 +403,7 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
             Characters += characters;
             Instructions.Add(options.Instructions);
             var isSorting = text.Contains("<question>", StringComparison.Ordinal);
+            _asksForSearch = schema.Contains("\"search\"", StringComparison.Ordinal);
             // A second try has the same text.
             if (isSorting && text != _last)
             {
@@ -433,6 +435,11 @@ public sealed partial class ConversationRunTests(ITestOutputHelper output)
             var follows = Link?.Invoke(text) ?? LabelLink(text, chat, label);
             // No good sentence, but it has the subject, and nobody has chosen words that fit the guides.
             var before = Listed().Matches(text).FirstOrDefault(line => line.Groups[1].Value == follows)?.Groups[2].Value;
+            if (!_asksForSearch)
+            {
+                return JsonSerializer.Serialize(new { specialist, follows });
+            }
+
             return JsonSerializer.Serialize(new { specialist, follows, search = before is null ? label.Says : $"{before}. {label.Says}" });
         }
 

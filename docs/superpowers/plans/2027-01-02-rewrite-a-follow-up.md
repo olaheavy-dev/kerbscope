@@ -12,7 +12,8 @@ Step 7b of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). **Switc
 
 1. The first AI call already sorts the question and links it to an earlier one. With `AgentHarness__RewriteFollowUps=true`, the same call also returns `search`, one short sentence. So there is no extra call, but the reply is longer.
 2. Our code checks that sentence, and then searches the guides for it in place of the typed words.
-3. Nothing else uses it. It is never shown, saved or logged, and it never looks up a car or a fault code. The AI that chooses the facts still gets the person's own words.
+3. It only finds passages. A passage that it finds shows with **every** part, because only the person's own words may leave a part out. Otherwise, after "2 mm of tread and a lump", an AI that asks only about the tread would get an answer that sounds like an all clear.
+4. Nothing else uses it. It is never shown, saved or logged, and it never looks up a car or a fault code. The AI that chooses the facts still gets the person's own words.
 
 ## When the question is searched as typed
 
@@ -20,7 +21,8 @@ Step 7b of [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). **Switc
 - A topic button was pressed. The button skips the AI call, and a new call only for this costs money. This issue had to decide that.
 - It is a letter. A letter prints its sources.
 - The AI's text is empty, no text, or longer than 300 characters.
-- The person, or the linked question, says "no" or "not", and the AI's text does not. "No lump, just worn" must never become a search for a lump.
+- The person said "no" or "not" in any of the questions that the page sent, and the AI's text does not. "No lump, just worn" must not become a search for a lump. Our code reads those questions in full, and the AI gets only the first 200 characters of each.
+- The AI's text says "no" and the person never did.
 
 Number plates are taken out of the sentence again, because an AI could put one together from two turns.
 
@@ -28,27 +30,31 @@ Number plates are taken out of the sentence again, because an AI could put one t
 
 ## What it can gain, measured for free
 
-`APerfectAiThatRewrites_ShowsWhatRewritingCanGain` runs our 9 conversations with a stand-in that links every question right and puts the earlier question before the new one. It measures our code and not a real AI.
+`AStandInThatRewrites_ShowsWhatRewritingCanGain` runs our 9 conversations with a stand-in that follows our labels and puts the linked question before the new one. That is no good sentence, so a real AI can do better, and it can do worse.
 
 | 11 follow-ups that depend on the earlier question | The needed fact is shown |
 | --- | --- |
 | Today | 4 |
 | With rewriting | 8 |
 
-Three stay lost. Two need the fault code of the earlier question, and a code is never taken from the AI's text. One, "would you buy one", was not linked by our own code.
+Three stay lost. Two need the fault code of the earlier question, and a code is never taken from the AI's text. One, "would you buy one", was linked to "is it safe", which does not name its subject either.
 
 ## Tests
 
 | Criterion of #673 | Test |
 | --- | --- |
 | Off: the recordings are unchanged | `AiRecordingTests`, `SwitchedOff_TheAiIsNotAskedForIt_AndOneThatSendsItChangesNothing` |
-| A denial stays a denial | `ADenialStaysADenial` |
-| A plate goes out of the text again | `APlateInTheWrittenOutQuestion_IsTakenOutAgain` |
+| A denial stays a denial, also with a second subject in between | `ADenialStaysADenial`, `ADenialInAnyTurn_StaysADenial`, `ADenialIsSeen_HoweverItIsWritten` |
+| A danger that the AI leaves out still shows | `ADangerThatTheAiLeavesOut_StillShows` |
+| A plate goes out of the text again | `APlateInTheWrittenOutQuestion_IsTakenOutAgain`, `ThePlateOfTheOpenCar_IsTakenOutInAnyFormat` |
 | It fails or cannot choose | `WhenTheAiCannotChoose_ThePersonIsAsked`, `ATextThatIsNoSentence_IsNotUsed` |
 | A planted instruction | `AnInstructionInAnEarlierMessageCannotUseTheSearchTextToShowAnything` |
 | It helps in more than 4 of the 11, and puts no wrong fact above a safety answer | **Open.** `make evals-rewrites-paid`, beside `make evals-conversations-paid` on the same day. Each stops at 10p and needs the owner's yes |
 
 ## Limits
 
-- The check for "no" looks at words. An AI that keeps a "no" but moves it to another thing passes it. The paid run has to show how often.
+- The check for "no" looks at words. An AI that keeps a "no" but moves it to another thing passes it.
+- The same check also refuses good texts, for example after "no, a dealer sold it". The question is then searched as typed, as today. The paid run prints each text and counts those that were not used.
+- When the AI fails or cannot choose, the person is asked what the question is about, as today (#123). #673 says "searched as typed" there, but without a specialist nothing is searched.
+- With the search by meaning on (#671), the text goes to OpenAI in place of the typed words, without plates. So it can carry words of an earlier question there. The Privacy words for OpenAI have to say that.
 - A longer reply takes more time, and the choice has a limit of 4 seconds. The paid run measures that too.

@@ -80,8 +80,9 @@ public sealed record AgentRunRequest(
     internal EarlierQuestion? Follows { get; init; }
 
     /// <summary>
-    /// This question written out again with the subject of <see cref="Follows"/>, by an AI (#673). Only our guides are searched
-    /// for it. Nobody sees it, and it never looks up a car or a fault code. Null means: search for the question as typed.
+    /// This question written out again with the subject of <see cref="Follows"/>, by an AI (#673). It only finds
+    /// passages of our guides. Nobody sees it, it does not choose which parts of a passage show, and it never looks up a car or a
+    /// fault code. Null means: search for the question as typed.
     /// </summary>
     internal string? SearchText { get; init; }
 }

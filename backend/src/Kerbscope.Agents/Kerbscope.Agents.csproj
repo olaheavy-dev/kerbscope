@@ -15,6 +15,7 @@
   <ItemGroup>
     <!-- The embedding trial checks its texts for number plates with PromptPrivacy. -->
     <InternalsVisibleTo Include="Kerbscope.Evals" />
+    <InternalsVisibleTo Include="Kerbscope.UnitTests" />
   </ItemGroup>
 
   <PropertyGroup>

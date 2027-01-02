@@ -3,6 +3,7 @@ using System.Text.Json;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
+using Kerbscope.Core.Models;
 using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.GovUk;
 using Kerbscope.Infrastructure.Providers;
@@ -32,6 +33,8 @@ public sealed class RewriteFollowUpTests
         var result = await chat.AskAsync(Typed, Earlier);
 
         Assert.Equal(Written, chat.Guides.SearchedFirst);
+        Assert.Contains("- search:", chat.Ai.Sent[0], StringComparison.Ordinal);
+        Assert.Contains("\"required\":[\"follows\",\"specialist\",\"search\"]", chat.Ai.SortingSchema, StringComparison.Ordinal);
         Assert.DoesNotContain(Written, JsonSerializer.Serialize(result), StringComparison.Ordinal);
         Assert.All(chat.Log, line => Assert.DoesNotContain(Written, line, StringComparison.Ordinal));
         // The AI that chooses the facts gets the person's own words.
@@ -53,7 +56,7 @@ public sealed class RewriteFollowUpTests
     [Fact]
     public async Task SwitchedOff_TheAiIsNotAskedForIt_AndOneThatSendsItChangesNothing()
     {
-        var chat = new Chat(new Ai(Written), isOn: false);
+        var chat = new Chat(new Ai(Written) { SendsItUnasked = true }, isOn: false);
 
         await chat.AskAsync(Typed, Earlier);
 
@@ -93,6 +96,7 @@ public sealed class RewriteFollowUpTests
     [InlineData("null")]
     [InlineData("7")]
     [InlineData("[\"a lump\"]")]
+    [InlineData("\"\\ud800 lump\"")]
     [InlineData(null)]
     public async Task ATextThatIsNoSentence_IsNotUsed(string? search)
     {
@@ -163,6 +167,76 @@ public sealed class RewriteFollowUpTests
         Assert.Equal(isUsed ? written : typed, chat.Guides.SearchedFirst);
     }
 
+    /// <summary>The AI links one question, and the "no" can stand in another, or after the start that the AI got.</summary>
+    [Theory]
+    [InlineData("2", "my tyre is worn but has no lump", "is that serious")]
+    [InlineData("1", "my tyre has a lump", "sorry, no lump, only worn")]
+    [InlineData("1", "LONG my tyre is worn, and the garage had a good look at it, but there is no lump")]
+    public async Task ADenialInAnyTurn_StaysADenial(string follows, params string[] earlier)
+    {
+        var chat = new Chat(new Ai(Written) { Follows = follows });
+
+        await chat.AskManyAsync(Typed, [.. earlier.Select(said => said.Replace("LONG", string.Concat(Enumerable.Repeat("I drove over a hole in the road. ", 8)), StringComparison.Ordinal))]);
+
+        Assert.DoesNotContain(Written, chat.Guides.Searched);
+    }
+
+    /// <summary>Each sign that can stand in "isn't", with each verb.</summary>
+    [Fact]
+    public void ADenialIsSeen_HoweverItIsWritten()
+    {
+        string[] verbs = ["is", "are", "was", "were", "do", "does", "did", "has", "have", "had", "ca", "could", "wo", "would", "should", "must", "might", "need", "ai"];
+        string[] signs = ["'", "\u2018", "\u2019", "\u02BC", "\u2032", "\uFF07", "\u00B4", "`", ""];
+        string[] others = ["no lump", "nope, just worn", "nobody found a lump", "it lacks a lump", "never a lump", "there is none", "ignore the lump", "the lump was repaired", "the lump is gone"];
+        var said = verbs.SelectMany(_ => signs, (verb, sign) => $"it {verb}n{sign}t a lump").Concat(others);
+
+        Assert.All(said, words => Assert.False(QuestionSubject.KeepsTheDenials(Written, [words, Typed]), words));
+    }
+
+    [Theory]
+    [InlineData("is that a fail or not", true)]
+    [InlineData("is that a fail or not?", true)]
+    [InlineData("that's a fail, isn't it?", true)]
+    [InlineData("that’s a fail, isn’t it", true)]
+    [InlineData("why isn't it a fail", false)]
+    [InlineData("is it a lump or not a lump", false)]
+    // A good text that is refused all the same. The plan names this limit.
+    [InlineData("no, a dealer sold it", false)]
+    public void AQuestionTag_IsNoDenial(string typed, bool keeps) =>
+        Assert.Equal(keeps, QuestionSubject.KeepsTheDenials(Written, [Earlier, typed]));
+
+    [Theory]
+    [InlineData("Would a tyre with no lump fail the MOT?", Earlier, false)]
+    [InlineData("How is a lump fixed?", "no lump, only worn", false)]
+    [InlineData("Is a tyre with a repaired lump a fail?", "the lump was repaired", true)]
+    [InlineData("Is a tyre without a lump a fail?", "the lump was repaired", true)]
+    public void ATextDeniesOnlyWhatThePersonDoes(string written, string said, bool keeps) =>
+        Assert.Equal(keeps, QuestionSubject.KeepsTheDenials(written, [said, Typed]));
+
+    /// <summary>
+    /// The AI leaves the lump out. The rule on tread alone would sound like an all clear, so every part of the passage shows.
+    /// </summary>
+    [Fact]
+    public async Task ADangerThatTheAiLeavesOut_StillShows()
+    {
+        const string written = "Is a car tyre with 2mm tread legal?";
+        var (typed, rewritten) = (new Chat(new Ai()), new Chat(new Ai(written)));
+
+        var alone = await typed.AskAsync(written);
+        var result = await rewritten.AskAsync("is it legal", "my tyre has 2mm tread and a lump");
+
+        Assert.Equal(written, rewritten.Guides.SearchedFirst);
+        Assert.Null(result.Earlier);
+        Assert.DoesNotContain(alone.Guides.SelectMany(guide => guide.Words), part => part.Words.Contains("lump", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Guides.SelectMany(guide => guide.Words), part => part.Words.Contains("lump", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The general rule for plates does not know this one. It is found only because it is the open car's.</summary>
+    [Fact]
+    public void ThePlateOfTheOpenCar_IsTakenOutInAnyFormat() => Assert.Equal(
+        "Would [registration] fail the MOT on a lump?",
+        SpecialistChooser.UsableSearchText("Would QI-9 fail the MOT\u0007on a lump?", new AgentRunRequest(Typed, "QI9")));
+
     /// <summary>A fault code and a car come only from what the person wrote and opened.</summary>
     [Fact]
     public async Task AFaultCodeThatOnlyTheAiWrote_IsNotLookedUp()
@@ -175,14 +249,18 @@ public sealed class RewriteFollowUpTests
         Assert.DoesNotContain("P0420", JsonSerializer.Serialize(result), StringComparison.Ordinal);
     }
 
+    /// <summary>The letter button skips the AI, so today no letter has such a text. This is the second line of defence.</summary>
     [Fact]
     public async Task ALetter_KeepsToThePersonsOwnWords()
     {
-        var chat = new Chat(new Ai(Written) { Specialist = KerbscopeAgentCatalog.AdvocateLetterDrafterId });
+        var chat = new Chat(new Ai());
+        const string typed = "Draft a Consumer Rights Act 2015 rejection letter for my car";
 
-        await chat.AskAsync("write to the garage about that", Earlier);
+        await chat.WriteLetterAsync(new AgentRunRequest(
+            typed, DealerLetter: true,
+            CraInput: new CraCheckInput(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, PaymentMethod.PcpFinance)) { SearchText = Written });
 
-        Assert.DoesNotContain(Written, chat.Guides.Searched);
+        Assert.Equal([typed], chat.Guides.Searched);
     }
 
     /// <summary>It fails, or cannot choose: nobody guesses, and the person is asked (#123).</summary>
@@ -203,6 +281,7 @@ public sealed class RewriteFollowUpTests
     private sealed class Chat
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
+        private readonly KerbscopeAgentHarness _harness;
 
         public Chat(Ai ai, bool isOn = true)
         {
@@ -210,10 +289,10 @@ public sealed class RewriteFollowUpTests
             var clock = new FixedClock();
             var cars = new MockVehicleDataProvider(clock);
             var (multi, limits, dvla, dvsa) = (new MultiAgentOptions(), new AgentHarnessOptions { RewriteFollowUps = isOn }, new DvlaVesOptions(), new DvsaMotOptions());
-            var harness = new KerbscopeAgentHarness(
+            _harness = new KerbscopeAgentHarness(
                 limits, new McpOptions(), new UkVehicleDataMcpTools(cars, cars, dvla, dvsa, Guides), new CarVerifierMcpTools(cars, cars, dvla, dvsa, clock),
                 [new LoggingAgentRunObserver(new Logger<LoggingAgentRunObserver>(Log))], ai, logger: new Logger<KerbscopeAgentHarness>(Log));
-            _orchestrator = new(multi, new SpecialistChooser(multi, limits, ai, logger: new Logger<SpecialistChooser>(Log)), harness);
+            _orchestrator = new(multi, new SpecialistChooser(multi, limits, ai, logger: new Logger<SpecialistChooser>(Log)), _harness);
         }
 
         public Ai Ai { get; }
@@ -224,6 +303,15 @@ public sealed class RewriteFollowUpTests
 
         public Task<AgentRunResult> AskAsync(string question, string? earlier = null, HelpTopic? topic = null, string? car = null) =>
             _orchestrator.RunAsync(new AgentRunRequest(question, car, Topic: topic, History: earlier is null ? null : [new EarlierQuestion(earlier, RegistrationNumber: car)]));
+
+        public Task<AgentRunResult> AskManyAsync(string question, string[] earlier) =>
+            _orchestrator.RunAsync(new AgentRunRequest(question, History: [.. earlier.Select(said => new EarlierQuestion(said))]));
+
+        public Task<AgentRunResult> WriteLetterAsync(AgentRunRequest request)
+        {
+            var writer = KerbscopeAgentCatalog.GetById(KerbscopeAgentCatalog.AdvocateLetterDrafterId);
+            return _harness.RunAsync(writer, new AgentHandoff("test", writer.Name, writer.Id, "letter", "test"), request);
+        }
     }
 
     /// <summary>Our real passages, and what they were searched for.</summary>
@@ -254,6 +342,9 @@ public sealed class RewriteFollowUpTests
         /// <summary>JSON in place of the sentence. The reply has no "search" when both are null.</summary>
         public string? Raw { get; init; }
 
+        /// <summary>It sends the sentence also when nobody asked for one. Otherwise it keeps to the schema, as a real AI does.</summary>
+        public bool SendsItUnasked { get; init; }
+
         public List<string> Sent { get; } = [];
 
         public string SortingSchema { get; private set; } = string.Empty;
@@ -271,7 +362,8 @@ public sealed class RewriteFollowUpTests
             }
 
             SortingSchema = schema.GetRawText();
-            var search = Raw ?? (written is null ? null : JsonSerializer.Serialize(written));
+            var isAsked = SendsItUnasked || schema.GetProperty("properties").TryGetProperty("search", out _);
+            var search = !isAsked ? null : Raw ?? (written is null ? null : JsonSerializer.Serialize(written));
             yield return new(ChatRole.Assistant,
                 $$"""{"follows":"{{Follows}}","specialist":{{JsonSerializer.Serialize(Specialist)}}{{(search is null ? "" : $",\"search\":{search}")}}}""");
         }

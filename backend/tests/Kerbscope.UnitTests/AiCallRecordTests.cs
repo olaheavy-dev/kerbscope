@@ -386,6 +386,14 @@ public sealed class AiCallRecordTests : IDisposable
         Assert.Equal((1, "08C0AD6D09C44E95"), (AiStep.ChooseSpecialist.InstructionsVersion, Hash(ai.Instructions)));
         Assert.Equal((1, "AD3B9E0F2BAAC29E"), (AiStep.ChooseFacts.InstructionsVersion, Hash(facts)));
         Assert.Same(AiStep.ChooseSpecialist, ai.Step);
+
+        // With rewriting on, a follow-up has longer instructions and a name of its own.
+        var rewriting = new ListeningAi();
+        await new SpecialistChooser(new(), new() { RewriteFollowUps = true }, rewriting, new LlmOptions { ApiKey = "test" })
+            .ChooseAsync(new AgentRunRequest("Is it safe?", History: [new EarlierQuestion("A lump in my tyre")]), person.Token);
+        Assert.Equal((1, "A57FCEC3492D38AE"), (AiStep.ChooseSpecialistAndRewrite.InstructionsVersion, Hash(rewriting.Instructions)));
+        Assert.Same(AiStep.ChooseSpecialistAndRewrite, rewriting.Step);
+
         // The person's own token, and not the one with our time limit.
         Assert.Equal(person.Token, ai.Person);
     }

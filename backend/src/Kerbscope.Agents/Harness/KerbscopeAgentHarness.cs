@@ -555,7 +555,8 @@ public sealed partial class KerbscopeAgentHarness(
         if (earlierFact is null && dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message))
         {
             // A letter prints its sources, so it keeps to the person's own words.
-            await SearchGuidesAsync(isLetter ? request.Message : request.SearchText ?? request.Message);
+            var written = isLetter ? null : request.SearchText;
+            await SearchGuidesAsync(written ?? request.Message, everyPart: written is not null);
             // Under an answer of its own, a closed row changes nothing. Buyer rights law needs to know the seller first.
             if (mayShowEarlier && !namesNothing && QuestionSubject.PointsBack(request.Message)
                 && !matchedBuyerRights && facts.Count + retrievedPassages.Count > 0)
@@ -663,7 +664,7 @@ public sealed partial class KerbscopeAgentHarness(
             ? "No matching source found for this question."
             : $"Sources found: {hits.Count}. {string.Join(", ", hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}.";
 
-        async Task SearchGuidesAsync(string words)
+        async Task SearchGuidesAsync(string words, bool everyPart)
         {
             if (!CanInvokeTool("search_uk_knowledge", out _))
             {
@@ -677,7 +678,7 @@ public sealed partial class KerbscopeAgentHarness(
                     topK: letterNamesTheCardProvider ? 3 : 2,
                     ct)
                 : await dataTools.SearchForAPersonAsync(
-                    words, PromptPrivacy.RedactRegistration(words, request.RegistrationNumber), topK: 2, ct);
+                    words, PromptPrivacy.RedactRegistration(words, request.RegistrationNumber), topK: 2, ct, everyPart);
             var found = kbResult.Hits.Count;
             matchedBuyerRights = kbResult.Hits.Any(h => SellerCheck.IsBuyerRightsSource(h.SectionRef));
             if (agent.Id is KerbscopeAgentCatalog.MotHistoryAnalystId or KerbscopeAgentCatalog.MechanicQuoteAuditorId)

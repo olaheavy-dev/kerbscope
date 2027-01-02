@@ -131,7 +131,7 @@ public sealed class SpecialistChooser(
         additionalProperties = false
     });
 
-    /// <summary>The same with the search text, which comes last, so it cannot change the two choices before it.</summary>
+    /// <summary>The same with the search text. It comes last, so the two choices are made before it is written.</summary>
     private static readonly JsonElement RewriteSchema = JsonSerializer.SerializeToElement(new
     {
         type = "object",
@@ -243,7 +243,7 @@ public sealed class SpecialistChooser(
             AdditionalProperties = new()
             {
                 [AnthropicChatClient.EffortProperty] = "low",
-                [AiStep.Property] = AiStep.ChooseSpecialist,
+                [AiStep.Property] = rewrites ? AiStep.ChooseSpecialistAndRewrite : AiStep.ChooseSpecialist,
                 [AiStep.PersonTokenProperty] = ct
             }
         };
@@ -261,7 +261,7 @@ public sealed class SpecialistChooser(
             {
                 var linked = isFollowUp ? LinkedIn(json.RootElement, earlier) : null;
                 return (id, linked is null ? null : EarlierQuestions.StartOf(linked, earlier),
-                    rewrites && linked is not null ? SearchTextIn(json.RootElement, request, linked) : null);
+                    rewrites && linked is not null ? SearchTextIn(json.RootElement, request) : null);
             }
 
             logger?.LogWarning("The AI chose an unknown specialist; asking the person.");
@@ -288,19 +288,38 @@ public sealed class SpecialistChooser(
             ? earlier[number - 1]
             : null;
 
-    /// <summary>
-    /// The question as the AI wrote it out again, or null to search for it as typed. The AI can put a plate together from two
-    /// turns, so plates are taken out again. It can also lose a "no", and then the search would find what the person denies.
-    /// </summary>
-    private static string? SearchTextIn(JsonElement reply, AgentRunRequest request, EarlierQuestion linked)
+    private string? SearchTextIn(JsonElement reply, AgentRunRequest request)
     {
-        if (!reply.TryGetProperty("search", out var search) || search.ValueKind != JsonValueKind.String)
+        string? written = null;
+        try
         {
-            return null;
+            written = reply.TryGetProperty("search", out var search) && search.ValueKind == JsonValueKind.String ? search.GetString() : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // Half a character, such as "\ud800". The choice of the specialist is good all the same.
         }
 
-        var text = PromptPrivacy.RedactRegistration(RecordText.Clean(search.GetString() ?? string.Empty), request.RegistrationNumber).Trim();
-        var losesADenial = (QuestionSubject.Denies(request.Message) || QuestionSubject.Denies(linked.Question)) && !QuestionSubject.Denies(text);
-        return text.Length is 0 or > MostSearchCharacters || losesADenial ? null : text;
+        var text = UsableSearchText(written, request);
+        if (text is null)
+        {
+            logger?.LogInformation("The question is searched as typed: the text that the AI wrote for the search cannot be used.");
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    /// The question as the AI wrote it out again, or null to search for it as typed. The AI can put a plate together from two
+    /// turns, so plates are taken out again. It can also lose a "no" from any turn, and then the search would find what the
+    /// person denies. So this reads every earlier question in full, and not only the start that the AI got.
+    /// </summary>
+    internal static string? UsableSearchText(string? written, AgentRunRequest request)
+    {
+        var text = PromptPrivacy.RedactRegistration(RecordText.Clean(written ?? string.Empty), request.RegistrationNumber).Trim();
+        return text.Length is 0 or > MostSearchCharacters
+            || !QuestionSubject.KeepsTheDenials(text, (request.History ?? []).Select(earlier => earlier.Question).Append(request.Message))
+                ? null
+                : text;
     }
 }

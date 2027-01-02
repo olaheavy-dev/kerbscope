@@ -205,11 +205,21 @@ public sealed class UkVehicleDataMcpTools(
     /// For a person's own question in our chat, and for nothing else, because it can pay for each question (#671). With the
     /// new search switched off, it is today's search.
     /// </summary>
+    /// <param name="everyPart">When an AI wrote the question (#673). Only the person's own words may leave a part of a passage out.</param>
     public async Task<KnowledgeSearchToolResult> SearchForAPersonAsync(
-        string question, string withoutPlate, int topK, CancellationToken ct) =>
-        guideSearch is null || string.IsNullOrWhiteSpace(question)
+        string question, string withoutPlate, int topK, CancellationToken ct, bool everyPart = false)
+    {
+        var found = guideSearch is null || string.IsNullOrWhiteSpace(question)
             ? await SearchUkKnowledgeAsync(question, topK, ct)
             : Result(question, await guideSearch.SearchAsync(question.Trim(), withoutPlate.Trim(), topK, ct));
+        return everyPart ? found with { Hits = [.. found.Hits.Select(WithEveryPart)] } : found;
+    }
+
+    /// <summary>"Is it legal?" after "2 mm of tread and a lump": words about the tread alone would sound like an all clear.</summary>
+    private KnowledgeHitDto WithEveryPart(KnowledgeHitDto hit) => hit with
+    {
+        ShortWords = PassageWords.For(string.Empty, hit.Parts ?? [], JevVerifiers.GetUkToday(timeProvider))
+    };
 
     private KnowledgeSearchToolResult Result(string query, IReadOnlyList<RagSearchHit> results)
     {

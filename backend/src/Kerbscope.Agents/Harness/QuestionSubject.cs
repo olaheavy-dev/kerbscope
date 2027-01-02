@@ -128,14 +128,52 @@ internal static partial class QuestionSubject
     private static readonly HashSet<string> Denials = new(
         ["ignore", "no", "not", "without", "isnt", "dont", "doesnt", "didnt", "cant", "wont", "never", "fixed", "repaired", "replaced"], StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>"No lump, just worn" and "I did not buy it online". A text that leaves the "no" out says the opposite.</summary>
-    public static bool Denies(string? question) => Words(question).Any(word => NotWords.Contains(word) || NotEnding().IsMatch(word));
+    /// <summary>
+    /// Whether a text written out again says "no" where the person did (#673): "no lump, just worn" is no search for a lump.
+    /// It looks at words only, so it also refuses good texts, such as one after "no, a dealer sold it". Then the question is
+    /// searched as typed. It cannot tell which thing a "no" belongs to.
+    /// </summary>
+    public static bool KeepsTheDenials(string written, IEnumerable<string> said)
+    {
+        var persons = said.Select(DenialIn).DefaultIfEmpty(Denial.None).Max();
+        var texts = DenialIn(written);
+        return texts >= persons && !(texts == Denial.Says && persons == Denial.None);
+    }
+
+    private enum Denial
+    {
+        None,
+        /// <summary>"The lump was repaired" can mean that there is none now.</summary>
+        CanMean,
+        Says
+    }
+
+    private static Denial DenialIn(string question)
+    {
+        var text = NoDenial().Replace(Apostrophe().Replace(question, "'"), " ");
+        string[] words = [.. Words(text)];
+        return words.Any(word => NotWords.Contains(word) || NotEnding().IsMatch(word)) ? Denial.Says
+            : words.Any(DoneWords.Contains) ? Denial.CanMean
+            : Denial.None;
+    }
 
     private static readonly HashSet<string> NotWords = new(
-        ["no", "not", "without", "never", "none", "nothing", "neither", "nor", "cannot"], StringComparer.OrdinalIgnoreCase);
+        ["no", "nope", "not", "without", "never", "none", "nobody", "nothing", "neither", "nor", "cannot", "lack", "lacks", "lacking"],
+        StringComparer.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"^(?:is|are|was|were|do|does|did|has|have|had|ca|could|wo|would|should|must|need|ai)nt$", RegexOptions.IgnoreCase)]
+    private static readonly HashSet<string> DoneWords = new(
+        ["ignore", "ignoring", "gone", "fixed", "repaired", "replaced"], StringComparer.OrdinalIgnoreCase);
+
+    [GeneratedRegex(@"^(?:is|are|was|were|do|does|did|has|have|had|ca|could|wo|would|should|must|might|need|ai)nt$", RegexOptions.IgnoreCase)]
     private static partial Regex NotEnding();
+
+    /// <summary>Every sign that a keyboard or another app writes in "isn't".</summary>
+    [GeneratedRegex("[\u2018\u2019\u02BC\u2032\uFF07\u00B4`]")]
+    private static partial Regex Apostrophe();
+
+    /// <summary>"Is that a fail or not?" and "that's a fail, isn't it?" deny nothing.</summary>
+    [GeneratedRegex(@"\bor not\s*(?=[?.!,]|$)|,\s*[a-z]+n't (?:it|that|they|this|there|he|she|you|i)\s*(?=[?.!]|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex NoDenial();
 
     /// <summary>"Is it a fail?" names no other part.</summary>
     private static readonly HashSet<string> KnownWords = [.. OpenWords.Except(Denials), "fail", "failed", "failing", "fails", "failure"];
