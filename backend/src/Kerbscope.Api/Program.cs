@@ -294,6 +294,10 @@ if (llmOptions.IsAnthropicConfigured)
 
     builder.AddFactFinder(harnessOptions, searchesByMeaning, Metered);
 }
+else if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
+{
+    throw new InvalidOperationException("AgentHarness__ChooseWith is FoundGuides. Set Llm__ApiKey, because the first step needs it, or go back to Steps.");
+}
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbscopeAgentHarness>();
 builder.Services.AddScoped<IKerbscopeAgentHarness>(sp => sp.GetRequiredService<KerbscopeAgentHarness>());

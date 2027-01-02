@@ -1,7 +1,7 @@
 # 0011. Build the full RAG system on Microsoft Agent Framework workflows, with OpenAI embeddings
 
 Date: 2027-01-01
-Status: Accepted
+Status: Accepted. The Judge and the Rewrite in point 1 are superseded by [0014](0014-luna-chooses-our-facts.md)
 Supersedes: [0010](0010-microsoft-agent-framework.md)
 
 ## Context

@@ -48,6 +48,11 @@ public sealed class OpenAiChatClient(string apiKey, string model, HttpClient htt
                     break;
                 }
             }
+            catch (ClientResultException error) when (error is { Status: 0, InnerException: HttpRequestException lost })
+            {
+                // Nobody was reached, so nothing is to pay. The counter reads this kind, or an outage would use up the day's limit.
+                throw new HttpRequestException(lost.HttpRequestError, "OpenAI could not be reached.");
+            }
             catch (ClientResultException error)
             {
                 throw new HttpRequestException("OpenAI answered with an error.", null, error.Status == 0 ? null : (System.Net.HttpStatusCode)error.Status);

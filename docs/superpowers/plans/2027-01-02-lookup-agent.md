@@ -6,7 +6,7 @@
 
 **Spec:** [#674](https://github.com/olaheavy-dev/kerbscope/issues/674) and [#653](https://github.com/olaheavy-dev/kerbscope/issues/653). It replaces the first plan for #674, a Judge between our steps, which was never built.
 
-**Switched off:** `AgentHarness__ChooseWith=Steps`. The other value is `FoundGuides`. `Agent` and `AllGuides` were removed after the trial (decision [0014](../../decisions/0014-luna-chooses-our-facts.md)), so the tasks below that build them are history. With `Steps`, nothing changes for people.
+**Switched off:** `AgentHarness__ChooseWith=Steps`. The other value is `FoundGuides`. `Agent` and `AllGuides` were removed after the trial (decision [0014](../../decisions/0014-luna-chooses-our-facts.md)), so the tasks below that build them are history. The `Anthropic` package went with them. With `Steps`, nothing changes for people.
 
 ## Why
 

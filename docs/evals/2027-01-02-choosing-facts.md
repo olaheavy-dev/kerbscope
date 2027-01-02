@@ -155,5 +155,5 @@ Only GPT-6 Luna, beside today's path, on 2 January 2027: 539 calls, no error of 
 Each in its own change, and all of it switched off for visitors until the last one is done:
 
 1. Done: the app has OpenAI's client and this way, and the agent and the call that reads every guide are gone (decision [0014](../decisions/0014-luna-chooses-our-facts.md)).
-2. The first step lets the last kind of message reach the search.
-3. New questions check the mark for a danger (#675), and the owner approves the Privacy words.
+2. Done: when the first step is unsure, or takes a question for a letter, our guides are searched first. Nobody read message 11.6, so only a new run shows if this helps it.
+3. New questions check the mark for a danger (#675): `make evals-danger-paid`. The owner has approved the Privacy words.

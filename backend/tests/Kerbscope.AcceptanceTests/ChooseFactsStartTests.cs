@@ -90,6 +90,15 @@ public sealed class ChooseFactsStartTests
     }
 
     [Fact]
+    public void WithoutAKeyForTheFirstStep_TheStartStops_AndSaysWhatToDo()
+    {
+        using var factory = With("FoundGuides").WithWebHostBuilder(builder => builder.UseSetting("Llm:ApiKey", ""));
+
+        var error = Assert.Throws<InvalidOperationException>(() => factory.Services);
+        Assert.Contains("Llm__ApiKey", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AMisspeltWay_StopsTheStart()
     {
         using var factory = With("Agents");

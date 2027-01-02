@@ -24,10 +24,11 @@ Only the last one met every mark, in a run with OpenAI's GPT-6 Luna alone: 75 of
 2. **The search by meaning ([0013](0013-search-by-meaning.md)) finds up to six guides.** All the searches of a question share one call to OpenAI and one command to the database.
 3. **One AI call chooses among them, the facts of the open car and the fault codes.** It returns ids only. Our code checks each id and writes every word.
 4. **Both calls go to GPT-6 Luna at low effort,** through the daily limit, with no hidden retry and with `store` off. Another model needs a run of the same test first.
-5. **Today's path answers when any of this fails.** It is also what people get while `AgentHarness__ChooseWith` is `Steps`, which is the default.
-6. The agent with tools and the call that reads every guide are removed.
+5. **A failure never leaves a person without an answer.** When the AI writes no searches, the person's own words are searched. When the search by meaning fails, today's search for words finds the guides, which was not measured. When the AI cannot choose, today's path answers. Today's path is also what people get while `AgentHarness__ChooseWith` is `Steps`, which is the default.
+6. **When the first step is unsure who should answer, our guides are searched before the person is asked for a topic.** A question that it takes for a letter gets its guide too, and the same letter as before.
+7. The agent with tools and the call that reads every guide are removed.
 
-The owner chose this on 2 January 2027: "Please use embeddings and improve the query or thinking effort or something", and "Send all packages does not make any sense".
+The owner chose this on 2 January 2027: "Please use embeddings and improve the query or thinking effort or something", and "Send all packages does not make any sense". Told that the next step puts Luna in the app, switched off, and deletes the agent and the way that sends everything, the owner said: "Can we not do the three steps now".
 
 ## Consequences
 
