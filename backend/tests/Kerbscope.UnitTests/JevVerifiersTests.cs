@@ -43,6 +43,27 @@ public sealed class JevVerifiersTests
         Assert.Equal(expected, JevVerifiers.VerifyMileageAndUlez([first, second], "PETROL", "EURO 6").AverageAnnualMiles);
     }
 
+    /// <summary>Only a lower reading is a fall. A missing one is left out, and a recorded zero is not (#609).</summary>
+    [Theory]
+    [InlineData(new[] { 50_000, 49_999 }, true)]
+    [InlineData(new[] { 50_000, 50_000 }, false)]
+    [InlineData(new[] { 50_000, 90_000 }, false)]
+    [InlineData(new[] { 50_000, 50_000, 90_000 }, false)]
+    [InlineData(new[] { 50_000, 0 }, true)]
+    [InlineData(new[] { 50_000, -1, 50_001 }, false)]
+    public void AFallInMileage_IsALowerReading(int[] miles, bool falls)
+    {
+        var tests = miles.Select((reading, year) => new MotTestRecord(
+            $"{year}", new DateOnly(2024 + year, 3, 14), "PASSED", Math.Max(0, reading), [], OdometerAvailable: reading >= 0)).ToArray();
+
+        var report = JevVerifiers.VerifyMileageAndUlez(tests, "PETROL", "EURO 6");
+
+        Assert.Equal(falls, report.ClockingDetected);
+        Assert.Equal(
+            falls ? [$"The mileage went down from 50,000 on 2024-03-14 to {miles[^1]:N0} on 2025-03-14."] : Array.Empty<string>(),
+            report.ClockingFlags);
+    }
+
     [Fact]
     public async Task ClockedEuro5DieselIsFlaggedForBothClockingAndUlez()
     {
@@ -251,8 +272,12 @@ public sealed class JevVerifiersTests
 
     [Theory]
     [InlineData("PETROL", "EURO 6", UlezStatus.Compliant)]
+    // The lowest standard that meets TfL's rule is Euro 4 for petrol and Euro 6 for diesel (#612).
     [InlineData("PETROL", "EURO 3", UlezStatus.NotCompliant)]
+    [InlineData("PETROL", "EURO 4", UlezStatus.Compliant)]
+    [InlineData("PETROL", "EURO 5", UlezStatus.Compliant)]
     [InlineData("DIESEL", "EURO 5", UlezStatus.NotCompliant)]
+    [InlineData("DIESEL", "EURO 6", UlezStatus.Compliant)]
     [InlineData("ELECTRICITY", "Unknown", UlezStatus.Compliant)]
     [InlineData("PETROL", "Unknown", UlezStatus.Unknown)]
     [InlineData("DIESEL", "", UlezStatus.Unknown)]
@@ -584,6 +609,9 @@ public sealed class JevVerifiersTests
     [InlineData("No details held by DVLA", "2027-03-13", null, null, null)]
     // They disagree, so it is not known.
     [InlineData("Not valid", null, "PASSED", "2027-03-13", null)]
+    // The last day still counts (#611).
+    [InlineData("Valid", "2026-12-30", null, null, "2026-12-30")]
+    [InlineData("Valid", null, "PASSED", "2026-12-30", "2026-12-30")]
     // It has run out.
     [InlineData("Valid", "2026-12-29", null, null, null)]
     [InlineData("Valid", null, "PASSED", "2026-12-29", null)]
