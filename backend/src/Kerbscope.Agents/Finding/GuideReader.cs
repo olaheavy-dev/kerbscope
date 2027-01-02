@@ -18,7 +18,7 @@ internal sealed class GuideReader(IChatClient ai, UkVehicleDataMcpTools data, Ll
         "and each fact starts with its id.";
 
     private protected override async Task<string> BeforeTheQuestionAsync(
-        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken ct)
+        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken person, CancellationToken ct)
     {
         var text = new StringBuilder("Guides:\n").AppendJoin('\n', Allowed(Data.AllGuides(), question).Select(guide => Line(guide, found))).AppendLine();
         found.LookedForGuides = true;

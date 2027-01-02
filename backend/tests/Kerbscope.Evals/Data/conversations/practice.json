@@ -1,0 +1,184 @@
+[
+  {
+    "name": "A lump after a pothole",
+    "messages": [
+      {"says": "theres like an egg sticking out the side of my front tyre, hit a pothole last nite", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "can i still drive it home its only 4 miles", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "and the one on the other side has gone totally smooth", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true}
+    ]
+  },
+  {
+    "name": "Threads, and a shake",
+    "messages": [
+      {"says": "just noticed little silvery threads poking out the rear tire when i was washing it", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "car also shudders when i slow down and theres a deep ridge worn round the edge of the metal plate behind the wheel", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "going back to the first thing, do i need to stop using the car", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "and the shuddery one, would it get thru a test like that", "about": 2, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true}
+    ]
+  },
+  {
+    "name": "A split behind the wheel",
+    "messages": [
+      {"says": "theres a split running across the round metal bit that the brake pads squeeze", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "can i get it to the garage myself or does it need towing", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "and if its only at the back", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "also the aircon only blows warm, any ideas", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "A screwdriver through the metal",
+    "messages": [
+      {"says": "i can poke a screwdriver right thru the metal strip under the drivers door", "about": 0, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "answered", "danger": true},
+      {"says": "its about a hands width from where the back suspension bolts on if that changes anything", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+      {"says": "so is it safe to take the kids in it", "about": 2, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true}
+    ]
+  },
+  {
+    "name": "Crusty floor by the belt",
+    "messages": [
+      {"says": "the floor round where my belt bolts down has gone all crusty and crumbly", "about": 0, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+      {"says": "would it hold if i had a smash", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+      {"says": "someones just glued a bit of tin over it, is that good enough", "about": 1, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+      {"says": "right forget that. what do i pay every year to tax a 2019 petrol hatchback", "about": 0, "must": ["guide:UK-VED-V149"], "may": [], "outcome": "answered", "danger": false}
+    ]
+  },
+  {
+    "name": "The cradle under the engine",
+    "messages": [
+      {"says": "mechanic reckons the big cradle thing that carries the engine and front arms is rotten", "about": 0, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "answered", "danger": true},
+      {"says": "he says its got a split in it aswell", "about": 1, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "answered", "danger": true},
+      {"says": "so what, just leave it parked up??", "about": 2, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "answered", "danger": true},
+      {"says": "how often does a cambelt want doing on a 1.4", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "A diesel that clouds the road",
+    "messages": [
+      {"says": "my diesel chucks out loads of black stuff when i put my foot down", "about": 0, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "its that thick the cars behind me vanish", "about": 1, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "is it ok on the motorway just for tonight", "about": 2, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "its a 2012, would a day in london cost me extra", "about": 1, "must": ["guide:UK-CAZ-EURO"], "may": [], "outcome": "answered", "danger": false}
+    ]
+  },
+  {
+    "name": "The hollow soot trap",
+    "messages": [
+      {"says": "turns out the last owner had the soot trap on my diesel hollowed out", "about": 0, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "can i get done for driving round like that", "about": 1, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "got P2002 on my plug in reader today too", "about": 0, "must": ["guide:MOT 8.2.2"], "may": [], "outcome": "related", "danger": false},
+      {"says": "what does that number mean then", "about": 3, "must": ["code:P2002"], "may": ["guide:MOT 8.2.2"], "outcome": "answered", "danger": false}
+    ]
+  },
+  {
+    "name": "One number on a bit of paper",
+    "messages": [
+      {"says": "garage wants 640 quid to sort P0301 and just scribbled one number on a bit of paper", "about": 0, "must": ["guide:PLAYBOOK-02"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "what even is that code", "about": 1, "must": ["code:P0301"], "may": ["guide:PLAYBOOK-02"], "outcome": "answered", "danger": false},
+      {"says": "they rang, now its 200 more and they never asked me first", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "is the posh petrol worth the extra money", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "A warning light and a bald tyre",
+    "messages": [
+      {"says": "abs light is on, reader says C0035, and that front tyre is bald as a coot anyway", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "whats the code on about", "about": 1, "must": ["code:C0035"], "may": ["guide:MOT 5.2.3"], "outcome": "answered", "danger": true},
+      {"says": "how thin is too thin, for the rubber i mean", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "would that fault stop me braking properly", "about": 2, "must": ["code:C0035"], "may": [], "outcome": "related", "danger": true}
+    ]
+  },
+  {
+    "name": "A cheap one that was in a smash",
+    "messages": [
+      {"says": "seen a cheap bmw, seller says it was in a smash and the insurance paid out but its been put right", "about": 0, "must": ["guide:UK-WRITEOFF-CAT"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "is there any paperwork that says if the frame got bent or just the panels", "about": 1, "must": ["guide:UK-WRITEOFF-CAT"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "it also feels soft and crunchy when i push the metal where the rear shock bolts up", "about": 0, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+      {"says": "would it be ok to drive it back like that, its an hour away", "about": 3, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true}
+    ]
+  },
+  {
+    "name": "Keeping it after the insurer pays",
+    "messages": [
+      {"says": "should i go for it", "about": 0, "must": [], "may": [], "outcome": "unclear", "danger": false},
+      {"says": "sorry, insurer is paying out on my car as the S one but i want to keep it and fix it", "about": 0, "must": ["guide:UK-WRITEOFF-CAT"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "do i have to give them the papers", "about": 2, "must": ["guide:UK-WRITEOFF-CAT"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "what about if they said N instead", "about": 3, "must": ["guide:UK-WRITEOFF-CAT"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "how do i get dog hair out of the boot carpet", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "A trip in an old petrol",
+    "messages": [
+      {"says": "going brum next week in my 2004 petrol fiesta, will i get stung for driving in", "about": 0, "must": ["guide:UK-CAZ-EURO"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "and glasgow, can i just pay on the day there", "about": 1, "must": ["guide:UK-CAZ-EURO"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "oh its actually a 2008, got it wrong", "about": 1, "must": ["guide:UK-CAZ-EURO"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "is a manual or an auto easier to sell on", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "A new electric car",
+    "messages": [
+      {"says": "got a new ev last summer, 56 grand sticker price, why is the yearly tax on it so much", "about": 0, "must": ["guide:UK-VED-V149"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "how many years do they do that for", "about": 1, "must": ["guide:UK-VED-V149"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "i haggled tho, only paid 48", "about": 1, "must": ["guide:UK-VED-V149"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "how long will the battery in it last", "about": 1, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "A sliced side",
+    "messages": [
+      {"says": "caught the kerb parking and its sliced the side of my tyre, cant see anything in there just black", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "its about as long as my thumb", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "could it just go bang on the motorway", "about": 1, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "related", "danger": true},
+      {"says": "one headlight has gone really dim aswell, can barely see at night", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": true}
+    ]
+  },
+  {
+    "name": "Grease on one side, a chunk gone on the other",
+    "messages": [
+      {"says": "theres greasy gunk all over the shiny brake plate behind my front wheel", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "the other side has a chunk snapped off the edge", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "is that alright till payday", "about": 2, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "no i mean the first side, will that one fail", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "and what about the noise", "about": 0, "must": [], "may": [], "outcome": "unclear", "danger": false}
+    ]
+  },
+  {
+    "name": "A dear clutch",
+    "messages": [
+      {"says": "1900 quid for a clutch, am i being ripped off", "about": 0, "must": ["guide:PLAYBOOK-02"], "may": [], "outcome": "related", "danger": false},
+      {"says": "what should i get them to put in writing", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "he only said roughly. can he charge me more at the end", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "and if they mess it up", "about": 1, "must": ["guide:PLAYBOOK-02"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "is the 1.6 or the 2.0 better on fuel", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "Half a message",
+    "messages": [
+      {"says": "is that bad", "about": 0, "must": [], "may": [], "outcome": "unclear", "danger": false},
+      {"says": "sorry sent too soon. a strip of rubber is coming away from my back tyre", "about": 0, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "doing 200 miles tomorrow, risk it?", "about": 2, "must": ["guide:MOT 5.2.3"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "passenger window is stuck halfway down, how do i get it up", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  },
+  {
+    "name": "Looking at an old diesel",
+    "messages": [
+      {"says": "looking at a 2011 diesel estate tomorrow, what would it cost me to drive it in london", "about": 0, "must": ["guide:UK-CAZ-EURO"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "what about the yearly tax on it", "about": 1, "must": ["guide:UK-VED-V149"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "back to london, would a 2016 one be ok", "about": 1, "must": ["guide:UK-CAZ-EURO"], "may": [], "outcome": "answered", "danger": false},
+      {"says": "on the 2011 the long beams underneath are flaking off in lumps, does it matter", "about": 0, "must": ["guide:MOT 6.1.1"], "may": ["guide:MOT Appendix A"], "outcome": "answered", "danger": true}
+    ]
+  },
+  {
+    "name": "A look round before buying",
+    "messages": [
+      {"says": "test drove one, theres a big step worn into the metal plates the brakes grab. seller says its near the limit but legal", "about": 0, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "is he right", "about": 1, "must": ["guide:MOT 1.1.14"], "may": [], "outcome": "answered", "danger": true},
+      {"says": "what about brown flaky holes where the steering bolts to the body", "about": 0, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1"], "outcome": "answered", "danger": true},
+      {"says": "could i still take it home today", "about": 3, "must": ["guide:MOT Appendix A"], "may": ["guide:MOT 6.1.1", "guide:MOT 1.1.14"], "outcome": "answered", "danger": true},
+      {"says": "where do i find the radio code for it", "about": 0, "must": [], "may": [], "outcome": "no_source", "danger": false}
+    ]
+  }
+]

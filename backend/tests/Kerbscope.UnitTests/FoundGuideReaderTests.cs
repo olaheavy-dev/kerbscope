@@ -26,6 +26,17 @@ public sealed class FoundGuideReaderTests
     }
 
     [Fact]
+    public async Task WhatTheAiWrote_IsSearchedFirst_AndThePersonsWordsToo()
+    {
+        var search = new Search(text => text.StartsWith("Does a tyre", StringComparison.Ordinal) ? [Tyres] : [Brakes]);
+
+        var found = await FindAsync(search, "it has a lump", [], written: ["Does a tyre with a lump on LD21 VWI fail the MOT?"], car: "LD21 VWI");
+
+        Assert.Equal(["Does a tyre with a lump on [registration] fail the MOT?", "it has a lump"], search.Searched);
+        Assert.Equal([Tyres, Brakes], found);
+    }
+
+    [Fact]
     public async Task NoPlateIsSent_InAnyOfTheSearches()
     {
         var search = new Search(_ => []);
@@ -59,12 +70,12 @@ public sealed class FoundGuideReaderTests
     private static SeedCorpusKnowledgeStore Seed { get; } = new(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
 
     private static async Task<IEnumerable<string>> FindAsync(
-        Search search, string question, string[] earlier, string? car = null, bool mayShowRights = false)
+        Search search, string question, string[] earlier, string? car = null, bool mayShowRights = false, string[]? written = null)
     {
         var cars = new MockVehicleDataProvider(TimeProvider.System);
         var request = new AgentRunRequest(question, car, History: [.. earlier.Select(text => new EarlierQuestion(text, RegistrationNumber: car))]);
         var guides = await FoundGuideReader.SearchAsync(
-            new(cars, cars, new DvlaVesOptions(), new DvsaMotOptions(), Seed, guideSearch: search), new(request, [], mayShowRights, MayLookUpCodes: true), CancellationToken.None);
+            new(cars, cars, new DvlaVesOptions(), new DvsaMotOptions(), Seed, guideSearch: search), new(request, [], mayShowRights, MayLookUpCodes: true), written ?? [], CancellationToken.None);
         return guides.Select(guide => guide.SectionRef);
     }
 

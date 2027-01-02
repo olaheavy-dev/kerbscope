@@ -12,38 +12,36 @@ namespace Kerbscope.Evals;
 public sealed class PaidLookupEvals(ITestOutputHelper output)
 {
     /// <summary>
-    /// The limits together: 50p before VAT, which is what the owner was told. Each one is above what the last run suggests, with
-    /// room for the calls that are under way. A look has 5p for each, because one call of Terra sets more than 1p aside.
+    /// The limits together: 68p before VAT, the rest of the £1.50 that the owner approved for testing these models. Each one is above
+    /// what the practice suggests, with room for the calls that are under way.
     /// </summary>
-    private const decimal LookPounds = 0.05m;
+    private const decimal PracticePounds = 0.05m;
     private const decimal SharedPounds = 0.05m;
 
     /// <summary>
-    /// A few older questions (#283) for each way and model, with what the AI replied. Look at these before the run below: the
-    /// first run was spent on an agent whose good replies our own check refused. They are not held back, and give no score.
+    /// The practice questions, once each, with what every AI replied to those that went wrong. They are for tuning. The
+    /// questions of the run below are held back: nobody reads them, or changes a way after reading which of them went wrong.
     /// </summary>
-    [PaidFact("evals-look-paid")]
-    public async Task ALookAtRealReplies()
+    [PaidFact("evals-practice-paid")]
+    public async Task Practice()
     {
         using var clients = new Clients();
-        // First, because no model can reach the mark for a danger when the search misses one.
-        output.WriteLine($"The search did not find what the answer must show, with \"!\" for a danger: {string.Join(", ", await LookupRun.MissedBySearchAsync(clients.Search, LookupRun.Load()))}");
+        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, [.. clients.ForPractice], LookupRun.Load("practice.json")));
         output.WriteLine(clients.Search.Report);
-        output.WriteLine(await LookAsync(clients.Claude, clients.Llm, [.. clients.Entrants.Select(entrant => entrant with { LimitPounds = LookPounds })]));
     }
 
-    internal static async Task<string> LookAsync(IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants)
+    internal static async Task<string> PracticeAsync(
+        IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants, IReadOnlyList<LookupConversation> conversations)
     {
-        var older = ConversationRun.Load().Take(2).Select(conversation => new LookupConversation(conversation.Name, [.. conversation.Messages.Select(
-            message => new LookupMessage(message.Says, 0, [], [], message.Topic is "off-topic" or "greeting" ? "off_topic" : "answered", false, message.Car))])).ToList();
+        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds, repeats: 1);
 
-        var run = await LookupRun.AskAsync(claude, llm, entrants, older, LookPounds, repeats: 1);
-
+        var verdict = LookupRun.Judge(conversations, entrants, run);
         return string.Join('\n', (IEnumerable<string>)
         [
-            FormattableString.Invariant($"{run.Calls} calls, {run.ServiceErrors} errors from the service, £{run.SpentPounds:0.0000} before VAT. {string.Join(' ', run.Failures)}"),
-            .. run.Replies.Where(reply => reply.CouldFind).Select(reply => FormattableString.Invariant(
-                $"{reply.At} {reply.Entrant}, {reply.Time.TotalSeconds:0.0} s, shows [{string.Join(", ", reply.Shown)}]. {reply.Fallback} Last reply: {reply.LastReply}"))
+            .. verdict.Report,
+            verdict.Failure ?? string.Empty,
+            .. run.Replies.Where(reply => reply.Entrant != "Today" && reply.CouldFind && (reply.Missing.Count + reply.Wrong.Count > 0 || reply.Fallback is not null)).Select(reply =>
+                $"{reply.At} {reply.Entrant}: \"{LookupRun.MessageAt(conversations, reply.At).Says}\" missing [{string.Join(", ", reply.Missing)}], not found [{string.Join(", ", reply.NotFound)}], wrong [{string.Join(", ", reply.Wrong)}]. {reply.Fallback} Replies: {reply.Written}")
         ]);
     }
 
@@ -87,13 +85,22 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         public IReadOnlyList<LookupEntrant> Entrants =>
         [
             new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m),
-            new("Claude Haiku 5.5", ChooseFactsWith.FoundGuides, Claude, Llm, 0.06m, Search),
-            OpenAi("gpt-6-luna", 0.045m),
-            OpenAi("gpt-6.1-terra", 0.345m)
+            new("Claude Haiku 5.5", ChooseFactsWith.FoundGuides, Claude, Llm, 0.065m, Search),
+            OpenAi("gpt-6-luna", 0.055m),
+            OpenAi("gpt-6.1-terra", 0.51m)
         ];
 
-        private LookupEntrant OpenAi(string model, decimal limitPounds) =>
-            new(model, ChooseFactsWith.FoundGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi), new LlmOptions { Model = model }, limitPounds, Search);
+        /// <summary>Small models only, with two amounts of thinking.</summary>
+        public IEnumerable<LookupEntrant> ForPractice =>
+        [
+            Entrants[0],
+            Entrants[1],
+            OpenAi("gpt-6-luna", 0.05m),
+            OpenAi("gpt-6-luna", 0.05m, ReasoningEffort.Medium)
+        ];
+
+        private LookupEntrant OpenAi(string model, decimal limitPounds, ReasoningEffort effort = ReasoningEffort.Low) =>
+            new($"{model}, {effort}", ChooseFactsWith.FoundGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi, effort), new LlmOptions { Model = model }, limitPounds, Search);
 
         public void Dispose()
         {

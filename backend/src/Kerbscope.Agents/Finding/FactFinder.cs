@@ -26,7 +26,11 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
         ChooseFactsWith.Steps => null,
         ChooseFactsWith.Agent => new LookupAgent(ai, data, llm, loggers?.CreateLogger<LookupAgent>()),
         ChooseFactsWith.AllGuides => new GuideReader(ai, data, llm, loggers?.CreateLogger<GuideReader>()),
-        ChooseFactsWith.FoundGuides => new FoundGuideReader(ai, data, llm, loggers?.CreateLogger<FoundGuideReader>()),
+        ChooseFactsWith.FoundGuides => new FoundGuideReader(ai, data, llm, loggers?.CreateLogger<FoundGuideReader>())
+        {
+            // Two calls and a search, one after the other.
+            MostTime = TimeSpan.FromSeconds(10)
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(way), way, null)
     };
 
@@ -63,7 +67,7 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
 
     /// <summary>What the prompt needs before the question. Long texts come first, as the guide to Claude's prompts advises.</summary>
     private protected virtual Task<string> BeforeTheQuestionAsync(
-        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken ct) => Task.FromResult(string.Empty);
+        FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken person, CancellationToken ct) => Task.FromResult(string.Empty);
 
     /// <param name="person">Cancelled when the person leaves.</param>
     /// <param name="ct">Cancelled when the time for the whole answer is over, too.</param>
@@ -76,7 +80,7 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
         try
         {
             var codes = question.MayLookUpCodes ? CodesOf(question.Request, earlier) : [];
-            var prompt = new StringBuilder(await BeforeTheQuestionAsync(question, found, codes, limit.Token));
+            var prompt = new StringBuilder(await BeforeTheQuestionAsync(question, found, codes, person, limit.Token));
             if (earlier.Count > 0)
             {
                 prompt.AppendLine("Earlier questions of the same person, oldest first:").AppendLine(EarlierQuestions.List(earlier));

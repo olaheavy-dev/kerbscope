@@ -32,6 +32,9 @@ public sealed record AiStep
     /// <summary>One call that reads every guide (#674).</summary>
     public static AiStep ReadGuides { get; } = new("read-guides", 2);
 
+    /// <summary>Writes search questions for the guides (#674).</summary>
+    public static AiStep WriteSearches { get; } = new("write-searches", 1);
+
     /// <summary>One call that reads the guides that the search found (#674).</summary>
     public static AiStep ReadFoundGuides { get; } = new("read-found-guides", 1);
 

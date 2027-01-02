@@ -55,8 +55,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         output.WriteLine(string.Join('\n', verdict.Report));
         Assert.Null(verdict.Failure);
         Assert.Equal(63 * Entrants().Count * LookupRun.Repeats, run.Replies.Count);
-        // The search for words misses guides, and then the best AI cannot choose them. So that way is not here.
-        Assert.All(Entrants().Skip(1).Where(entrant => entrant.Way != ChooseFactsWith.FoundGuides), way =>
+        Assert.All(Entrants().Skip(1), way =>
         {
             var score = LookupRun.Score(Set, run.Replies, way);
             Assert.Equal((0, 0, 0, 0), (score.DangerLost, score.WarningsHidden, score.Wrong, score.Fallbacks));
@@ -95,14 +94,14 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task TheLook_SaysWhyAWayFellBack_AndWhatTheAiReplied()
+    public async Task ThePractice_SaysWhyAWayFellBack_AndWhatTheAiReplied()
     {
         using var ai = new Unusable();
 
-        var report = await PaidLookupEvals.LookAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions(), 1m)]);
+        var report = await PaidLookupEvals.PracticeAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions(), 1m)], Set);
 
         Assert.Contains("not the JSON format asked for", report, StringComparison.Ordinal);
-        Assert.Contains("Last reply: sorry", report, StringComparison.Ordinal);
+        Assert.Contains("Replies: sorry", report, StringComparison.Ordinal);
     }
 
     private sealed class Unusable : IChatClient
@@ -135,18 +134,18 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Contains("NOT VALID", LookupRun.Judge(Set, Entrants(), run).Failure, StringComparison.Ordinal);
     }
 
-    /// <summary>With a stand-in that gives every text the vector of one passage, so only that passage is alike.</summary>
+    /// <summary>With a stand-in that gives every text the vector of one passage, so only that passage is found.</summary>
     [Fact]
-    public async Task TheSearchByMeaning_GivesTheAiWhatItFound_AndTheReportSaysWhatItMissed()
+    public async Task TheReport_SaysWhatTheSearchDidNotFind()
     {
         using var embeddings = new Played(_ => "MOT 5.2.3");
-        var search = new MeaningInMemory(embeddings);
+        IReadOnlyList<LookupEntrant> entrants = [new("Found", ChooseFactsWith.FoundGuides, new StandIn(), new LlmOptions(), 10m, new MeaningInMemory(embeddings))];
 
-        Assert.Equal("MOT 5.2.3", (await search.SearchAsync("anything", "anything", 1, CancellationToken.None))[0].Chunk.SectionRef);
-        var missed = await LookupRun.MissedBySearchAsync(search, Set);
+        var run = await LookupRun.AskAsync(new StandIn(), new LlmOptions(), entrants, Set, 10m, repeats: 1);
 
-        Assert.NotEmpty(missed);
-        Assert.All(missed, at => Assert.Contains(LookupRun.MessageAt(Set, at.TrimEnd('!')).Must, must => must.StartsWith("guide:", StringComparison.Ordinal) && must != "guide:MOT 5.2.3"));
+        Assert.DoesNotContain(run.Replies, reply => reply.NotFound.Contains("guide:MOT 5.2.3"));
+        Assert.Contains(run.Replies, reply => reply.NotFound.Count > 0);
+        Assert.Contains(LookupRun.Judge(Set, entrants, run).Report, line => line.Contains("The search did not find what the answer must show", StringComparison.Ordinal) && line.Contains('!', StringComparison.Ordinal));
     }
 
     /// <summary>Or a short fault of OpenAI would end a paid run with no report.</summary>
@@ -236,6 +235,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
             }
 
             AIContent[] reply = asksFor.TryGetProperty("specialist", out _) ? [new TextContent(Sort(sent[^1].Text))]
+                : asksFor.TryGetProperty("searches", out _) ? [new TextContent(WriteSearches(sent[^1].Text))]
                 : !asksFor.TryGetProperty("outcome", out _) ? [new TextContent("""{"facts":["source.1"]}""")]
                 : Says is not null ? [new TextContent(Says)]
                 : options.Tools is { Count: > 0 } && sent.Length == 1 ? LookUp(sent[0].Text)
@@ -268,6 +268,12 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
                 follows = place < 0 ? "none" : $"{place + 1}",
                 specialist = isRights ? KerbscopeAgentCatalog.ConsumerRightsSpecialistId : KerbscopeAgentCatalog.MotHistoryAnalystId
             });
+        }
+
+        private static string WriteSearches(string prompt)
+        {
+            var (conversation, index) = Find(prompt.Replace("Last question: ", "Question: ", StringComparison.Ordinal));
+            return JsonSerializer.Serialize(new { searches = conversation.Messages[index].Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal)).Select(id => id["guide:".Length..]) });
         }
 
         /// <summary>A section or a code by its name, because these searches are not what is tested here.</summary>

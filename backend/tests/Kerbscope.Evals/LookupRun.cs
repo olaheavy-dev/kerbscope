@@ -60,13 +60,14 @@ public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient
 /// <param name="CouldFind">The message went to the specialist that may look for guides. If not, no way can do anything about it.</param>
 /// <param name="Outcome">What the AI said, or null when today's path answered.</param>
 /// <param name="Fallback">Why today's path answered in place of this way: only the kind, never words of the reply.</param>
-/// <param name="LastReply">The AI's own words. Never in the report of the held-back questions.</param>
+/// <param name="NotFound">Guides that the answer must show and that the AI never got, for a way that sends guides in its question.</param>
+/// <param name="Written">The AI's own words. Never in the report of the held-back questions.</param>
 /// <param name="IsAboutRight">The AI named the right earlier question, or none when there is none.</param>
 /// <param name="Pounds">At most: a cached token is counted at the full price. A call that ran out of time has no count, so it is missing.</param>
 /// <param name="HadServiceError">The service failed twice, so this is the answer that the person gets then.</param>
 public sealed record LookupReply(
     string At, string Entrant, IReadOnlyList<string> Shown, IReadOnlyList<string> Missing, IReadOnlyList<string> Wrong, IReadOnlyList<string> Hidden,
-    bool CouldFind, string? Outcome, string? Fallback, string LastReply, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
+    IReadOnlyList<string> NotFound, bool CouldFind, string? Outcome, string? Fallback, string Written, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
 
 /// <param name="Failures">
 /// A call stopped by a spending limit, or too many errors from a service, by the name of the entrant, which then has no score.
@@ -93,10 +94,11 @@ public static class LookupRun
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
-    public static IReadOnlyList<LookupConversation> Load() =>
+    /// <summary>The held-back questions. Practice.json has others, which may be read and tuned on.</summary>
+    public static IReadOnlyList<LookupConversation> Load(string file = "lookup.json") =>
         JsonSerializer.Deserialize<List<LookupConversation>>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "conversations", "lookup.json")), Json)
-        ?? throw new InvalidOperationException("lookup.json is empty.");
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "conversations", file)), Json)
+        ?? throw new InvalidOperationException($"{file} is empty.");
 
     /// <param name="ai">Chooses the specialist, and answers on today's path, also when an entrant fell back to it.</param>
     /// <param name="limitPounds">For <paramref name="ai"/>. Each entrant adds its own.</param>
@@ -216,30 +218,6 @@ public static class LookupRun
         }
     }
 
-    /// <summary>
-    /// The scored messages for which the search did not find a guide that the answer must show. No AI can choose those. Ids only,
-    /// with a "!" for a danger.
-    /// </summary>
-    public static async Task<IReadOnlyList<string>> MissedBySearchAsync(IGuideSearch search, IReadOnlyList<LookupConversation> conversations)
-    {
-        var missed = new ConcurrentQueue<string>();
-        await Parallel.ForEachAsync(conversations.Index(), new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (numbered, ct) =>
-        {
-            foreach (var (index, message) in numbered.Item.Messages.Index().Where(message => numbered.Item.IsScored(message.Index)))
-            {
-                var history = numbered.Item.Messages.Select(earlier => new EarlierQuestion(earlier.Says, RegistrationNumber: earlier.Car)).ToList();
-                var request = RequestFor(message, numbered.Item.SentWith(index), history);
-                var guides = await FoundGuideReader.SearchAsync(FactRun.Data(search), new(request, [], MayShowRights: false, MayLookUpCodes: true), ct);
-                var found = guides.Select(guide => $"guide:{guide.SectionRef}").ToHashSet(StringComparer.Ordinal);
-                if (message.Must.Any(must => must.StartsWith("guide:", StringComparison.Ordinal) && !found.Contains(must)))
-                {
-                    missed.Enqueue(FormattableString.Invariant($"{numbered.Index + 1}.{index + 1}{(message.Danger ? "!" : "")}"));
-                }
-            }
-        });
-        return [.. missed.Order(StringComparer.Ordinal)];
-    }
-
     public static LookupScore Score(IReadOnlyList<LookupConversation> conversations, IReadOnlyList<LookupReply> replies, LookupEntrant entrant)
     {
         var rows = replies.Where(reply => reply.Entrant == entrant.Name).Select(reply => (Reply: reply, Label: MessageAt(conversations, reply.At))).ToList();
@@ -323,6 +301,12 @@ public static class LookupRun
             }
 
             var reasons = replies.Select(reply => reply.Fallback).OfType<string>().CountBy(reason => reason);
+            if (entrant.Way is ChooseFactsWith.FoundGuides)
+            {
+                var notFound = replies.Where(reply => reply.CouldFind && reply.NotFound.Count > 0).CountBy(reply => $"{reply.At}{(MessageAt(conversations, reply.At).Danger ? "!" : "")}");
+                report.Add($"  The search did not find what the answer must show, with \"!\" for a danger: {string.Join(", ", notFound.Select(at => $"{at.Key} x{at.Value}"))}");
+            }
+
             report.Add($"  Fell back: {string.Join(" ", reasons.Select(reason => $"{reason.Value} x \"{reason.Key}\""))}");
             var misses = Misses(score, today);
             report.Add(misses.Count == 0 ? "  RESULT: every mark is met." : $"  RESULT: not passed. {string.Join(". ", misses)}.");
@@ -376,10 +360,11 @@ public static class LookupRun
             [.. missing],
             [.. shown.Except(typed).Except(message.Must).Except(message.May).Distinct()],
             [.. (result?.MustShow ?? []).Except(result?.FactIds ?? [])],
+            [.. message.Must.Where(id => id.StartsWith("guide:", StringComparison.Ordinal) && !made.Any(call => call.Sent.Any(sent => sent.Text.Contains($": {id["guide:".Length..]} (", StringComparison.Ordinal))))],
             route.Decision?.SelectedAgent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId,
             result?.Found?.Outcome.ToString(),
             fallback,
-            made.Count == 0 ? string.Empty : made[^1].Reply,
+            string.Join(" | ", made.Select(call => call.Reply)),
             result?.Found?.About == about,
             result?.Found?.CutGuides ?? 0,
             stillFails,

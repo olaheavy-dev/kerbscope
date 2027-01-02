@@ -9,10 +9,10 @@ using OpenAI.Chat;
 namespace Kerbscope.Evals;
 
 /// <summary>
-/// One of OpenAI's models in the trial (#674). The app does not use it. It gets what Claude gets: the same words, the same form
-/// of reply and low effort. It fails in the way that <see cref="MeteredChatClient"/> knows, and never sends a call twice by itself.
+/// One of OpenAI's models in the trial (#674). The app does not use it. It gets what Claude gets: the same words and the same
+/// form of reply, and low effort unless the run says more. It fails in the way that <see cref="MeteredChatClient"/> knows, and never sends a call twice by itself.
 /// </summary>
-public sealed class OpenAiForTheTrial(string apiKey, string model, HttpClient http) : DelegatingChatClient(ClientFor(apiKey, model, http))
+public sealed class OpenAiForTheTrial(string apiKey, string model, HttpClient http, ReasoningEffort effort = ReasoningEffort.Low) : DelegatingChatClient(ClientFor(apiKey, model, http))
 {
     private static IChatClient ClientFor(string apiKey, string model, HttpClient http) => new ChatClient(model, new ApiKeyCredential(apiKey), new OpenAIClientOptions
     {
@@ -29,7 +29,7 @@ public sealed class OpenAiForTheTrial(string apiKey, string model, HttpClient ht
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var sent = options?.Clone() ?? new();
-        sent.Reasoning = new() { Effort = ReasoningEffort.Low };
+        sent.Reasoning = new() { Effort = effort };
         // "strict" makes OpenAI keep to the form, as Anthropic does. The other two are for our own client and counter.
         sent.AdditionalProperties = new() { ["strict"] = true };
         // Without it, a setting of the account decides if OpenAI keeps the question.

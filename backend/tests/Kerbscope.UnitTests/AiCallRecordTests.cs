@@ -390,6 +390,7 @@ public sealed class AiCallRecordTests : IDisposable
         Assert.Equal((2, "9C3271E5DF78AD0B"), (AiStep.LookUp.InstructionsVersion, Hash(LookupAgent.Instructions)));
         Assert.Equal((2, "0BCB5877A8821482"), (AiStep.ReadGuides.InstructionsVersion, Hash(GuideReader.Instructions)));
         Assert.Equal((1, "8BF486F8F8570751"), (AiStep.ReadFoundGuides.InstructionsVersion, Hash(FoundGuideReader.Instructions)));
+        Assert.Equal((1, "99FAF0EFF2B4B523"), (AiStep.WriteSearches.InstructionsVersion, Hash(FoundGuideReader.SearchInstructions)));
         // Version 2 has the same words, and asks for ids only in the form and the results of the tools.
         // The AI reads these too: the names, descriptions and inputs of its tools, and the form of its reply.
         var tools = new LookupTools(null!, new(new AgentRunRequest("Is it safe?"), [], MayShowRights: true, MayLookUpCodes: true), new FoundFacts([]), (_, _) => Task.FromResult<string?>(null));
