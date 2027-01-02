@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
 
 namespace Kerbscope.AcceptanceTests;
@@ -29,13 +28,7 @@ public sealed class MadeUpCarsTests
         .UseSetting("DvsaMot:ClientSecret", Key)
         .UseSetting("DvsaMot:TokenUrl", "http://localhost:1/token")
         .UseSetting("DvsaMot:BaseUrl", "http://localhost:1")
-        .UseSetting("DvlaVes:BaseUrl", "http://localhost:1")
-        .ConfigureServices(services =>
-        {
-            // This one fetches DVSA's recall file.
-            services.Remove(Assert.Single(services, service =>
-                service.ServiceType == typeof(IHostedService) && service.ImplementationType?.Name == "RecallFileUpdates"));
-        });
+        .UseSetting("DvlaVes:BaseUrl", "http://localhost:1");
 
     private static async Task<int> CountSampleCarsAsync(Action<IWebHostBuilder> configure)
     {

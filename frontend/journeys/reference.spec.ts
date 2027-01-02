@@ -12,7 +12,7 @@ test("a check that breaks shows the reference that is in both logs", async ({ pa
   const api = await startApi({
     DvlaVes__ApiKey: "made-up-for-this-test",
     DvlaVes__BaseUrl: "no address",
-    // With a key, the API reads DVSA's recall file. Nothing listens here, so no call leaves this computer.
+    // Nothing listens here, so no call leaves this computer.
     HTTPS_PROXY: "http://127.0.0.1:1",
   });
   const web = await startWeb({ API_BASE_URL: `http://127.0.0.1:${api.port}` });

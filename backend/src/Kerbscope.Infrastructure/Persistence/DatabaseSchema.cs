@@ -30,7 +30,9 @@ public static class DatabaseSchema
         // The search reads these from step 6 of #653. The ingestion job writes them, and the other RAG tables, with a login of its own.
         ("rag_sources", ["SELECT"]),
         ("rag_chunks", ["SELECT"]),
-        ("rag_recall_chunks", ["SELECT"])
+        ("rag_recall_chunks", ["SELECT"]),
+        // The recall card reads this (#698).
+        ("recall_files", ["SELECT"])
     ];
 
     /// <summary>

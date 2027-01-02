@@ -64,14 +64,14 @@ function recallFile() {
   const lines = [
     "Launch Date,Recalls Number,Make,Recalls Model Information,Concern,Defect,Remedy,Vehicle Numbers,Manufacturer Ref,Model,VIN Start,Vin End,Build Start,Build End",
   ];
-  for (let line = 0; line < 15_000; line++) {
-    const words = (kind, length) => `${kind} of recall ${line} `.padEnd(length, "made up words ");
-    const [make, model] = [line % 200 === 0 ? "FORD" : `MAKE${line % 200}`, MODELS[Math.floor(line / 200) % 4]];
-    lines.push(
-      `13/09/2024,R/2024/${line},${make},${model},${words("Concern", 80)},${words("Defect", 220)},${words("Remedy", 130)},896,24C24,${model},,,09/12/2007,08/05/2009`,
-    );
-  }
+  for (let line = 0; line < 15_000; line++) lines.push(recallLine(line));
   return Buffer.from(lines.join("\r\n"));
+}
+
+function recallLine(line) {
+  const words = (kind, length) => `${kind} of recall ${line} `.padEnd(length, "made up words ");
+  const [make, model] = [line % 200 === 0 ? "FORD" : `MAKE${line % 200}`, MODELS[Math.floor(line / 200) % 4]];
+  return `13/09/2024,R/2024/${line},${make},${model},${words("Concern", 80)},${words("Defect", 220)},${words("Remedy", 130)},896,24C24,${model},,,09/12/2007,08/05/2009`;
 }
 
 async function answer(request, response) {
@@ -93,7 +93,11 @@ let isSent = false;
 /** The recall file, Neon's list of keys, or Langfuse taking records. It says once that records arrive, and the script looks for that. */
 function secure(request, response) {
   if (request.url === "/neondb/auth/.well-known/jwks.json") return response.end(keyList);
-  if (request.url !== "/api/public/otel/v1/traces") return response.end(recalls);
+  if (request.url !== "/api/public/otel/v1/traces") {
+    // One line more each time, so that the API has a new file to read.
+    recalls = Buffer.concat([recalls, Buffer.from(`\r\n${recallLine(count++)}`)]);
+    return response.end(recalls);
+  }
   request.resume();
   request.on("end", () => {
     if (!isSent) console.log("records of AI calls received");
@@ -102,7 +106,8 @@ function secure(request, response) {
   });
 }
 
-const recalls = recallFile();
+let count = 15_000;
+let recalls = recallFile();
 const files = new URL(".", import.meta.url).pathname;
 const { x } = createPublicKey(readFileSync(`${files}/signer.key`)).export({ format: "jwk" });
 const keyList = JSON.stringify({ keys: [{ kty: "OKP", crv: "Ed25519", alg: "EdDSA", kid: "one", x }] });

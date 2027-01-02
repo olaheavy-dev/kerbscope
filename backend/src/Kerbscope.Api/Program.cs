@@ -24,7 +24,7 @@ if (DatabaseStep.HasUnknownArgument(args))
 {
     await Console.Error.WriteLineAsync(
         "Kerbscope could not read its arguments. The commands are \"migrate\", \"ingest\", " +
-        "\"ingest --only passages\" and \"ingest --recalls-file <path>\". " +
+        "\"ingest --only passages\", \"ingest --only recall-card\" and \"ingest --recalls-file <path> --downloaded-on <yyyy-MM-dd>\". " +
         "Settings are given as --name value or name=value.");
     Environment.ExitCode = 2;
     return;
@@ -183,20 +183,12 @@ static SimilarCarsTable ReadSimilarCars()
     return SimilarCarsTable.Read(text, int.Parse(Path.GetFileNameWithoutExtension(newest), CultureInfo.InvariantCulture));
 }
 
-// The file needs no key, and a real car must never be looked up in the sample.
+// The ingestion job stores DVSA's file. A real car must never be looked up in the sample.
 if (anyLiveConfigured)
 {
-    builder.Services.AddHttpClient(nameof(DvsaRecallFile), client =>
-    {
-        client.Timeout = TimeSpan.FromMinutes(2);
-        client.MaxResponseContentBufferSize = DvsaRecallFile.MostBytes;
-    })
-    .UseProviderRetry();
-    builder.Services.AddSingleton(sp => new DvsaRecallFile(
-        () => sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaRecallFile)),
-        sp.GetRequiredService<TimeProvider>(),
-        sp.GetRequiredService<ILogger<DvsaRecallFile>>()));
-    builder.Services.AddSingleton<IModelRecalls>(sp => sp.GetRequiredService<DvsaRecallFile>());
+    builder.Services.AddSingleton(sp => new LoadedRecallFile(
+        DatabaseStep.ConnectionString(builder.Configuration), sp.GetRequiredService<ILogger<LoadedRecallFile>>()));
+    builder.Services.AddSingleton<IModelRecalls>(sp => sp.GetRequiredService<LoadedRecallFile>());
     builder.Services.AddHostedService<RecallFileUpdates>();
 }
 else

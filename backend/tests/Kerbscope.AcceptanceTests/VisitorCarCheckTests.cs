@@ -147,8 +147,6 @@ public sealed class VisitorCarCheckTests
                     .ConfigurePrimaryHttpMessageHandler(() => new Stub(records.AnswerDvsa));
                 services.AddHttpClient(nameof(DvsaOAuthTokenProvider)).ConfigurePrimaryHttpMessageHandler(() =>
                     new Stub(_ => Json(new { access_token = "t", expires_in = 3600 })));
-                services.AddHttpClient(nameof(DvsaRecallFile)).ConfigurePrimaryHttpMessageHandler(() =>
-                    new Stub(_ => new HttpResponseMessage(HttpStatusCode.NotFound)));
                 if (isAi)
                 {
                     services.AddHttpClient<AnthropicChatClient>()
