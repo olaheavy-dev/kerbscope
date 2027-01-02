@@ -6,6 +6,7 @@ namespace Kerbscope.Agents.Orchestrators;
 /// <summary>
 /// Hub-and-spoke multi-agent orchestrator (Module 12 pattern). Performs at most one
 /// specialist handoff per request and delegates execution to <see cref="IKerbscopeAgentHarness"/>.
+/// It says what each step does. <see cref="QuestionWorkflow"/> has the path between the steps.
 /// </summary>
 public sealed class KerbscopeMultiAgentOrchestrator(
     MultiAgentOptions multiAgentOptions,
@@ -51,38 +52,46 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         VerificationPassed: false,
         VerificationReasonCode: reasonCode);
 
-    public async Task<AgentRunResult> RunAsync(
+    public Task<AgentRunResult> RunAsync(
         AgentRunRequest request,
         Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        return QuestionWorkflow.RunAsync(
+            request,
+            UnderstandAsync,
+            (understood, decision, ct) => RunSpecialistAsync(
+                decision.SelectedAgent, decision.Handoff, understood.Request with { Follows = decision.Follows }, onEvent, ct),
+            ReplyInOurOwnWords,
+            cancellationToken);
+    }
 
-        if (!multiAgentOptions.Enabled)
+    /// <summary>Finds who should answer. With many agents switched off, one specialist answers everything.</summary>
+    private async Task<RoutingChoice> UnderstandAsync(AgentRunRequest request, CancellationToken ct)
+    {
+        if (multiAgentOptions.Enabled)
         {
-            var fallback = KerbscopeAgentCatalog.MotHistoryAnalyst;
-            var handoff = new AgentHandoff(
-                FromAgent: multiAgentOptions.OrchestratorName,
-                ToAgent: fallback.Name,
-                ToAgentId: fallback.Id,
-                Intent: "single-agent-fallback",
-                ReasonCode: "multi-agent-disabled");
-
-            return await RunSpecialistAsync(fallback, handoff, request, onEvent, cancellationToken);
+            return await chooser.ChooseAsync(request, ct);
         }
 
-        var choice = await chooser.ChooseAsync(request, cancellationToken);
-        return choice switch
-        {
-            { Decision: { } decision } => await RunSpecialistAsync(
-                decision.SelectedAgent, decision.Handoff, request with { Follows = decision.Follows }, onEvent, cancellationToken),
-            { Kind: RoutingChoiceKind.OffTopic } =>
-                WithoutASpecialist(AgentRunStatuses.OffTopic, "off-topic", SpecialistChooser.AiReasonCode, OffTopicReply),
-            { Kind: RoutingChoiceKind.Greeting } =>
-                WithoutASpecialist(AgentRunStatuses.Greeting, "greeting", SpecialistChooser.AiReasonCode, GreetingReply),
-            _ => AskForTopic()
-        };
+        var fallback = KerbscopeAgentCatalog.MotHistoryAnalyst;
+        return new RoutingChoice(RoutingChoiceKind.Specialist, new AgentRoutingDecision(fallback, new AgentHandoff(
+            FromAgent: multiAgentOptions.OrchestratorName,
+            ToAgent: fallback.Name,
+            ToAgentId: fallback.Id,
+            Intent: "single-agent-fallback",
+            ReasonCode: "multi-agent-disabled"), request.Follows));
     }
+
+    private AgentRunResult ReplyInOurOwnWords(RoutingChoiceKind kind) => kind switch
+    {
+        RoutingChoiceKind.OffTopic =>
+            WithoutASpecialist(AgentRunStatuses.OffTopic, "off-topic", SpecialistChooser.AiReasonCode, OffTopicReply),
+        RoutingChoiceKind.Greeting =>
+            WithoutASpecialist(AgentRunStatuses.Greeting, "greeting", SpecialistChooser.AiReasonCode, GreetingReply),
+        _ => AskForTopic()
+    };
 
     private async Task<AgentRunResult> RunSpecialistAsync(
         AgentDefinition agent,
