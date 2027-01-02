@@ -1,6 +1,6 @@
 # Status & Handover
 
-**Last updated:** 2027-01-01
+**Last updated:** 2027-01-02
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
 **Current `main`:** see `git log origin/main`
 
@@ -18,9 +18,12 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
    - **Step 5 (#670) is done:** the [job](../superpowers/plans/2027-01-01-rag-ingestion.md) that loads our passages and every recall in DVSA's file, and its place in production. It is off until the server has its two files and a daily timer (#685). It has made no paid run: ask the owner before the first one. The OpenAI key is in the owner's local settings. It never goes in this repository.
    - **Step 6 (#671) is done:** the [search by meaning](../superpowers/plans/2027-01-01-rag-database-search.md), switched off. Joining it with PostgreSQL's word search was tested and did not help, so decision [0013](../decisions/0013-search-by-meaning.md) replaces point 3 of 0004. The counted generator, the search, and the fixed questions in the job are built. The search changed after its held-back score, so #675 needs a new held-back set.
    - **#698 is done:** the [recall card reads what the job loaded](../superpowers/plans/2027-01-02-recall-card-from-the-job.md), and the server downloads nothing itself. The owner said "Make sure we set up a proper job for anything we are loading". **The live site has no recalls until the job has run once there** (#685): `ingest --only recall-card` is free and needs no OpenAI key. #269 has the alerts for a load that fails or stops.
+   - **Step 7a (#672) is done:** a question runs as [one workflow](../superpowers/plans/2027-01-02-question-workflow.md) of the agent framework, with today's answers. The API used at most 460 MB of its 512, the same as without it.
+   - **Step 7b (#673), the free part, is done and switched off:** the AI that sorts a follow-up can also [write it out again](../superpowers/plans/2027-01-02-rewrite-a-follow-up.md) for the search. With a stand-in, the needed fact shows for 8 of 11 follow-ups in place of 4. **It waits for the owner's yes to two paid runs,** `make evals-conversations-paid` and `make evals-rewrites-paid`, each stopping at 10p. Then the owner decides about the switch, and about the word rule of #590.
+   - **Next: step 7c (#674), the Judge.**
    - **A final check for the release (#683):** where OpenAI keeps our data. The owner said "Leave the open Ai check as final checks for release". Until then the Privacy words name OpenAI and no place.
    - **DVSA refuses a plain download of the recalls file (#693).** A browser gets it. Test the job's download from the server before launch.
-   - **Memory** is measured at steps 7 and 8. The owner chose "Add packages, measure later" over a trial build first.
+   - **Memory** was measured at step 7a (#672), and is measured again at step 8. The owner chose "Add packages, measure later" over a trial build first.
    - **All twelve steps come before launch,** and #145 with them: "All twelve, with #145".
 2. **"Is that dangerous?" on its own must find no rule ([#620](https://github.com/olaheavy-dev/kerbscope/issues/620)).** Not built on today's search. Its cases are test cases for step 7 of #653: today "is that dangerous?" can find the rule on worn brake discs, which can read as an all clear. The words that ask what the question is about still need the owner's approval.
 
@@ -37,6 +40,16 @@ The batch of 31 December 2026 is finished, and so are the steady and faster test
 | Pull request | What it does | What it waits for |
 | --- | --- | --- |
 | [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | TypeScript 6 and three OpenTelemetry packages | Held back until the packages that use them support them. #186 has the list, with ESLint 10 and TypeScript 7 |
+
+## Merged on 2 January 2027
+
+| Part | Pull requests |
+| --- | --- |
+| RAG step 6: the search by meaning, switched off, and the fixed questions in the job (#671) | #699, #700, #701 |
+| The recall card reads what the job loaded (#698) | #703 |
+| Eight small fixes to tests and tools (#609 to #612, #658, #664, #687, #688) | #702 |
+| A section comes first only for the law that the question names (#597) | #704 |
+| RAG step 7a: a question runs as one workflow (#672) | #705 |
 
 ## Merged on 1 January 2027
 
@@ -138,8 +151,7 @@ The issues have them word for word, and the register has the ones that change th
 Take an issue that nobody has claimed, and comment first.
 
 - **Launch reviews (#599):** the [defensive review](../reviews/launch-defensive-review.md) records the #423 and #428 handover. The remaining assessment is #603. The other checks are done, and #599 is closed.
-- **Small test tasks:** #609, #610, #611 and #612 add tests at exact limits.
-- **Small faults:** #608, #630, #647, #649, #654, #658, #687 and #688.
+- **Small faults:** #608, #630, #647, #649 and #654.
 - **Epic #429, even spacing:** both steps have merged (#466, #486). Look at the pages once more, then close it.
 
 ## Rules that stay in force

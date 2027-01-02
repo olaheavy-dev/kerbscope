@@ -235,7 +235,7 @@ public sealed class RewriteFollowUpTests
     [Fact]
     public void ThePlateOfTheOpenCar_IsTakenOutInAnyFormat() => Assert.Equal(
         "Would [registration] fail the MOT on a lump?",
-        SpecialistChooser.UsableSearchText("Would QI-9 fail the MOT\u0007on a lump?", new AgentRunRequest(Typed, "QI9")));
+        SpecialistChooser.UsableSearchText("Would 9-QI fail the MOT\u0007on a lump?", new AgentRunRequest(Typed, "9QI")));
 
     /// <summary>A fault code and a car come only from what the person wrote and opened.</summary>
     [Fact]
