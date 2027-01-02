@@ -140,7 +140,7 @@ The issues have them word for word, and the register has the ones that change th
    - **The words that are still missing on the Privacy page** (#564), and the rights check (#525, #618).
    - **Look at how pictures are sent to the browser (#649), and five people try the site (#170).** The speed and accessibility check is done, with [good results](../reviews/speed-and-accessibility.md) (#169). Then open the site.
 
-**Conversation tests that cost money** wait for the owner's yes each time: whole conversations (#283), then #278, #282 and #285. The [plan of #283](../superpowers/plans/2026-12-31-whole-conversations.md) says likely 1.7p before VAT, for the design before the strict rule, and the run stops at 10p. Work it out again first. It cannot pass its old mark any more, because the strict rule helps in fewer cases on purpose. Set a new mark first.
+**Conversation tests that cost money** wait for the owner's yes each time. Whole conversations (#283) ran on 2 January 2027 for 1.3p before VAT, and with rewriting for 1.5p ([result](../evals/2027-01-02-rewriting.md)). #278, #282 and #285 are left.
 
 **After launch** ("Yes move to after launch"): running costs (#289) and buying a full check (#233). A quote from a photo or PDF (#145) moved back to before launch on 1 January 2027, as step 12 of #653: "All twelve, with #145". Videos (#171) are made beside the work and posted after launch.
 
