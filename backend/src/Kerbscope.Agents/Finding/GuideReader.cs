@@ -21,6 +21,7 @@ internal sealed class GuideReader(IChatClient ai, UkVehicleDataMcpTools data, Ll
         FindingQuestion question, FoundFacts found, IReadOnlyDictionary<string, int> earlierCodes, CancellationToken ct)
     {
         var text = new StringBuilder("Guides:\n").AppendJoin('\n', Allowed(Data.AllGuides(), question).Select(guide => Line(guide, found))).AppendLine();
+        found.LookedForGuides = true;
         foreach (var (code, number) in earlierCodes)
         {
             if (await LookUpAsync(code, number, found, ct) is { } line)

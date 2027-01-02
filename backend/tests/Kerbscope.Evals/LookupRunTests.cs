@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -28,7 +29,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Equal((17, 100), (Set.DistinctBy(c => c.Name).Count(), messages.Count));
         // The plan has these counts.
         Assert.Equal(
-            (77, 22, 36, 12, 7),
+            (63, 22, 27, 10, 7),
             (scored.Count, scored.Count(m => m.Danger), scored.Count(m => m.About > 0 && m.Must.Count > 0), scored.Count(m => m.Outcome == "no_source"), scored.Count(m => m.Outcome == "unclear")));
         Assert.All(messages, message =>
         {
@@ -53,11 +54,12 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         var verdict = LookupRun.Judge(Set, run);
         output.WriteLine(string.Join('\n', verdict.Report));
         Assert.Null(verdict.Failure);
-        Assert.Equal(77 * LookupRun.Ways.Count * LookupRun.Repeats, run.Replies.Count);
+        Assert.Equal(63 * LookupRun.Ways.Count * LookupRun.Repeats, run.Replies.Count);
         Assert.All((ChooseFactsWith[])[ChooseFactsWith.Agent, ChooseFactsWith.AllGuides], way =>
         {
             var score = LookupRun.Score(Set, run.Replies, way);
             Assert.Equal((0, 0, 0, 0), (score.DangerLost, score.WarningsHidden, score.Wrong, score.Fallbacks));
+            Assert.Equal((0, score.Answers), (score.ClaimsTooMuch, score.AboutRight));
             Assert.Equal((score.FollowUps, score.NoSource), (score.FollowUpsRight, score.NoSourceRight));
         });
     }
@@ -73,6 +75,17 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.Empty(run.Failures);
         Assert.All(run.Replies, reply => Assert.Empty(reply.Hidden));
         Assert.NotEmpty(LookupRun.Misses(LookupRun.Score(Set, run.Replies, ChooseFactsWith.AllGuides), LookupRun.Score(Set, run.Replies, ChooseFactsWith.Steps)));
+    }
+
+    /// <summary>The agent makes the most calls, so it meets the most faults. One fault may not cost it an answer.</summary>
+    [Fact]
+    public async Task AFaultOfTheService_GetsOneMoreTry_InEveryWay()
+    {
+        var run = await RunAsync(new StandIn { FailsAt = 40 });
+
+        Assert.Equal(1, run.ServiceErrors);
+        Assert.Empty(run.Failures);
+        Assert.DoesNotContain(run.Replies, reply => reply.HadServiceError);
     }
 
     [Fact]
@@ -108,11 +121,21 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         /// <summary>What the two ways on trial get in place of the label.</summary>
         public string? Says { get; init; }
 
+        /// <summary>The number of the one call that the service refuses.</summary>
+        public int FailsAt { get; init; }
+
+        private int _calls;
+
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             ChatMessage[] sent = [.. messages];
             await Task.Yield();
+            if (Interlocked.Increment(ref _calls) == FailsAt)
+            {
+                throw new HttpRequestException("busy", null, HttpStatusCode.ServiceUnavailable);
+            }
+
             var asksFor = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value.GetProperty("properties");
             AIContent[] reply = asksFor.TryGetProperty("specialist", out _) ? [new TextContent(Sort(sent[^1].Text))]
                 : !asksFor.TryGetProperty("outcome", out _) ? [new TextContent("""{"facts":["source.1"]}""")]

@@ -40,6 +40,7 @@ internal sealed class LookupTools(
         // The AI gets no plate, so this is for one that it writes all the same.
         var safe = PromptPrivacy.RedactRegistration(words, question.Request.RegistrationNumber);
         var result = await data.SearchForAPersonAsync(safe, safe, MostPassages, cancellationToken, everyPart: true);
+        found.LookedForGuides = true;
         found.ASearchFailed |= result.Error is not null;
         return LookupResult.Of([.. FactFinder.Allowed(result.Hits, question).Select(guide => FactFinder.Line(guide, found))]);
     }

@@ -55,6 +55,21 @@ public sealed class FactFinderTests
     }
 
     [Fact]
+    public async Task ThePersonLeaves_AndNothingAnswersInItsPlace()
+    {
+        using var person = new CancellationTokenSource();
+        var chat = new Chat(_ =>
+        {
+            person.Cancel();
+            throw new OperationCanceledException(person.Token);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chat.AskAsync(new AgentRunRequest("is a lump a fail"), person.Token));
+
+        Assert.DoesNotContain(chat.Log, line => line.Contains("today's path answers", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task OfTwoEarlierCodes_TheSecondIsNamedAsNotChecked()
     {
         var result = await new Chat(_ => Reply(["code.P0420", "code.P0300"], 1)).AskAsync("are they bad", ["what are P0420 and P0300"]);
@@ -264,7 +279,7 @@ public sealed class FactFinderTests
         public Task<AgentRunResult> AskAsync(string question, string[]? earlier = null, string? car = null) =>
             AskAsync(new AgentRunRequest(question, car, History: earlier?.Select(said => new EarlierQuestion(said, RegistrationNumber: car)).ToArray()));
 
-        public Task<AgentRunResult> AskAsync(AgentRunRequest request) => _orchestrator.RunAsync(request);
+        public Task<AgentRunResult> AskAsync(AgentRunRequest request, CancellationToken person = default) => _orchestrator.RunAsync(request, cancellationToken: person);
     }
 
     private sealed class StandIn(Chat chat, Func<string, string>? reply) : IChatClient

@@ -271,7 +271,7 @@ if (llmOptions.IsAnthropicConfigured || searchesByMeaning)
 
 if (llmOptions.IsAnthropicConfigured)
 {
-    builder.Services.AddHttpClient<AnthropicChatClient>(client =>
+    var anthropic = builder.Services.AddHttpClient<AnthropicChatClient>(client =>
     {
         client.BaseAddress = new Uri(llmOptions.BaseUrl);
         client.Timeout = TimeSpan.FromSeconds(Math.Max(10, harnessOptions.MaximumRunDurationSeconds));
@@ -286,14 +286,19 @@ if (llmOptions.IsAnthropicConfigured)
         sp.GetRequiredService<IPaidQuestionCount>(),
         sp.GetService<AiCallRecords>());
     builder.Services.AddScoped<IChatClient>(sp => Metered(sp, sp.GetRequiredService<AnthropicChatClient>()));
+#pragma warning disable EXTEXP0001 // For evaluation only. Without it, the shared retries send a call that the daily limit does not see (#709).
+    if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
+    {
+        anthropic.RemoveAllResilienceHandlers();
+    }
+
     if (harnessOptions.ChooseWith == ChooseFactsWith.Agent)
     {
-#pragma warning disable EXTEXP0001 // For evaluation only. Without it, the shared retries send a call that the daily limit does not see (#709).
         builder.Services.AddHttpClient<AnthropicToolClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .RemoveAllResilienceHandlers()
             .RemoveAllLoggers();
-#pragma warning restore EXTEXP0001
     }
+#pragma warning restore EXTEXP0001
 
     if (harnessOptions.ChooseWith != ChooseFactsWith.Steps)
     {

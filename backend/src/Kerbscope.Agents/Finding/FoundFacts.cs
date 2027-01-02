@@ -8,10 +8,11 @@ namespace Kerbscope.Agents.Finding;
 internal sealed record FindingLookup(string Tool, bool Succeeded, string Summary);
 
 /// <summary>What the AI chose, in our own facts and words.</summary>
+/// <param name="About">The earlier question that the new one is about, from 1 in what was sent, or 0. For the trial's report.</param>
 /// <param name="CutGuides">Guides that the AI chose and that had no room.</param>
 internal sealed record FoundAnswer(
     IReadOnlyList<AnswerFact> Shown, EarlierFact? Earlier, IReadOnlyList<KnowledgeHitDto> Guides, IReadOnlyList<FindingLookup> Lookups,
-    FindingOutcome Outcome, string? ModelId, int CutGuides);
+    FindingOutcome Outcome, string? ModelId, int About, int CutGuides);
 
 /// <summary>
 /// Everything that the AI may choose from for one question, each with one id. Nothing here reaches the answer until the
@@ -28,6 +29,9 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
     public IReadOnlyList<AnswerFact> Ours => ours;
 
     public bool ASearchFailed { get; set; }
+
+    /// <summary>The guides were searched or read, so the answer may say so.</summary>
+    public bool LookedForGuides { get; set; }
 
     /// <summary>A second search can find the same passage, and then it keeps its id.</summary>
     public string Add(KnowledgeHitDto guide)
@@ -69,12 +73,15 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
             lookups.Add(new("lookup_obd_code", true, $"OBD {entry.Code} ({entry.StandardSource}): {entry.Description}."));
         }
 
-        lookups.Add(new("search_uk_knowledge", guides.Length > 0, guides.Length == 0
-            ? "No matching source found for this question."
-            : $"Sources found: {guides.Length}. {string.Join(", ", guides.Select(g => $"{g.SectionRef} ({g.Citation.Licence})"))}."));
+        if (LookedForGuides)
+        {
+            lookups.Add(new("search_uk_knowledge", guides.Length > 0, guides.Length == 0
+                ? "No matching source found for this question."
+                : $"Sources found: {guides.Length}. {string.Join(", ", guides.Select(g => $"{g.SectionRef} ({g.Citation.Licence})"))}."));
+        }
 
         // Without a choice, a car's records are still the answer that the person gets today.
-        return new(shown.Count == 0 && earlier is null ? FactSelection.InOrder(ours) : shown, earlier, guides, lookups, chosen.Outcome, modelId, all.Length - guides.Length);
+        return new(shown.Count == 0 && earlier is null ? FactSelection.InOrder(ours) : shown, earlier, guides, lookups, chosen.Outcome, modelId, chosen.About, all.Length - guides.Length);
     }
 
     private KnowledgeHitDto? GuideOf(string id) => _guides.Where((_, at) => id == Invariant($"guide.{at + 1}")).FirstOrDefault();
