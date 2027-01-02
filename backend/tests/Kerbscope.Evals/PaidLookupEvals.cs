@@ -11,12 +11,11 @@ namespace Kerbscope.Evals;
 /// </summary>
 public sealed class PaidLookupEvals(ITestOutputHelper output)
 {
-    /// <summary>What the owner approved for all of it, before VAT: £1.50, with the look first.</summary>
-    private const decimal LookPounds = 0.10m;
-    private const decimal SmallModelsPounds = 0.45m;
-    private const decimal TerraPounds = 0.95m;
-
-    private const string Terra = "gpt-6.1-terra";
+    /// <summary>
+    /// The limits together are what the owner approved, before VAT: £1.50, with 10p for the look first. The look has 2p for each.
+    /// </summary>
+    private const decimal LookPounds = 0.02m;
+    private const decimal SharedPounds = 0.13m;
 
     /// <summary>
     /// A few older questions (#283) for each way and model, with what the AI replied. Look at these before the run below: the
@@ -26,7 +25,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     public async Task ALookAtRealReplies()
     {
         using var clients = new Clients();
-        output.WriteLine(await LookAsync(clients.Claude, clients.Llm, [clients.Today, clients.Agent, clients.AllGuides, clients.OpenAi("gpt-6-luna"), clients.OpenAi(Terra)]));
+        output.WriteLine(await LookAsync(clients.Claude, clients.Llm, [.. clients.Entrants.Select(entrant => entrant with { LimitPounds = LookPounds })]));
     }
 
     internal static async Task<string> LookAsync(IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants)
@@ -44,23 +43,17 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         ]);
     }
 
-    /// <summary>Two runs, because one that reaches its limit has no score: Terra costs most, and must not take the others with it.</summary>
     [PaidFact("evals-lookup-paid")]
     public async Task TheAgent_AndOneCallWithThreeModels()
     {
         using var clients = new Clients();
         var conversations = LookupRun.Load();
-        List<string> failures = [];
-        foreach (var (entrants, limit) in ((IReadOnlyList<LookupEntrant>, decimal)[])
-            [([clients.Today, clients.Agent, clients.AllGuides, clients.OpenAi("gpt-6-luna")], SmallModelsPounds), ([clients.Today, clients.OpenAi(Terra)], TerraPounds)])
-        {
-            var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, entrants, conversations, limit);
-            var verdict = LookupRun.Judge(conversations, entrants, run);
-            output.WriteLine(string.Join('\n', verdict.Report));
-            failures.AddRange(verdict.Failure is { } failure ? [failure] : []);
-        }
 
-        Assert.True(failures.Count == 0, string.Join('\n', failures));
+        var run = await LookupRun.AskAsync(clients.Claude, clients.Llm, clients.Entrants, conversations, SharedPounds);
+
+        var verdict = LookupRun.Judge(conversations, clients.Entrants, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
+        Assert.True(verdict.Failure is null, verdict.Failure);
     }
 
     private sealed class Clients : IDisposable
@@ -83,14 +76,17 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
 
         public AnthropicChatClient Claude { get; }
 
-        public LookupEntrant Today => new("Today", ChooseFactsWith.Steps, Claude, Llm);
+        public IReadOnlyList<LookupEntrant> Entrants =>
+        [
+            new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m),
+            new("Agent, Claude Haiku 5.5", ChooseFactsWith.Agent, _withTools, Llm, 0.20m),
+            new("All guides, Claude Haiku 5.5", ChooseFactsWith.AllGuides, Claude, Llm, 0.12m),
+            OpenAi("gpt-6-luna", 0.15m),
+            OpenAi("gpt-6.1-terra", 0.80m)
+        ];
 
-        public LookupEntrant Agent => new("Agent, Claude Haiku 5.5", ChooseFactsWith.Agent, _withTools, Llm);
-
-        public LookupEntrant AllGuides => new("All guides, Claude Haiku 5.5", ChooseFactsWith.AllGuides, Claude, Llm);
-
-        public LookupEntrant OpenAi(string model) =>
-            new($"All guides, {model}", ChooseFactsWith.AllGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi), new LlmOptions { Model = model });
+        private LookupEntrant OpenAi(string model, decimal limitPounds) =>
+            new($"All guides, {model}", ChooseFactsWith.AllGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi), new LlmOptions { Model = model }, limitPounds);
 
         public void Dispose()
         {

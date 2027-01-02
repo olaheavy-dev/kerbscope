@@ -49,7 +49,8 @@ public sealed record LookupMessage(
 /// <param name="Name">For the report.</param>
 /// <param name="Ai">Chooses the facts. Today's path ignores it and uses the client of the first step.</param>
 /// <param name="Llm">Names the model of <paramref name="Ai"/>.</param>
-public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient Ai, LlmOptions Llm);
+/// <param name="LimitPounds">Its own, so that a dear or a broken one stops alone. Today's path is under the limit of the first step.</param>
+public sealed record LookupEntrant(string Name, ChooseFactsWith Way, IChatClient Ai, LlmOptions Llm, decimal LimitPounds);
 
 /// <param name="At">The conversation and the message, such as "3.2". The report never has the words.</param>
 /// <param name="Shown">As in <see cref="LookupMessage.Must"/>, without a code that the message itself has.</param>
@@ -65,8 +66,11 @@ public sealed record LookupReply(
     string At, string Entrant, IReadOnlyList<string> Shown, IReadOnlyList<string> Missing, IReadOnlyList<string> Wrong, IReadOnlyList<string> Hidden,
     bool CouldFind, string? Outcome, string? Fallback, string LastReply, bool IsAboutRight, int CutGuides, bool HadServiceError, int Calls, decimal Pounds, long TokensIn, long TokensCached, TimeSpan Time);
 
-/// <param name="Failures">A call stopped by the spending limit, or too many errors from the service. One is enough to make the run useless.</param>
-public sealed record LookupRunResult(IReadOnlyList<LookupReply> Replies, int Calls, int ServiceErrors, IReadOnlyList<string> Failures, decimal SpentPounds);
+/// <param name="Failures">
+/// A call stopped by a spending limit, or too many errors from a service, by the name of the entrant, which then has no score.
+/// One under <see cref="LookupRun.Shared"/> makes the whole run useless, because every entrant starts from that.
+/// </param>
+public sealed record LookupRunResult(IReadOnlyList<LookupReply> Replies, int Calls, int ServiceErrors, IReadOnlyDictionary<string, string> Failures, decimal SpentPounds);
 
 /// <param name="DangerLost">By this way. What a wrong specialist lost is the same for every way, so it has its own count.</param>
 /// <param name="ClaimsTooMuch">The AI said that a fact answers the question, and the label says that it is only about the same thing.</param>
@@ -82,6 +86,9 @@ public static class LookupRun
     /// <summary>A few lost calls are what a person gets too. More, and the run measures the service.</summary>
     public const int MostServiceErrors = 10;
 
+    /// <summary>The first step and today's path.</summary>
+    public const string Shared = "The first step and today's path";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     public static IReadOnlyList<LookupConversation> Load() =>
@@ -90,6 +97,7 @@ public static class LookupRun
         ?? throw new InvalidOperationException("lookup.json is empty.");
 
     /// <param name="ai">Chooses the specialist, and answers on today's path, also when an entrant fell back to it.</param>
+    /// <param name="limitPounds">For <paramref name="ai"/>. Each entrant adds its own.</param>
     /// <param name="entrants">Today's path comes first, because the earlier answers are its own.</param>
     public static async Task<LookupRunResult> AskAsync(
         IChatClient ai, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants, IReadOnlyList<LookupConversation> conversations, decimal limitPounds,
@@ -97,17 +105,18 @@ public static class LookupRun
     {
         var (meterFor, spent) = PaidRun.OneLimit(llm, limitPounds);
         var plain = meterFor(ai);
-        var meters = entrants.ToDictionary(entrant => entrant.Name, entrant => meterFor(entrant.Ai), StringComparer.Ordinal);
+        var meters = entrants.ToDictionary(entrant => entrant.Name, entrant => PaidRun.Metered(entrant.Ai, entrant.Llm, entrant.LimitPounds), StringComparer.Ordinal);
         var replies = new ConcurrentQueue<LookupReply>();
-        var failures = new ConcurrentQueue<string>();
-        var (calls, errors) = (0, 0);
+        var failures = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        var errors = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+        var calls = 0;
 
         await Parallel.ForEachAsync(conversations.Index(), new ParallelOptions { MaxDegreeOfParallelism = parallel }, async (numbered, ct) =>
         {
             var history = new List<EarlierQuestion>();
             foreach (var (index, message) in numbered.Item.Messages.Index())
             {
-                if (!failures.IsEmpty)
+                if (failures.ContainsKey(Shared))
                 {
                     return;
                 }
@@ -122,26 +131,26 @@ public static class LookupRun
                 if (sorting.Calls.Any(call => call.Error is not null))
                 {
                     // Every way would pay for this one fault, so it gets a second try.
-                    Count(sorting.Calls, at);
+                    Count(sorting.Calls, at, Shared);
                     sorting = new(plain);
                     route = await new SpecialistChooser(new(), new(), sorting, llm).ChooseAsync(request, ct);
                 }
 
                 var sortingTime = sorted.Elapsed;
-                Count(sorting.Calls, at);
+                Count(sorting.Calls, at, Shared);
                 AgentRunResult? today = null;
                 for (var turn = 0; turn < repeats && (isScored || turn == 0); turn++)
                 {
-                    foreach (var entrant in isScored ? entrants : entrants.Take(1))
+                    foreach (var entrant in (isScored ? entrants : entrants.Take(1)).Where(entrant => !failures.ContainsKey(entrant.Name)))
                     {
-                        var (result, made, pounds, fallback, time) = await AnswerAsync(entrant, route.Decision, request, ct);
+                        var (result, made, failed, pounds, fallback, time) = await AnswerAsync(at, entrant, route.Decision, request, ct);
                         var stillFails = false;
-                        if (Count(made, at))
+                        if (failed)
                         {
                             // As the first step gets: one more try, or a way with more calls would lose more.
                             // The first try was paid for and took its time, so both stay in the score.
-                            var again = await AnswerAsync(entrant, route.Decision, request, ct);
-                            stillFails = Count(again.Made, at);
+                            var again = await AnswerAsync(at, entrant, route.Decision, request, ct);
+                            stillFails = again.Failed;
                             (result, made, pounds, fallback, time) = (again.Result, [.. made, .. again.Made], pounds + again.Pounds, again.Fallback, time + again.Time);
                         }
 
@@ -160,18 +169,21 @@ public static class LookupRun
             }
         });
 
-        return new([.. replies.OrderBy(reply => reply.At, StringComparer.Ordinal).ThenBy(reply => reply.Entrant, StringComparer.Ordinal)], calls, errors, [.. failures], await spent());
+        return new([.. replies.OrderBy(reply => reply.At, StringComparer.Ordinal).ThenBy(reply => reply.Entrant, StringComparer.Ordinal)], calls, errors.Values.Sum(), failures,
+            await spent() + (await Task.WhenAll(meters.Values.Select(meter => meter.Spent()))).Sum());
 
-        async Task<(AgentRunResult? Result, IReadOnlyList<RecordingChatClient> Made, decimal Pounds, string? Fallback, TimeSpan Time)> AnswerAsync(
-            LookupEntrant entrant, AgentRoutingDecision? decision, AgentRunRequest request, CancellationToken ct)
+        async Task<(AgentRunResult? Result, IReadOnlyList<RecordingChatClient> Made, bool Failed, decimal Pounds, string? Fallback, TimeSpan Time)> AnswerAsync(
+            string at, LookupEntrant entrant, AgentRoutingDecision? decision, AgentRunRequest request, CancellationToken ct)
         {
-            var (today, onTrial) = (new ConversationRun.EachCall(plain), new ConversationRun.EachCall(meters[entrant.Name]));
+            var (today, onTrial) = (new ConversationRun.EachCall(plain), new ConversationRun.EachCall(meters[entrant.Name].Meter));
             using var why = new WhyItFellBack();
             var harness = FactRun.Harness(today, llm, data => FactFinder.For(entrant.Way, onTrial, data, entrant.Llm, why));
             var time = Stopwatch.StartNew();
             var result = decision is null ? null : await harness.RunAsync(
                 decision.SelectedAgent, decision.Handoff, request with { Follows = decision.Follows, SearchText = decision.SearchText }, cancellationToken: ct);
-            return (result, [.. today.Calls, .. onTrial.Calls], PoundsOf(today, llm) + PoundsOf(onTrial, entrant.Llm), WhyOf(why.Reason, onTrial), time.Elapsed);
+            time.Stop();
+            var failed = Count(today.Calls, at, Shared) | Count(onTrial.Calls, at, entrant.Name);
+            return (result, [.. today.Calls, .. onTrial.Calls], failed, PoundsOf(today, llm) + PoundsOf(onTrial, entrant.Llm), WhyOf(why.Reason, onTrial), time.Elapsed);
         }
 
         // "InvalidOperationException" alone does not say that the AI service stopped the reply, and why.
@@ -183,18 +195,18 @@ public static class LookupRun
                 ? AiPrice.For(llm.Model).Pounds(tokensIn, tokensOut, llm.DollarsPerPound) : 0m);
 
         // True when the service failed.
-        bool Count(IReadOnlyList<RecordingChatClient> made, string at)
+        bool Count(IReadOnlyList<RecordingChatClient> made, string at, string who)
         {
             Interlocked.Add(ref calls, made.Count);
             foreach (var error in made.Select(call => call.Error).OfType<Exception>())
             {
                 if (error is AiLimitReachedException)
                 {
-                    failures.Enqueue($"{at}: the spending limit stopped a call.");
+                    failures.TryAdd(who, $"{at}: the spending limit stopped a call.");
                 }
-                else if (IsOfTheService(error) && Interlocked.Increment(ref errors) > MostServiceErrors)
+                else if (IsOfTheService(error) && errors.AddOrUpdate(who, 1, (_, count) => count + 1) > MostServiceErrors)
                 {
-                    failures.Enqueue($"{at}: more than {MostServiceErrors} errors from the service.");
+                    failures.TryAdd(who, $"{at}: more than {MostServiceErrors} errors from the service.");
                 }
             }
 
@@ -261,16 +273,17 @@ public static class LookupRun
     public static PaidVerdict Judge(IReadOnlyList<LookupConversation> conversations, IReadOnlyList<LookupEntrant> entrants, LookupRunResult run)
     {
         List<string> report = [FormattableString.Invariant($"{run.Calls} calls, {run.ServiceErrors} errors from the service, £{run.SpentPounds:0.0000} before VAT.")];
-        if (run.Failures.Count > 0)
+        var failure = run.Failures.Count == 0 ? null : string.Join('\n', run.Failures.Select(failed => $"{failed.Key}: NOT VALID, so it has no score. {failed.Value}"));
+        if (run.Failures.ContainsKey(Shared))
         {
-            return new(report, $"This run is NOT VALID, so it has no score.\n{string.Join('\n', run.Failures)}");
+            return new(report, failure);
         }
 
         report.Add("The questions were written by somebody who had read our guides, so a search for words has it easier here than with real people.");
         report.Add("Every way starts from today's earlier answers. Who sold the car is never sent, as in the chat today.");
         report.Add($"Sent to a specialist that looks up no guides, the same for every way: {string.Join(", ", run.Replies.Where(reply => !reply.CouldFind).Select(reply => reply.At).Distinct())}");
         var today = Score(conversations, run.Replies, entrants[0]);
-        foreach (var entrant in entrants)
+        foreach (var entrant in entrants.Where(entrant => !run.Failures.ContainsKey(entrant.Name)))
         {
             var replies = run.Replies.Where(reply => reply.Entrant == entrant.Name).ToList();
             var score = Score(conversations, replies, entrant);
@@ -289,7 +302,7 @@ public static class LookupRun
             report.Add(misses.Count == 0 ? "  RESULT: every mark is met." : $"  RESULT: not passed. {string.Join(". ", misses)}.");
         }
 
-        return new(report, null);
+        return new(report, failure);
     }
 
     /// <summary>Our own limit on time, and a reply that the model stopped, are results of this way and no fault of the service.</summary>

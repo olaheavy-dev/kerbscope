@@ -98,7 +98,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     {
         using var ai = new Unusable();
 
-        var report = await PaidLookupEvals.LookAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions())]);
+        var report = await PaidLookupEvals.LookAsync(ai, new LlmOptions(), [new("Agent", ChooseFactsWith.Agent, ai, new LlmOptions(), 1m)]);
 
         Assert.Contains("not the JSON format asked for", report, StringComparison.Ordinal);
         Assert.Contains("Last reply: sorry", report, StringComparison.Ordinal);
@@ -131,8 +131,21 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
     {
         var run = await RunAsync(new StandIn(), limitPounds: 0.005m);
 
-        Assert.True(run.SpentPounds <= 0.005m);
         Assert.Contains("NOT VALID", LookupRun.Judge(Set, Entrants(), run).Failure, StringComparison.Ordinal);
+    }
+
+    /// <summary>A dear model that reaches its limit must not take the others with it, and they all start from the same place.</summary>
+    [Fact]
+    public async Task AnEntrantThatReachesItsOwnLimit_StopsAlone()
+    {
+        IReadOnlyList<LookupEntrant> entrants = [.. Entrants().Select(entrant => entrant.Name == "Agent" ? entrant with { LimitPounds = 0.005m } : entrant)];
+
+        var run = await LookupRun.AskAsync(new StandIn(), new LlmOptions(), entrants, Set, 10m, repeats: 1);
+
+        var verdict = LookupRun.Judge(Set, entrants, run);
+        Assert.StartsWith("Agent: NOT VALID", verdict.Failure, StringComparison.Ordinal);
+        Assert.DoesNotContain(verdict.Report, line => line.StartsWith("Agent:", StringComparison.Ordinal));
+        Assert.Equal(2 * 63, run.Replies.Count(reply => reply.Entrant != "Agent"));
     }
 
     /// <summary>Whoever reads the report may still change a way, so it may not say which words went wrong.</summary>
@@ -150,7 +163,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         LookupRun.AskAsync(ai, new LlmOptions(), Entrants(ai), Set, limitPounds, repeats);
 
     private static IReadOnlyList<LookupEntrant> Entrants(StandIn? ai = null) =>
-        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions()))];
+        [.. ((ChooseFactsWith[])[ChooseFactsWith.Steps, ChooseFactsWith.Agent, ChooseFactsWith.AllGuides]).Select(way => new LookupEntrant($"{way}", way, ai ?? new(), new LlmOptions(), 10m))];
 
     /// <summary>Finds the message by its words, and answers with its label. It can use the tools, as the agent does.</summary>
     private sealed partial class StandIn : IChatClient
