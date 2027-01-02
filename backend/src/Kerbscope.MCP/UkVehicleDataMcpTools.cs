@@ -19,7 +19,8 @@ public sealed class UkVehicleDataMcpTools(
     DvlaVesOptions dvlaOptions,
     DvsaMotOptions dvsaOptions,
     IRagKnowledgeStore knowledgeStore,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    IGuideSearch? guideSearch = null)
 {
     private const string OglAttribution = "Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)";
 
@@ -197,7 +198,21 @@ public sealed class UkVehicleDataMcpTools(
         }
 
         var boundedTopK = Math.Clamp(topK, 1, 10);
-        var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
+        return Result(query, await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken));
+    }
+
+    /// <summary>
+    /// For a person's own question in our chat, and for nothing else, because it can pay for each question (#671). With the
+    /// new search switched off, it is today's search.
+    /// </summary>
+    public async Task<KnowledgeSearchToolResult> SearchForAPersonAsync(
+        string question, string withoutPlate, int topK, CancellationToken ct) =>
+        guideSearch is null || string.IsNullOrWhiteSpace(question)
+            ? await SearchUkKnowledgeAsync(question, topK, ct)
+            : Result(question, await guideSearch.SearchAsync(question.Trim(), withoutPlate.Trim(), topK, ct));
+
+    private KnowledgeSearchToolResult Result(string query, IReadOnlyList<RagSearchHit> results)
+    {
         var today = JevVerifiers.GetUkToday(timeProvider);
         // When only a word such as "missing" found a passage, those below it fit the question even less.
         var fitting = results.TakeWhile(r => query.Contains(r.Chunk.SectionRef, StringComparison.OrdinalIgnoreCase) || !ShortPart.IsOnlyAHappening(query, r.Chunk.ShortParts));

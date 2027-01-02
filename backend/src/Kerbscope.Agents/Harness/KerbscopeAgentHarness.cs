@@ -669,10 +669,14 @@ public sealed partial class KerbscopeAgentHarness(
                 return;
             }
 
-            var kbResult = await dataTools.SearchUkKnowledgeAsync(
-                letterNamesTheCardProvider ? $"{words}. Section 75 credit card" : words,
-                topK: letterNamesTheCardProvider ? 3 : 2,
-                ct);
+            // A letter prints its sources, and only today's search was measured for it.
+            var kbResult = isLetter
+                ? await dataTools.SearchUkKnowledgeAsync(
+                    letterNamesTheCardProvider ? $"{words}. Section 75 credit card" : words,
+                    topK: letterNamesTheCardProvider ? 3 : 2,
+                    ct)
+                : await dataTools.SearchForAPersonAsync(
+                    words, PromptPrivacy.RedactRegistration(words, request.RegistrationNumber), topK: 2, ct);
             var found = kbResult.Hits.Count;
             matchedBuyerRights = kbResult.Hits.Any(h => SellerCheck.IsBuyerRightsSource(h.SectionRef));
             if (agent.Id is KerbscopeAgentCatalog.MotHistoryAnalystId or KerbscopeAgentCatalog.MechanicQuoteAuditorId)

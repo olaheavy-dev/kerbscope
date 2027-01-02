@@ -99,7 +99,7 @@ It also counts the visitor's question with `IPaidQuestionCount`, as `MeteredChat
 | The generator never sees a plate: YP17 KRI, and an old plate with no general shape that belongs to the open car | Test through the chat |
 | A person's question is never in a table or a log | Test on a real database, and of the log |
 | The person leaves: the work stops and nothing falls back | Unit test |
-| Letters, the lookup by section, the earlier question, the endpoint and the tool for other programs never ask for a vector | One test for each route |
+| Letters, the lookup by section, the earlier question, the endpoint and the tool for other programs never ask for a vector | `GuideSearchRouteTests`. The endpoint uses `IRagKnowledgeStore`, which cannot reach OpenAI |
 | One command for each search | As the other query tests |
 
 One question of the 112 is only 0.00006 from the cut-off, so a live vector can give another result there than the saved one.
@@ -113,9 +113,19 @@ The owner's rule is "Make sure we set up a proper job for anything we are loadin
 - **The first load,** when other sources are not there yet: only the questions whose passages are loaded count, and all 20 run once after the last source.
 - **When one is lost,** the pointer does not move, the run is written down as failed, and it names the question.
 
-## Measure before the pull request
+## Measured
 
-The time of the query with 20 and 5,000 passages, and the memory that the API adds with the switch on.
+On 2 January 2027, on a Mac, with a real PostgreSQL 17 and a stand-in for OpenAI that answers at once:
+
+| | Result |
+| --- | --- |
+| The query, 20 passages | 0.2 ms |
+| The query, 5,000 passages | 20 ms |
+| A whole answer in the middle case, switch off and on | 3.8 ms and 4.4 ms |
+| The first answer after a start, switch off and on | 66 ms and 159 ms |
+| Memory of the API after 150 questions, switch off and on | 206 MB and 212 MB |
+
+OpenAI's own time comes on top: 164 ms in the middle case in the [trial](../../evals/2027-01-01-embedding-trial.md). The memory is one run on a Mac, so step 8a measures it again on Linux.
 
 ## Pull requests
 

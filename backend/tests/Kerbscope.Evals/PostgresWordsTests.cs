@@ -49,7 +49,7 @@ public sealed class PostgresWordsTests(ITestOutputHelper output)
             joined);
     }
 
-    private static async Task<IReadOnlyList<string>> AloneAsync(RagQuestion question) =>
+    internal static async Task<IReadOnlyList<string>> AloneAsync(RagQuestion question) =>
         ForTheSituation(question, await Trial.SearchAsync(Vectors, EmbeddingTrial.Winner, question));
 
     private static IReadOnlyList<string> ForTheSituation(RagQuestion question, IReadOnlyList<string> sections) =>
@@ -132,16 +132,16 @@ public sealed class PostgresWordsTests(ITestOutputHelper output)
             await command.ExecuteNonQueryAsync();
         }
     }
+}
 
-    [AttributeUsage(AttributeTargets.Method)]
-    private sealed class PostgresFactAttribute : FactAttribute
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class PostgresFactAttribute : FactAttribute
+{
+    public PostgresFactAttribute()
     {
-        public PostgresFactAttribute()
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE")))
         {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE")))
-            {
-                Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
-            }
+            Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
         }
     }
 }

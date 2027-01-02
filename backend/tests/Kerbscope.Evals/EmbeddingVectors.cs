@@ -63,6 +63,9 @@ public sealed class EmbeddingVectors(IReadOnlyDictionary<string, sbyte[]> vector
         return _likeness[(one, other)] = product / Math.Sqrt((double)squareA * squareB);
     }
 
+    /// <summary>The saved vector of a text, for a stand-in of OpenAI.</summary>
+    public float[] Of(string text) => Array.ConvertAll(Find(text), number => (float)number);
+
     private sbyte[] Find(string text) => vectors.TryGetValue(Key(text), out var vector)
         ? vector
         : throw new KeyNotFoundException($"No saved vector for a text of {text.Length} characters. It changed after the run.");
