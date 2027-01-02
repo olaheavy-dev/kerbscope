@@ -20,7 +20,7 @@ public static partial class HybridRrfRanker
     private static partial Regex TokenRegex();
 
     // The numbers after "section", "s." or "reg", such as both in "sections 22 and 24". "Model S 75" is a car.
-    private const string NumberList = @"(?:(?:no\.?|numbers?)\s*)?(?:(\d+(?:\.\d+)*)(?![a-z0-9])(?:\s*(?:,|&|/|-|–|and|or|to)\s*)*)+";
+    private const string NumberList = @"(?:(?:no\.?|numbers?)\s*)?(?:(?<number>\d+(?:\.\d+)*)(?![a-z0-9])(?:\s*(?:,|&|/|-|–|and|or|to)\s*)*)+";
 
     [GeneratedRegex(@"(?:§|(?<![\w'’]|\b(?:model|galaxy|class)\s+)(?:sections?|sect?|ss?)(?![a-z0-9]))[\s.:(-]*" + NumberList, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SectionNumbersRegex();
@@ -35,16 +35,45 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"\bs75\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Section75ShortRegex();
 
-    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer['’]?s?['’]?[\s-]+(?:rights?|credits?)\s+act|consumer contracts|consumer contract (?:regulations?|regs?))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ActNameRegex();
+
+    // What ties a number to a law (#597). Only a few plain forms do. A number in any other question can be of any law, because
+    // a wrong tie hides the right section: "section 75 or the Consumer Rights Act" are two things.
+    private const string Year = @"(?:\s+(?:of\s+)?(?:19|20)\d\d\b)";
+    private const string OurLaws = @"(?:cra|cca|ccr|(?:consumer|customer)['’]?s?['’]?[\s-]+(?:rights?|credits?|finance)\s+act|consumer\s+contracts?\s+(?:regulations?|regs?))\b";
+    private const string OtherActs = @"(?:(?:sales? of goods|goods and services|supply of goods|road traffic|misrepresentation|consumer protection|contract terms|limitation)\s+act|soga|sgsa|ucta|rta)\b";
+    private const string Law = @"(?<law>(?:" + OurLaws + "|" + OtherActs + ")" + Year + @"?|(?:[a-z]{1,20}\s+)?act" + Year + ")";
+    private const string SectionWord = @"(?<![\w'’])(?:regulations?|regs?|sections?|sect?|ss?|§)(?![a-z])";
+    private const string OneNumber = @"(?<number>\d{1,3})(?!\w|\.\d)(?:\s?\(\w{1,3}\))*";
+    private const string TiedNumbers = SectionWord + @"[\s.:(-]*" + OneNumber + @"(?:\s*(?:,|&|/|-|–|and|or|to)\s*" + OneNumber + ")*";
+
+    // "Section 9 of the Consumer Credit Act", "section 9(1) CCA" and "section 22 of the Theft Act".
+    [GeneratedRegex(TiedNumbers + @"\s+(?:(?:of|in|under|from)\s+(?:the\s+)?" + Law + @"|" + Law + @"|of\s+(?:the\s+)?(?<law>(?:(?!(?:the|or|nor|instead|than|not|if|when|section)\b)[a-z'’&-]{1,20}\s+){1,5}act)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SectionOfLawRegex();
+
+    // "CRA s.22", "Consumer Credit Act: section 9", and "Consumer Credit Act, section 9" when that is all. A comma is a list too.
+    [GeneratedRegex(@"\b" + Law + @"(?:(?:['’]s)?\s*[:(]?\s*" + TiedNumbers + @"|\s*,\s*" + TiedNumbers + @"[\s?.!]*$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LawThenSectionRegex();
+
+    // "In the Consumer Credit Act, what is section 22?".
+    [GeneratedRegex(@"\b(?:in|under)\s+(?:the\s+)?" + Law + @",?\s+what(?:['’]s|\s+(?:is|are|does|do))\s+" + TiedNumbers, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex InLawWhatIsSectionRegex();
+
+    // "The new Act" and "the consumer act" name no law.
+    [GeneratedRegex(@"^(?:(?:this|that|same|new|old|uk|relevant|whole|said|above|actual|consumer|customer)\s+)*act$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NoLawRegex();
+
+    [GeneratedRegex(OtherActs, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OtherActRegex();
 
     // The numbers straight after an Act, such as "CRA 23", "CCA 1974 s99" or "CRA 22 and 24". "CRA 2015" is a year, and
     // "under the CRA 24 days" a time. So the question must end there, or go on with a word that a number cannot count.
-    [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:(?:s\.?\s*)?(\d{1,3})(?!\w|\.\d)(?:\s*(?:,|&|and|or)\s*(?=(?:s\.?\s*)?\d))?)+(?=\s*(?:$|[?!.,;)](?!\d)|(?:says?|said|means?|appl(?:y|ies)|covers?|helps?|protects?|works?|gives?|claims?|rights?|if|when|for|about|please|is|are|does|do)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?<law>cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts(?: regulations)?)\s+(?:(?:19|20)\d\d\s+)?(?:(?:s\.?\s*(?<own>\d{1,3})|(?<number>\d{1,3}))(?!\w|\.\d)(?:\s*(?:,|&|and|or)\s*(?=(?:s\.?\s*)?\d))?)+(?=\s*(?:$|[?!.,;)](?!\d)|(?:says?|said|means?|appl(?:y|ies)|covers?|helps?|protects?|works?|gives?|claims?|rights?|if|when|for|about|please|is|are|does|do)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NumberAfterActRegex();
 
     // "s23", read as a section only in a question that names an Act. "Galaxy S24" stays a phone.
-    [GeneratedRegex(@"(?<!\b(?:model|galaxy|class)\s+)\bs(\d{1,3})(?![\w.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!\b(?:model|galaxy|class)\s+)\bs(?<number>\d{1,3})(?![\w.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ShortSectionRegex();
 
     [GeneratedRegex(@"\b(?:mot|advisor(?:y|ies)|fail(?:s|ed|ure)?|certificate|defects?|brakes?|discs?|drums?|wheels?|tyres?|tread|chassis|sills?|subframe|corrosion|corroded|rust(?:y|ed)?|dpf|exhaust|emissions?|smoke)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -102,13 +131,13 @@ public static partial class HybridRrfRanker
         var named = NamedReferences(query);
         // These help to find a passage, but they are not words of the question, so they do not count as such below.
         var also = OneSpelling.AlsoAsks(query);
-        var matchableTokens = MatchableTokens(query, queryTokens, named).Concat(Tokenize(also)).Distinct(StringComparer.Ordinal).ToList();
+        var matchableTokens = MatchableTokens(query, queryTokens, named.Numbers).Concat(Tokenize(also)).Distinct(StringComparer.Ordinal).ToList();
         var queryTrigrams = BuildTrigramVector(OneSpelling.OfQuestion(query));
 
         var lexicalScored = corpus
             .Select((chunk, idx) =>
             {
-                var match = ScoreLexical(query, matchableTokens, chunk);
+                var match = ScoreLexical(query, matchableTokens, chunk, named);
                 return (Index: idx, match.Score, match.MatchedTokens, match.MatchedSectionRef, match.MatchedSpecificToken);
             })
             .OrderByDescending(x => x.Score)
@@ -200,7 +229,7 @@ public static partial class HybridRrfRanker
 
         // The chat shows two. The 14 days of a car bought at a distance end before every other right, so they are one of them.
         // For a fault, the 30-day right comes before them, or the best other rule when the question counts months.
-        if (named.Count == 0 && isAtADistance && hits.Find(h => h.Chunk.SecondFor.Count > 0) is { } note)
+        if (named.Numbers.Count == 0 && isAtADistance && hits.Find(h => h.Chunk.SecondFor.Count > 0) is { } note)
         {
             var namesAFault = OneSpelling.NamesAFault(notDenied);
             var rule = (namesAFault && !OneSpelling.CountsMonths(notDenied) ? hits.Find(h => h.Chunk.SectionRef == ThirtyDays) : null)
@@ -225,9 +254,32 @@ public static partial class HybridRrfRanker
     /// The question names this section, such as "Section 99". It comes first in every search, because sections next to each
     /// other mean nearly the same.
     /// </summary>
-    public static bool NamesSection(string query, RagDocumentChunk chunk) => NamesSection(chunk, NamedReferences(query));
+    public static bool NamesSection(string query, RagDocumentChunk chunk) => SectionsNamedIn(query)(chunk);
 
-    private static bool NamesSection(RagDocumentChunk chunk, HashSet<string> named) => Tokenize(chunk.SectionRef).Any(named.Contains);
+    /// <summary>The same for many passages, so the question is read once.</summary>
+    public static Func<RagDocumentChunk, bool> SectionsNamedIn(string query)
+    {
+        var named = NamedReferences(query);
+        return chunk => NamesSection(chunk, named);
+    }
+
+    private static bool NamesSection(RagDocumentChunk chunk, NamedSections named) =>
+        Tokenize(chunk.SectionRef).Any(number => named.Numbers.Contains(number) && named.CanBe(number, chunk));
+
+    /// <param name="Numbers">Written as the corpus writes them, such as "s.23" or "reg.29".</param>
+    /// <param name="Laws">The laws that the question ties to a number, by their short names. "other" is one that we have nothing from.</param>
+    private sealed record NamedSections(HashSet<string> Numbers, ILookup<string, string> Laws)
+    {
+        /// <summary>
+        /// Section 9 of the Consumer Credit Act is not section 9 of the Consumer Rights Act (#597). A number that the
+        /// question ties to no law can be of any, as in "section 75 or the Consumer Rights Act".
+        /// </summary>
+        public bool CanBe(string number, RagDocumentChunk chunk) =>
+            !Laws.Contains(number) || LawOf(chunk) is not { } law || Laws[number].Contains(law);
+    }
+
+    private static string? LawOf(RagDocumentChunk chunk) =>
+        chunk.SectionRef.Split(' ')[0] is var law && LawNames.ContainsKey(law) ? law : null;
 
     /// <summary>The laws in our sources as people write them, by the short name that starts a section, such as "CCR 2013 reg.29".</summary>
     private static readonly Dictionary<string, string[]> LawNames = new(StringComparer.Ordinal)
@@ -238,13 +290,14 @@ public static partial class HybridRrfRanker
     };
 
     // The name of the law alone is enough, such as "What is the CCR 2013?" or "What are the Consumer Contracts Regulations?".
-    private static bool IsNamed(string query, RagDocumentChunk chunk, HashSet<string> named) =>
-        NamesSection(chunk, named) || (LawNames.TryGetValue(chunk.SectionRef.Split(' ')[0], out var names) && ShortPart.HasOneOf(query, names));
+    private static bool IsNamed(string query, RagDocumentChunk chunk, NamedSections named) =>
+        NamesSection(chunk, named) || (LawOf(chunk) is { } law && ShortPart.HasOneOf(query, LawNames[law]));
 
     private static (double Score, int MatchedTokens, bool MatchedSectionRef, bool MatchedSpecificToken) ScoreLexical(
         string rawQuery,
         List<string> queryTokens,
-        RagDocumentChunk chunk)
+        RagDocumentChunk chunk,
+        NamedSections named)
     {
         if (queryTokens.Count == 0)
         {
@@ -271,7 +324,7 @@ public static partial class HybridRrfRanker
         {
             var tokenMatched = false;
 
-            if (sectionTokens.Contains(token))
+            if (sectionTokens.Contains(token) && named.CanBe(token, chunk))
             {
                 score += token.Any(char.IsDigit) ? 4.0 : 1.0;
                 tokenMatched = true;
@@ -328,22 +381,64 @@ public static partial class HybridRrfRanker
         return tokens.Distinct(StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>The sections that the question names, written as the corpus writes them, such as "s.23" or "reg.29".</summary>
-    private static HashSet<string> NamedReferences(string query)
+    private static NamedSections NamedReferences(string query)
     {
-        var named = ReferenceNumbers(SectionNumbersRegex(), query).Select(n => n.Contains('.') ? n : "s." + n)
-            .Concat(ReferenceNumbers(RegulationNumbersRegex(), query).Select(n => "reg." + n))
-            .Concat(ReferenceNumbers(NumberAfterActRegex(), query).SelectMany(n => new[] { "s." + n, "reg." + n }));
+        // One space between words. The patterns below try every space of a long run again and again.
+        query = string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var named = NumbersIn(SectionNumbersRegex(), query).Select(n => (Reference: n.Value.Contains('.') ? n.Value : "s." + n.Value, n.Index))
+            .Concat(NumbersIn(RegulationNumbersRegex(), query).Select(n => (Reference: "reg." + n.Value, n.Index)))
+            .Concat(NumbersIn(NumberAfterActRegex(), query).SelectMany(n => Kinds.Select(kind => (Reference: kind + n.Value, n.Index))));
         if (ActNameRegex().IsMatch(query))
         {
-            named = named.Concat(ReferenceNumbers(ShortSectionRegex(), query).Select(n => "s." + n));
+            named = named.Concat(NumbersIn(ShortSectionRegex(), query).Select(n => (Reference: "s." + n.Value, n.Index)));
         }
 
-        return named.ToHashSet(StringComparer.Ordinal);
+        // The same number can stand twice, once with a law and once alone. Alone, it can be of any law.
+        var all = named.ToList();
+        var ties = TiedLaws(query).ToList();
+        var tiedPlaces = ties.Select(tie => tie.Index).ToHashSet();
+        var alone = all.Where(n => !tiedPlaces.Contains(n.Index)).Select(n => n.Reference).ToHashSet(StringComparer.Ordinal);
+        return new(
+            all.Select(n => n.Reference).ToHashSet(StringComparer.Ordinal),
+            ties.Where(tie => !alone.Contains(tie.Reference)).ToLookup(tie => tie.Reference, tie => tie.Law, StringComparer.Ordinal));
     }
 
-    private static IEnumerable<string> ReferenceNumbers(Regex regex, string query) =>
-        regex.Matches(query).SelectMany(m => m.Groups[1].Captures.Select(c => c.Value));
+    private static readonly string[] Kinds = ["s.", "reg."];
+
+    private static IEnumerable<(string Reference, int Index, string Law)> TiedLaws(string query) =>
+        from match in SectionOfLawRegex().Matches(query).Concat(LawThenSectionRegex().Matches(query))
+            .Concat(InLawWhatIsSectionRegex().Matches(query)).Concat(NumberAfterActRegex().Matches(query))
+        let law = ShortNameOf(match.Groups["law"].Value)
+        where law is not null
+        from number in match.Groups["number"].Captures
+        from kind in Kinds
+        select (kind + number.Value, number.Index, law);
+
+    /// <summary>
+    /// The short name that starts our sections, "other" for a law that we have nothing from, or nothing for "the Act" alone.
+    /// People leave out or misspell a part, such as "the credit act". A year alone says which only when no other name is there.
+    /// </summary>
+    private static string? ShortNameOf(string law)
+    {
+        var words = law.ToLowerInvariant().Split([' ', '-', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        bool Has(string start) => words.Any(word => word.StartsWith(start, StringComparison.Ordinal));
+
+        return words switch
+        {
+            _ when NoLawRegex().IsMatch(law) => null,
+            _ when OtherActRegex().IsMatch(law) => "other",
+            ["cra", ..] or ["act", .., "2015"] => "CRA",
+            ["cca", ..] or ["act", .., "1974"] => "CCA",
+            ["ccr", ..] or ["act", .., "2013"] => "CCR",
+            _ when Has("right") => "CRA",
+            _ when Has("credit") || Has("finance") => "CCA",
+            _ when Has("contract") => "CCR",
+            _ => "other"
+        };
+    }
+
+    private static IEnumerable<Capture> NumbersIn(Regex regex, string query) =>
+        regex.Matches(query).SelectMany(m => m.Groups["number"].Captures.Concat(m.Groups["own"].Captures));
 
     private static List<string> Tokenize(string text)
     {
