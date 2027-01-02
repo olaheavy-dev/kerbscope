@@ -14,11 +14,14 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     /// <summary>The limits of the exam together: 11.5p before VAT, inside the 12p that the owner approved on 2 January 2027.</summary>
     private const decimal SharedPounds = 0.05m;
     private const decimal LunaPounds = 0.065m;
-    private const decimal PracticePounds = 0.05m;
+    /// <summary>Practice, twice each: 12p together, before VAT.</summary>
+    private const decimal PracticePounds = 0.035m;
+    private const decimal PracticeLunaPounds = 0.085m;
+    private const int PracticeRepeats = 2;
 
     /// <summary>For the questions about a danger, which are more: 15p together, before VAT.</summary>
-    private const decimal DangerSharedPounds = 0.06m;
-    private const decimal DangerLunaPounds = 0.09m;
+    private const decimal DangerSharedPounds = 0.04m;
+    private const decimal DangerLunaPounds = 0.11m;
 
     /// <summary>
     /// The practice questions, with what every AI replied to those that went wrong. They are for tuning. The
@@ -28,14 +31,14 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     public async Task Practice()
     {
         using var clients = new Clients();
-        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, clients.Entrants, LookupRun.Load("practice.json")));
+        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, [clients.Entrants[0], clients.Entrants[1] with { LimitPounds = PracticeLunaPounds }], LookupRun.Load("practice.json")));
         output.WriteLine(clients.Search.Report);
     }
 
     internal static async Task<string> PracticeAsync(
         IChatClient claude, LlmOptions llm, IReadOnlyList<LookupEntrant> entrants, IReadOnlyList<LookupConversation> conversations)
     {
-        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds);
+        var run = await LookupRun.AskAsync(claude, llm, entrants, conversations, PracticePounds, PracticeRepeats, parallel: 3);
 
         var verdict = LookupRun.Judge(conversations, entrants, run);
         return string.Join('\n', (IEnumerable<string>)

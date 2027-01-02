@@ -31,6 +31,8 @@ internal sealed class FoundFacts(IReadOnlyList<AnswerFact> ours)
     /// <summary>The guides were searched, so the answer may say so.</summary>
     public bool LookedForGuides { get; set; }
 
+    public bool HasGuides => _guides.Count > 0;
+
     /// <summary>A second search can find the same passage, and then it keeps its id.</summary>
     public string Add(KnowledgeHitDto guide)
     {

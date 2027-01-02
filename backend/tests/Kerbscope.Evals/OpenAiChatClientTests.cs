@@ -22,7 +22,8 @@ public sealed class OpenAiChatClientTests
 
         Assert.NotNull(result.Found);
         // The first call writes the searches, and the second one chooses.
-        Assert.Equal(2, service.Sent.Count);
+        // The searches, the choice, and a second look because it chose nothing.
+        Assert.Equal(3, service.Sent.Count);
         using var sent = JsonDocument.Parse(service.Sent[1]);
         var root = sent.RootElement;
         Assert.Equal(model, root.GetProperty("model").GetString());

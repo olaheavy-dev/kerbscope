@@ -16,7 +16,8 @@ internal sealed record FindingQuestion(AgentRunRequest Request, IReadOnlyList<An
 
 /// <summary>
 /// Finds which of our checked facts answer a question, earlier questions included (#674). One AI call writes search questions, the
-/// search by meaning finds a few guides, and one more call chooses among them and the other facts. It returns ids only, and our
+/// search by meaning finds a few guides, and one more call chooses among them and the other facts. When it chooses nothing, it is
+/// asked once more. It returns ids only, and our
 /// code writes every word. Null from <see cref="FindAsync"/> means that today's path answers.
 /// </summary>
 /// <param name="model">The model that <paramref name="ai"/> calls. <see cref="Model"/> is the one that met the mark.</param>
@@ -25,7 +26,7 @@ public sealed class FactFinder(IChatClient ai, UkVehicleDataMcpTools data, strin
     /// <summary>It met every mark in the run of 2 January 2027 (docs/evals/2027-01-02-choosing-facts.md). Another one needs a run first.</summary>
     public const string Model = "gpt-6-luna";
 
-    /// <summary>For two calls and a search, one after the other.</summary>
+    /// <summary>For a search and two calls, one after the other, and a third when the second chose nothing.</summary>
     internal TimeSpan MostTime { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>More than a person types in the questions that we keep. Each code is one line for the AI.</summary>
@@ -164,8 +165,26 @@ public sealed class FactFinder(IChatClient ai, UkVehicleDataMcpTools data, strin
                 .AppendLine(question.Facts.Count == 0 ? "none" : string.Join('\n', question.Facts.Select(fact => $"{fact.Id}: {Hidden(fact.Text)}")))
                 .AppendLine(CultureInfo.InvariantCulture, $"Question: {Hidden(question.Request.Message)}");
 
-            var (json, modelId) = await AskOnceAsync(ai, "fact-finder", Options(AiStep.ReadFoundGuides, Instructions, person), prompt.ToString(), limit.Token);
-            var chosen = ChosenFacts.Parse(json, found.Has, earlier.Count, out var unusable);
+            var (chosen, modelId, unusable) = await ChooseAsync();
+            // The same question can get a guide one time and nothing the next (docs/evals/2027-01-02-choosing-facts.md). So when our
+            // search found guides and the AI chose nothing, or its reply cannot be used, it gets the same words once more.
+            if (chosen is null || (chosen.Ids.Count == 0 && found.HasGuides))
+            {
+                try
+                {
+                    var again = await ChooseAsync();
+                    if (again.Chosen is not null && (chosen is null || again.Chosen.Ids.Count > 0))
+                    {
+                        (chosen, modelId) = (again.Chosen, again.ModelId);
+                    }
+                }
+                catch (Exception ex) when (chosen is not null && !person.IsCancellationRequested)
+                {
+                    // Only the kind, as below. The first reply still counts.
+                    logger?.LogWarning("The AI could not look a second time ({ExceptionType}).", ex.GetType().Name);
+                }
+            }
+
             if (chosen is null)
             {
                 logger?.LogWarning("The AI's choice of facts could not be used ({Why}); today's path answers.", unusable);
@@ -173,6 +192,12 @@ public sealed class FactFinder(IChatClient ai, UkVehicleDataMcpTools data, strin
             }
 
             return found.Take(chosen, modelId, number => KerbscopeAgentHarness.CodesIn(question.Request.History![number - 1].Question));
+
+            async Task<(ChosenFacts? Chosen, string? ModelId, string? Unusable)> ChooseAsync()
+            {
+                var (json, from) = await AskOnceAsync(ai, "fact-finder", Options(AiStep.ReadFoundGuides, Instructions, person), prompt.ToString(), limit.Token);
+                return (ChosenFacts.Parse(json, found.Has, earlier.Count, out var why), from, why);
+            }
         }
         catch (Exception ex) when (!person.IsCancellationRequested)
         {

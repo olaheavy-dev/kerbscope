@@ -94,7 +94,7 @@ public sealed partial class LookupRunTests(ITestOutputHelper output)
         Assert.DoesNotContain(run.Replies, reply => reply.HadServiceError);
         // What the first try cost is still there. At most it wrote the searches, could not choose, and today's path answered.
         var without = await RunAsync(new StandIn());
-        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 3);
+        Assert.InRange(run.Replies.Sum(reply => reply.Calls) - without.Replies.Sum(reply => reply.Calls), 1, 4);
     }
 
     [Fact]

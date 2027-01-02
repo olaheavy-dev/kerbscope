@@ -452,6 +452,47 @@ public sealed class FactFinderTests
 
     /// <param name="reply">What the AI on trial says to what it got. Null for today's path.</param>
     /// <param name="searches">What the AI that writes the searches says. It writes none when this is null.</param>
+    /// <summary>The AI answers the same words differently from time to time, and a missed danger is the worst of it.</summary>
+    [Theory]
+    [InlineData("""{"facts":[],"about":1,"outcome":"no_source"}""")]
+    [InlineData("""{"facts":["guide.1"],"about":1,"outcome":"no_source"}""")]
+    [InlineData("sorry")]
+    public async Task WhenTheAiChoosesNothing_ItIsAskedOnceMore(string first)
+    {
+        List<string> sent = [];
+        var chat = new Chat(text => { sent.Add(text); return sent.Count == 1 ? first : Reply([IdOf(text, Tyres)], about: 1); });
+
+        var result = await chat.AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(Tyres, Assert.Single(result.Guides).Citation.SectionRef);
+        Assert.Equal(2, sent.Count);
+        Assert.Equal(sent[0], sent[1]);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public async Task TheAiIsNeverAskedAThirdTime(bool chooses, int calls)
+    {
+        var asked = 0;
+        await new Chat(text => { asked++; return chooses ? Reply([IdOf(text, Tyres)], about: 1) : Reply([], outcome: "no_source"); }).AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(calls, asked);
+    }
+
+    /// <summary>"Nothing found" from the first reply is an answer. An error of the second look may not bring back today's path.</summary>
+    [Theory]
+    [InlineData("THROWS")]
+    [InlineData("sorry")]
+    public async Task WhenTheSecondLookFails_TheFirstReplyCounts(string second)
+    {
+        var asked = 0;
+        var result = await new Chat(_ => ++asked == 1 ? Reply([], outcome: "no_source") : second).AskAsync("so is that ok", [Lump]);
+
+        Assert.Equal(2, asked);
+        Assert.Empty(result.Guides);
+    }
+
     private sealed class Chat
     {
         private readonly KerbscopeMultiAgentOrchestrator _orchestrator;
