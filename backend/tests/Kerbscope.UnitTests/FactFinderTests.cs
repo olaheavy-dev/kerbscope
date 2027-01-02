@@ -311,6 +311,15 @@ public sealed class FactFinderTests
         Assert.DoesNotMatch(@"(?m)^guide\.\d+: CRA 2015", sentToTheAi);
     }
 
+    [Fact]
+    public async Task TheAi_ReadsAllOfAFoundGuide_AndNotOnlyWhatTheSearchReads()
+    {
+        var hit = (await new Chat(null).Data.SearchUkKnowledgeAsync("MOT 6.1.1 corroded chassis or sill", topK: 5)).Hits.First(guide => guide.SectionRef == "MOT 6.1.1");
+
+        Assert.DoesNotContain("fractured", FactFinder.Line(hit, new([])), StringComparison.Ordinal);
+        Assert.Contains("fractured or likely to fail is Dangerous", FactFinder.Line(hit, new([]), whole: true), StringComparison.Ordinal);
+    }
+
     private static AgentHarnessOptions With(string? value) => AgentHarnessOptions.BindFrom(new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?> { ["AgentHarness:ChooseWith"] = value }).Build());
 

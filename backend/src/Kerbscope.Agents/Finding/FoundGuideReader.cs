@@ -79,7 +79,7 @@ internal sealed class FoundGuideReader(IChatClient ai, UkVehicleDataMcpTools dat
     {
         var guides = await SearchAsync(Data, question, await WriteSearchesAsync(question, person, ct), ct);
         found.LookedForGuides = true;
-        var text = new StringBuilder("Guides:\n").AppendLine(guides.Count == 0 ? "none" : string.Join('\n', guides.Select(guide => Line(guide, found))));
+        var text = new StringBuilder("Guides:\n").AppendLine(guides.Count == 0 ? "none" : string.Join('\n', guides.Select(guide => Line(guide, found, whole: true))));
         await AppendCodesAsync(text, found, earlierCodes, ct);
         return text.ToString();
     }

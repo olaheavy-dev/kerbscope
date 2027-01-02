@@ -148,8 +148,9 @@ public abstract class FactFinder(UkVehicleDataMcpTools data, LlmOptions llm, ILo
     }
 
     /// <summary>The AI reads what the search reads. The person reads the short words of every part.</summary>
-    internal static string Line(KnowledgeHitDto guide, FoundFacts found) =>
-        $"{found.Add(guide)}: {guide.SectionRef} ({guide.Title}): {guide.SearchText ?? guide.Content}".ReplaceLineEndings(" ");
+    /// <param name="whole">Also what the search does not read, such as when a subframe is dangerous in MOT 6.1.1.</param>
+    internal static string Line(KnowledgeHitDto guide, FoundFacts found, bool whole = false) =>
+        $"{found.Add(guide)}: {guide.SectionRef} ({guide.Title}): {(whole ? guide.Content : guide.SearchText ?? guide.Content)}".ReplaceLineEndings(" ");
 
     internal static IEnumerable<KnowledgeHitDto> Allowed(IEnumerable<KnowledgeHitDto> guides, FindingQuestion question) =>
         guides.Where(guide => question.MayShowRights || !SellerCheck.IsBuyerRightsSource(guide.SectionRef));

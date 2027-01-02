@@ -11,12 +11,10 @@ namespace Kerbscope.Evals;
 /// </summary>
 public sealed class PaidLookupEvals(ITestOutputHelper output)
 {
-    /// <summary>
-    /// The limits together: 68p before VAT, the rest of the £1.50 that the owner approved for testing these models. Each one is above
-    /// what the practice suggests, with room for the calls that are under way.
-    /// </summary>
-    private const decimal PracticePounds = 0.05m;
+    /// <summary>The limits of the exam together: 11.5p before VAT, inside the 12p that the owner approved on 2 January 2027.</summary>
     private const decimal SharedPounds = 0.05m;
+    private const decimal LunaPounds = 0.065m;
+    private const decimal PracticePounds = 0.05m;
 
     /// <summary>
     /// The practice questions, once each, with what every AI replied to those that went wrong. They are for tuning. The
@@ -26,7 +24,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     public async Task Practice()
     {
         using var clients = new Clients();
-        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, [.. clients.ForPractice], LookupRun.Load("practice.json")));
+        output.WriteLine(await PracticeAsync(clients.Claude, clients.Llm, clients.Entrants, LookupRun.Load("practice.json")));
         output.WriteLine(clients.Search.Report);
     }
 
@@ -46,7 +44,7 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
     }
 
     [PaidFact("evals-lookup-paid")]
-    public async Task TheSearchFirst_ThenOneCallWithThreeModels()
+    public async Task TheSearchFirst_ThenOneCallWithLuna()
     {
         using var clients = new Clients();
         var conversations = LookupRun.Load();
@@ -82,20 +80,8 @@ public sealed class PaidLookupEvals(ITestOutputHelper output)
         /// <summary>A question costs less than £0.00001, so neither the limits nor the printed cost count it.</summary>
         public MeaningInMemory Search { get; }
 
-        public IReadOnlyList<LookupEntrant> Entrants =>
-        [
-            new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m),
-            new("Claude Haiku 5.5", ChooseFactsWith.FoundGuides, Claude, Llm, 0.065m, Search),
-            OpenAi("gpt-6-luna", 0.055m),
-            OpenAi("gpt-6.1-terra", 0.51m)
-        ];
-
-        /// <summary>The model that the exam favours. More thinking was tried here, and ran out of time.</summary>
-        public IEnumerable<LookupEntrant> ForPractice =>
-        [
-            Entrants[0],
-            OpenAi("gpt-6-luna", 0.08m)
-        ];
+        /// <summary>Only the model that the last run favours. That run also had Claude Haiku 5.5 and GPT-6.1 Terra.</summary>
+        public IReadOnlyList<LookupEntrant> Entrants => [new("Today", ChooseFactsWith.Steps, Claude, Llm, 0m), OpenAi("gpt-6-luna", LunaPounds)];
 
         private LookupEntrant OpenAi(string model, decimal limitPounds, ReasoningEffort effort = ReasoningEffort.Low) =>
             new($"{model}, {effort}", ChooseFactsWith.FoundGuides, new OpenAiForTheTrial(_openAiKey, model, _forOpenAi, effort), new LlmOptions { Model = model }, limitPounds, Search);

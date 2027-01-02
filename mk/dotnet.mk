@@ -54,7 +54,7 @@ evals-conversations-paid: ## PAID: score whole conversations (#283), 59 messages
 evals-rewrites-paid: ## PAID: the same conversations with follow-ups written out again (#673), stopping at 10p. Needs Llm__ApiKey and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidConversationEvals" --logger "console;verbosity=detailed"
 
-evals-lookup-paid: ## PAID: the search by meaning, then one call with three models (#674), on 100 messages, stopping at 68p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
+evals-lookup-paid: ## PAID: the search by meaning, then one call with three models (#674), on 100 messages, stopping at 12p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
 	KERBSCOPE_PAID_EVALS=$@ dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidLookupEvals" --logger "console;verbosity=detailed"
 
 evals-practice-paid: ## PAID: the practice questions (#674), with every reply that went wrong, for tuning, stopping at 20p. Needs Llm__ApiKey, OPENAI_API_KEY and the owner's approval
