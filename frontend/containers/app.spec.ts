@@ -75,7 +75,7 @@ test("outside testing, the image makes the tables, with no key but the database'
       "release_step",
       "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
     );
-    expect(tables.trim()).toBe("12");
+    expect(tables.trim()).toBe("13");
   } finally {
     sql("kerbscope", "DROP DATABASE release_step");
   }

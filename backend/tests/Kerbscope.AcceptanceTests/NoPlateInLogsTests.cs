@@ -140,12 +140,6 @@ public sealed partial class NoPlateInLogsTests
 
             builder.ConfigureServices(services =>
             {
-                // With a key this fetches DVSA's recall file, from the real site.
-                foreach (var update in services.Where(service => service.ImplementationType?.Name == "RecallFileUpdates").ToList())
-                {
-                    services.Remove(update);
-                }
-
                 services.AddSingleton<ILoggerProvider>(logs);
                 // The most detailed level. appsettings.json wins over a test's settings, so the rules are added here.
                 services.PostConfigure<LoggerFilterOptions>(options =>

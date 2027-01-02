@@ -2,18 +2,18 @@ using Kerbscope.Infrastructure.GovUk;
 
 namespace Kerbscope.Api;
 
-/// <summary>Fetches DVSA's recall file when the server starts, and then once a day.</summary>
-internal sealed class RecallFileUpdates(DvsaRecallFile file, TimeProvider clock) : BackgroundService
+/// <summary>Reads the recall file from the database when the server starts, and then looks for a new one 4 times a day (#698).</summary>
+internal sealed class RecallFileUpdates(LoadedRecallFile file, TimeProvider clock) : BackgroundService
 {
-    private static readonly TimeSpan Daily = TimeSpan.FromHours(24);
-    private static readonly TimeSpan AfterFailure = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan Usual = TimeSpan.FromHours(6);
+    private static readonly TimeSpan WithoutAnswer = TimeSpan.FromMinutes(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var isRead = await file.RefreshAsync(stoppingToken);
-            await Task.Delay(isRead ? Daily : AfterFailure, clock, stoppingToken);
+            var isAnswered = await file.RefreshAsync(stoppingToken);
+            await Task.Delay(isAnswered ? Usual : WithoutAnswer, clock, stoppingToken);
         }
     }
 }
