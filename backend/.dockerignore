@@ -8,6 +8,7 @@
 !src/Kerbscope.Api/appsettings.json
 !src/Kerbscope.Api/appsettings.Development.json
 !data/rag-seed/**/*.md
+!data/rag-seed/questions.json
 !data/recalls/sample.csv
 !data/similar-cars/*.csv
 # Build output and local tool folders, which hold code files too.

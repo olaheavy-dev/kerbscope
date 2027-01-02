@@ -137,6 +137,8 @@ public sealed class RagIngestion(
         var isDone = isReadable;
         var readable = bySource.Where(same => same.Count() == 1).Select(same => same.Single()).ToList();
         var problem = await ProblemAsync([.. readable.SelectMany(file => file.Chunks)], questions, stillAloneAsync, ct);
+        // A run that lost its lock stops here, also when the problem hides that.
+        await stillAloneAsync();
         foreach (var (_, markdown, chunks) in readable)
         {
             var first = chunks[0];
@@ -355,10 +357,10 @@ public sealed class RagIngestion(
             .Where(row => row.EmbeddingModel == model && hashes.Contains(row.TextHash))
             .ToDictionaryAsync(row => row.TextHash, row => row.Embedding, StringComparer.Ordinal, ct);
         var missing = texts.Zip(hashes).Where(item => !kept.ContainsKey(item.Second)).DistinctBy(item => item.Second).ToArray();
-        if (missing.Length > 0)
+        foreach (var batch in missing.Chunk(BatchSize))
         {
-            var made = await GenerateAsync([.. missing.Select(item => item.First)], stillAloneAsync, ct);
-            foreach (var ((_, hash), vector) in missing.Zip(made))
+            var made = await GenerateAsync([.. batch.Select(item => item.First)], stillAloneAsync, ct);
+            foreach (var ((_, hash), vector) in batch.Zip(made))
             {
                 kept[hash] = new Vector(vector);
                 db.Add(new RagEmbeddingRow { TextHash = hash, EmbeddingModel = model, Embedding = kept[hash], CreatedAt = clock.GetUtcNow() });

@@ -1,12 +1,11 @@
 using System.Diagnostics;
 using System.Net;
-using System.Text.Json;
 using System.Text.RegularExpressions;
-using Kerbscope.Agents.Llm;
 using Kerbscope.Api;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Models;
 using Kerbscope.Infrastructure.Persistence;
+using Kerbscope.Infrastructure.Rag;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -439,6 +438,7 @@ public sealed partial class DatabaseStepTests
         {
             await WriteAsync("LEAK", 8_001);
             Assert.Equal(0, await IngestAsync());
+            Assert.Empty(FixedQuestion.Read(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")).Select(one => one.Question).Except(service.Texts));
             var calls = service.Calls;
             Assert.Equal("20", await schema.ReadAsync("SELECT count(*) FROM rag_chunks c JOIN rag_sources s ON s.source_id = c.source_id AND s.live_generation = c.generation"));
             Assert.Equal("8001", await schema.ReadAsync("SELECT count(*) FROM rag_recall_chunks"));

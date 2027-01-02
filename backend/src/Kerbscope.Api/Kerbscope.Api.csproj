@@ -36,7 +36,7 @@
   <Target Name="ReadSourceStamp" BeforeTargets="BeforeBuild">
     <ItemGroup>
       <SourceStampFile Include="..\**\*.cs;..\**\*.csproj;..\**\*.json" Exclude="..\**\bin\**;..\**\obj\**;..\**\.*;..\**\.*\**;..\Kerbscope.AppHost\**;..\**\launchSettings.json" />
-      <SourceStampFile Include="..\..\data\**\*.md;..\..\data\**\*.csv;..\..\Directory.Build.props" />
+      <SourceStampFile Include="..\..\data\**\*.md;..\..\data\**\*.csv;..\..\data\**\*.json;..\..\Directory.Build.props" />
       <SourceStampFile Include="..\..\..\global.json" Condition="Exists('..\..\..\global.json')" />
     </ItemGroup>
     <GetFileHash Files="@(SourceStampFile)">

@@ -13,6 +13,7 @@ const FILES = [
   "global.json",
   "backend/Directory.Build.props",
   "backend/data/recalls/sample.csv",
+  "backend/data/rag-seed/questions.json",
   "backend/data/rag-seed/statutes/a.md",
   "backend/src/Kerbscope.Api/Program.cs",
   "backend/src/Kerbscope.Api/appsettings.json",

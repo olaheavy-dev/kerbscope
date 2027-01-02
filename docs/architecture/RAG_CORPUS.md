@@ -125,7 +125,7 @@ Before new passages show, the job asks one fixed question for each passage, from
 | `Embeddings__Address` | OpenAI's address, `https://api.openai.com/v1` if it is not set |
 
 - **A run that is repeated** writes nothing but the line that it ran, and calls nobody. A run that failed carries on from what was saved. Only a batch of recalls that was paid for and could not be written is paid for again.
-- **Our files:** one that is gone is no longer found. When one cannot be read, two have the same source, or there are none, no source is taken away.
+- **Our files:** one that is gone is no longer found. When one cannot be read, two have the same source, or there are none, no source is taken away. The same holds when a fixed question is lost or cannot be asked, and then no passage changes either.
 - **People see a new generation of passages at once or not at all.** The one before stays, to go back to.
 - **One run at a time.** Another one says so and ends with 1.
 - **A recalls file is refused** with fewer than 8,000 recalls, with a tenth fewer than the table, or when its newest recall is older than the newest in the table. Days still to come do not count. The table then stays as it is. So when DVSA takes its newest recall back, files are refused until the next one comes. **Download a file by hand just before you use it:** one that is a little older, with the same newest day, is not noticed.
